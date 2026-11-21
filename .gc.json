@@ -1,0 +1,27 @@
+{
+  "include": [
+    "src/",
+    "packages/com.bond.unity/",
+    "docs/",
+    "eng/",
+    "tests/"
+  ],
+  "ignore": [
+    "baseline/",
+    "baseline-bin/",
+    "**/bin/**",
+    "**/obj/**",
+    "*.dll",
+    "*.pdb"
+  ],
+  "extensions": [
+    "cs",
+    "md",
+    "json",
+    "sh",
+    "csproj",
+    "asmdef",
+    "uxml",
+    "uss"
+  ]
+}

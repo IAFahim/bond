@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using Bond;
+using Sv.Host;
+
+namespace Sv.Bond
+{
+    public sealed unsafe class BondSession<TKernels, THost> : IDisposable
+        where TKernels : struct, IPackKernels
+        where THost : struct, IHostOpHandler
+    {
+        public readonly BondLoop Bond;
+        public readonly FrameLoop<TKernels> Loop;
+        public THost Host;
+        public readonly TlBridgeState Tl;
+        public readonly GiBridgeState Gi;
+        public readonly SaBridgeState Sa;
+        public readonly float FixedDeltaTime;
+        public readonly ulong PackHash;
+
+        readonly Edge* edgeBuffer;
+        readonly Edge* edgeScratch;
+        readonly BondOp* remoteOpBuffer;
+        readonly int maxEdges;
+        readonly int maxRemoteOps;
+        readonly List<Edge> tempEdges;
+        readonly List<Edge> pendingInputEdges;
+        bool disposed;
+
+        public BondSession(
+            BondLoop bond,
+            FrameLoop<TKernels> loop,
+            THost host = default,
+            TlBridgeState tl = null,
+            GiBridgeState gi = null,
+            SaBridgeState sa = null,
+            float fixedDeltaTime = 1f / 60f,
+            ulong packHash = 0UL,
+            int maxEdges = 4096,
+            int maxRemoteOps = 4096)
+        {
+            Bond = bond;
+            Loop = loop ?? throw new ArgumentNullException(nameof(loop));
+            Host = host;
+            Tl = tl;
+            Gi = gi;
+            Sa = sa;
+            FixedDeltaTime = fixedDeltaTime;
+            PackHash = packHash;
+            this.maxEdges = Math.Max(64, maxEdges);
+            this.maxRemoteOps = Math.Max(64, maxRemoteOps);
+            edgeBuffer = (Edge*)Mem.Alloc((long)this.maxEdges * sizeof(Edge));
+            edgeScratch = (Edge*)Mem.Alloc((long)this.maxEdges * sizeof(Edge));
+            remoteOpBuffer = (BondOp*)Mem.Alloc((long)this.maxRemoteOps * sizeof(BondOp));
+            tempEdges = new List<Edge>(128);
+            pendingInputEdges = new List<Edge>(32);
+        }
+
+        public void InjectInputEdge(ushort inputId, uint slot, uint other = BondIds.NoSlot)
+        {
+            pendingInputEdges.Add(new Edge(EdgeKind.Input, inputId, slot, other));
+        }
+
+        public void Tick()
+        {
+            uint frame = Bond.NextFrame;
+
+            Tl?.CaptureSnapshot(frame);
+            Gi?.CaptureSnapshot(frame);
+            Sa?.CaptureSnapshot(frame);
+
+            var sink = new SvBondSink<TKernels, THost>(Loop, Host);
+            Bond.Apply(frame, ref sink);
+            Host = sink.Host;
+
+            Loop.Step();
+
+            tempEdges.Clear();
+            int svEvents = Loop.EventCount;
+            HostEvent* evs = Loop.Events;
+            for (int i = 0; i < svEvents; i++)
+            {
+                EdgeKind k = evs[i].Entered ? EdgeKind.EventEnter : EdgeKind.EventLeave;
+                tempEdges.Add(new Edge(k, (ushort)evs[i].Event, (uint)evs[i].Slot));
+            }
+
+            if (pendingInputEdges.Count > 0)
+            {
+                for (int i = 0; i < pendingInputEdges.Count; i++)
+                    tempEdges.Add(pendingInputEdges[i]);
+                pendingInputEdges.Clear();
+            }
+
+            Tl?.Advance(tempEdges);
+            Gi?.Step(tempEdges);
+            Sa?.Step(FixedDeltaTime, tempEdges);
+
+            int count = Math.Min(tempEdges.Count, maxEdges);
+            for (int i = 0; i < count; i++)
+                edgeBuffer[i] = tempEdges[i];
+
+            if (count > 1)
+                Edges.Sort(edgeBuffer, count, edgeScratch);
+
+            var reader = new SvStateReader<TKernels>(Loop);
+            Bond.Observe(frame, edgeBuffer, count, ref reader);
+        }
+
+        public bool Rewind(uint targetFrame)
+        {
+            if (targetFrame > Bond.NextFrame)
+                return false;
+            if (targetFrame == Bond.NextFrame)
+                return true;
+
+            uint svEpoch = Loop.World.EpochAtOrBefore(targetFrame);
+            if (!Loop.Rewind(svEpoch))
+                return false;
+
+            uint svFrame = (uint)Loop.World.Frame;
+            if (!Bond.Rewind(svFrame))
+                return false;
+
+            if (Tl != null && !Tl.RestoreSnapshot(svFrame))
+                return false;
+            if (Gi != null && !Gi.RestoreSnapshot(svFrame))
+                return false;
+            if (Sa != null && !Sa.RestoreSnapshot(svFrame))
+                return false;
+
+            while (Bond.NextFrame < targetFrame)
+                Tick();
+
+            return true;
+        }
+
+        public int ExportFramePacket(uint frame, Span<byte> dst, out int opCount)
+        {
+            return BondWire.WriteFrame(Bond, frame, PackHash, dst, out opCount);
+        }
+
+        public bool ImportFramePacket(ReadOnlySpan<byte> pkt, out uint pktFrame)
+        {
+            var buf = new Span<BondOp>(remoteOpBuffer, maxRemoteOps);
+            if (!BondWire.ReadFrame(pkt, out pktFrame, out _, out _, buf, out int count))
+                return false;
+
+            uint resumeTo = Bond.NextFrame;
+            if (count > 0)
+            {
+                bool needRewind = false;
+                int start = 0;
+                while (start < count)
+                {
+                    ushort issuer = remoteOpBuffer[start].Issuer;
+                    uint seq = remoteOpBuffer[start].Seq;
+                    uint opFrame = remoteOpBuffer[start].Frame;
+                    int end = start + 1;
+                    while (end < count &&
+                           remoteOpBuffer[end].Issuer == issuer &&
+                           remoteOpBuffer[end].Seq == seq &&
+                           remoteOpBuffer[end].Frame == opFrame)
+                        end++;
+
+                    int cmdOps = end - start;
+                    while (cmdOps > 0)
+                    {
+                        int chunk = Math.Min(cmdOps, BondIds.MaxOpsPerCommand);
+                        JournalAdd add = Bond.AddRemote(remoteOpBuffer + start, chunk);
+                        if (add == JournalAdd.Invalid || add == JournalAdd.Full)
+                            return false;
+                        if (add == JournalAdd.OkLate)
+                            needRewind = true;
+                        start += chunk;
+                        cmdOps -= chunk;
+                    }
+                }
+
+                if (needRewind && pktFrame < resumeTo)
+                {
+                    if (!Rewind(pktFrame))
+                        return false;
+                    while (Bond.NextFrame < resumeTo)
+                        Tick();
+                }
+            }
+            return true;
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            Mem.Free(edgeBuffer);
+            Mem.Free(edgeScratch);
+            Mem.Free(remoteOpBuffer);
+        }
+    }
+}

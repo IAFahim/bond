@@ -74,6 +74,8 @@ namespace Bond.Tests
             Run("a proven rule set is never cut", ChainTests.A_proven_rule_set_is_never_cut);
             Run("rewind keeps the marks exact", ChainTests.Rewind_keeps_the_marks_exact);
             Run("P4   rule code allocates nothing", ChainTests.Rule_code_allocates_nothing);
+            Run("host ports and wire codec", AloneTests.Host_ports_and_wire_codec);
+            Run("chunkmask tail and scalar differential", AloneTests.ChunkMask_words_and_foreach_differential);
 
             Console.WriteLine();
             Console.WriteLine(T.Failures == 0

@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Bond
@@ -204,6 +205,7 @@ namespace Bond
         void FreeFrame<TVisitor>(uint frame, ref TVisitor removed) where TVisitor : struct, IOpVisitor
         {
             Bucket* b = h->Buckets + (frame & (uint)h->Mask);
+            if (b->Ops == 0) return;
             int cur = b->Head;
             while (cur >= 0)
             {
@@ -223,11 +225,23 @@ namespace Bond
         /// current - keepBack go. The visitor sees every op that leaves, oldest frame first, in canonical
         /// order: that is the place to write a replay file.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Advance<TVisitor>(uint current, ref TVisitor evicted) where TVisitor : struct, IOpVisitor
         {
             h->Current = current;
             uint newBase = current > (uint)h->KeepBack ? current - (uint)h->KeepBack : 0;
             if (newBase <= h->Base) return;
+            if (newBase - h->Base == 1 && h->Buckets[h->Base & (uint)h->Mask].Ops == 0)
+            {
+                h->Base = newBase;
+                return;
+            }
+            AdvanceSlow(newBase, ref evicted);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void AdvanceSlow<TVisitor>(uint newBase, ref TVisitor evicted) where TVisitor : struct, IOpVisitor
+        {
             uint span = newBase - h->Base;
             if (span > (uint)h->Window) span = (uint)h->Window;
             for (uint i = 0; i < span; i++) FreeFrame(h->Base + i, ref evicted);
@@ -250,14 +264,19 @@ namespace Bond
         // ---------------------------------------------------------------------------------
 
         /// <summary>First node of a frame, or -1. Walk with Next. Order is canonical.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int First(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Head : -1; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Next(int node) { return h->Nodes[node].Next; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public BondOp* Op(int node) { return &h->Nodes[node].Op; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int CountAt(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Ops : 0; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int WeightAt(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Weight : 0; }
 
         /// <summary>Copies a frame's ops in canonical order (for the network or a file). Returns the count copied.</summary>

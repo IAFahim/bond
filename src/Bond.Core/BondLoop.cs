@@ -91,6 +91,7 @@ namespace Bond
             public uint First;               // the first frame ever applied
             public uint Next;                // the frame Apply expects
             public uint DerivedSeq;
+            public int PendingCount;
             public uint* IssuerSeq;          // [256] next command seq per issuer
             public uint* GrantCounter;       // [256] last grant counter per issuer
             public long* RateTokens;         // [256] in 1/1024 of a command
@@ -345,6 +346,9 @@ namespace Bond
         /// <param name="issuer">0..254</param>
         /// <param name="confidenceBp">0..10000, see Fixed.ConfidenceToBasisPoints</param>
         /// <param name="now">the frame the simulation is about to run</param>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         public AdmitResult Admit(ref BondCommand cmd, ref BondContext ctx, ushort issuer, int confidenceBp, uint now)
         {
             AdmitResult r = default;
@@ -361,7 +365,7 @@ namespace Bond
             if (((row->IssuerClasses >> (cls & 15)) & 1) == 0) return Reject(ref r, Reason.IssuerNotAllowed);
 
             // A new sentence from this issuer replaces whatever was waiting for "confirm".
-            CancelPending(issuer);
+            if (s->PendingCount != 0) CancelPending(issuer);
 
             if (cmd.Who >= Who.Count || ((row->WhoMask >> (int)cmd.Who) & 1) == 0) return Reject(ref r, Reason.WhoNotAllowed);
             if (row->MaxAgeFrames > 0 && now > ctx.SubmitFrame && now - ctx.SubmitFrame > (uint)row->MaxAgeFrames)
@@ -393,7 +397,7 @@ namespace Bond
                 bool ask = false;
                 if (!trusted)
                 {
-                    if (!TakeToken(issuer, now)) return Reject(ref r, Reason.RateLimited);
+                    if (!trusted && s->Config.RateBurst > 0 && !TakeToken(issuer, now)) return Reject(ref r, Reason.RateLimited);
                     int risk = (int)row->Risk & 3;
                     if (confidenceBp < s->Tables.AskAt[risk]) return Reject(ref r, Reason.LowConfidence);
                     if (row->Recipe != Recipe.Query)
@@ -447,6 +451,7 @@ namespace Bond
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static int One(uint slot, uint* targets)
         {
             if (slot == BondIds.NoSlot) return 0;
@@ -454,6 +459,7 @@ namespace Bond
             return 1;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         int Resolve(ref BondCommand cmd, BondContext* ctx, uint* targets, out ushort mask, out long maskCount, out Reason why)
         {
             mask = BondIds.NoMask;
@@ -514,6 +520,7 @@ namespace Bond
         }
 
         /// <summary>Clamp or reject. After this, amount and frames are inside the verb's limits.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static Reason Limits(VerbRow* row, bool hasAmount, int saidAmount, bool hasFrames, int saidFrames, out int amount, out int frames)
         {
             amount = hasAmount ? saidAmount : row->DefaultAmount;
@@ -539,6 +546,7 @@ namespace Bond
             return Reason.None;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool TakeToken(ushort issuer, uint now)
         {
             int burst = s->Config.RateBurst;
@@ -583,6 +591,9 @@ namespace Bond
         /// (reactor effects), so both go through the same recipes and the same limits.
         /// Frame, Seq and the absolute expiry are filled in later, when the frame is known.
         /// </summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         Reason Build(VerbRow* row, ushort verb, ushort issuer, uint source, int amount, int frames, bool hasArg0, uint arg0, uint arg1,
                      uint* targets, int n, ushort mask, long maskCount, BondContext* ctx, byte depth,
                      ref OpBuffer buffer, out uint firstGrant, out int grants, out bool more)
@@ -820,6 +831,7 @@ namespace Bond
         }
 
         /// <summary>Stamps the frame and stores the command. A full frame pushes it to the next one (whole).</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void Insert(BondOp* ops, int* weights, int* rel, int count, uint now, ref AdmitResult r)
         {
             for (int d = 0; d <= s->Config.MaxDefer; d++)
@@ -863,6 +875,7 @@ namespace Bond
                 if (p->Expires < soonest) { soonest = p->Expires; slot = i; }   // none free: the oldest one goes
             }
             PendingSlot* q = s->Pending + slot;
+            if (q->Used == 0) s->PendingCount++;
             q->Used = 1;
             q->Issuer = issuer;
             q->Verb = r.Verb;
@@ -889,14 +902,16 @@ namespace Bond
 
         public bool HasPending(ushort issuer, uint now)
         {
+            if (s->PendingCount == 0) return false;
             int i = FindPending(issuer);
             return i >= 0 && now <= s->Pending[i].Expires;
         }
 
         public void CancelPending(ushort issuer)
         {
+            if (s->PendingCount == 0) return;
             int i = FindPending(issuer);
-            if (i >= 0) s->Pending[i].Used = 0;
+            if (i >= 0) { s->Pending[i].Used = 0; s->PendingCount--; }
         }
 
         /// <summary>
@@ -908,10 +923,11 @@ namespace Bond
             AdmitResult r = default;
             r.Target0 = BondIds.NoSlot;
             if (s->Mode == Mode.Off) return Reject(ref r, Reason.Disabled);
-            int i = FindPending(issuer);
+            int i = s->PendingCount != 0 ? FindPending(issuer) : -1;
             if (i < 0) return Reject(ref r, Reason.NothingToConfirm);
             PendingSlot* p = s->Pending + i;
             p->Used = 0;
+            s->PendingCount--;
             r.Verb = p->Verb;
             r.Seq = p->Seq;
             r.FirstGrant = p->FirstGrant;
@@ -1016,6 +1032,9 @@ namespace Bond
         /// Hands the host every op of this frame. The log sees the command ops that leave the rewind window
         /// during this call: they are final, in canonical order, and are what a replay file should hold.
         /// </summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         public FrameResult Apply<TSink, TLog>(uint frame, ref TSink sink, ref TLog log)
             where TSink : struct, IOpSink
             where TLog : struct, IOpVisitor
@@ -1036,30 +1055,36 @@ namespace Bond
             ReleaseGrantMasks grantMasks;
             grantMasks.Masks = s->Masks;
             uint keep = (uint)s->Config.KeepBack;
-            s->Ledger.Purge(frame > keep ? frame - keep : 0, ref grantMasks);
+            if (s->Ledger.TombCount > 0) s->Ledger.Purge(frame > keep ? frame - keep : 0, ref grantMasks);
 
             s->ReactorCounterAt[frame & (uint)(s->Config.Window - 1)] = s->GrantCounter[BondIds.ReactorIssuer];
 
             // 1. Grants that end by themselves at this frame, by id.
-            int due = s->Ledger.Due(frame, s->Scratch, s->Config.Grants);
-            for (int i = 0; i < due; i++)
+            if (s->Ledger.HasDueAt(frame))
             {
-                CloseGrant(s->Scratch[i], frame, OpFlags.None, ref sink);
-                s->Stats.GrantsExpired++;
+                int due = s->Ledger.Due(frame, s->Scratch, s->Config.Grants);
+                for (int i = 0; i < due; i++)
+                {
+                    CloseGrant(s->Scratch[i], frame, OpFlags.None, ref sink);
+                    s->Stats.GrantsExpired++;
+                }
             }
 
             // 2. Commands.  3. Reactor ops scheduled by Observe(frame - 1).
-            Run(s->Input, frame, ref sink);
-            Run(s->Derived, frame, ref sink);
+            int inFirst = s->Input.First(frame);
+            if (inFirst >= 0) RunFrom(s->Input, inFirst, frame, ref sink);
+            int derFirst = s->Derived.First(frame);
+            if (derFirst >= 0) RunFrom(s->Derived, derFirst, frame, ref sink);
 
             s->Next = frame + 1;
             return FrameResult.Ok;
         }
 
-        void Run<TSink>(Journal journal, uint frame, ref TSink sink) where TSink : struct, IOpSink
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void RunFrom<TSink>(Journal journal, int node, uint frame, ref TSink sink) where TSink : struct, IOpSink
         {
             uint skip = 0;
-            for (int node = journal.First(frame); node >= 0; node = journal.Next(node))
+            for (; node >= 0; node = journal.Next(node))
             {
                 BondOp* op = journal.Op(node);
                 switch (op->Kind)
@@ -1196,67 +1221,126 @@ namespace Bond
         /// Cost: nothing when no reactor is armed; otherwise one hash probe per edge of a kind that has a
         /// listener, plus the work of the reactors that fire.
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        FrameResult AbortObserveNotSorted(uint target, uint counterBefore, uint frame)
+        {
+            ReleaseOpMasks release;
+            release.Masks = s->Masks;
+            s->Derived.Truncate(target, ref release);
+            s->GrantCounter[BondIds.ReactorIssuer] = counterBefore;
+            s->Reactors.ClearFired(frame);
+            return FrameResult.EdgesNotSorted;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public FrameResult Observe<TReader>(uint frame, Edge* edges, int count, ref TReader reader)
             where TReader : struct, IStateReader
         {
             if (s->Started == 0 || frame + 1 != s->Next) return FrameResult.WrongFrame;
-            Reactors reactors = s->Reactors;
-            if (reactors.ArmedCount == 0 || count <= 0) return FrameResult.Ok;
+            if (s->Reactors.ArmedCount == 0 || count <= 0) return FrameResult.Ok;
+            return ObserveActive(frame, edges, count, ref reader);
+        }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
+        FrameResult ObserveActive<TReader>(uint frame, Edge* edges, int count, ref TReader reader)
+            where TReader : struct, IStateReader
+        {
+            Reactors reactors = s->Reactors;
+
+            reactors.EnsureHot();
             uint target = frame + 1;
             uint counterBefore = s->GrantCounter[BondIds.ReactorIssuer];
             s->DerivedSeq = 0;
             ulong previous = 0;
+            byte kindMask = reactors.KindMask;
+            ulong* edgeBits = reactors.EdgeBitsPtr;
+            int* directStart = reactors.DirectStartPtr;
+            ushort* directCount = reactors.DirectCountPtr;
+            Reactors.HotArm* hot = reactors.HotPtr;
+            ushort* overflowCount = reactors.OverflowCountPtr;
 
             for (int i = 0; i < count; i++)
             {
-                Edge* edge = edges + i;
-                ulong key = edge->SortKey;
-                if (key < previous)
-                {
-                    // Roll back whatever this call scheduled, so a bad edge list has no effect at all.
-                    ReleaseOpMasks release;
-                    release.Masks = s->Masks;
-                    s->Derived.Truncate(target, ref release);
-                    s->GrantCounter[BondIds.ReactorIssuer] = counterBefore;
-                    reactors.ClearFired(frame);
-                    return FrameResult.EdgesNotSorted;
-                }
+                Edge* e = edges + i;
+                ulong key = e->SortKey;
+                if (key < previous) return AbortObserveNotSorted(target, counterBefore, frame);
                 previous = key;
-                if (edge->Kind == EdgeKind.None || edge->Kind >= EdgeKind.Count) { s->Stats.BadEdges++; continue; }
-                if (!reactors.Listens(edge->Kind)) continue;
-
-                uint armKey = Reactors.KeyOf(edge->Kind, edge->Id);
-                for (int arm = reactors.FirstArm(armKey); arm >= 0; arm = reactors.NextArm(arm))
+                uint kind = (uint)e->Kind;
+                if (kind - 1u >= (uint)(EdgeKind.Count - 1)) { s->Stats.BadEdges++; continue; }
+                if ((kindMask & (1u << (int)kind)) == 0) continue;
+                ushort id = e->Id;
+                if (id < Reactors.DirectEdgeIds)
                 {
-                    if (reactors.ArmKey(arm) != armKey) continue;
-                    ReactorDef* def = reactors.Def(reactors.ArmDef(arm));
-                    if (!Reactors.Matches(def, edge->Slot, ref reader)) continue;
-
-                    int depth = TaintDepth(edge->Slot, frame, RuleForm.EdgeClass(ref s->Tables, edge->Kind, edge->Id));
-                    if (depth >= s->Config.MaxDepth) { s->Stats.Suppressed++; continue; }
-                    bool once = (def->Flags & ReactorFlags.Once) != 0;
-                    if (once && !reactors.MarkFired(arm, frame)) continue;      // once means one edge, the first in canonical order
-                    s->Stats.Fires++;
-
-                    Effect* effects = &def->E0;
-                    for (int e = 0; e < def->EffectCount; e++)
-                        Fire(&effects[e], edge->Slot, edge->Other, (byte)(depth + 1), target);
-
-                    if (once)
+                    if ((edgeBits[(kind << 2) + (id >> 6)] & (1UL << (id & 63))) == 0) continue;
+                    int idx = ((int)kind << 8) + id;
+                    int start = directStart[idx];
+                    int end = start + directCount[idx];
+                    for (int hIdx = start; hIdx < end; hIdx++)
                     {
-                        BondOp close = default;
-                        close.Frame = target;
-                        close.Issuer = BondIds.ReactorIssuer;
-                        close.Seq = s->DerivedSeq++;
-                        close.Kind = OpKind.GrantClose;
-                        close.Flags = OpFlags.Derived;
-                        close.Grant = reactors.ArmGrant(arm);
-                        close.Target = BondIds.NoSlot;
-                        close.Mask = BondIds.NoMask;
-                        close.Depth = (byte)(depth + 1);
-                        int zero = 0;
-                        if (s->Derived.AddCommand(&close, 1, &zero) != JournalAdd.Ok) s->Stats.DerivedDropped++;
+                        Reactors.HotArm* ha = hot + hIdx;
+                        if (!reactors.MatchesHot(ha, e->Slot, ref reader)) continue;
+                        int depth = TaintDepth(e->Slot, frame, RuleForm.EdgeClass(ref s->Tables, e->Kind, id));
+                        if (depth >= s->Config.MaxDepth) { s->Stats.Suppressed++; continue; }
+                        bool once = (ha->Flags & ReactorFlags.Once) != 0;
+                        if (once && !reactors.MarkFired(ha->Arm, frame)) continue;
+                        // Once means one edge, the first in canonical order.
+                        s->Stats.Fires++;
+                        ReactorDef* def = reactors.Def(ha->Def);
+                        Effect* effects = &def->E0;
+                        for (int ei = 0; ei < def->EffectCount; ei++)
+                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target);
+                        if (once)
+                        {
+                            BondOp close = default;
+                            close.Frame = target;
+                            close.Issuer = BondIds.ReactorIssuer;
+                            close.Seq = s->DerivedSeq++;
+                            close.Flags = OpFlags.Derived;
+                            close.Kind = OpKind.GrantClose;
+                            close.Grant = reactors.ArmGrant(ha->Arm);
+                            close.Target = BondIds.NoSlot;
+                            close.Mask = BondIds.NoMask;
+                            close.Depth = (byte)(depth + 1);
+                            int zero = 0;
+                            if (s->Derived.AddCommand(&close, 1, &zero) != JournalAdd.Ok) s->Stats.DerivedDropped++;
+                        }
+                    }
+                }
+                else
+                {
+                    if (overflowCount[kind] == 0) continue;
+                    uint armKey = Reactors.KeyOf(e->Kind, id);
+                    for (int arm = reactors.FirstArm(armKey); arm >= 0; arm = reactors.NextArm(arm))
+                    {
+                        if (reactors.ArmKey(arm) != armKey) continue;
+                        ReactorDef* def = reactors.Def(reactors.ArmDef(arm));
+                        if (!Reactors.Matches(def, e->Slot, ref reader)) continue;
+                        int depth = TaintDepth(e->Slot, frame, RuleForm.EdgeClass(ref s->Tables, e->Kind, id));
+                        if (depth >= s->Config.MaxDepth) { s->Stats.Suppressed++; continue; }
+                        bool once = (def->Flags & ReactorFlags.Once) != 0;
+                        if (once && !reactors.MarkFired(arm, frame)) continue;
+                        s->Stats.Fires++;
+                        Effect* effects = &def->E0;
+                        for (int ei = 0; ei < def->EffectCount; ei++)
+                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target);
+                        if (once)
+                        {
+                            BondOp close = default;
+                            close.Frame = target;
+                            close.Issuer = BondIds.ReactorIssuer;
+                            close.Seq = s->DerivedSeq++;
+                            close.Flags = OpFlags.Derived;
+                            close.Kind = OpKind.GrantClose;
+                            close.Grant = reactors.ArmGrant(arm);
+                            close.Target = BondIds.NoSlot;
+                            close.Mask = BondIds.NoMask;
+                            close.Depth = (byte)(depth + 1);
+                            int zero = 0;
+                            if (s->Derived.AddCommand(&close, 1, &zero) != JournalAdd.Ok) s->Stats.DerivedDropped++;
+                        }
                     }
                 }
             }
@@ -1264,6 +1348,9 @@ namespace Bond
         }
 
         /// <summary>One reactor effect: the same lowering and the same limits as a command.</summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         void Fire(Effect* fx, uint self, uint other, byte depth, uint targetFrame)
         {
             if (!ReactorVerbOk(fx->Verb)) { s->Stats.DerivedRejected++; return; }
@@ -1429,12 +1516,15 @@ namespace Bond
             s->Ledger.Rewind(frame, ref grantMasks);
 
             // The armed set is a function of the live reactor grants. Rebuild it.
-            s->Reactors.DisarmAll();
-            Ledger ledger = s->Ledger;
-            for (int e = ledger.NextLive(0); e >= 0; e = ledger.NextLive(e + 1))
+            if (s->Reactors.ArmedCount != 0 || s->Ledger.LiveReactors != 0)
             {
-                Grant* g = ledger.At(e);
-                if (g->Kind == GrantKind.Reactor) s->Reactors.Arm(g->Amount, g->Id);
+                s->Reactors.DisarmAll();
+                Ledger ledger = s->Ledger;
+                for (int e = ledger.NextLive(0); e >= 0; e = ledger.NextLive(e + 1))
+                {
+                    Grant* g = ledger.At(e);
+                    if (g->Kind == GrantKind.Reactor) s->Reactors.Arm(g->Amount, g->Id);
+                }
             }
 
             // Reactor ops for `frame` came from Observe(frame - 1), which is still history. Later ones are not.
@@ -1494,7 +1584,7 @@ namespace Bond
         /// </summary>
         public static void Sort(Edge* edges, int count, Edge* scratch)
         {
-            if (count < 2) return;
+            if (count < 2 || IsSorted(edges, count)) return;
             Edge* from = edges;
             Edge* to = scratch;
             for (int width = 1; width < count; width *= 2)
@@ -1513,9 +1603,17 @@ namespace Bond
             if (from != edges) Mem.Copy(edges, from, (long)count * sizeof(Edge));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsSorted(Edge* edges, int count)
         {
-            for (int i = 1; i < count; i++) if (edges[i].SortKey < edges[i - 1].SortKey) return false;
+            if (count < 2) return true;
+            ulong prev = edges[0].SortKey;
+            for (int i = 1; i < count; i++)
+            {
+                ulong cur = edges[i].SortKey;
+                if (cur < prev) return false;
+                prev = cur;
+            }
             return true;
         }
     }

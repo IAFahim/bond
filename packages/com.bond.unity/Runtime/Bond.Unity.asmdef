@@ -1,0 +1,42 @@
+{
+  "name": "Bond.Unity",
+  "rootNamespace": "Bond.Unity",
+  "references": [
+    "Bond.Core",
+    "Bond.Author",
+    "Unity.Entities",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.sv.engine",
+      "expression": "",
+      "define": "BOND_SV"
+    },
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.iafahim.tl",
+      "expression": "",
+      "define": "BOND_TL"
+    },
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}

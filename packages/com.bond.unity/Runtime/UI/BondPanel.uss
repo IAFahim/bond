@@ -1,0 +1,234 @@
+.bond-root {
+    flex-grow: 1;
+    justify-content: space-between;
+    padding: 10px;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.bond-bar {
+    flex-direction: row;
+    align-items: center;
+    background-color: rgba(11, 16, 26, 0.88);
+    border-color: rgba(66, 214, 245, 0.45);
+    border-width: 1px;
+    border-radius: 8px;
+    padding: 6px 12px;
+}
+
+.bond-title {
+    color: #5CE6FF;
+    -unity-font-style: bold;
+    font-size: 13px;
+    margin-right: 16px;
+}
+
+.bond-metric {
+    color: #DCE8F5;
+    font-size: 12px;
+    margin-right: 14px;
+}
+
+.bond-hash {
+    color: #A2F5B5;
+}
+
+.bond-badge {
+    color: #07131A;
+    background-color: #46F0A8;
+    border-radius: 4px;
+    padding: 2px 8px;
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-right: 14px;
+}
+
+.bond-middle {
+    flex-direction: row;
+    flex-grow: 1;
+    margin-top: 8px;
+    margin-bottom: 8px;
+}
+
+.bond-spacer {
+    flex-grow: 1;
+}
+
+.bond-panel {
+    width: 390px;
+    background-color: rgba(10, 14, 24, 0.84);
+    border-color: rgba(88, 128, 178, 0.4);
+    border-width: 1px;
+    border-radius: 8px;
+    padding: 10px;
+}
+
+.bond-section {
+    color: #79CFFF;
+    font-size: 11px;
+    -unity-font-style: bold;
+    margin-top: 4px;
+    margin-bottom: 4px;
+}
+
+.bond-section-small {
+    color: #93AECB;
+    font-size: 10px;
+    -unity-font-style: bold;
+}
+
+.bond-chip-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.bond-chip {
+    background-color: rgba(24, 42, 68, 0.92);
+    color: #E2F1FF;
+    border-color: rgba(92, 230, 255, 0.35);
+    border-width: 1px;
+    border-radius: 5px;
+    padding: 4px 8px;
+    margin-right: 4px;
+    margin-bottom: 4px;
+    font-size: 11px;
+}
+
+.bond-chip-warn {
+    border-color: rgba(255, 118, 87, 0.65);
+    color: #FFD2C7;
+}
+
+.bond-chip-accent {
+    border-color: rgba(102, 245, 175, 0.65);
+    color: #C7FFE3;
+}
+
+.bond-input {
+    margin-bottom: 6px;
+}
+
+.bond-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+.bond-slider {
+    flex-grow: 1;
+}
+
+.bond-slider-wide {
+    flex-grow: 1;
+    margin-left: 10px;
+}
+
+.bond-metric-small {
+    color: #B4C8DF;
+    font-size: 11px;
+    margin-left: 8px;
+}
+
+.bond-btn {
+    flex-grow: 1;
+    margin-right: 4px;
+    background-color: #19314A;
+    color: #EDF6FF;
+    border-color: #3E82B5;
+    border-width: 1px;
+    border-radius: 5px;
+    padding: 5px 8px;
+}
+
+.bond-btn-primary {
+    background-color: #165B7A;
+    border-color: #5CE6FF;
+}
+
+.bond-btn-confirm {
+    background-color: #155B3D;
+    border-color: #46F0A8;
+}
+
+.bond-btn-cancel {
+    background-color: #5A2229;
+    border-color: #FF7878;
+}
+
+.bond-btn-sm {
+    margin-right: 6px;
+    background-color: #1B2C42;
+    color: #E6F2FF;
+    border-color: #4D7399;
+    border-width: 1px;
+    border-radius: 4px;
+    padding: 4px 10px;
+}
+
+.bond-card {
+    background-color: rgba(16, 24, 38, 0.9);
+    border-color: rgba(92, 230, 255, 0.3);
+    border-width: 1px;
+    border-radius: 6px;
+    padding: 8px;
+    margin-top: 4px;
+}
+
+.bond-code {
+    color: #FFE49E;
+    font-size: 11px;
+    white-space: normal;
+    margin-top: 4px;
+    margin-bottom: 4px;
+}
+
+.bond-loop-ok {
+    color: #6AF7B6;
+    font-size: 11px;
+    margin-bottom: 6px;
+}
+
+.bond-loop-bad {
+    color: #FF7E7E;
+    font-size: 11px;
+    margin-bottom: 6px;
+}
+
+.bond-scroll {
+    flex-grow: 1;
+    max-height: 220px;
+    background-color: rgba(8, 12, 20, 0.72);
+    border-radius: 5px;
+    padding: 4px;
+    margin-bottom: 6px;
+}
+
+.bond-grant-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 4px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgba(255, 255, 255, 0.08);
+}
+
+.bond-grant-label {
+    color: #D2E4F5;
+    font-size: 11px;
+    flex-grow: 1;
+    white-space: normal;
+}
+
+.bond-revoke-btn {
+    background-color: #522026;
+    color: #FFD6D6;
+    border-radius: 4px;
+    padding: 2px 6px;
+    font-size: 10px;
+}
+
+.bond-trace-label {
+    color: #AEC5DA;
+    font-size: 10px;
+    padding: 1px 4px;
+}

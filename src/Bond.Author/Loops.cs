@@ -112,40 +112,119 @@ namespace Bond.Author
         }
 
         /// <summary>depthFrames: BondConfig.DepthFrames of the game (4 by default).</summary>
-        public static LoopReport Check(ReactorDef[] rules, ref BondTables tables, int depthFrames = 4)
+        public static unsafe LoopReport Check(ReactorDef[] rules, ref BondTables tables, int depthFrames = 4)
         {
             int n = rules.Length;
-            // arc[i][j]: 0 none, 1 only later (a timed effect ends), 2 at once (the hop the depth cap follows)
-            byte[][] arc = new byte[n][];
-            for (int i = 0; i < n; i++)
-            {
-                arc[i] = new byte[n];
-                for (int j = 0; j < n; j++)
-                {
-                    if (RuleForm.Feeds(ref rules[i], ref rules[j], ref tables, depthFrames)) arc[i][j] = 2;
-                    else if (RuleForm.FeedsLater(ref rules[i], ref rules[j], ref tables, depthFrames)) arc[i][j] = 1;
-                }
-            }
-            bool[] once = new bool[n];
-            for (int i = 0; i < n; i++) once[i] = (rules[i].Flags & ReactorFlags.Once) != 0;
-
             LoopReport report = new LoopReport();
-            List<int[]> components = Components(arc, n);
-            bool fastKnot = false;
-            foreach (int[] component in components)
+            if (n == 0) return report;
+
+            ulong[] trigArr = n > 1024 ? new ulong[n] : null;
+            ulong[] saArr = n > 1024 ? new ulong[n] : null;
+            ulong[] ssArr = n > 1024 ? new ulong[n] : null;
+            ulong[] laArr = n > 1024 ? new ulong[n] : null;
+            ulong[] lsArr = n > 1024 ? new ulong[n] : null;
+            ulong[] allArr = n > 1024 ? new ulong[n] : null;
+            byte[] wildArr = n > 1024 ? new byte[n] : null;
+            byte[] clsArr = n > 1024 ? new byte[n] : null;
+            uint[] argArr = n > 1024 ? new uint[n] : null;
+
+            ulong* trig = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* soonAny = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* soonSame = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* laterAny = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* laterSame = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* allMask = stackalloc ulong[n <= 1024 ? n : 0];
+            byte* wild = stackalloc byte[n <= 1024 ? n : 0];
+            byte* cls = stackalloc byte[n <= 1024 ? n : 0];
+            uint* arg = stackalloc uint[n <= 1024 ? n : 0];
+
+            fixed (ulong* pTrig = trigArr, pSa = saArr, pSs = ssArr, pLa = laArr, pLs = lsArr, pAll = allArr)
+            fixed (byte* pWild = wildArr, pCls = clsArr)
+            fixed (uint* pArg = argArr)
+            fixed (ReactorDef* rp = rules)
             {
-                if (component.Length == 1 && arc[component[0]][component[0]] == 0) continue;
-                bool[] inside = new bool[n];
-                foreach (int v in component) inside[v] = true;
-                if (ShortestCycle(arc, n, inside, null, 2) != null) fastKnot = true;
-                int[] path = ShortestCycle(arc, n, inside, once, 2);
-                LoopKind kind = LoopKind.Fast;
-                if (path == null) { path = ShortestCycle(arc, n, inside, once, 1); kind = LoopKind.Slow; }
-                if (path == null) { path = ShortestCycle(arc, n, inside, null, 1); kind = LoopKind.Bounded; }
-                report.Loops.Add(new Loop { Kind = kind, Path = path });
+                if (n > 1024)
+                {
+                    trig = pTrig; soonAny = pSa; soonSame = pSs;
+                    laterAny = pLa; laterSame = pLs; allMask = pAll;
+                    wild = pWild; cls = pCls; arg = pArg;
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    ReactorDef* a = rp + i;
+                    trig[i] = RuleForm.EdgeBit(ref tables, a->Edge, a->EdgeId);
+                    cls[i] = (byte)a->Class;
+                    arg[i] = a->ClassArg;
+                    ulong sa = 0, ss = 0, la = 0, ls = 0;
+                    byte w = 0;
+                    Effect* fx = &a->E0;
+                    for (int e = 0; e < a->EffectCount; e++)
+                    {
+                        ulong cs = RuleForm.CausesOf(ref tables, ref fx[e], depthFrames, true);
+                        ulong cl = RuleForm.CausesOf(ref tables, ref fx[e], depthFrames, false);
+                        if (fx[e].To == EffectTo.Self)
+                        {
+                            ss |= cs; ls |= cl;
+                            if (cs == ulong.MaxValue) w |= 2;
+                            if (cl == ulong.MaxValue) w |= 8;
+                        }
+                        else
+                        {
+                            sa |= cs; la |= cl;
+                            if (cs == ulong.MaxValue) w |= 1;
+                            if (cl == ulong.MaxValue) w |= 4;
+                        }
+                    }
+                    soonAny[i] = sa;
+                    soonSame[i] = ss;
+                    laterAny[i] = la;
+                    laterSame[i] = ls;
+                    allMask[i] = sa | ss | la | ls;
+                    wild[i] = w;
+                }
+
+                // arc[i][j]: 0 none, 1 only later (a timed effect ends), 2 at once (the hop the depth cap follows)
+                byte[][] arc = new byte[n][];
+                for (int i = 0; i < n; i++)
+                {
+                    byte[] row = new byte[n];
+                    arc[i] = row;
+                    ulong am = allMask[i];
+                    byte wi = wild[i];
+                    if (am == 0 && wi == 0) continue;
+                    ulong sa = soonAny[i], ss = soonSame[i], la = laterAny[i], ls = laterSame[i];
+                    byte ci = cls[i];
+                    uint ai = arg[i];
+                    for (int j = 0; j < n; j++)
+                    {
+                        ulong tj = trig[j];
+                        if (wi == 0 && (am & tj) == 0) continue;
+                        bool apart = (ci == (byte)ClassKind.Unit && cls[j] == (byte)ClassKind.Unit && ai != arg[j])
+                                  || (ci == (byte)ClassKind.Template && cls[j] == (byte)ClassKind.Template && ai != arg[j]);
+                        if ((wi & 1) != 0 || (sa & tj) != 0 || (!apart && ((wi & 2) != 0 || (ss & tj) != 0))) row[j] = 2;
+                        else if ((wi & 4) != 0 || (la & tj) != 0 || (!apart && ((wi & 8) != 0 || (ls & tj) != 0))) row[j] = 1;
+                    }
+                }
+                bool[] once = new bool[n];
+                for (int i = 0; i < n; i++) once[i] = (rp[i].Flags & ReactorFlags.Once) != 0;
+
+                List<int[]> components = Components(arc, n);
+                bool fastKnot = false;
+                foreach (int[] component in components)
+                {
+                    if (component.Length == 1 && arc[component[0]][component[0]] == 0) continue;
+                    bool[] inside = new bool[n];
+                    foreach (int v in component) inside[v] = true;
+                    if (ShortestCycle(arc, n, inside, null, 2) != null) fastKnot = true;
+                    int[] path = ShortestCycle(arc, n, inside, once, 2);
+                    LoopKind kind = LoopKind.Fast;
+                    if (path == null) { path = ShortestCycle(arc, n, inside, once, 1); kind = LoopKind.Slow; }
+                    if (path == null) { path = ShortestCycle(arc, n, inside, null, 1); kind = LoopKind.Bounded; }
+                    report.Loops.Add(new Loop { Kind = kind, Path = path });
+                }
+                report.LongestChain = fastKnot ? -1 : LongestPath(arc, n, 2);
+                return report;
             }
-            report.LongestChain = fastKnot ? -1 : LongestPath(arc, n, 2);
-            return report;
         }
 
         /// <summary>Tarjan's strongly connected components, without recursion.</summary>

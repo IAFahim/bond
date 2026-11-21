@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Bond
@@ -8,13 +9,13 @@ namespace Bond
     public struct Grant
     {
         public uint Id;
-        public uint Born;      // the frame it began
-        public uint End;       // the frame it closed; uint.MaxValue while live
-        public uint Expire;    // the frame it closes by itself; 0: never
-        public uint Seq;       // the command that made it
+        public uint Born;          // the frame it began
+        public uint End;           // the frame it closed; uint.MaxValue while live
+        public uint Expire;        // the frame it closes by itself; 0: never
+        public uint Seq;           // the command that made it
         public uint Target;
         public uint Source;
-        public int Amount;     // kind data: flag count, host amount, reactor definition id
+        public int Amount;         // kind data: flag count, host amount, reactor id
         public ushort Issuer;
         public ushort Verb;
         public ushort Mask;
@@ -30,18 +31,12 @@ namespace Bond
 
     /// <summary>
     /// The registry of everything that can be taken back: stat grants, flags, host grants, armed reactors.
-    ///
     /// The ledger is rewindable without a log. A closed grant is not deleted: it keeps the frame it closed
-    /// at (a tombstone). Rewind(f) then is exact:
-    ///     born at or after f      -> never existed at f       -> delete
-    ///     closed at or after f    -> was still live at f      -> live again
-    /// Tombstones are freed once their frame leaves the rewind window (Purge).
-    ///
-    /// Invariants
-    ///   L1  An id is in the ledger at most once (live or tombstone).
-    ///   L2  Tombstones are queued in the order of their End frame.
-    ///   L3  A live grant with Expire != 0 is in the expiry wheel; nothing else is.
-    ///   L4  No allocation after Create.
+    /// (at a tombstone). Rewind(f) then is exact:
+    ///   - born at or after f   -&gt; never existed at f     -&gt; delete
+    ///   - closed at or after f -&gt; was still live at f     -&gt; live again
+    /// Tombstones are queued in the order of End, so the suffix with Expire != 0 is the expiry wheel; nothing else is.
+    /// No allocation after Create.
     /// </summary>
     public readonly unsafe struct Ledger
     {
@@ -51,12 +46,13 @@ namespace Bond
             public int* HashHeads;
             public int* WheelHeads;
             public int* Tomb;
-            public int Capacity, FreeHead, Used, LiveCount;
-            public int HashMask, WheelMask, TombMask, TombHead, TombCount;
+            public ulong* LiveBits;
+            public uint* BlockMaxBorn;
+            public int Capacity, FreeHead, Used, LiveCount, LiveReactors, BlockCount;
+            public int HashMask, WheelMask, TombHead, TombMask, TombCount;
         }
 
         readonly Header* h;
-
         Ledger(Header* header) { h = header; }
 
         public static Ledger Create(int capacity, int wheelSlots)
@@ -76,6 +72,10 @@ namespace Bond
             int tomb = Bits.CeilPow2(capacity);
             p->TombMask = tomb - 1;
             p->Tomb = (int*)Mem.Alloc((long)tomb * 4);
+            int blocks = (capacity + 63) >> 6;
+            p->BlockCount = blocks;
+            p->LiveBits = (ulong*)Mem.Alloc((long)blocks * 8);
+            p->BlockMaxBorn = (uint*)Mem.Alloc((long)blocks * 4);
             for (int i = 0; i < capacity; i++) p->G[i].HashNext = i + 1 < capacity ? i + 1 : -1;
             p->FreeHead = 0;
             return new Ledger(p);
@@ -88,20 +88,25 @@ namespace Bond
             Mem.Free(h->HashHeads);
             Mem.Free(h->WheelHeads);
             Mem.Free(h->Tomb);
+            Mem.Free(h->LiveBits);
+            Mem.Free(h->BlockMaxBorn);
             Mem.Free(h);
         }
 
         public bool IsCreated { get { return h != null; } }
         public int Capacity { get { return h->Capacity; } }
         public int LiveCount { get { return h->LiveCount; } }
+        public int LiveReactors { get { return h->LiveReactors; } }
         public int UsedCount { get { return h->Used; } }
         public int FreeCount { get { return h->Capacity - h->Used; } }
-
+        public int TombCount { get { return h->TombCount; } }
         public Grant* At(int entry) { return h->G + entry; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         int HashOf(uint id) { return (int)(Hash64.Mix(id) & (ulong)h->HashMask); }
 
         /// <summary>The entry of an id (live or tombstone), or -1.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Find(uint id)
         {
             if (id == 0) return -1;
@@ -110,21 +115,37 @@ namespace Bond
             return -1;
         }
 
-        public bool IsLive(uint id)
-        {
-            int e = Find(id);
-            return e >= 0 && h->G[e].Live;
-        }
+        public bool IsLive(uint id) { int e = Find(id); return e >= 0 && h->G[e].Live; }
 
-        /// <summary>The next live entry at or after from, or -1. For the rare scans (undo, revoke).</summary>
+        /// <summary>The next live entry at or after from, or -1. Uses the 64-bit LiveBits bitmap.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int NextLive(int from)
         {
-            for (int e = from < 0 ? 0 : from; e < h->Capacity; e++)
-                if (h->G[e].Id != 0 && h->G[e].Live) return e;
+            if ((uint)from >= (uint)h->Capacity) return -1;
+            int b = from >> 6;
+            ulong w = h->LiveBits[b] & (~0UL << (from & 63));
+            if (w != 0) return (b << 6) + Bits.Tzcnt(w);
+            for (b++; b < h->BlockCount; b++)
+            {
+                w = h->LiveBits[b];
+                if (w != 0) return (b << 6) + Bits.Tzcnt(w);
+            }
             return -1;
         }
 
-        // ---------------------------------------------------------------------------------
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void MarkLive(int e, uint born)
+        {
+            int b = e >> 6;
+            h->LiveBits[b] |= 1UL << (e & 63);
+            if (born > h->BlockMaxBorn[b]) h->BlockMaxBorn[b] = born;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void ClearLive(int e)
+        {
+            h->LiveBits[e >> 6] &= ~(1UL << (e & 63));
+        }
 
         /// <summary>Adds a live grant. False when the id is 0, already present, or the ledger is full.</summary>
         public bool Open(ref Grant proto, out int entry)
@@ -142,8 +163,10 @@ namespace Bond
             g->WheelPrev = -1;
             g->WheelNext = -1;
             if (g->Expire != 0) WheelLink(e);
+            MarkLive(e, g->Born);
             h->Used++;
             h->LiveCount++;
+            if (g->Kind == GrantKind.Reactor) h->LiveReactors++;
             entry = e;
             return true;
         }
@@ -155,9 +178,11 @@ namespace Bond
             if (g->Id == 0 || !g->Live) return false;
             if (g->Expire != 0) WheelUnlink(entry);
             g->End = frame;
+            ClearLive(entry);
             h->Tomb[(h->TombHead + h->TombCount) & h->TombMask] = entry;
             h->TombCount++;
             h->LiveCount--;
+            if (g->Kind == GrantKind.Reactor) h->LiveReactors--;
             return true;
         }
 
@@ -167,9 +192,14 @@ namespace Bond
             Grant* g = h->G + entry;
             if (g->Id == 0 || !g->Live) return;
             if (g->Expire != 0) WheelUnlink(entry);
+            ClearLive(entry);
             h->LiveCount--;
+            if (g->Kind == GrantKind.Reactor) h->LiveReactors--;
             FreeEntry(entry, ref visitor);
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool HasDueAt(uint frame) { return h->WheelHeads[frame & (uint)h->WheelMask] >= 0; }
 
         /// <summary>
         /// The live grants that expire at this frame, sorted by id. Returns how many were written.
@@ -177,8 +207,10 @@ namespace Bond
         /// </summary>
         public int Due(uint frame, int* entries, int max)
         {
+            int head = h->WheelHeads[frame & (uint)h->WheelMask];
+            if (head < 0) return 0;
             int n = 0;
-            for (int e = h->WheelHeads[frame & (uint)h->WheelMask]; e >= 0 && n < max; e = h->G[e].WheelNext)
+            for (int e = head; e >= 0 && n < max; e = h->G[e].WheelNext)
             {
                 if (h->G[e].Expire != frame) continue;
                 int i = n++;
@@ -206,16 +238,39 @@ namespace Bond
                 {
                     g->End = uint.MaxValue;
                     h->LiveCount++;
+                    if (g->Kind == GrantKind.Reactor) h->LiveReactors++;
                     if (g->Expire != 0) WheelLink(e);
+                    MarkLive(e, g->Born);
                 }
             }
-            for (int e = 0; e < h->Capacity; e++)
+            for (int b = 0; b < h->BlockCount; b++)
             {
-                Grant* g = h->G + e;
-                if (g->Id == 0 || !g->Live || g->Born < frame) continue;
-                if (g->Expire != 0) WheelUnlink(e);
-                h->LiveCount--;
-                FreeEntry(e, ref visitor);
+                ulong w = h->LiveBits[b];
+                if (w == 0) { h->BlockMaxBorn[b] = 0; continue; }
+                if (h->BlockMaxBorn[b] < frame) continue;
+                uint maxRemain = 0;
+                int baseIdx = b << 6;
+                ulong cur = w;
+                while (cur != 0)
+                {
+                    int bit = Bits.Tzcnt(cur);
+                    cur &= cur - 1;
+                    int e = baseIdx + bit;
+                    Grant* g = h->G + e;
+                    if (g->Born >= frame)
+                    {
+                        if (g->Expire != 0) WheelUnlink(e);
+                        ClearLive(e);
+                        h->LiveCount--;
+                        if (g->Kind == GrantKind.Reactor) h->LiveReactors--;
+                        FreeEntry(e, ref visitor);
+                    }
+                    else if (g->Born > maxRemain)
+                    {
+                        maxRemain = g->Born;
+                    }
+                }
+                h->BlockMaxBorn[b] = maxRemain;
             }
         }
 
@@ -236,6 +291,7 @@ namespace Bond
 
         void FreeEntry<TVisitor>(int e, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {
+            ClearLive(e);
             Grant* g = h->G + e;
             visitor.Freed(ref *g);
             int bucket = HashOf(g->Id);
@@ -266,9 +322,10 @@ namespace Bond
         void WheelUnlink(int e)
         {
             Grant* g = h->G + e;
-            int bucket = (int)(g->Expire & (uint)h->WheelMask);
-            if (g->WheelPrev >= 0) h->G[g->WheelPrev].WheelNext = g->WheelNext; else h->WheelHeads[bucket] = g->WheelNext;
-            if (g->WheelNext >= 0) h->G[g->WheelNext].WheelPrev = g->WheelPrev;
+            int prev = g->WheelPrev, next = g->WheelNext;
+            if (prev < 0) h->WheelHeads[(int)(g->Expire & (uint)h->WheelMask)] = next;
+            else h->G[prev].WheelNext = next;
+            if (next >= 0) h->G[next].WheelPrev = prev;
             g->WheelPrev = -1;
             g->WheelNext = -1;
         }

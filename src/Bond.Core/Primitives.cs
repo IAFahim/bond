@@ -1,6 +1,10 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if UNITY_5_3_OR_NEWER
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
+#endif
 
 namespace Bond
 {
@@ -21,7 +25,9 @@ namespace Bond
         {
             if (bytes < 1) bytes = 1;
             void* p;
-#if NET6_0_OR_GREATER && !BOND_PORTABLE
+#if UNITY_5_3_OR_NEWER
+            p = UnsafeUtility.Malloc(bytes, Align, Allocator.Persistent);
+#elif NET6_0_OR_GREATER && !BOND_PORTABLE
             p = NativeMemory.AlignedAlloc((nuint)bytes, Align);
 #else
             // Over-allocate and keep the raw pointer just in front of the aligned block.
@@ -37,7 +43,9 @@ namespace Bond
         public static void Free(void* p)
         {
             if (p == null) return;
-#if NET6_0_OR_GREATER && !BOND_PORTABLE
+#if UNITY_5_3_OR_NEWER
+            UnsafeUtility.Free(p, Allocator.Persistent);
+#elif NET6_0_OR_GREATER && !BOND_PORTABLE
             NativeMemory.AlignedFree(p);
 #else
             Marshal.FreeHGlobal((IntPtr)((void**)p)[-1]);
@@ -46,6 +54,9 @@ namespace Bond
 
         public static void Clear(void* p, long bytes)
         {
+#if UNITY_5_3_OR_NEWER
+            if (bytes > 0) UnsafeUtility.MemClear(p, bytes);
+#else
             byte* b = (byte*)p;
             while (bytes > 0)
             {
@@ -54,11 +65,16 @@ namespace Bond
                 b += n;
                 bytes -= n;
             }
+#endif
         }
 
         public static void Copy(void* destination, void* source, long bytes)
         {
+#if UNITY_5_3_OR_NEWER
+            if (bytes > 0) UnsafeUtility.MemCpy(destination, source, bytes);
+#else
             Buffer.MemoryCopy(source, destination, bytes, bytes);
+#endif
         }
 
         public static void Fill(int* p, int count, int value)
@@ -83,6 +99,19 @@ namespace Bond
 #endif
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int PopCount32(uint v)
+        {
+#if NETCOREAPP3_0_OR_GREATER && !BOND_PORTABLE
+            return System.Numerics.BitOperations.PopCount(v);
+#else
+            v -= (v >> 1) & 0x55555555U;
+            v = (v & 0x33333333U) + ((v >> 2) & 0x33333333U);
+            v = (v + (v >> 4)) & 0x0F0F0F0FU;
+            return (int)((v * 0x01010101U) >> 24);
+#endif
+        }
+
         /// <summary>Index of the lowest set bit. 64 when v is 0.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int Tzcnt(ulong v)
@@ -92,6 +121,17 @@ namespace Bond
 #else
             if (v == 0) return 64;
             return PopCount((v & (~v + 1)) - 1);
+#endif
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int Tzcnt32(uint v)
+        {
+#if NETCOREAPP3_0_OR_GREATER && !BOND_PORTABLE
+            return System.Numerics.BitOperations.TrailingZeroCount(v);
+#else
+            if (v == 0) return 32;
+            return PopCount32((v & (~v + 1)) - 1);
 #endif
         }
 

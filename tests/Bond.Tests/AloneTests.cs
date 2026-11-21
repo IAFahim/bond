@@ -532,5 +532,152 @@ namespace Bond.Tests
             T.Equal(16, sizeof(Cond), "Cond is 16 bytes");
             T.Equal(16, sizeof(Effect), "Effect is 16 bytes");
         }
+
+        struct SlotRecorder : ISlotVisitor
+        {
+            public uint* Out;
+            public int Count;
+            public int Max;
+            public void Visit(uint slot)
+            {
+                if (Count < Max) Out[Count] = slot;
+                Count++;
+            }
+        }
+
+        public static void Host_ports_and_wire_codec()
+        {
+            T.Begin("host ports and wire codec");
+            T.Check(BondPorts.IsTl(BondPorts.TlStart) && BondPorts.IsTl(BondPorts.TlReset), "tl range inclusive");
+            T.Check(!BondPorts.IsTl((byte)(BondPorts.TlStart - 1)) && !BondPorts.IsTl(BondPorts.GiPlace), "tl boundaries");
+            T.Check(BondPorts.IsGi(BondPorts.GiPlace) && BondPorts.IsGi(BondPorts.GiSetGain), "gi range");
+            T.Check(!BondPorts.IsGi(BondPorts.TlReset) && !BondPorts.IsGi(BondPorts.SaPlayClip), "gi boundaries");
+            T.Check(BondPorts.IsSa(BondPorts.SaPlayClip) && BondPorts.IsSa(BondPorts.SaSetSpeed), "sa range");
+            T.Check(!BondPorts.IsSa(BondPorts.GiSetGain) && !BondPorts.IsSa(BondPorts.KernelSetParam), "sa boundaries");
+            T.Check(BondPorts.IsKernel(BondPorts.KernelSetParam) && BondPorts.IsKernel(BondPorts.KernelTrigger), "kernel range");
+            T.Check(!BondPorts.IsKernel(BondPorts.SaSetSpeed) && !BondPorts.IsKernel(BondPorts.WireControl), "kernel boundaries");
+
+            var noop = new NoHostOpHandler();
+            BondOp dummy = default;
+            noop.Handle(ref dummy, 0);
+
+            T.Equal(BondWire.HeaderBytes + 3 * sizeof(BondOp), BondWire.ByteSize(3), "wire packet byte size");
+
+            // Build a deterministic 2-op wire packet and verify ReadFrame round-trip + malformed rejections + 0 B alloc.
+            const int N = 2;
+            byte* pkt = stackalloc byte[BondWire.HeaderBytes + N * sizeof(BondOp)];
+            *(uint*)(pkt + 0) = BondWire.Magic;
+            *(uint*)(pkt + 4) = 42u;       // Frame
+            *(int*)(pkt + 8) = N;          // OpCount
+            *(int*)(pkt + 12) = 0;         // Flags
+            *(ulong*)(pkt + 16) = 0x1122334455667788UL; // PackHash
+            *(ulong*)(pkt + 24) = 0x8877665544332211UL; // StateHash
+
+            BondOp* srcOps = (BondOp*)(pkt + BondWire.HeaderBytes);
+            srcOps[0] = new BondOp { Kind = OpKind.GrantOpen, Frame = 42u, Issuer = 7, Seq = 1, Target = 19, Verb = 3, Amount = 100 };
+            srcOps[1] = new BondOp { Kind = OpKind.Send, Frame = 42u, Issuer = 7, Seq = 2, Target = 20, Verb = 4, Amount = -50 };
+
+            BondOp* outOps = stackalloc BondOp[4];
+            Span<byte> pktSpan = new Span<byte>(pkt, BondWire.ByteSize(N));
+            Span<BondOp> outSpan = new Span<BondOp>(outOps, 4);
+
+            uint rf;
+            ulong rp, rs;
+            int rc;
+            T.Check(BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "valid packet parses");
+            T.Equal(42u, rf, "wire frame");
+            T.Check(rp == 0x1122334455667788UL && rs == 0x8877665544332211UL, "wire hashes");
+            T.Equal(N, rc, "wire opCount");
+            T.Check(outOps[0].Target == 19 && outOps[0].Amount == 100 && outOps[1].Target == 20 && outOps[1].Amount == -50, "wire ops exact");
+
+            // Warm allocation check
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 64; i++)
+                T.Check(BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "warm wire parse");
+            long alloc = GC.GetAllocatedBytesForCurrentThread() - before;
+            T.Equal(0, alloc, "wire read allocates nothing");
+
+            // Rejection cases: truncated, small out span, bad magic, negative opCount
+            T.Check(!BondWire.ReadFrame(pktSpan.Slice(0, BondWire.HeaderBytes - 1), out rf, out rp, out rs, outSpan, out rc), "short header rejected");
+            T.Check(!BondWire.ReadFrame(pktSpan.Slice(0, BondWire.ByteSize(N) - 1), out rf, out rp, out rs, outSpan, out rc), "short body rejected");
+            T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan.Slice(0, 1), out rc), "small out buffer rejected");
+
+            *(uint*)(pkt + 0) = 0xDEADBEEFu;
+            T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "bad magic rejected");
+            *(uint*)(pkt + 0) = BondWire.Magic;
+            *(int*)(pkt + 8) = -1;
+            T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "negative opCount rejected");
+        }
+
+        public static void ChunkMask_words_and_foreach_differential()
+        {
+            T.Begin("chunkmask tail and scalar differential");
+            int[] wordCounts = { 0, 1, 3, 4, 7, 8, 9, 15, 16, 17, 65 };
+            ulong* a = stackalloc ulong[65];
+            ulong* b = stackalloc ulong[65];
+            ulong* dst = stackalloc ulong[65];
+            ulong* refMask = stackalloc ulong[65];
+            uint* visited = stackalloc uint[65 * 64];
+
+            uint rng = 0x9E3779B9u;
+            for (int wi = 0; wi < wordCounts.Length; wi++)
+            {
+                int w = wordCounts[wi];
+                ChunkMask.Clear(a, w);
+                ChunkMask.Fill(b, w);
+                for (int i = 0; i < w; i++)
+                {
+                    T.Check(a[i] == 0UL && b[i] == ulong.MaxValue, "Fill 0/all");
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    ulong lo = rng;
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    ulong hi = rng;
+                    a[i] = (i & 3) == 0 ? ulong.MaxValue : ((hi << 32) | lo);
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    lo = rng;
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    hi = rng;
+                    b[i] = (i & 3) == 1 ? 0UL : ((hi << 32) | lo);
+                }
+
+                ChunkMask.And(dst, a, b, w);
+                long expectedCount = 0;
+                bool expectedAny = false;
+                for (int i = 0; i < w; i++)
+                {
+                    refMask[i] = a[i] & b[i];
+                    T.Check(dst[i] == refMask[i], "And word match");
+                    ulong x = refMask[i];
+                    while (x != 0) { expectedCount++; x &= x - 1; }
+                    if (refMask[i] != 0) expectedAny = true;
+                }
+                T.Equal(expectedCount, ChunkMask.Count(dst, w), "Count differential");
+                T.Check(ChunkMask.Any(dst, w) == expectedAny, "Any differential");
+
+                SlotRecorder rec = default;
+                rec.Out = visited;
+                rec.Max = 65 * 64;
+                long got = ChunkMask.ForEach(dst, w, ref rec);
+                T.Equal(expectedCount, got, "ForEach count matches");
+                T.Equal(expectedCount, (long)rec.Count, "ForEach visitor count matches");
+
+                int idx = 0;
+                for (uint s = 0; s < (uint)(w * 64); s++)
+                {
+                    bool set = ((refMask[s >> 6] >> (int)(s & 63)) & 1UL) != 0;
+                    if (set)
+                    {
+                        T.Equal(s, visited[idx], "ForEach slot order");
+                        idx++;
+                    }
+                }
+
+                ChunkMask.Or(dst, a, b, w);
+                for (int i = 0; i < w; i++) T.Check(dst[i] == (a[i] | b[i]), "Or word match");
+
+                ChunkMask.AndNot(dst, a, b, w);
+                for (int i = 0; i < w; i++) T.Check(dst[i] == (a[i] & ~b[i]), "AndNot word match");
+            }
+        }
     }
 }

@@ -1,0 +1,67 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <ui:VisualElement name="bond-root" class="bond-root">
+    <!-- Top Telemetry Bar -->
+    <ui:VisualElement name="telemetry-bar" class="bond-bar">
+      <ui:Label name="lbl-title" text="BOND // LOCKSTEP STUDIO" class="bond-title" />
+      <ui:Label name="lbl-frame" text="FRAME 0" class="bond-metric" />
+      <ui:Label name="lbl-hash" text="HASH 0x0000000000000000" class="bond-metric bond-hash" />
+      <ui:Label name="lbl-speed" text="TIME 1.00x" class="bond-metric" />
+      <ui:Label name="lbl-burst" text="BURST: UNSEEN" class="bond-badge" />
+      <ui:Label name="lbl-stat" text="HP 100/100 | SHD 0 | THRN 0" class="bond-metric" />
+    </ui:VisualElement>
+
+    <!-- Main Split: Left Control & Presets | Right Live Grants & Rules -->
+    <ui:VisualElement class="bond-middle">
+      <ui:VisualElement class="bond-panel bond-left">
+        <ui:Label text="PRESET SCENARIOS" class="bond-section" />
+        <ui:VisualElement name="preset-bar" class="bond-chip-row">
+          <ui:Button name="btn-preset-fireball" text="Fireball Barrage" class="bond-chip" />
+          <ui:Button name="btn-preset-thorns" text="Reactive Thorns" class="bond-chip" />
+          <ui:Button name="btn-preset-shield" text="Low-HP Shield" class="bond-chip" />
+          <ui:Button name="btn-preset-slowmo" text="Slow-Mo Timeline" class="bond-chip" />
+          <ui:Button name="btn-preset-loop" text="Loop Trap Demo" class="bond-chip bond-chip-warn" />
+          <ui:Button name="btn-preset-rewind" text="Rewind -30f &amp; Replay" class="bond-chip bond-chip-accent" />
+        </ui:VisualElement>
+
+        <ui:Label text="RULE BAR (NATURAL / CANONICAL TEXT)" class="bond-section" />
+        <ui:TextField name="txt-rule" value="WHEN input Hit THEN Thorns 35 for 180 frames" class="bond-input" />
+        <ui:VisualElement class="bond-row">
+          <ui:SliderInt name="sld-confidence" label="Confidence (bp)" low-value="4000" high-value="10000" value="10000" class="bond-slider" />
+          <ui:Label name="lbl-confidence" text="10000 bp (Auto)" class="bond-metric-small" />
+        </ui:VisualElement>
+        <ui:VisualElement class="bond-row">
+          <ui:Button name="btn-analyze" text="Analyze &amp; Arm Rule" class="bond-btn bond-btn-primary" />
+          <ui:Button name="btn-hit" text="Strike Target (-25 HP)" class="bond-btn" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="confirm-card" class="bond-card">
+          <ui:Label text="CANONICAL READ-BACK &amp; LOOP CHECK" class="bond-section-small" />
+          <ui:Label name="lbl-canonical" text="WHEN input Hit THEN Thorns 35 for 180 frames" class="bond-code" />
+          <ui:Label name="lbl-loop-badge" text="Acyclic | safe to arm" class="bond-loop-ok" />
+          <ui:VisualElement class="bond-row">
+            <ui:Button name="btn-confirm" text="Confirm Pending" class="bond-btn bond-btn-confirm" />
+            <ui:Button name="btn-cancel" text="Cancel Pending" class="bond-btn bond-btn-cancel" />
+          </ui:VisualElement>
+        </ui:VisualElement>
+      </ui:VisualElement>
+
+      <ui:VisualElement class="bond-spacer" picking-mode="Ignore" />
+
+      <ui:VisualElement class="bond-panel bond-right">
+        <ui:Label text="LIVE GRANTS &amp; ARMED RULES" class="bond-section" />
+        <ui:ScrollView name="list-grants" class="bond-scroll" />
+        <ui:Label text="TRACE TAPE (ADMIT / REACT / REWIND)" class="bond-section" />
+        <ui:ScrollView name="list-trace" class="bond-scroll bond-trace" />
+      </ui:VisualElement>
+    </ui:VisualElement>
+
+    <!-- Bottom Time-Travel Scrubber -->
+    <ui:VisualElement name="scrubber-bar" class="bond-bar bond-bottom">
+      <ui:Button name="btn-play-pause" text="Pause" class="bond-btn-sm" />
+      <ui:Button name="btn-step-one" text="+1f" class="bond-btn-sm" />
+      <ui:Button name="btn-rewind-30" text="-30f Replay" class="bond-btn-sm" />
+      <ui:Button name="btn-reset" text="Reset" class="bond-btn-sm" />
+      <ui:SliderInt name="sld-rewind" label="Timeline Scrub" low-value="0" high-value="120" value="0" class="bond-slider-wide" />
+    </ui:VisualElement>
+  </ui:VisualElement>
+</ui:UXML>

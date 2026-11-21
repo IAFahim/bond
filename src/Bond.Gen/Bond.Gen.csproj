@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Bond.Gen</RootNamespace>
+    <AssemblyName>Bond.Gen</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Bond.Core/Bond.Core.csproj" />
+    <ProjectReference Include="../Bond.Author/Bond.Author.csproj" />
+    <ProjectReference Include="../../../sv/src/Sv.Core/Sv.Core.csproj" />
+    <ProjectReference Include="../../../sv/src/Sv.Host/Sv.Host.csproj" />
+    <ProjectReference Include="../../../sv/src/Sv.Rules/Sv.Rules.csproj" />
+  </ItemGroup>
+</Project>

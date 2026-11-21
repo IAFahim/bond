@@ -1,0 +1,20 @@
+{
+  "name": "Bond.Unity.Timeline",
+  "rootNamespace": "Bond.Unity.Timeline",
+  "references": [
+    "Bond.Core",
+    "Bond.Author",
+    "Bond.Unity",
+    "Unity.Entities",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

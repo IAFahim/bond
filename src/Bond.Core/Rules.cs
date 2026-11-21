@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Bond
@@ -459,76 +460,174 @@ namespace Bond
         /// being defined): about n * n hop tests for n stored rules, no allocation. Also -1 for a rule
         /// table of more than 2048 definitions (the work arrays live on the stack).
         /// </summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         public static int ChainWith(Reactors reactors, ref ReactorDef added, ref BondTables tables, int depthFrames)
         {
             int n = reactors.DefCapacity;
             if (n > 2048) return -1;
-            // up[i]: longest chain ending in stored rule i. down[i]: longest chain starting in it. 0: not known yet.
-            int* up = stackalloc int[n];
-            int* down = stackalloc int[n];
-            byte* open = stackalloc byte[n];
-            for (int i = 0; i < n; i++) { up[i] = 0; down[i] = 0; open[i] = 0; }
-
             fixed (ReactorDef* d = &added)
             {
-                if (Feeds(ref *d, ref *d, ref tables, depthFrames)) return -1;
-                int before = 0, after = 0;
-                for (int i = 0; i < n; i++)
+                ulong dTrig = EdgeBit(ref tables, d->Edge, d->EdgeId);
+                byte dCls = (byte)d->Class;
+                uint dArg = d->ClassArg;
+                ulong dSa = 0, dSs = 0;
+                byte dWild = 0;
+                Effect* dfx = &d->E0;
+                for (int e = 0; e < d->EffectCount; e++)
                 {
-                    if (!reactors.IsDefined(i)) continue;
-                    if (Feeds(ref *reactors.Def(i), ref *d, ref tables, depthFrames))
+                    ulong c = CausesOf(ref tables, ref dfx[e], depthFrames, true);
+                    if (dfx[e].To == EffectTo.Self)
                     {
-                        int len = Longest(reactors, i, up, open, true, ref tables, depthFrames);
-                        if (len < 0) return -1;
-                        if (len > before) before = len;
+                        dSs |= c;
+                        if (c == ulong.MaxValue) dWild |= 2;
+                    }
+                    else
+                    {
+                        dSa |= c;
+                        if (c == ulong.MaxValue) dWild |= 1;
                     }
                 }
-                for (int i = 0; i < n; i++) open[i] = 0;
+                if ((dWild & 3) != 0 || ((dSa | dSs) & dTrig) != 0) return -1;
+
+                int* active = stackalloc int[n];
+                ulong* trig = stackalloc ulong[n];
+                ulong* soonAny = stackalloc ulong[n];
+                ulong* soonSame = stackalloc ulong[n];
+                byte* wild = stackalloc byte[n];
+                byte* cls = stackalloc byte[n];
+                uint* arg = stackalloc uint[n];
+                int m = 0;
                 for (int i = 0; i < n; i++)
                 {
                     if (!reactors.IsDefined(i)) continue;
-                    if (Feeds(ref *d, ref *reactors.Def(i), ref tables, depthFrames))
+                    ReactorDef* r = reactors.Def(i);
+                    active[m] = i;
+                    trig[m] = EdgeBit(ref tables, r->Edge, r->EdgeId);
+                    cls[m] = (byte)r->Class;
+                    arg[m] = r->ClassArg;
+                    ulong sa = 0, ss = 0;
+                    byte w = 0;
+                    Effect* rfx = &r->E0;
+                    for (int e = 0; e < r->EffectCount; e++)
                     {
-                        int len = Longest(reactors, i, down, open, false, ref tables, depthFrames);
-                        if (len < 0) return -1;
-                        if (len > after) after = len;
+                        ulong c = CausesOf(ref tables, ref rfx[e], depthFrames, true);
+                        if (rfx[e].To == EffectTo.Self)
+                        {
+                            ss |= c;
+                            if (c == ulong.MaxValue) w |= 2;
+                        }
+                        else
+                        {
+                            sa |= c;
+                            if (c == ulong.MaxValue) w |= 1;
+                        }
                     }
+                    soonAny[m] = sa;
+                    soonSame[m] = ss;
+                    wild[m] = w;
+                    m++;
+                }
+                if (m == 0) return 1;
+
+                int* up = stackalloc int[m];
+                int* down = stackalloc int[m];
+                byte* open = stackalloc byte[m];
+                for (int i = 0; i < m; i++) { up[i] = 0; down[i] = 0; open[i] = 0; }
+
+                ulong dAll = dSa | dSs;
+                int before = 0, after = 0;
+                for (int i = 0; i < m; i++)
+                {
+                    byte wi = wild[i];
+                    ulong iAll = soonAny[i] | soonSame[i];
+                    if (wi == 0 && (iAll & dTrig) == 0) continue;
+                    bool feedsD = (wi & 1) != 0 || (soonAny[i] & dTrig) != 0
+                               || (((wi & 2) != 0 || (soonSame[i] & dTrig) != 0) && !Apart(cls[i], arg[i], dCls, dArg));
+                    if (!feedsD) continue;
+                    int len = LongestFast(m, i, up, open, true, trig, soonAny, soonSame, wild, cls, arg);
+                    if (len < 0) return -1;
+                    if (len > before) before = len;
+                }
+                for (int i = 0; i < m; i++) open[i] = 0;
+                for (int i = 0; i < m; i++)
+                {
+                    ulong ti = trig[i];
+                    if (dWild == 0 && (dAll & ti) == 0) continue;
+                    bool dFeeds = (dWild & 1) != 0 || (dSa & ti) != 0
+                               || (((dWild & 2) != 0 || (dSs & ti) != 0) && !Apart(dCls, dArg, cls[i], arg[i]));
+                    if (!dFeeds) continue;
+                    int len = LongestFast(m, i, down, open, false, trig, soonAny, soonSame, wild, cls, arg);
+                    if (len < 0) return -1;
+                    if (len > after) after = len;
                 }
                 // A loop through the new rule: something it feeds (directly or not) feeds it back.
-                for (int i = 0; i < n; i++)
+                for (int i = 0; i < m; i++)
                 {
-                    if (!reactors.IsDefined(i) || down[i] == 0) continue;      // down[i] != 0: reachable from the new rule
-                    if (Feeds(ref *reactors.Def(i), ref *d, ref tables, depthFrames)) return -1;
+                    if (down[i] == 0) continue;
+                    byte wi = wild[i];
+                    ulong iAll = soonAny[i] | soonSame[i];
+                    if (wi == 0 && (iAll & dTrig) == 0) continue;
+                    bool feedsD = (wi & 1) != 0 || (soonAny[i] & dTrig) != 0
+                               || (((wi & 2) != 0 || (soonSame[i] & dTrig) != 0) && !Apart(cls[i], arg[i], dCls, dArg));
+                    if (feedsD) return -1;
                 }
                 return before + 1 + after;
             }
         }
 
-        /// <summary>Longest chain ending (backward) or starting (forward) in a stored rule. -1: a loop among stored rules.</summary>
-        static int Longest(Reactors reactors, int start, int* memo, byte* open, bool backward, ref BondTables tables, int depthFrames)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool Apart(byte ca, uint aa, byte cb, uint ab)
         {
-            // An explicit stack: a chain can be as long as the rule table, and this must not recurse that deep.
-            int n = reactors.DefCapacity;
-            int* stack = stackalloc int[n];
-            int* next = stackalloc int[n];
-            int top = 0;
+            return (ca == (byte)ClassKind.Unit && cb == (byte)ClassKind.Unit && aa != ab)
+                || (ca == (byte)ClassKind.Template && cb == (byte)ClassKind.Template && aa != ab);
+        }
+
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
+        static int LongestFast(int m, int start, int* memo, byte* open, bool backward,
+            ulong* trig, ulong* soonAny, ulong* soonSame, byte* wild, byte* cls, uint* arg)
+        {
             if (memo[start] != 0) return memo[start];
-            stack[0] = start; next[start] = 0; open[start] = 1;
-            int* best = stackalloc int[n];
-            best[start] = 0;
+            int* stack = stackalloc int[m];
+            int* next = stackalloc int[m];
+            int* best = stackalloc int[m];
+            int top = 0;
+            stack[0] = start; next[start] = 0; open[start] = 1; best[start] = 0;
             while (top >= 0)
             {
                 int node = stack[top];
                 bool pushed = false;
-                for (int j = next[node]; j < n; j++)
+                int jStart = next[node];
+                ulong nTrig = trig[node];
+                ulong nSa = soonAny[node], nSs = soonSame[node], nAll = nSa | nSs;
+                byte nWild = wild[node];
+                byte nCls = cls[node];
+                uint nArg = arg[node];
+                for (int j = jStart; j < m; j++)
                 {
-                    if (!reactors.IsDefined(j)) continue;
-                    bool hop = backward ? Feeds(ref *reactors.Def(j), ref *reactors.Def(node), ref tables, depthFrames)
-                                        : Feeds(ref *reactors.Def(node), ref *reactors.Def(j), ref tables, depthFrames);
+                    bool hop;
+                    if (backward)
+                    {
+                        byte wj = wild[j];
+                        ulong jAll = soonAny[j] | soonSame[j];
+                        if (wj == 0 && (jAll & nTrig) == 0) continue;
+                        hop = (wj & 1) != 0 || (soonAny[j] & nTrig) != 0
+                           || (((wj & 2) != 0 || (soonSame[j] & nTrig) != 0) && !Apart(cls[j], arg[j], nCls, nArg));
+                    }
+                    else
+                    {
+                        ulong tj = trig[j];
+                        if (nWild == 0 && (nAll & tj) == 0) continue;
+                        hop = (nWild & 1) != 0 || (nSa & tj) != 0
+                           || (((nWild & 2) != 0 || (nSs & tj) != 0) && !Apart(nCls, nArg, cls[j], arg[j]));
+                    }
                     if (!hop) continue;
                     if (open[j] != 0) return -1;
                     if (memo[j] != 0) { if (memo[j] > best[node]) best[node] = memo[j]; continue; }
-                    next[node] = j;                 // come back to j when it is done
+                    next[node] = j;
                     stack[++top] = j; next[j] = 0; open[j] = 1; best[j] = 0;
                     pushed = true;
                     break;

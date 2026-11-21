@@ -1,0 +1,39 @@
+# Bond Ecosystem Integration Guide
+
+Bond is structured as a zero-allocation, deterministic control & rule-authoring hub (`OpKind 0..255`) designed to connect cleanly with every repository in the ecosystem without coupling `Bond.Core` to any host engine.
+
+---
+
+## 1. Host-Op Port Registry (`OpKind 64..255`)
+
+`Bond.Core.BondPorts` defines standardized `OpKind` ranges for external simulation subsystems. `SvBondSink` / `IHostOpHandler` routes `OpKind < 64` to Bond/sv core and `OpKind >= 64` to pluggable host adapters with zero virtual dispatch:
+
+| Range | Subsystem | Ops / Purpose | Observed Edge Kind |
+|---|---|---|---|
+| `0..63` | Bond Core & `sv` | `Send`, `StatAdd` (22-bit `SourceId = 0x200000 \| grant`), `StatRemoveSource`, `GrantOpen`, `GrantClose`, `HostFirst` | `EventEnter`, `EventLeave`, `Input` |
+| `64..71` | `tl` / `tl.unity` | `TlStart (64)`, `TlStop (65)`, `TlPause (66)`, `TlResume (67)`, `TlSeek (68)`, `TlReverse (69)`, `TlSetSpeed (70)`, `TlReset (71)` | `ClipStart`, `ClipEnd`, `EventEnter` |
+| `72..79` | `Gi` (`grid-influence` / `gi-unity`) | `GiPlace (72)`, `GiMove (73)`, `GiRemove (74)`, `GiStamp (75)`, `GiSetGain (76)` | `AreaEnter`, `AreaLeave` |
+| `80..87` | `SA` (`sa-motion` / `com.sa.unity`) | `SaPlayClip (80)`, `SaTransition (81)`, `SaStop (82)`, `SaSetSpeed (83)` | `ClipStart`, `ClipEnd`, `EventEnter` |
+| `88..95` | `ecs-kernels` | `KernelSetParam (88)`, `KernelTrigger (89)` | `EventEnter` |
+| `96..127` | Transport (`BondWire` / `Pinhole.Net`) | Lockstep frame / snapshot / rewind sync control | — |
+| `128..255` | Open extension | Custom game verbs (`HostOp` / `HostGrant`) | Any `EdgeKind` |
+
+---
+
+## 2. Staying Ready for Incoming `tl` & `tl.unity` Commits (`#669`, `perf/662-fused-row`, `#663`)
+
+- **Public host seams only**: `TlBondBridge` and `com.bond.unity` only consume public `Tl.Core` / `Tl.Unity` APIs (`TimelineWorld`, `TimelineRequest`, `TlRequests`, `TimelineStep`, `TimelineEvent<T>`, `KindIndex`). Zero `InternalsVisibleTo` across Unity Burst assemblies (prevents `BurstDiscardAttribute` / `CS0433` silent Burst fallbacks).
+- **Zero static mutable state**: multi-world safe for both server/client test worlds and Unity Editor live preview.
+- **Bit-exact lockstep clock**: `BondLockstepController` drives `BondLoop.Rewind`, `SvWorld.Rewind`, and `tl.unity` `TimelineStep` on the exact same frame counter.
+
+---
+
+## 3. P2P Wire Seam (`BondWire` for `Pinhole.Net`)
+
+`Bond.Core.BondWire` serializes and deserializes frames (`WriteFrame` / `ReadFrame` into caller-owned `Span<byte>` with `PackHash`, `Frame`, `OpCount`, `BondOp[]`, `FrameHash`, `StateHash`) with **0 B allocation**. Remote machines ingest frames via `BondLoop.AddRemote(BondOp*, int)` regardless of arrival order, triggering `BondLoop.Rewind(earliest)` + re-step when a late frame arrives.
+
+---
+
+## 4. `IAFahim/GC` Collection Config (`.gc.json`)
+
+Repository root `.gc.json` is preconfigured for `gc` (`src/`, `packages/com.bond.unity/`, `docs/`, `eng/`, `tests/`, excluding `baseline/`, `baseline-bin/`, `bin/`, `obj/`, and binaries). Run `gc` in `/home/os/GitHub/bond` to snapshot the repository cleanly.

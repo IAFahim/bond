@@ -1,0 +1,25 @@
+{
+  "name": "Bond.Unity.Editor",
+  "rootNamespace": "Bond.Unity.Editor",
+  "references": [
+    "Bond.Core",
+    "Bond.Author",
+    "Bond.Unity",
+    "Bond.Unity.Timeline",
+    "Unity.Entities",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

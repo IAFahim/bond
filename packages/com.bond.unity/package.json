@@ -1,0 +1,14 @@
+{
+  "name": "com.bond.unity",
+  "version": "0.1.0",
+  "displayName": "Bond Runtime & Playground",
+  "description": "Deterministic command, rule, causality, Timeline, and Burst ECS runtime for Bond on Unity 7.",
+  "unity": "7000.0",
+  "dependencies": {
+    "com.unity.entities": "7.0.0",
+    "com.unity.burst": "2.0.0",
+    "com.unity.collections": "7.0.0",
+    "com.unity.timeline": "7.0.0",
+    "com.unity.test-framework": "1.9.0"
+  }
+}
