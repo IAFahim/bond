@@ -1,0 +1,85 @@
+using System;
+using System.Diagnostics;
+
+namespace Bond.Tests
+{
+    static class Program
+    {
+        static int ran;
+
+        static void Run(string name, Action test)
+        {
+            int before = T.Failures, checksBefore = T.Checks;
+            Stopwatch watch = Stopwatch.StartNew();
+            try { test(); }
+            catch (Exception e) { T.Begin(name); T.Check(false, "threw " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace); }
+            ran++;
+            Console.WriteLine((T.Failures == before ? "  ok    " : "  FAIL  ") + name.PadRight(52) + (T.Checks - checksBefore).ToString("N0").PadLeft(12) + " checks " + watch.ElapsedMilliseconds.ToString().PadLeft(6) + " ms");
+        }
+
+        static int Main(string[] args)
+        {
+            if (args.Length > 0 && args[0] == "bench") { Bench.Run(); return T.Failures == 0 ? 0 : 1; }
+            Console.WriteLine("layer alone, against its slow form");
+            Run("journal", AloneTests.Journal_matches_slow_form);
+            Run("ledger", AloneTests.Ledger_matches_slow_form);
+            Run("name table", AloneTests.NameTable_matches_slow_form);
+            Run("chunk mask", AloneTests.ChunkMask_matches_slow_form);
+            Run("reactor conditions", AloneTests.Reactor_conditions_match_bigint);
+            Run("edge sort", AloneTests.Edges_sort_is_stable);
+            Run("numbers and layouts", AloneTests.Numbers_cross_the_boundary_once);
+
+            Console.WriteLine("stories with numbers worked out by hand");
+            Run("stat grant with a duration", ScenarioTests.Stat_grant_lasts_exactly_its_frames);
+            Run("flag grant and its edges", ScenarioTests.Flag_grant_and_its_edges);
+            Run("revoke, undo, stop switch", ScenarioTests.Revoke_undo_and_stop_switch);
+            Run("revoke all goes oldest first, in chunks", ScenarioTests.Revoke_all_goes_oldest_first);
+            Run("the low-health rule as a reactor", ScenarioTests.The_low_health_rule_as_a_reactor);
+            Run("jump while sliding", ScenarioTests.Jump_while_sliding);
+            Run("a stat change on a whole chunk", ScenarioTests.A_stat_change_on_a_whole_chunk);
+            Run("admission is default deny", ScenarioTests.Admission_is_default_deny);
+            Run("confidence, confirm, modes, rate", ScenarioTests.Confidence_confirm_modes_and_rate);
+            Run("masks: many units, one op", ScenarioTests.Masks_reach_many_units_with_one_op);
+            Run("depth cap cuts a reaction chain", ScenarioTests.A_reaction_chain_is_cut_at_the_depth_cap);
+            Run("depth marks follow a changed history", ScenarioTests.Depth_marks_follow_a_changed_history);
+            Run("the replay log sees every op once", ScenarioTests.The_log_sees_every_command_op_once);
+            Run("a full frame moves the whole command", ScenarioTests.A_full_frame_moves_the_whole_command);
+            Run("an untracked grant is not applied", ScenarioTests.A_grant_that_cannot_be_tracked_is_not_applied);
+            Run("host ops and host grants", ScenarioTests.Host_ops_and_host_grants);
+            Run("reactors are grants", ScenarioTests.Reactors_are_grants);
+
+            Console.WriteLine("the claims of the plan");
+            Run("P1   replay needs only the journal", PropertyTests.Replay_needs_only_the_journal);
+            Run("P1b  arrival order and time do not matter", PropertyTests.Arrival_order_and_time_do_not_matter);
+            Run("     input delay changes when, not what", PropertyTests.Input_delay_changes_when_not_what);
+            Run("P10  rewind and replay equals straight", PropertyTests.Rewind_and_replay_equals_straight);
+            Run("P10b late command plus rewind equals on time", PropertyTests.A_late_command_plus_rewind_equals_on_time);
+            Run("P6   a revoked grant leaves no trace", PropertyTests.A_revoked_grant_leaves_no_trace);
+            Run("P3   lowering is total and inside limits", PropertyTests.Lowering_is_total_and_inside_the_limits);
+            Run("P3   hostile remote ops cannot break apply", PropertyTests.Hostile_ops_from_elsewhere_cannot_break_apply);
+            Run("P4   warm frames allocate nothing", PropertyTests.Warm_frames_allocate_nothing);
+
+            Console.WriteLine("static checks on rule conditions");
+            Run("rules a designer would write", ConditionTests.Rules_a_designer_would_write);
+            Run("exact on small boxes (brute force)", ConditionTests.Exact_on_small_boxes);
+            Run("never wrong on large ranges", ConditionTests.Never_wrong_on_large_ranges);
+
+            Console.WriteLine("rules: from clauses to a live, checked rule");
+            Run("a sentence becomes a live rule", RuleTests.A_sentence_becomes_a_live_rule);
+            Run("canonical form (brute force)", RuleTests.Canonical_form_matches_brute_force);
+            Run("rule text round trips", RuleTests.Rule_text_round_trips);
+            Run("generated cases agree with the matcher", RuleTests.Generated_cases_agree_with_the_matcher);
+            Run("loop check (brute force)", RuleTests.Loop_check_matches_brute_force);
+            Run("the cap cuts only real chains", ChainTests.The_cap_cuts_only_real_chains);
+            Run("a proven rule set is never cut", ChainTests.A_proven_rule_set_is_never_cut);
+            Run("rewind keeps the marks exact", ChainTests.Rewind_keeps_the_marks_exact);
+            Run("P4   rule code allocates nothing", ChainTests.Rule_code_allocates_nothing);
+
+            Console.WriteLine();
+            Console.WriteLine(T.Failures == 0
+                ? "bond-verify: all green (" + ran + " tests, " + T.Checks.ToString("N0") + " checks)"
+                : "bond-verify: " + T.Failures + " FAILED checks");
+            return T.Failures == 0 ? 0 : 1;
+        }
+    }
+}
