@@ -24,11 +24,12 @@ namespace Bond.Integration.Tests
     [NeedleTools]
     public partial interface IBondArenaCommands
     {
-        [Tool("Deal physical damage to a target.")]
-        void Hit([Param("Who to hit")] ArenaWho who = ArenaWho.MyTarget, [Param("Damage")] int damage = 20);
-
-        [Tool("Deal physical damage to a named unit.")]
-        void HitNamed([Param("Target unit name")] Utf8Text32 named, [Param("Damage")] int damage = 20);
+        // One tool for a verb that takes names: a free-text target whose doc lists the keywords. Measured on
+        // Needle 3 (issue #7): a split hit(who)/hit_named(named) pair sent "hit my target" to hit_named and
+        // "attack the goblin" to heal; this shape gets every hit/attack sentence of the probe right. Verbs that
+        // take no names keep the enum: a free-text target on every tool collapsed the model's confidence.
+        [Tool("Hit or attack a target for damage.")]
+        void Hit([Param("me, my_target, aimed, last_attacker, selection, or a unit's name")] Utf8Text32 target, [Param("Damage")] int damage = 20);
 
         [Tool("Heal a unit.")]
         void Heal([Param("Who to heal")] ArenaWho who = ArenaWho.Me, [Param("Amount")] int amount = 25);
@@ -49,25 +50,40 @@ namespace Bond.Integration.Tests
         public ushort BoostVerb;
         public AdmitResult LastResult;
 
-        public void Hit(ArenaWho who = ArenaWho.MyTarget, int damage = 20)
+        public void Hit(Utf8Text32 target, int damage = 20)
         {
             BondCommand cmd = default;
             cmd.Verb = HitVerb;
-            cmd.Who = (Who)who;
+            cmd.Who = WhoOf(target.Span);
+            if (cmd.Who == Who.Named) cmd.NameHash = target.Length > 0 ? Hash64.Name(target.Span) : 0UL;
             cmd.Amount = damage;
             cmd.Presence = Has.Amount;
             LastResult = Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);
         }
 
-        public void HitNamed(Utf8Text32 named, int damage = 20)
+        /// <summary>A keyword from the hit tool's target doc maps to its Who; anything else is a unit name.
+        /// ASCII case and '_' versus ' ' are ignored, so "my target" and "My_Target" are the keyword too.</summary>
+        public static Who WhoOf(ReadOnlySpan<byte> s)
         {
-            BondCommand cmd = default;
-            cmd.Verb = HitVerb;
-            cmd.Who = Who.Named;
-            cmd.NameHash = named.Length > 0 ? Hash64.Name(named.Span) : 0UL;
-            cmd.Amount = damage;
-            cmd.Presence = Has.Amount;
-            LastResult = Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);
+            if (Keyword(s, "me"u8)) return Who.Me;
+            if (Keyword(s, "my_target"u8)) return Who.MyTarget;
+            if (Keyword(s, "aimed"u8)) return Who.Aimed;
+            if (Keyword(s, "last_attacker"u8)) return Who.LastAttacker;
+            if (Keyword(s, "selection"u8)) return Who.Selection;
+            return Who.Named;
+        }
+
+        static bool Keyword(ReadOnlySpan<byte> s, ReadOnlySpan<byte> word)
+        {
+            if (s.Length != word.Length) return false;
+            for (int i = 0; i < s.Length; i++)
+            {
+                byte c = s[i];
+                if (c == (byte)' ') c = (byte)'_';
+                else if (c >= (byte)'A' && c <= (byte)'Z') c = (byte)(c + 32);
+                if (c != word[i]) return false;
+            }
+            return true;
         }
 
         public void Heal(ArenaWho who = ArenaWho.Me, int amount = 25)
@@ -115,7 +131,7 @@ namespace Bond.Integration.Tests
                 bond.Names.Add(Hash64.Name("Orc Boss"u8), (uint)boss);
 
                 Assert.True(BondArenaCommands.Schema.Length > 0);
-                Assert.True(BondArenaCommands.GrammarToolCount >= 4);
+                Assert.Equal(3, BondArenaCommands.GrammarToolCount); // hit, heal, boost_power
 
                 var handler = new ArenaCommandHandler
                 {
@@ -129,12 +145,12 @@ namespace Bond.Integration.Tests
                     BoostVerb = (ushort)live.VerbIndex("boost_power"),
                 };
 
-                Assert.True(BondArenaCommands.TryBind(new FunctionCall("hit", "{\"who\":\"my_target\",\"damage\":35}"), out var cmdHit));
+                Assert.True(BondArenaCommands.TryBind(new FunctionCall("hit", "{\"target\":\"my_target\",\"damage\":35}"), out var cmdHit));
                 BondArenaCommands.Dispatch(ref handler, cmdHit);
                 Assert.Equal(Verdict.Accepted, handler.LastResult.Verdict);
                 Assert.Equal((uint)boss, handler.LastResult.Target0);
 
-                Assert.True(BondArenaCommands.TryBind(new FunctionCall("hit_named", "{\"named\":\"orc   boss\",\"damage\":15}"), out var cmdNamed));
+                Assert.True(BondArenaCommands.TryBind(new FunctionCall("hit", "{\"target\":\"orc   boss\",\"damage\":15}"), out var cmdNamed));
                 BondArenaCommands.Dispatch(ref handler, cmdNamed);
                 Assert.Equal(Verdict.Accepted, handler.LastResult.Verdict);
                 Assert.Equal((uint)boss, handler.LastResult.Target0);

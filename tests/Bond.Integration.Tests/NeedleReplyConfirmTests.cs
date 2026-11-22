@@ -115,14 +115,14 @@ namespace Bond.Integration.Tests
             int start = a.Loop.Read(a.Boss, (int)Intrinsic.Health);
 
             // 1. Low confidence (0.40, under AskAt 5000 for the Low-risk "hit"): refused, nothing journaled.
-            var low = Recorded(0.40f, "[{\"name\":\"hit\",\"arguments\":{\"who\":\"my_target\",\"damage\":35}}]");
+            var low = Recorded(0.40f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
             var r = a.Speak(ref low);
             Assert.Equal(Verdict.Rejected, r.Verdict);
             Assert.Equal(Reason.LowConfidence, r.Reason);
             Assert.Equal(0, a.Bond.Input.CountAt(0));
 
             // 2. Medium confidence (0.62, between AskAt 5000 and AcceptAt 7500): read back, waits for Confirm.
-            var mid = Recorded(0.62f, "[{\"name\":\"hit\",\"arguments\":{\"who\":\"my_target\",\"damage\":35}}]");
+            var mid = Recorded(0.62f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
             r = a.Speak(ref mid);
             Assert.Equal(Verdict.NeedsConfirm, r.Verdict);
             Assert.True(a.Bond.HasPending(Arena.Player, 0));
@@ -140,7 +140,7 @@ namespace Bond.Integration.Tests
 
             // 3. A second ask that the person declines: cancelled, nothing applied.
             a.Handler.Now = 1; a.Handler.Context.SubmitFrame = 1;
-            var declined = Recorded(0.62f, "[{\"name\":\"hit_named\",\"arguments\":{\"named\":\"orc boss\",\"damage\":15}}]");
+            var declined = Recorded(0.62f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"orc boss\",\"damage\":15}}]");
             Assert.Equal(Verdict.NeedsConfirm, a.Speak(ref declined).Verdict);
             a.Bond.CancelPending(Arena.Player);
             Assert.Equal(Reason.NothingToConfirm, a.Bond.Confirm(Arena.Player, 1).Reason);
@@ -150,7 +150,7 @@ namespace Bond.Integration.Tests
 
             // 4. High confidence (0.93 >= AcceptAt 7500): accepted without asking.
             a.Handler.Now = 2; a.Handler.Context.SubmitFrame = 2;
-            var high = Recorded(0.93f, "[{\"name\":\"hit_named\",\"arguments\":{\"named\":\"orc   boss\",\"damage\":15}}]");
+            var high = Recorded(0.93f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"orc   boss\",\"damage\":15}}]");
             r = a.Speak(ref high);
             Assert.Equal(Verdict.Accepted, r.Verdict);
             Assert.Equal((uint)a.Boss, r.Target0);
@@ -171,16 +171,21 @@ namespace Bond.Integration.Tests
 
             using var m = Model.Open(model);
             using var session = new NeedleSession(m, Encoding.UTF8.GetString(BondArenaCommands.Schema));
-            // Logged only: needle3 reads "my target" as a unit name (hit_named "my target"), which Bond refuses with NoTarget.
-            var loose = session.Complete("hit my target for 35 damage");
-            output.WriteLine("needle3 (my target): " + string.Join("; ", loose.FunctionCalls.Select(c => c.Name + " " + c.ArgumentsJson)));
+            // "my target" is a keyword, not a unit name (issue #7): one hit call whose target maps to MyTarget.
+            var mine = session.Complete("hit my target for 35 damage");
+            output.WriteLine("needle3 (my target): " + string.Join("; ", mine.FunctionCalls.Select(c => c.Name + " " + c.ArgumentsJson)));
+            var mineCall = Assert.Single(mine.FunctionCalls);
+            Assert.Equal("hit", mineCall.Name);
+            using (var args = JsonDocument.Parse(mineCall.ArgumentsJson))
+                Assert.Equal(Who.MyTarget, ArenaCommandHandler.WhoOf(Encoding.UTF8.GetBytes(args.RootElement.GetProperty("target").GetString() ?? "")));
+            session.Reset(); // each sentence on its own: a kept "my target" turn pulled the next answer to my_target
             var result = session.Complete("hit the orc boss for 35 damage");
             float conf = result.Confidence ?? 0f;
             output.WriteLine($"needle3: confidence {conf:0.000}, calls {result.FunctionCalls.Count}: " +
                 string.Join("; ", result.FunctionCalls.Select(c => c.Name + " " + c.ArgumentsJson)));
             Assert.NotEmpty(result.FunctionCalls);
 
-            var hit = result.FunctionCalls.First(c => c.Name == "hit_named");
+            var hit = result.FunctionCalls.First(c => c.Name == "hit");
             int damage;
             using (var args = JsonDocument.Parse(hit.ArgumentsJson)) damage = args.RootElement.GetProperty("damage").GetInt32();
 
