@@ -22,7 +22,7 @@ Bond is structured as a zero-allocation, deterministic control & rule-authoring 
 
 ## 2. Staying Ready for Incoming `tl` & `tl.unity` Commits (`#669`, `perf/662-fused-row`, `#663`)
 
-- **Public host seams only**: `TlBondBridge` only consumes public `Tl.Core` / `Tl.Unity` APIs (`TimelineWorld`, `TimelineRequest`, `TlRequests`, `TimelineStep`, `TimelineEvent<T>`, `KindIndex`). Zero `InternalsVisibleTo` across Unity Burst assemblies (prevents `BurstDiscardAttribute` / `CS0433` silent Burst fallbacks).
+- **Public host seams only**: `TlBondBridge` (`src/Sv.Bond`, .NET) uses only public `Tl` types: `TimelineWorld`, `PlaybackTable`, `PlaybackView` and `PlaybackFlags`. Nothing uses `Tl.Unity` yet (#1). When a Unity bridge is written, it goes through `TimelineRequest` / `TlRequests` and `TimelineEvent<T>`, with no `InternalsVisibleTo` across Burst assemblies (that causes `BurstDiscardAttribute` / `CS0433` fallbacks).
 - **Zero static mutable state**: multi-world safe for both server/client test worlds and Unity Editor live preview.
 - **Bit-exact lockstep clock (.NET)**: `BondSession` (`src/Sv.Bond`) rewinds `BondLoop`, the sv world, tl, gi and sa on the same frame counter; `MultiLibrarySessionRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` proves it. In Unity, `BondLockstepController` drives only `BondLoop` and its own playground arena; it is not wired to sv, tl.unity or gi-unity yet (issue #1).
 
@@ -30,7 +30,7 @@ Bond is structured as a zero-allocation, deterministic control & rule-authoring 
 
 ## 3. P2P Wire Seam (`BondWire` for `Pinhole.Net`)
 
-`Bond.Core.BondWire` serializes and deserializes frames (`WriteFrame` / `ReadFrame` into caller-owned `Span<byte>` with `PackHash`, `Frame`, `OpCount`, `BondOp[]`, `FrameHash`, `StateHash`) with **0 B allocation**. Remote machines ingest frames via `BondLoop.AddRemote(BondOp*, int)` regardless of arrival order, triggering `BondLoop.Rewind(earliest)` + re-step when a late frame arrives.
+`Bond.Core.BondWire` serializes and deserializes frames (`WriteFrame` / `ReadFrame` into caller-owned `Span<byte>` with `PackHash`, `Frame`, `OpCount`, `BondOp[]`, `FrameHash`, `StateHash`) with **0 B allocation**. Remote machines ingest frames via `BondLoop.AddRemote(BondOp*, int)` in any arrival order. `AddRemote` only stores the command; it returns `JournalAdd.OkLate` when the frame already ran, and the caller rewinds and re-steps. `BondSession.ImportFramePacket` (`src/Sv.Bond/BondSession.cs`) does that, and `OutOfOrderWirePacketsRewindAndConvergeBitIdenticallyWithZeroWarmAlloc` tests it.
 
 ---
 
