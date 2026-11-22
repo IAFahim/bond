@@ -14,7 +14,7 @@ The second part (section 3b, and the second table of section 4) is the road of a
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
 - `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
 - **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (8 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
-- **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. It does not yet talk to sv, tl or gi inside Unity (issue #1), and no player build has been made (issue #4).
+- **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). It does not yet talk to sv, tl or gi inside Unity (issue #1), and Windows and macOS players have not been built.
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
 
 ## 1. What is in the folder
@@ -370,7 +370,7 @@ In this order. Each item is smaller than what is here, and has a clear test.
 ## 10. Limits you should know
 
 - **One thread.** `Admit`, `Apply`, `Observe` and `Rewind` must be called from the simulation thread. Needle replies are drained there.
-- **Not run on Unity, Burst or IL2CPP.** The `netstandard2.1` target compiles, and its portable branches (software bit counts, aligned allocation) were run by the whole suite on .NET 10. That is not the same as running on Unity's runtime.
+- **The 45 core tests run on .NET only.** In Unity, the core copy in `packages/com.bond.unity` runs under Entities and Burst, in the Editor and in CoreCLR and IL2CPP Linux players, but only the package's own Unity tests and the 600-frame smoke script run there. The 45 tests in `tests/Bond.Tests` have not been run on Unity's runtime.
 - **Reactors and sv's `Resolve()`** do not mix (plan section 7.2): with reactors armed, roll back with `Rewind` and replay.
 - **The window is anchored at the furthest frame ever run.** `KeepBack` frames behind it can be rewound to; older ones cannot. Set `KeepBack` to sv's ring (64 frames by default).
 - **Mask ids and reactor definition ids are local.** A machine that receives an op must register the mask or the definition first (`Masks.Acquire`, `DefineReactorAt`).

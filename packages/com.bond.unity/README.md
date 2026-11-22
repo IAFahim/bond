@@ -144,6 +144,29 @@ Leave out `-quit` when you pass `-runTests`. Use absolute paths for the result a
 | `EcsModeOnlyStepsWhenTheControllerSteps` | Pause really pauses in ECS mode (no double step). |
 | `HudPanelUxmlLoadsAndBindsToController` | The HUD loads and its labels update. |
 | `PlaygroundSceneRunsOnItsOwnWhenPlayed` | The built scene runs with nothing else in it: frames advance, units move, the Timeline plays. Skipped if the scene was not built. |
+| `SmokeRunMatchesTheScriptedHash` | The fixed 600-frame script that a player runs gives the same state hash twice in the Editor. Its `BOND_SMOKE` line is the number a player build must match. |
+
+## Player build
+
+`BondPlayerBuild.BuildLinux` builds the playground scene as a Linux player. `-bondBackend` is `coreclr` (the default) or `il2cpp`:
+
+```
+Unity -batchmode -nographics -quit -projectPath <project> -executeMethod Bond.Unity.Editor.BondPlayerBuild.BuildLinux -bondBackend il2cpp -bondBuildOut /abs/out/BondPlayground.x86_64 -logFile /abs/build.log
+/abs/out/BondPlayground.x86_64 -batchmode -nographics -bondSmokeFrames 600 -logFile /abs/run.log
+```
+
+Run with `-bondSmokeFrames N`, the player plays the same script as `SmokeRunMatchesTheScriptedHash`, prints one `BOND_SMOKE frame=N hash=... burst=ON|FALLBACK` line and quits. Verified 2026-11-22 on Unity 7000.0.0a20, Linux x86_64: the Editor, the CoreCLR player and the IL2CPP player all printed `frame=600 hash=0xDFB72E66057FB942 burst=ON`. Windows and macOS players have not been built.
+
+IL2CPP on Arch-based distros: Unity's bundled clang 15 needs `libncurses.so.6` and `libxml2.so.2`, which Arch no longer ships under those names. Without them the build fails at compile or link time. Put two symlinks in a private folder and pass it to the build only:
+
+```
+mkdir -p ~/.local/lib/unity-ncurses-shim
+ln -sf /usr/lib/libncursesw.so.6 ~/.local/lib/unity-ncurses-shim/libncurses.so.6
+ln -sf /usr/lib/libxml2.so.16    ~/.local/lib/unity-ncurses-shim/libxml2.so.2
+LD_LIBRARY_PATH=$HOME/.local/lib/unity-ncurses-shim Unity -batchmode ... -bondBackend il2cpp ...
+```
+
+The linker prints `no version information available` for `libxml2.so.2`. That is a harmless warning.
 
 ## Keeping the core copy in sync
 

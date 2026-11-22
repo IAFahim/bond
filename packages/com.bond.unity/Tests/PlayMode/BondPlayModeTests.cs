@@ -216,5 +216,40 @@ namespace Bond.Unity.Tests.PlayMode
                     UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
         }
+
+        /// <summary>
+        /// The Editor side of the player check (issue #4): the same fixed script a player runs with
+        /// -bondSmokeFrames 600, on the real playground scene. Twice in one Editor, from two resets,
+        /// it must give the same line; the line is logged so a player run can be compared with it.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SmokeRunMatchesTheScriptedHash()
+        {
+            if (!System.IO.File.Exists(PlaygroundScenePath))
+                Assert.Ignore("Playground scene not built in this project (menu Bond > Build Playground Scene).");
+
+            var load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                PlaygroundScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
+            while (!load.isDone) yield return null;
+            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(PlaygroundScenePath);
+            try
+            {
+                yield return null;
+                var ctrl = Object.FindAnyObjectByType<BondLockstepController>();
+                Assert.That(ctrl, Is.Not.Null);
+                string first = BondPlayerSmoke.Run(ctrl, 600);
+                string second = BondPlayerSmoke.Run(ctrl, 600);
+                Debug.Log(first);
+                Assert.That(second, Is.EqualTo(first), "the scripted run is the same from every reset");
+                Assert.That(first, Does.StartWith("BOND_SMOKE frame=600 "));
+                Assert.That(first, Does.Contain(" burst=ON "));
+                Assert.That(first, Does.Not.Contain("hash=0x0000000000000000"));
+            }
+            finally
+            {
+                if (scene.IsValid() && scene.isLoaded)
+                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+            }
+        }
     }
 }
