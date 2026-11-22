@@ -130,6 +130,11 @@ namespace Bond.Integration.Tests.Generated
         void Undo([Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Revoke all grants")]
         void RevokeAll([Param("Duration in frames (0 for permanent)")] int frames = 0);
+    }
+
+    [NeedleTools]
+    public partial interface IBondGeneratedRuleCommands
+    {
         [Tool("Start a rule with the event, input, clip, or area trigger.")]
         void RuleWhen([Param("Trigger source")] SayTrigger trigger, [Param("Fire when ending instead of starting")] bool ends = false);
         [Tool("Add a numeric stat or intrinsic condition to the rule.")]
@@ -152,7 +157,7 @@ namespace Bond.Integration.Tests.Generated
         void RuleCancel();
     }
 
-    public unsafe struct BondSaySink : IBondGeneratedCommands
+    public unsafe struct BondSaySink : IBondGeneratedCommands, IBondGeneratedRuleCommands
     {
         public BondLoop Bond;
         public BondTables* Tables;

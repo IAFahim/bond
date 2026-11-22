@@ -1012,8 +1012,18 @@ namespace Bond.Gen
                 EmitToolDeclaration(mName, desc, onlyNamed);
             }
 
+            sb.AppendLine("    }");
+            sb.AppendLine();
+
+            // Rule authoring gets its own [NeedleTools] interface, so its own schema (issue #11).
+            // A player's session is opened on the player schema and never sees rule_* tools;
+            // a designer's session is opened on the rule schema.
+            string ruleInterface = RuleInterfaceName(cfg.CommandInterface);
             if (cfg.IncludeRuleVerbs)
             {
+                sb.AppendLine("    [NeedleTools]");
+                sb.Append("    public partial interface ").AppendLine(ruleInterface);
+                sb.AppendLine("    {");
                 sb.AppendLine("        [Tool(\"Start a rule with the event, input, clip, or area trigger.\")]");
                 sb.AppendLine("        void RuleWhen([Param(\"Trigger source\")] SayTrigger trigger, [Param(\"Fire when ending instead of starting\")] bool ends = false);");
                 sb.AppendLine("        [Tool(\"Add a numeric stat or intrinsic condition to the rule.\")]");
@@ -1034,14 +1044,15 @@ namespace Bond.Gen
                 sb.AppendLine("        void RuleConfirm();");
                 sb.AppendLine("        [Tool(\"Cancel the pending rule or command.\")]");
                 sb.AppendLine("        void RuleCancel();");
+                sb.AppendLine("    }");
+                sb.AppendLine();
             }
 
-            sb.AppendLine("    }");
-            sb.AppendLine();
-
-            // Zero-allocation dispatch sink struct implementing ISayCommands
+            // Zero-allocation dispatch sink struct implementing the player interface (and the rule one)
             string sinkName = "BondSaySink";
-            sb.Append("    public unsafe struct ").Append(sinkName).Append(" : ").AppendLine(cfg.CommandInterface);
+            sb.Append("    public unsafe struct ").Append(sinkName).Append(" : ").Append(cfg.CommandInterface);
+            if (cfg.IncludeRuleVerbs) sb.Append(", ").Append(ruleInterface);
+            sb.AppendLine();
             sb.AppendLine("    {");
             sb.AppendLine("        public BondLoop Bond;");
             sb.AppendLine("        public BondTables* Tables;");
@@ -1341,6 +1352,16 @@ namespace Bond.Gen
             sb.AppendLine("            }");
             sb.AppendLine("            return true;");
             sb.AppendLine("        }");
+        }
+
+        /// <summary>The rule-authoring interface name for a player interface: <c>ISayCommands</c> becomes
+        /// <c>ISayRuleCommands</c>; a name without the <c>Commands</c> suffix gets <c>Rules</c> appended.</summary>
+        public static string RuleInterfaceName(string commandInterface)
+        {
+            const string suffix = "Commands";
+            if (commandInterface.EndsWith(suffix, StringComparison.Ordinal) && commandInterface.Length > suffix.Length)
+                return commandInterface.Substring(0, commandInterface.Length - suffix.Length) + "Rule" + suffix;
+            return commandInterface + "Rules";
         }
 
         static string MakeUniqueIdent(string raw, HashSet<string> used)

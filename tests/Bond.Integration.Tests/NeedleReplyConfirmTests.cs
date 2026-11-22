@@ -269,5 +269,57 @@ namespace Bond.Integration.Tests
                 Assert.True(bp < a.AcceptAtLow, say + ": no Needle 3 call is accepted without the read-back");
             }
         }
+
+        /// <summary>
+        /// The Lego pack's generated player schema (issue #11): 11 tools, and no rule_* tools, which live on their own
+        /// schema. A host opens the player session with RetrievalTopK = BondGeneratedCommands.ToolCount: with Needle's
+        /// default of 5 the shortlist drops the right verb on 10 of these 18 sentences. At the tool count Needle 3 picks
+        /// the right verb on 17 of 18 ("attack the goblin" becomes place_aura). Targets are weaker: a named unit
+        /// ("the orc boss", "the goblin") usually becomes my_target, and head confidence does not tell those calls from
+        /// the right ones (#11 has the numbers), so the pack keeps askAt[Low] at 3000 and the read-back catches them.
+        /// Nothing out of domain reaches askAt. If the model or the schema changes, this fails and the set is measured again.
+        /// </summary>
+        [Fact]
+        public void LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb()
+        {
+            string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));
+            if (!File.Exists(model)) { output.WriteLine("needle3.cact not found at " + model + "; not run"); return; }
+
+            (string Say, string Verb)[] set =
+            {
+                ("hit my target for 35 damage", "hit"), ("hit the orc boss for 35 damage", "hit"), ("attack the goblin for 10", "hit"),
+                ("hit me for 5", "hit"), ("heal me for 40", "heal"), ("heal my target", "heal"), ("heal the orc boss for 30", "heal"),
+                ("hit the selected units for 25", "hit"), ("attack my target for 15", "hit"), ("hit whoever I'm aiming at for 20", "hit"),
+                ("hit the last one who attacked me for 30", "hit"), ("strike the goblin for 50", "hit"),
+                ("boost my power by 15 for 200 frames", "boost_power"), ("stun the goblin for 90 frames", "stun"), ("stun my target", "stun"),
+                ("burn the orc boss with fire for 40", "fire_hit"), ("set my target on fire", "fire_hit"), ("undo that", "undo"),
+            };
+            string[] outOfDomain = { "what time is it", "tell me a joke", "open the inventory" };
+
+            string schema = Encoding.UTF8.GetString(Generated.BondGeneratedCommands.Schema);
+            Assert.DoesNotContain("rule_", schema);
+            using var a = new Arena();
+            using var m = Model.Open(model);
+            using var session = new NeedleSession(m, schema, new NeedleOptions { RetrievalTopK = Generated.BondGeneratedCommands.ToolCount });
+            int right = 0;
+            foreach (var (say, verb) in set)
+            {
+                session.Reset();
+                var result = session.Complete(say);
+                var call = result.FunctionCalls.Concat(result.SuppressedCalls).FirstOrDefault();
+                int bp = Fixed.ConfidenceToBasisPoints(result.Confidence ?? 0f);
+                output.WriteLine($"{bp,5} bp | {say} => {call?.Name} {call?.ArgumentsJson}");
+                if (call != null && call.Name == verb) right++;
+            }
+            Assert.True(right >= 17, right + " of 18 right verbs");
+            foreach (string say in outOfDomain)
+            {
+                session.Reset();
+                var result = session.Complete(say);
+                int bp = Fixed.ConfidenceToBasisPoints(result.Confidence ?? 0f);
+                output.WriteLine($"{bp,5} bp | {say} => {string.Join("; ", result.FunctionCalls.Select(c => c.Name))}");
+                Assert.True(result.FunctionCalls.Count == 0 || bp < a.AskAtLow, say + ": an out-of-domain call reached askAt");
+            }
+        }
     }
 }

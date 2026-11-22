@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text;
 using Bond;
 using Bond.Gen;
 using Bond.Integration.Tests.Generated;
@@ -114,6 +115,69 @@ namespace Bond.Integration.Tests
                     BondGeneratedCommands.Dispatch(ref sink, (i & 1) == 0 ? warmNamed : warmKeyword);
                 }
                 Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        /// <summary>Rule authoring has its own schema (issue #11). A player's session sees only the command tools, an
+        /// authoring session only the rule tools, and neither binds the other's calls. A rule said through the rule
+        /// tools builds the same definition as the preset's exact text, and confirming it arms it.</summary>
+        [Fact]
+        public unsafe void RuleToolsHaveTheirOwnSchemaAndBuildTheSameRuleAsTheText()
+        {
+            Assert.DoesNotContain("rule_", Encoding.UTF8.GetString(BondGeneratedCommands.Schema));
+            Assert.Equal(10, BondGeneratedRuleCommands.ToolCount);
+            Assert.False(BondGeneratedCommands.TryBind(new FunctionCall("rule_when", "{\"trigger\":\"input_hit_button\"}"), out _));
+            Assert.False(BondGeneratedRuleCommands.TryBind(new FunctionCall("hit", "{\"target\":\"my_target\"}"), out _));
+
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(), TestArenaHelper.BuildLegoWordsJson());
+            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
+            var names = new TestArenaHelper.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            const string text = "WHEN input HitButton THEN boost_power 35 for 180 frames";
+            Assert.True(RuleText.Parse(Encoding.UTF8.GetBytes(text), ref names, out ReactorDef expected).Error == TextError.None);
+
+            BondConfig bondCfg = BondConfig.Default;
+            bondCfg.Window = 256;
+            bondCfg.KeepBack = 64;
+            bondCfg.InputDelay = 0;
+            var bond = BondLoop.Create(bondCfg, live.Tables);
+            try
+            {
+                fixed (BondTables* tables = &live.Tables)
+                {
+                    var sink = new BondSaySink
+                    {
+                        Bond = bond,
+                        Tables = tables,
+                        Context = BondContext.Empty(0),
+                        Issuer = 0,
+                        ConfidenceBp = 10000,
+                    };
+
+                    void Say(string tool, string args)
+                    {
+                        Assert.True(BondGeneratedRuleCommands.TryBind(new FunctionCall(tool, args), out var cmd), tool + " " + args);
+                        BondGeneratedRuleCommands.Dispatch(ref sink, cmd);
+                    }
+
+                    Say("rule_when", "{\"trigger\":\"input_hit_button\"}");
+                    Assert.Equal(RuleReason.None, sink.LastRuleReason);
+                    Say("rule_then", "{\"verb\":\"boost_power\",\"amount\":35,\"frames\":180}");
+                    Assert.Equal(RuleReason.None, sink.LastRuleReason);
+                    Say("rule_done", "{}");
+                    Assert.Equal(RuleReason.None, sink.LastRuleReason);
+                    Assert.True(sink.LastChain >= 0, "a single rule cannot loop");
+                    Assert.Equal(1, sink.BuiltRule.Count);
+                    Assert.True(RuleForm.Same(ref sink.BuiltRule.On, ref expected), "tool calls and the exact text must give the same rule");
+
+                    Say("rule_confirm", "{}");
+                    Assert.Equal(Verdict.Accepted, sink.LastResult.Verdict);
+                    Assert.Equal(0, sink.BuiltRule.Count);
+                }
             }
             finally
             {
