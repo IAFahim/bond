@@ -402,6 +402,77 @@ namespace Bond.Tests
             T.Equal(25, Parse("WHEN input Hit IF Health << 5 THEN Xyz", out d1).Position, "the error says where: byte 25 is the bad operator");
         }
 
+        /// <summary>The friendlier wording is the exact text in other words: same law, same random rules, same awkward names.</summary>
+        public static void Rule_words_round_trip()
+        {
+            T.Begin("rule words");
+            Rng rng = new Rng(777);
+            ToyNames names = default;
+            int never = 0, quoted = 0, stable = 0, refused = 0;
+            for (int round = 0; round < 30000; round++)
+            {
+                ReactorDef d = RandomDef(ref rng, small: false, dirty: true);
+                TextResult w = RuleWords.Write(ref d, ref names, out string words);
+                T.Check(w.Ok && words != null, "every well-formed definition can be said in words: " + w.Error);
+                if (words.IndexOf('"') >= 0) quoted++;
+
+                ReactorDef c = d;
+                RuleReason why = RuleForm.Canonical(ref c);
+                TextResult p = RuleWords.Parse(words, ref names, out ReactorDef parsed);
+                if (why == RuleReason.NeverTrue) { never++; T.Equal(TextError.NeverTrue, p.Error, "a contradiction is reported in words too"); continue; }
+                T.Check(p.Ok && RuleForm.Same(ref parsed, ref c), "Parse(Write(d)) != Canonical(d): " + p.Error + " at " + p.Position + " in " + words);
+
+                // The words and the exact text name the same rule, so each comes back from the other unchanged.
+                string exact = Text(ref c);
+                T.Check(RuleWords.ToExact(words, out string back).Ok, "words into exact text");
+                T.Check(Parse(back, out ReactorDef viaExact).Ok && RuleForm.Same(ref viaExact, ref c), "the exact text of the words is the rule");
+                RuleWords.Write(ref c, ref names, out string again);
+                T.Equal(again, RuleWords.FromExact(exact), "words from the definition and from its exact text agree");
+
+                // Damage one character. Whatever is still accepted must be a stable rule.
+                char[] chars = words.ToCharArray();
+                int at = rng.Below(chars.Length);
+                string odd = rng.Below(2) == 0
+                    ? words.Remove(at, 1)
+                    : words.Insert(at, " ,.\"%9aT".Substring(rng.Below(8), 1));
+                TextResult q = RuleWords.Parse(odd, ref names, out ReactorDef oddDef);
+                if (!q.Ok) { refused++; T.Check(q.Position >= 0 && q.Position <= odd.Length, "the error points inside the words"); continue; }
+                stable++;
+                RuleWords.Write(ref oddDef, ref names, out string oddWords);
+                T.Check(RuleWords.Parse(oddWords, ref names, out ReactorDef oddBack).Ok && RuleForm.Same(ref oddBack, ref oddDef), "accepted words are not stable");
+            }
+            T.Check(never > 100 && quoted > 1000 && stable > 1000 && refused > 5000,
+                    "coverage: " + never + " contradictions, " + quoted + " with quoted names, " + stable + " damaged but valid, " + refused + " refused");
+
+            // By hand: each piece of the wording, and the exact text it stands for.
+            const string sentence = "When Hit is pressed, for holders of FireSword, if Health is below 20% of MaxHealth and it is not in Raging, then Xyz for 30 frames, only once.";
+            T.Check(Parse("WHEN input Hit ON holders of FireSword IF Health < 20% of MaxHealth AND not in Raging THEN Xyz for 30 frames ONCE", out ReactorDef d1).Ok, "parse");
+            RuleWords.Write(ref d1, ref names, out string said);
+            T.Equal(sentence, said, "the README example in words");
+            T.Check(RuleWords.Parse("when Hit IS PRESSED for holders of FireSword if Health is below 20% of MaxHealth and it is not in Raging then Xyz for 30 frames only once", ref names, out ReactorDef loose).Ok
+                    && RuleForm.Same(ref loose, ref d1), "keywords in any case (names keep theirs), commas and the full stop optional");
+            T.Equal("When the LowHealth event ends, for every \"Boss Monster\", if MoveSpeed is not 5 and Health is at least 3/7 of MaxHealth, then Speed -200 to the other unit with 3 and Heal.",
+                    FromText("WHEN event LowHealth ends ON template \"Boss Monster\" IF Health >= 3/7 of MaxHealth AND MoveSpeed != 5 THEN Speed -200 to other with 3 AND Heal"), "events, templates, fractions, other, with; conditions in canonical order");
+            T.Equal("When a unit leaves \"in\", for unit 7, if Health is exactly 0 and it is in Raging, then Undo.",
+                    FromText("WHEN area \"in\" left ON unit 7 IF in Raging AND Health = 0 THEN Undo"), "areas, units, levels, and a verb named like nothing in particular");
+            T.Equal("When \"AND\" is pressed, then Rage.", FromText("WHEN input \"AND\" THEN Rage"), "a grammar word stays quoted");
+            T.Equal("When the \"Shield Up\" clip starts, then Heal 5.", FromText("WHEN clip \"Shield Up\" starts THEN Heal 5"), "clips");
+            T.Equal(TextError.UnknownName, RuleWords.Parse("When Nope is pressed, then Xyz.", ref names, out _).Error, "a name the pack does not have");
+            T.Equal(5, RuleWords.Parse("When Nope is pressed, then Xyz.", ref names, out _).Position, "the error points at the word");
+            T.Equal(TextError.Expected, RuleWords.Parse("When Hit is pressed, if Health is under 5, then Xyz.", ref names, out _).Error, "an operator the wording does not have");
+            T.Equal(TextError.Expected, RuleWords.Parse("When Hit is pressed, Xyz.", ref names, out _).Error, "then is needed");
+            T.Equal(TextError.Trailing, RuleWords.Parse("When Hit is pressed, then Xyz. And more", ref names, out _).Error, "words after the end");
+            T.Equal(TextError.BadName, RuleWords.Parse("When \"Hit is pressed, then Xyz.", ref names, out _).Error, "an open quote");
+        }
+
+        static string FromText(string exact)
+        {
+            T.Check(Parse(exact, out ReactorDef d).Ok, "parse " + exact);
+            ToyNames names = default;
+            RuleWords.Write(ref d, ref names, out string words);
+            return words;
+        }
+
         // ================================================================== generated test cases
 
         sealed class Witness

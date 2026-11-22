@@ -68,6 +68,7 @@ namespace Bond.Tests
             Run("a sentence becomes a live rule", RuleTests.A_sentence_becomes_a_live_rule);
             Run("canonical form (brute force)", RuleTests.Canonical_form_matches_brute_force);
             Run("rule text round trips", RuleTests.Rule_text_round_trips);
+            Run("rule words round trip", RuleTests.Rule_words_round_trip);
             Run("generated cases agree with the matcher", RuleTests.Generated_cases_agree_with_the_matcher);
             Run("loop check (brute force)", RuleTests.Loop_check_matches_brute_force);
             Run("the cap cuts only real chains", ChainTests.The_cap_cuts_only_real_chains);

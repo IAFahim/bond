@@ -37,6 +37,7 @@
         <ui:VisualElement name="confirm-card" class="bond-card">
           <ui:Label text="CANONICAL READ-BACK &amp; LOOP CHECK" class="bond-section-small" />
           <ui:Label name="lbl-canonical" text="WHEN input Hit THEN Thorns 35 for 180 frames" class="bond-code" />
+          <ui:Label name="lbl-words" text="When Hit is pressed, then Thorns 35 for 180 frames." class="bond-words" />
           <ui:Label name="lbl-loop-badge" text="Acyclic | safe to arm" class="bond-loop-ok" />
           <ui:VisualElement class="bond-row">
             <ui:Button name="btn-confirm" text="Confirm Pending" class="bond-btn bond-btn-confirm" />

@@ -61,37 +61,71 @@ namespace Bond.Integration.Tests
                 ReactorDef def;
                 TextResult parsed = RuleText.Parse(Encoding.UTF8.GetBytes(text), ref names, out def);
                 Assert.True(parsed.Ok, text + ": " + parsed.Error + " at byte " + parsed.Position);
-
-                RuleVars vars = new RuleVars();
-                vars.LaneRange = lane =>
-                    lane == (ushort)Intrinsic.Health ? (0, 100000) :
-                    lane == (ushort)Stat.MaxHealth ? (1, 100000) :
-                    lane == (ushort)Intrinsic.Shield ? (0, 100000) : ((long, long)?)null;
-                Truth canFire; List<int> idle; int unknown;
-                List<Scenario> cases = RuleChecks.Scenarios(def, vars, out canFire, out idle, out unknown);
-                Assert.Equal(Truth.True, canFire);
-                Assert.Equal(0, unknown);
-                Assert.True(vars.UnitVar < 0 && vars.TemplateVar < 0, text + ": unit and template conditions are not covered by this runner");
-                // A rule with n conditions gets a firing case plus, per condition, a case just outside it.
-                Assert.True(cases.Count >= 1 + def.CondCount - idle.Count, text + ": " + cases.Count + " cases");
-
-                foreach (Scenario s in cases)
-                {
-                    bool fired = Play(pack, live, ref def, vars, s, out string state);
-                    output.WriteLine((s.Fires ? "fires    " : "no fire  ") + text + "  [" + state + "]");
-                    Assert.True(fired == s.Fires, text + ": case for condition " + s.Condition + " expected "
-                        + (s.Fires ? "a fire" : "no fire") + " with " + state);
-                    bool refFired = PlayReference(plan, live, ref def, vars, s);
-                    Assert.True(refFired == s.Fires, text + ": in the reference interpreter, case for condition " + s.Condition
-                        + " expected " + (s.Fires ? "a fire" : "no fire") + " with " + state);
-                    total++;
-                    if (s.Fires) fires++;
-                }
+                RunCases(text, ref def, plan, pack, live, ref total, ref fires);
             }
             output.WriteLine(total + " cases, " + fires + " fire");
             // The generator is deterministic: the seven rules give 16 cases, 11 that fire and 5 that do not.
             Assert.Equal(16, total);
             Assert.Equal(11, fires);
+        }
+
+        /// <summary>
+        /// The same rules, arriving as rows of the pack's rules.bond.json instead of text (issue #10). Each row
+        /// builds the same definition as its text (same RuleForm.Hash) and plays the same cases.
+        /// </summary>
+        [Fact]
+        public void EveryGeneratedCaseOfTheRuleRowsFiresOrNotInTheSvWorld()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            var cfg = Bond.Gen.BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
+            var names = new TestArenaHelper.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            var tables = live.Tables;
+            List<Bond.Gen.BondRuleRows.Loaded> rows = Bond.Gen.BondRuleRows.Load(TestArenaHelper.BuildLegoRulesJson(), ref names, ref tables);
+            Assert.Equal(Rules.Length, rows.Count);
+
+            int total = 0, fires = 0;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                Assert.True(rows[i].Ok, rows[i].Name + ": " + rows[i].Reason + " " + rows[i].Error);
+                Assert.Equal(1, rows[i].Rule.Count);
+                ReactorDef def = rows[i].Rule.On;
+                Assert.True(RuleText.Parse(Encoding.UTF8.GetBytes(Rules[i]), ref names, out ReactorDef fromText).Ok);
+                Assert.Equal(RuleForm.Hash(ref fromText), RuleForm.Hash(ref def));
+                RunCases("row " + rows[i].Name, ref def, plan, pack, live, ref total, ref fires);
+            }
+            output.WriteLine(total + " cases, " + fires + " fire");
+            Assert.Equal(16, total);
+            Assert.Equal(11, fires);
+        }
+
+        void RunCases(string label, ref ReactorDef def, Sv.Rules.PackPlan plan, HostPack pack, TestArenaHelper.LiveBondTables live, ref int total, ref int fires)
+        {
+            RuleVars vars = new RuleVars();
+            vars.LaneRange = lane =>
+                lane == (ushort)Intrinsic.Health ? (0, 100000) :
+                lane == (ushort)Stat.MaxHealth ? (1, 100000) :
+                lane == (ushort)Intrinsic.Shield ? (0, 100000) : ((long, long)?)null;
+            Truth canFire; List<int> idle; int unknown;
+            List<Scenario> cases = RuleChecks.Scenarios(def, vars, out canFire, out idle, out unknown);
+            Assert.Equal(Truth.True, canFire);
+            Assert.Equal(0, unknown);
+            Assert.True(vars.UnitVar < 0 && vars.TemplateVar < 0, label + ": unit and template conditions are not covered by this runner");
+            // A rule with n conditions gets a firing case plus, per condition, a case just outside it.
+            Assert.True(cases.Count >= 1 + def.CondCount - idle.Count, label + ": " + cases.Count + " cases");
+
+            foreach (Scenario s in cases)
+            {
+                bool fired = Play(pack, live, ref def, vars, s, out string state);
+                output.WriteLine((s.Fires ? "fires    " : "no fire  ") + label + "  [" + state + "]");
+                Assert.True(fired == s.Fires, label + ": case for condition " + s.Condition + " expected "
+                    + (s.Fires ? "a fire" : "no fire") + " with " + state);
+                bool refFired = PlayReference(plan, live, ref def, vars, s);
+                Assert.True(refFired == s.Fires, label + ": in the reference interpreter, case for condition " + s.Condition
+                    + " expected " + (s.Fires ? "a fire" : "no fire") + " with " + state);
+                total++;
+                if (s.Fires) fires++;
+            }
         }
 
         /// <summary>One case in a fresh world: arm the rule, write the case into sv, send the trigger, see if Power moved.</summary>

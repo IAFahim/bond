@@ -182,6 +182,14 @@
     margin-bottom: 4px;
 }
 
+.bond-words {
+    color: #CFE8FF;
+    font-size: 11px;
+    -unity-font-style: italic;
+    white-space: normal;
+    margin-bottom: 4px;
+}
+
 .bond-loop-ok {
     color: #6AF7B6;
     font-size: 11px;

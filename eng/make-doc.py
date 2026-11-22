@@ -24,6 +24,7 @@ sections = [
         ("src/Bond.Author/Conditions.cs", "Can this be true, does A cover B, can both fire."),
         ("src/Bond.Author/RuleChecks.cs", "Whole rules: can it fire, how two rules relate, test cases on the boundaries."),
         ("src/Bond.Author/Loops.cs", "The cause list, and the loop report for a set of rules."),
+        ("src/Bond.Author/RuleWords.cs", "A friendlier wording of the exact rule text, both ways, through the exact text."),
         ("src/Bond.Author/Bond.Author.csproj", "The project file."),
     ]),
     ("Part 4. The tests", "Compiled and run. These are the proof, and the best examples of how to call everything.", [

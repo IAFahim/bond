@@ -7,33 +7,36 @@ The second part (section 3b, and the second table of section 4) is the road of a
 **Status, plainly**
 
 - It compiles for `netstandard2.1` and `net10.0`, C# 9, warnings as errors, no dependencies.
-- 47 tests, 4,328,085 checks, all green (2026-11-22), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
+- 48 tests, 4,501,675 checks, all green (2026-11-22), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
 - `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
-- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (12 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
+- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (17 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
 - **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). It does not yet talk to sv, tl or gi inside Unity (issue #1), and Windows and macOS players have not been built.
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
+- **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 17 of 18 (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
+- **Rules as pack rows, and in words.** `src/Bond.Gen/BondRuleRows.cs` reads a pack's `rules.bond.json`: each row says what the exact text says, as JSON fields, and is built through the same `RuleDraft` as Needle's rule tools, so a row, its text and its tool calls give the same `RuleForm.Hash` and arm the same reactor (`RuleRowsTests`, and `RuleScenarioRunnerTests` plays the rows' generated cases in sv). `BondRuleRows.Write` turns an armed rule back into a row. `src/Bond.Author/RuleWords.cs` is the friendlier wording a player reads next to the exact text ("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames."); it parses through the exact text, so the two cannot mean different things.
 
 ## 1. What is in the folder
 
 | Path | Lines | What it is |
 |---|---|---|
 | `src/Bond.Core/Types.cs` | 526 | ops, commands, context, verb table, config, edges, reactor definitions, the seams to the host |
-| `src/Bond.Core/BondLoop.cs` | 1,522 | the Bond itself: Admit (check, resolve, lower), Confirm, Apply, Observe (reactors), Rewind |
-| `src/Bond.Core/Journal.cs` | 280 | the frame-indexed log of ops, in canonical order |
-| `src/Bond.Core/Ledger.cs` | 276 | everything that can be taken back; rewindable without a log |
-| `src/Bond.Core/Reactors.cs` | 288 | when / if / then as data; exact integer conditions |
-| `src/Bond.Core/Rules.cs` | 715 | a rule said clause by clause (`RuleDraft`), the canonical form, the hop and chain tests for loops |
-| `src/Bond.Core/RuleText.cs` | 529 | a rule as exact text, both ways: the read-back and the typed door |
-| `src/Bond.Core/ChunkMask.cs` | 176 | sets of entities as one 64-bit word per sv chunk; a counted mask pool |
+| `src/Bond.Core/BondLoop.cs` | 1,622 | the Bond itself: Admit (check, resolve, lower), Confirm, Apply, Observe (reactors), Rewind |
+| `src/Bond.Core/Journal.cs` | 299 | the frame-indexed log of ops, in canonical order |
+| `src/Bond.Core/Ledger.cs` | 333 | everything that can be taken back; rewindable without a log |
+| `src/Bond.Core/Reactors.cs` | 431 | when / if / then as data; exact integer conditions |
+| `src/Bond.Core/Rules.cs` | 814 | a rule said clause by clause (`RuleDraft`), the canonical form, the hop and chain tests for loops |
+| `src/Bond.Core/RuleText.cs` | 708 | a rule as exact text, both ways: the read-back and the typed door |
+| `src/Bond.Core/ChunkMask.cs` | 362 | sets of entities as one 64-bit word per sv chunk; a counted mask pool |
 | `src/Bond.Core/NameTable.cs` | 129 | spoken names to slots; says "ambiguous" instead of guessing |
-| `src/Bond.Core/Primitives.cs` | 201 | memory, bits, hashes, and the one place floats become integers |
+| `src/Bond.Core/Primitives.cs` | 241 | memory, bits, hashes, and the one place floats become integers |
 | `src/Bond.Author/Conditions.cs` | 372 | static checks on rule conditions (authoring time, managed) |
 | `src/Bond.Author/RuleChecks.cs` | 240 | whole rules: can it fire, how two rules relate, test cases on the boundaries |
-| `src/Bond.Author/Loops.cs` | 259 | the cause list, and the loop report for a set of rules |
-| `tests/Bond.Tests/` | 4,457 | the tests, a toy stand-in for sv (`MiniSv.cs`), a hand-written verb table, cause list and name table (`Rig.cs`), benchmarks |
-| `eng/bond-verify.sh` | 38 | one command for everything |
-| `eng/make-doc.py` | 63 | rebuilds `BOND-CORE.md`: this guide plus every file, complete, in one document |
+| `src/Bond.Author/Loops.cs` | 338 | the cause list, and the loop report for a set of rules |
+| `src/Bond.Author/RuleWords.cs` | 470 | a friendlier wording of the exact text, both ways, for players to read next to it |
+| `tests/Bond.Tests/` | 4,678 | the tests, a toy stand-in for sv (`MiniSv.cs`), a hand-written verb table, cause list and name table (`Rig.cs`), benchmarks |
+| `eng/bond-verify.sh` | 94 | one command for everything |
+| `eng/make-doc.py` | 61 | rebuilds `BOND-CORE.md`: this guide plus every file, complete, in one document |
 
 ```bash
 bash eng/bond-verify.sh
@@ -44,7 +47,7 @@ bash eng/bond-verify.sh bench
 ```
 
 ```bash
-bash eng/bond-verify.sh integration   # also the 6 tests against real sv, tl, grid-influence, sa-motion, needle-cs
+bash eng/bond-verify.sh integration   # also the 17 tests against real sv, tl, grid-influence, sa-motion, needle-cs
 ```
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
@@ -153,6 +156,7 @@ The road of a rule (section 3b):
 | a sentence becomes a live rule | `a sentence becomes a live rule` | four clauses, the read-back string, the same rule typed as text and said in another order (same hash), armed and played; every refusal of the builder; "while" as two reactors |
 | canonical form keeps the meaning | `canonical form` | 12,000 random definitions with junk in unused fields; the rule and its canonical form are compared in every state of a small box; every contradiction it reports is real, and without ratios it finds them all; shuffling the conditions gives the same bytes |
 | `Parse(Write(d)) == Canonical(d)` | `rule text round trips` | 30,000 random definitions with awkward names (spaces, grammar words, a leading digit, non-ASCII); every one of them with one byte damaged must be refused or be a stable rule; a short buffer is an error and nothing is written past it |
+| the words say the same rule as the exact text | `rule words round trip` | the same 30,000 random definitions and awkward names in friendlier words: `Parse(Write(d)) == Canonical(d)`, the words and the exact text turn into each other, damaged words are refused or give a stable rule, and an error points at the word |
 | generated cases are right | `generated cases agree with the matcher` | 4,000 random rules; about 20,000 generated states are judged by `Reactors.Matches`, the code that runs in the game |
 | the loop report and the run-time chain test | `loop check` | 8,000 random rule sets against plain reachability (Floyd-Warshall): loop or not, kind, witness path, longest chain, and `ChainWith` for one added rule |
 | the cap cuts only real chains | `the cap cuts only real chains` | a unit that triggers a rule ten frames in a row: 10 fires and 0 cuts with a cause list; a real loop on the same unit is still cut after 3 |
@@ -182,69 +186,72 @@ The sessions are checked to be busy (thousands of accepted commands, hundreds of
 ```text
 $ bash eng/bond-verify.sh
 portable code paths (BOND_PORTABLE)
-bond-verify: all green (45 tests, 4,325,044 checks)
+bond-verify: all green (48 tests, 4,501,675 checks)
 built for netstandard2.1 and net10.0
 layer alone, against its slow form
-  ok    journal                                                  630,999 checks    225 ms
-  ok    ledger                                                   929,251 checks    266 ms
-  ok    name table                                                64,233 checks     32 ms
-  ok    chunk mask                                               226,136 checks     56 ms
-  ok    reactor conditions                                       400,000 checks     65 ms
-  ok    edge sort                                                    600 checks     14 ms
+  ok    journal                                                  630,999 checks     82 ms
+  ok    ledger                                                   929,251 checks    113 ms
+  ok    name table                                                64,233 checks     20 ms
+  ok    chunk mask                                               226,136 checks     42 ms
+  ok    reactor conditions                                       400,000 checks     39 ms
+  ok    edge sort                                                    600 checks     10 ms
   ok    numbers and layouts                                           18 checks      0 ms
 stories with numbers worked out by hand
-  ok    stat grant with a duration                                    16 checks     33 ms
-  ok    flag grant and its edges                                      10 checks      4 ms
-  ok    revoke, undo, stop switch                                     23 checks      4 ms
-  ok    revoke all goes oldest first, in chunks                        9 checks      6 ms
-  ok    the low-health rule as a reactor                              16 checks      7 ms
-  ok    jump while sliding                                            10 checks      2 ms
-  ok    a stat change on a whole chunk                                12 checks      2 ms
-  ok    admission is default deny                                     34 checks      5 ms
-  ok    confidence, confirm, modes, rate                              30 checks      3 ms
-  ok    masks: many units, one op                                     26 checks      9 ms
-  ok    depth cap cuts a reaction chain                               11 checks      4 ms
-  ok    depth marks follow a changed history                          20 checks      5 ms
-  ok    the replay log sees every op once                             84 checks      6 ms
-  ok    a full frame moves the whole command                          12 checks      1 ms
-  ok    an untracked grant is not applied                             10 checks      3 ms
-  ok    host ops and host grants                                       8 checks      1 ms
-  ok    reactors are grants                                           38 checks     13 ms
+  ok    stat grant with a duration                                    16 checks    137 ms
+  ok    flag grant and its edges                                      10 checks      2 ms
+  ok    revoke, undo, stop switch                                     23 checks      1 ms
+  ok    revoke all goes oldest first, in chunks                        9 checks      2 ms
+  ok    the low-health rule as a reactor                              16 checks      3 ms
+  ok    jump while sliding                                            10 checks      0 ms
+  ok    a stat change on a whole chunk                                12 checks      0 ms
+  ok    admission is default deny                                     34 checks      2 ms
+  ok    confidence, confirm, modes, rate                              30 checks      1 ms
+  ok    masks: many units, one op                                     26 checks      3 ms
+  ok    depth cap cuts a reaction chain                               11 checks      0 ms
+  ok    depth marks follow a changed history                          20 checks      1 ms
+  ok    the replay log sees every op once                             84 checks      2 ms
+  ok    a full frame moves the whole command                          12 checks      0 ms
+  ok    an untracked grant is not applied                             10 checks      1 ms
+  ok    host ops and host grants                                       8 checks      0 ms
+  ok    reactors are grants                                           38 checks      5 ms
 the claims of the plan
-  ok    P1   replay needs only the journal                         8,069 checks    294 ms
-  ok    P1b  arrival order and time do not matter                  4,320 checks    130 ms
-  ok         input delay changes when, not what                      514 checks     24 ms
-  ok    P10  rewind and replay equals straight                    10,249 checks    297 ms
-  ok    P10b late command plus rewind equals on time               3,080 checks     77 ms
-  ok    P6   a revoked grant leaves no trace                         312 checks     30 ms
+  ok    P1   replay needs only the journal                         8,069 checks    208 ms
+  ok    P1b  arrival order and time do not matter                  4,320 checks    106 ms
+  ok         input delay changes when, not what                      514 checks     19 ms
+  ok    P10  rewind and replay equals straight                    10,249 checks    270 ms
+  ok    P10b late command plus rewind equals on time               3,080 checks     49 ms
+  ok    P6   a revoked grant leaves no trace                         312 checks     17 ms
         reasons: None=119636 UnknownVerb=59424 UnknownIssuer=37592 IssuerNotAllowed=39137 WhoNotAllowed=66000 NoTarget=19799 TooManyTargets=4264 Stale=6 AmountOutOfRange=9114 ZeroAmount=1137 DurationNotAllowed=8893 DurationOutOfRange=9244 BadShape=346 BadArgument=857 LowConfidence=4741 LedgerFull=912 NothingToRevoke=18705 More=193
-  ok    P3   lowering is total and inside limits               1,241,097 checks   3373 ms
-  ok    P3   hostile remote ops cannot break apply                    11 checks    128 ms
-  ok    P4   warm frames allocate nothing                             10 checks    345 ms
+  ok    P3   lowering is total and inside limits               1,241,097 checks   1218 ms
+  ok    P3   hostile remote ops cannot break apply                    11 checks     94 ms
+  ok    P4   warm frames allocate nothing                             10 checks     79 ms
 static checks on rule conditions
-  ok    rules a designer would write                                  19 checks      5 ms
-  ok    exact on small boxes (brute force)                        79,989 checks    243 ms
+  ok    rules a designer would write                                  19 checks      3 ms
+  ok    exact on small boxes (brute force)                        79,989 checks    158 ms
         large ranges: 20000 decided, 0 unknown (budget), 5000 contradictions proven
-  ok    never wrong on large ranges                               45,002 checks    189 ms
+  ok    never wrong on large ranges                               45,002 checks     98 ms
 rules: from clauses to a live, checked rule
-  ok    a sentence becomes a live rule                                59 checks     16 ms
-  ok    canonical form (brute force)                              45,763 checks    175 ms
-  ok    rule text round trips                                     62,926 checks    379 ms
+  ok    a sentence becomes a live rule                                59 checks     13 ms
+  ok    canonical form (brute force)                              45,763 checks    105 ms
+  ok    rule text round trips                                     62,927 checks    224 ms
+  ok    rule words round trip                                    173,590 checks    776 ms
         19,984 generated cases replayed in the run-time matcher (7,963 boundary pairs), 195 conditions that never decide, 291 dead rules, 0 unknown
         case: Health  19999, MaxHealth 100000, FireSword 1000  -> fires
         case: Health  19999, MaxHealth 100000, FireSword    1  -> fires
         case: Health  19999, MaxHealth 100000, FireSword    0  -> does not fire
         case: Health  19999, MaxHealth 100000, FireSword 1000  -> fires
         case: Health  20000, MaxHealth 100000, FireSword 1000  -> does not fire
-  ok    generated cases agree with the matcher                    24,005 checks     96 ms
-  ok    loop check (brute force)                                 451,621 checks    155 ms
-  ok    the cap cuts only real chains                                 24 checks      5 ms
+  ok    generated cases agree with the matcher                    24,005 checks     60 ms
+  ok    loop check (brute force)                                 451,621 checks     89 ms
+  ok    the cap cuts only real chains                                 24 checks      2 ms
         283 rule sets proven uncuttable fired 33,427 times with 0 cuts; 95 of 117 unproven sets were cut
-  ok    a proven rule set is never cut                            66,764 checks    689 ms
-  ok    rewind keeps the marks exact                              29,602 checks    764 ms
-  ok    P4   rule code allocates nothing                               2 checks     19 ms
+  ok    a proven rule set is never cut                            66,764 checks    220 ms
+  ok    rewind keeps the marks exact                              29,602 checks    204 ms
+  ok    P4   rule code allocates nothing                               2 checks     11 ms
+  ok    host ports and wire codec                                     84 checks      0 ms
+  ok    chunkmask tail and scalar differential                     2,956 checks      1 ms
 
-bond-verify: all green (45 tests, 4,325,044 checks)
+bond-verify: all green (48 tests, 4,501,675 checks)
 ```
 
 ## 6. Deliberate bugs
@@ -346,14 +353,14 @@ I changed these while writing it. Each is deliberate.
 8. **"Undo" and "revoke all" close grants in id order**, oldest first, at most 64 per command (`Reason.More` says there are more).
 9. **The depth cap is per slot and looks back 4 frames.** A loop that takes 4 frames or more per hop is not cut. It is a pulse, bounded in rate; `Loops.Check` calls it slow and shows it.
 10. **The safe-pair matrix of the plan became a cause list.** The plan asked the sv compiler, for each (trigger, effect) pair, whether it can loop, and stored one bit. Here the generator gives the Bond a list of "this verb can raise this edge", and the Bond answers the question for the rules that actually exist: `Loops.Check` at authoring time, `bond.ChainWith` at run time. That is sharper than a fixed matrix (two rules for different units do not feed each other), and the same list makes the run-time cap precise.
-11. **The read-back is a strict small language**, not the sentence form of the plan ("WHEN a unit is hit, IF its Health is below..."). Strict text can be parsed back, which gives the round-trip proof and a typed door. A friendlier wording for players is a display layer on top. It must not replace the exact text in the confirm step.
+11. **The read-back is a strict small language**, not the sentence form of the plan ("WHEN a unit is hit, IF its Health is below..."). Strict text can be parsed back, which gives the round-trip proof and a typed door. The friendlier wording for players (`RuleWords`, Bond.Author) is a display layer on top: it is turned into the exact text before it is parsed, and it must not replace the exact text in the confirm step.
 12. **"While" is tied to the trigger.** The reactor that takes the grant back fires when the trigger's event, clip or area ends, not when one of the other conditions stops being true. The read-back shows exactly that, as two lines. The full meaning ("while all of it stays true") needs tier 3, where sv recomputes.
 
 ## 9. What is left for your AI
 
 In this order. Each item is smaller than what is here, and has a clear test.
 
-> **Status as of 2026-11-22.** Items 2, 3, 5, 6 and 8 have .NET code and passing tests: `src/Sv.Bond`, `src/Bond.Gen` (including `CauseVerifier`, which probes every verb against a real sv frame loop), `HostPorts.cs` / `BondWire`, and `tests/Bond.Integration.Tests`. `bash eng/bond-verify.sh integration` runs those tests against pinned sibling commits. Whether every original gate below is met exactly has not been re-checked (#3). Item 4 is done for Bond alone (`packages/com.bond.unity`) but is not wired to sv (#1). Item 1 is open (#3); its file `glue/SvNeedleGlue.example.cs` was deleted in favour of `src/Sv.Bond` and the Needle tests (#6). Item 7's runner is done (#5): `tests/Bond.Integration.Tests/RuleScenarioRunnerTests.cs` plays every generated case of the playground's preset rules through Bond into both the live sv world and sv's reference interpreter, and checks fire or no-fire in each. Rack rows and a friendlier wording are open (#10). The list below is the original plan, kept as written.
+> **Status as of 2026-11-22.** Items 2, 3, 5, 6 and 8 have .NET code and passing tests: `src/Sv.Bond`, `src/Bond.Gen` (including `CauseVerifier`, which probes every verb against a real sv frame loop), `HostPorts.cs` / `BondWire`, and `tests/Bond.Integration.Tests`. `bash eng/bond-verify.sh integration` runs those tests against pinned sibling commits. Whether every original gate below is met exactly, word for word, has not been re-checked. Item 1 is done: the VERIFY answers in `docs/CONTRACT/BOND-v0.md` were checked against named commits and the wrong rows corrected (#3), and `glue/SvNeedleGlue.example.cs` was deleted in favour of `src/Sv.Bond` and the Needle tests (#6). Item 4 is done for Bond alone (`packages/com.bond.unity`) but is not wired to sv (#1). Item 7 is done as far as Bond goes: `RuleScenarioRunnerTests` plays every generated case of the playground's preset rules through Bond into both the live sv world and sv's reference interpreter (#5); rules can be kept as pack rows (`rules.bond.json`, `BondRuleRows`) and said in friendlier words (`RuleWords`) (#10). Baking a rule into sv's own compiled rows, the plan's tier 3, is open (#13). The list below is the original plan, kept as written.
 
 1. **Answer the VERIFY list of the plan in both repositories**, then make `glue/SvNeedleGlue.example.cs` compile. The lines marked VERIFY in that file are the open ones: the layer argument of `StatOp.Add`, the free range of stat source ids, how to ask sv for the template of a slot.
 2. **First wire** (phase 1 of the plan): the Hello pack, one tool family, `NeedleHost.StartTyped`, drain, `Admit`, `Apply`, `Step`. Gate: a typed sentence and the same thing done by direct `Send` and `Modify` give equal sv digests on every frame.

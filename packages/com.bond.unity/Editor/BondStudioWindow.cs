@@ -73,7 +73,7 @@ namespace Bond.Unity.Editor
                 var cfg = _config != null ? _config : (tempConfig = BondPlaygroundConfig.CreateRuntimeDefault());
                 rt = BondArenaRuntime.Create(cfg.ToUnmanagedParams());
                 var result = BondAuthorHelper.AnalyzeRule(rt, _ruleInput);
-                _canonicalOutput = result.CanonicalText;
+                _canonicalOutput = result.Ok && result.Words.Length > 0 ? result.CanonicalText + "\n" + result.Words : result.CanonicalText;
                 _loopReport = result.LoopSummary;
                 _scenarioOutput = result.Ok
                     ? $"CanFire={result.CanFire} | MC/DC Boundary Scenarios={result.ScenarioCount} | LongestChain={result.LongestChain}"

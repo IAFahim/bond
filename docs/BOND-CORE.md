@@ -10,33 +10,36 @@ The second part (section 3b, and the second table of section 4) is the road of a
 **Status, plainly**
 
 - It compiles for `netstandard2.1` and `net10.0`, C# 9, warnings as errors, no dependencies.
-- 47 tests, 4,328,085 checks, all green (2026-11-22), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
+- 48 tests, 4,501,675 checks, all green (2026-11-22), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
 - `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
-- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (12 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
+- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (17 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
 - **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). It does not yet talk to sv, tl or gi inside Unity (issue #1), and Windows and macOS players have not been built.
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
+- **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 17 of 18 (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
+- **Rules as pack rows, and in words.** `src/Bond.Gen/BondRuleRows.cs` reads a pack's `rules.bond.json`: each row says what the exact text says, as JSON fields, and is built through the same `RuleDraft` as Needle's rule tools, so a row, its text and its tool calls give the same `RuleForm.Hash` and arm the same reactor (`RuleRowsTests`, and `RuleScenarioRunnerTests` plays the rows' generated cases in sv). `BondRuleRows.Write` turns an armed rule back into a row. `src/Bond.Author/RuleWords.cs` is the friendlier wording a player reads next to the exact text ("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames."); it parses through the exact text, so the two cannot mean different things.
 
 ## 1. What is in the folder
 
 | Path | Lines | What it is |
 |---|---|---|
 | `src/Bond.Core/Types.cs` | 526 | ops, commands, context, verb table, config, edges, reactor definitions, the seams to the host |
-| `src/Bond.Core/BondLoop.cs` | 1,522 | the Bond itself: Admit (check, resolve, lower), Confirm, Apply, Observe (reactors), Rewind |
-| `src/Bond.Core/Journal.cs` | 280 | the frame-indexed log of ops, in canonical order |
-| `src/Bond.Core/Ledger.cs` | 276 | everything that can be taken back; rewindable without a log |
-| `src/Bond.Core/Reactors.cs` | 288 | when / if / then as data; exact integer conditions |
-| `src/Bond.Core/Rules.cs` | 715 | a rule said clause by clause (`RuleDraft`), the canonical form, the hop and chain tests for loops |
-| `src/Bond.Core/RuleText.cs` | 529 | a rule as exact text, both ways: the read-back and the typed door |
-| `src/Bond.Core/ChunkMask.cs` | 176 | sets of entities as one 64-bit word per sv chunk; a counted mask pool |
+| `src/Bond.Core/BondLoop.cs` | 1,622 | the Bond itself: Admit (check, resolve, lower), Confirm, Apply, Observe (reactors), Rewind |
+| `src/Bond.Core/Journal.cs` | 299 | the frame-indexed log of ops, in canonical order |
+| `src/Bond.Core/Ledger.cs` | 333 | everything that can be taken back; rewindable without a log |
+| `src/Bond.Core/Reactors.cs` | 431 | when / if / then as data; exact integer conditions |
+| `src/Bond.Core/Rules.cs` | 814 | a rule said clause by clause (`RuleDraft`), the canonical form, the hop and chain tests for loops |
+| `src/Bond.Core/RuleText.cs` | 708 | a rule as exact text, both ways: the read-back and the typed door |
+| `src/Bond.Core/ChunkMask.cs` | 362 | sets of entities as one 64-bit word per sv chunk; a counted mask pool |
 | `src/Bond.Core/NameTable.cs` | 129 | spoken names to slots; says "ambiguous" instead of guessing |
-| `src/Bond.Core/Primitives.cs` | 201 | memory, bits, hashes, and the one place floats become integers |
+| `src/Bond.Core/Primitives.cs` | 241 | memory, bits, hashes, and the one place floats become integers |
 | `src/Bond.Author/Conditions.cs` | 372 | static checks on rule conditions (authoring time, managed) |
 | `src/Bond.Author/RuleChecks.cs` | 240 | whole rules: can it fire, how two rules relate, test cases on the boundaries |
-| `src/Bond.Author/Loops.cs` | 259 | the cause list, and the loop report for a set of rules |
-| `tests/Bond.Tests/` | 4,457 | the tests, a toy stand-in for sv (`MiniSv.cs`), a hand-written verb table, cause list and name table (`Rig.cs`), benchmarks |
-| `eng/bond-verify.sh` | 38 | one command for everything |
-| `eng/make-doc.py` | 63 | rebuilds `BOND-CORE.md`: this guide plus every file, complete, in one document |
+| `src/Bond.Author/Loops.cs` | 338 | the cause list, and the loop report for a set of rules |
+| `src/Bond.Author/RuleWords.cs` | 470 | a friendlier wording of the exact text, both ways, for players to read next to it |
+| `tests/Bond.Tests/` | 4,678 | the tests, a toy stand-in for sv (`MiniSv.cs`), a hand-written verb table, cause list and name table (`Rig.cs`), benchmarks |
+| `eng/bond-verify.sh` | 94 | one command for everything |
+| `eng/make-doc.py` | 61 | rebuilds `BOND-CORE.md`: this guide plus every file, complete, in one document |
 
 ```bash
 bash eng/bond-verify.sh
@@ -47,7 +50,7 @@ bash eng/bond-verify.sh bench
 ```
 
 ```bash
-bash eng/bond-verify.sh integration   # also the 6 tests against real sv, tl, grid-influence, sa-motion, needle-cs
+bash eng/bond-verify.sh integration   # also the 17 tests against real sv, tl, grid-influence, sa-motion, needle-cs
 ```
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
@@ -156,6 +159,7 @@ The road of a rule (section 3b):
 | a sentence becomes a live rule | `a sentence becomes a live rule` | four clauses, the read-back string, the same rule typed as text and said in another order (same hash), armed and played; every refusal of the builder; "while" as two reactors |
 | canonical form keeps the meaning | `canonical form` | 12,000 random definitions with junk in unused fields; the rule and its canonical form are compared in every state of a small box; every contradiction it reports is real, and without ratios it finds them all; shuffling the conditions gives the same bytes |
 | `Parse(Write(d)) == Canonical(d)` | `rule text round trips` | 30,000 random definitions with awkward names (spaces, grammar words, a leading digit, non-ASCII); every one of them with one byte damaged must be refused or be a stable rule; a short buffer is an error and nothing is written past it |
+| the words say the same rule as the exact text | `rule words round trip` | the same 30,000 random definitions and awkward names in friendlier words: `Parse(Write(d)) == Canonical(d)`, the words and the exact text turn into each other, damaged words are refused or give a stable rule, and an error points at the word |
 | generated cases are right | `generated cases agree with the matcher` | 4,000 random rules; about 20,000 generated states are judged by `Reactors.Matches`, the code that runs in the game |
 | the loop report and the run-time chain test | `loop check` | 8,000 random rule sets against plain reachability (Floyd-Warshall): loop or not, kind, witness path, longest chain, and `ChainWith` for one added rule |
 | the cap cuts only real chains | `the cap cuts only real chains` | a unit that triggers a rule ten frames in a row: 10 fires and 0 cuts with a cause list; a real loop on the same unit is still cut after 3 |
@@ -185,69 +189,72 @@ The sessions are checked to be busy (thousands of accepted commands, hundreds of
 ```text
 $ bash eng/bond-verify.sh
 portable code paths (BOND_PORTABLE)
-bond-verify: all green (45 tests, 4,325,044 checks)
+bond-verify: all green (48 tests, 4,501,675 checks)
 built for netstandard2.1 and net10.0
 layer alone, against its slow form
-  ok    journal                                                  630,999 checks    225 ms
-  ok    ledger                                                   929,251 checks    266 ms
-  ok    name table                                                64,233 checks     32 ms
-  ok    chunk mask                                               226,136 checks     56 ms
-  ok    reactor conditions                                       400,000 checks     65 ms
-  ok    edge sort                                                    600 checks     14 ms
+  ok    journal                                                  630,999 checks     82 ms
+  ok    ledger                                                   929,251 checks    113 ms
+  ok    name table                                                64,233 checks     20 ms
+  ok    chunk mask                                               226,136 checks     42 ms
+  ok    reactor conditions                                       400,000 checks     39 ms
+  ok    edge sort                                                    600 checks     10 ms
   ok    numbers and layouts                                           18 checks      0 ms
 stories with numbers worked out by hand
-  ok    stat grant with a duration                                    16 checks     33 ms
-  ok    flag grant and its edges                                      10 checks      4 ms
-  ok    revoke, undo, stop switch                                     23 checks      4 ms
-  ok    revoke all goes oldest first, in chunks                        9 checks      6 ms
-  ok    the low-health rule as a reactor                              16 checks      7 ms
-  ok    jump while sliding                                            10 checks      2 ms
-  ok    a stat change on a whole chunk                                12 checks      2 ms
-  ok    admission is default deny                                     34 checks      5 ms
-  ok    confidence, confirm, modes, rate                              30 checks      3 ms
-  ok    masks: many units, one op                                     26 checks      9 ms
-  ok    depth cap cuts a reaction chain                               11 checks      4 ms
-  ok    depth marks follow a changed history                          20 checks      5 ms
-  ok    the replay log sees every op once                             84 checks      6 ms
-  ok    a full frame moves the whole command                          12 checks      1 ms
-  ok    an untracked grant is not applied                             10 checks      3 ms
-  ok    host ops and host grants                                       8 checks      1 ms
-  ok    reactors are grants                                           38 checks     13 ms
+  ok    stat grant with a duration                                    16 checks    137 ms
+  ok    flag grant and its edges                                      10 checks      2 ms
+  ok    revoke, undo, stop switch                                     23 checks      1 ms
+  ok    revoke all goes oldest first, in chunks                        9 checks      2 ms
+  ok    the low-health rule as a reactor                              16 checks      3 ms
+  ok    jump while sliding                                            10 checks      0 ms
+  ok    a stat change on a whole chunk                                12 checks      0 ms
+  ok    admission is default deny                                     34 checks      2 ms
+  ok    confidence, confirm, modes, rate                              30 checks      1 ms
+  ok    masks: many units, one op                                     26 checks      3 ms
+  ok    depth cap cuts a reaction chain                               11 checks      0 ms
+  ok    depth marks follow a changed history                          20 checks      1 ms
+  ok    the replay log sees every op once                             84 checks      2 ms
+  ok    a full frame moves the whole command                          12 checks      0 ms
+  ok    an untracked grant is not applied                             10 checks      1 ms
+  ok    host ops and host grants                                       8 checks      0 ms
+  ok    reactors are grants                                           38 checks      5 ms
 the claims of the plan
-  ok    P1   replay needs only the journal                         8,069 checks    294 ms
-  ok    P1b  arrival order and time do not matter                  4,320 checks    130 ms
-  ok         input delay changes when, not what                      514 checks     24 ms
-  ok    P10  rewind and replay equals straight                    10,249 checks    297 ms
-  ok    P10b late command plus rewind equals on time               3,080 checks     77 ms
-  ok    P6   a revoked grant leaves no trace                         312 checks     30 ms
+  ok    P1   replay needs only the journal                         8,069 checks    208 ms
+  ok    P1b  arrival order and time do not matter                  4,320 checks    106 ms
+  ok         input delay changes when, not what                      514 checks     19 ms
+  ok    P10  rewind and replay equals straight                    10,249 checks    270 ms
+  ok    P10b late command plus rewind equals on time               3,080 checks     49 ms
+  ok    P6   a revoked grant leaves no trace                         312 checks     17 ms
         reasons: None=119636 UnknownVerb=59424 UnknownIssuer=37592 IssuerNotAllowed=39137 WhoNotAllowed=66000 NoTarget=19799 TooManyTargets=4264 Stale=6 AmountOutOfRange=9114 ZeroAmount=1137 DurationNotAllowed=8893 DurationOutOfRange=9244 BadShape=346 BadArgument=857 LowConfidence=4741 LedgerFull=912 NothingToRevoke=18705 More=193
-  ok    P3   lowering is total and inside limits               1,241,097 checks   3373 ms
-  ok    P3   hostile remote ops cannot break apply                    11 checks    128 ms
-  ok    P4   warm frames allocate nothing                             10 checks    345 ms
+  ok    P3   lowering is total and inside limits               1,241,097 checks   1218 ms
+  ok    P3   hostile remote ops cannot break apply                    11 checks     94 ms
+  ok    P4   warm frames allocate nothing                             10 checks     79 ms
 static checks on rule conditions
-  ok    rules a designer would write                                  19 checks      5 ms
-  ok    exact on small boxes (brute force)                        79,989 checks    243 ms
+  ok    rules a designer would write                                  19 checks      3 ms
+  ok    exact on small boxes (brute force)                        79,989 checks    158 ms
         large ranges: 20000 decided, 0 unknown (budget), 5000 contradictions proven
-  ok    never wrong on large ranges                               45,002 checks    189 ms
+  ok    never wrong on large ranges                               45,002 checks     98 ms
 rules: from clauses to a live, checked rule
-  ok    a sentence becomes a live rule                                59 checks     16 ms
-  ok    canonical form (brute force)                              45,763 checks    175 ms
-  ok    rule text round trips                                     62,926 checks    379 ms
+  ok    a sentence becomes a live rule                                59 checks     13 ms
+  ok    canonical form (brute force)                              45,763 checks    105 ms
+  ok    rule text round trips                                     62,927 checks    224 ms
+  ok    rule words round trip                                    173,590 checks    776 ms
         19,984 generated cases replayed in the run-time matcher (7,963 boundary pairs), 195 conditions that never decide, 291 dead rules, 0 unknown
         case: Health  19999, MaxHealth 100000, FireSword 1000  -> fires
         case: Health  19999, MaxHealth 100000, FireSword    1  -> fires
         case: Health  19999, MaxHealth 100000, FireSword    0  -> does not fire
         case: Health  19999, MaxHealth 100000, FireSword 1000  -> fires
         case: Health  20000, MaxHealth 100000, FireSword 1000  -> does not fire
-  ok    generated cases agree with the matcher                    24,005 checks     96 ms
-  ok    loop check (brute force)                                 451,621 checks    155 ms
-  ok    the cap cuts only real chains                                 24 checks      5 ms
+  ok    generated cases agree with the matcher                    24,005 checks     60 ms
+  ok    loop check (brute force)                                 451,621 checks     89 ms
+  ok    the cap cuts only real chains                                 24 checks      2 ms
         283 rule sets proven uncuttable fired 33,427 times with 0 cuts; 95 of 117 unproven sets were cut
-  ok    a proven rule set is never cut                            66,764 checks    689 ms
-  ok    rewind keeps the marks exact                              29,602 checks    764 ms
-  ok    P4   rule code allocates nothing                               2 checks     19 ms
+  ok    a proven rule set is never cut                            66,764 checks    220 ms
+  ok    rewind keeps the marks exact                              29,602 checks    204 ms
+  ok    P4   rule code allocates nothing                               2 checks     11 ms
+  ok    host ports and wire codec                                     84 checks      0 ms
+  ok    chunkmask tail and scalar differential                     2,956 checks      1 ms
 
-bond-verify: all green (45 tests, 4,325,044 checks)
+bond-verify: all green (48 tests, 4,501,675 checks)
 ```
 
 ## 6. Deliberate bugs
@@ -349,14 +356,14 @@ I changed these while writing it. Each is deliberate.
 8. **"Undo" and "revoke all" close grants in id order**, oldest first, at most 64 per command (`Reason.More` says there are more).
 9. **The depth cap is per slot and looks back 4 frames.** A loop that takes 4 frames or more per hop is not cut. It is a pulse, bounded in rate; `Loops.Check` calls it slow and shows it.
 10. **The safe-pair matrix of the plan became a cause list.** The plan asked the sv compiler, for each (trigger, effect) pair, whether it can loop, and stored one bit. Here the generator gives the Bond a list of "this verb can raise this edge", and the Bond answers the question for the rules that actually exist: `Loops.Check` at authoring time, `bond.ChainWith` at run time. That is sharper than a fixed matrix (two rules for different units do not feed each other), and the same list makes the run-time cap precise.
-11. **The read-back is a strict small language**, not the sentence form of the plan ("WHEN a unit is hit, IF its Health is below..."). Strict text can be parsed back, which gives the round-trip proof and a typed door. A friendlier wording for players is a display layer on top. It must not replace the exact text in the confirm step.
+11. **The read-back is a strict small language**, not the sentence form of the plan ("WHEN a unit is hit, IF its Health is below..."). Strict text can be parsed back, which gives the round-trip proof and a typed door. The friendlier wording for players (`RuleWords`, Bond.Author) is a display layer on top: it is turned into the exact text before it is parsed, and it must not replace the exact text in the confirm step.
 12. **"While" is tied to the trigger.** The reactor that takes the grant back fires when the trigger's event, clip or area ends, not when one of the other conditions stops being true. The read-back shows exactly that, as two lines. The full meaning ("while all of it stays true") needs tier 3, where sv recomputes.
 
 ## 9. What is left for your AI
 
 In this order. Each item is smaller than what is here, and has a clear test.
 
-> **Status as of 2026-11-22.** Items 2, 3, 5, 6 and 8 have .NET code and passing tests: `src/Sv.Bond`, `src/Bond.Gen` (including `CauseVerifier`, which probes every verb against a real sv frame loop), `HostPorts.cs` / `BondWire`, and `tests/Bond.Integration.Tests`. `bash eng/bond-verify.sh integration` runs those tests against pinned sibling commits. Whether every original gate below is met exactly has not been re-checked (#3). Item 4 is done for Bond alone (`packages/com.bond.unity`) but is not wired to sv (#1). Item 1 is open (#3); its file `glue/SvNeedleGlue.example.cs` was deleted in favour of `src/Sv.Bond` and the Needle tests (#6). Item 7's runner is done (#5): `tests/Bond.Integration.Tests/RuleScenarioRunnerTests.cs` plays every generated case of the playground's preset rules through Bond into both the live sv world and sv's reference interpreter, and checks fire or no-fire in each. Rack rows and a friendlier wording are open (#10). The list below is the original plan, kept as written.
+> **Status as of 2026-11-22.** Items 2, 3, 5, 6 and 8 have .NET code and passing tests: `src/Sv.Bond`, `src/Bond.Gen` (including `CauseVerifier`, which probes every verb against a real sv frame loop), `HostPorts.cs` / `BondWire`, and `tests/Bond.Integration.Tests`. `bash eng/bond-verify.sh integration` runs those tests against pinned sibling commits. Whether every original gate below is met exactly, word for word, has not been re-checked. Item 1 is done: the VERIFY answers in `docs/CONTRACT/BOND-v0.md` were checked against named commits and the wrong rows corrected (#3), and `glue/SvNeedleGlue.example.cs` was deleted in favour of `src/Sv.Bond` and the Needle tests (#6). Item 4 is done for Bond alone (`packages/com.bond.unity`) but is not wired to sv (#1). Item 7 is done as far as Bond goes: `RuleScenarioRunnerTests` plays every generated case of the playground's preset rules through Bond into both the live sv world and sv's reference interpreter (#5); rules can be kept as pack rows (`rules.bond.json`, `BondRuleRows`) and said in friendlier words (`RuleWords`) (#10). Baking a rule into sv's own compiled rows, the plan's tier 3, is open (#13). The list below is the original plan, kept as written.
 
 1. **Answer the VERIFY list of the plan in both repositories**, then make `glue/SvNeedleGlue.example.cs` compile. The lines marked VERIFY in that file are the open ones: the layer argument of `StatOp.Add`, the free range of stat source ids, how to ask sv for the template of a slot.
 2. **First wire** (phase 1 of the plan): the Hello pack, one tool family, `NeedleHost.StartTyped`, drain, `Admit`, `Apply`, `Step`. Gate: a typed sentence and the same thing done by direct `Send` and `Modify` give equal sv digests on every frame.
@@ -7088,6 +7095,483 @@ namespace Bond.Author
 }
 ```
 
+## `src/Bond.Author/RuleWords.cs`
+
+A friendlier wording of the exact rule text, both ways, through the exact text. (470 lines)
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Bond.Author
+{
+    /// <summary>
+    /// A friendlier wording of the exact rule text, both ways. It is a display layer on top of
+    /// <see cref="RuleText"/>: the words are turned into the exact text and parsed there, so the two can never
+    /// mean different things. The confirm step still shows the exact text; this is what a player reads next to it.
+    ///
+    ///   exact:  WHEN input Hit ON holders of FireSword IF Health &lt; 20% of MaxHealth AND not in Raging THEN Xyz for 30 frames ONCE
+    ///   words:  When Hit is pressed, for holders of FireSword, if Health is below 20% of MaxHealth and it is not in Raging, then Xyz for 30 frames, only once.
+    ///
+    ///   words   :=  When trigger [, for class] [, if cond {and cond}] , then effect {and effect} [, only once] .
+    ///   trigger :=  NAME is pressed  |  the NAME event (starts|ends)  |  the NAME clip (starts|ends)  |  a unit (enters|leaves) NAME
+    ///   class   :=  unit NUMBER  |  every NAME  |  holders of NAME
+    ///   cond    :=  NAME is (below|at most|above|at least|exactly|not) VALUE [of NAME]  |  it is [not] in NAME
+    ///   effect  :=  NAME [NUMBER] [for NUMBER frames] [to the other unit] [with NUMBER]
+    ///
+    /// Keywords are matched without case and the commas are optional when reading. A name that is a keyword of
+    /// either form, or that is not a plain word, is written in double quotes. The tested law, next to the exact
+    /// text's:  Parse(Write(d)) == Canonical(d)  for every well-formed d.
+    /// Cold path, managed: it allocates strings. Use it when a rule is shown or typed, never per frame.
+    /// </summary>
+    public static class RuleWords
+    {
+        static readonly HashSet<string> Keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "when", "is", "pressed", "the", "event", "clip", "starts", "ends", "a", "unit", "enters", "leaves",
+            "for", "every", "holders", "of", "if", "and", "it", "in", "not", "below", "above", "at", "most", "least",
+            "exactly", "then", "frames", "to", "other", "with", "only", "once",
+        };
+
+        /// <summary>The definition in words. The definition is written as it is, like <see cref="RuleText.Write"/>.</summary>
+        public static TextResult Write<TNames>(ref ReactorDef d, ref TNames names, out string words)
+            where TNames : struct, IRuleNames
+        {
+            words = null;
+            byte[] buffer = new byte[4096];
+            TextResult w = RuleText.Write(ref d, buffer, ref names);
+            if (!w.Ok) return w;
+            words = FromExact(Encoding.UTF8.GetString(buffer, 0, w.Position));
+            if (words == null) { w.Error = TextError.Malformed; w.Position = 0; }
+            return w;
+        }
+
+        /// <summary>Words into a definition in canonical form, through the exact text. Position is a char index into the words.</summary>
+        public static TextResult Parse<TNames>(string words, ref TNames names, out ReactorDef d)
+            where TNames : struct, IRuleNames
+        {
+            d = default;
+            TextResult r = ToExact(words, out string exact, out List<int> map);
+            if (!r.Ok) return r;
+            byte[] bytes = Encoding.UTF8.GetBytes(exact);
+            r = RuleText.Parse(bytes, ref names, out d);
+            if (!r.Ok)
+            {
+                // Point at the word that the exact text stopped on.
+                int at = 0;
+                for (int i = 0; i + 1 < map.Count; i += 2) if (map[i] <= r.Position) at = map[i + 1];
+                r.Position = at;
+            }
+            return r;
+        }
+
+        /// <summary>The exact text in words. Null when the text is not in the exact grammar.</summary>
+        public static string FromExact(string exact)
+        {
+            List<Token> t = Split(exact, punctuation: false);
+            if (t == null) return null;
+            var sb = new StringBuilder(exact.Length + 32);
+            int i = 0;
+            if (!Is(t, i++, "WHEN", exactCase: true)) return null;
+            sb.Append("When ");
+            if (i >= t.Count) return null;
+            switch (t[i++].Text)
+            {
+                case "event":
+                case "clip":
+                {
+                    string kind = t[i - 1].Text;
+                    if (i + 1 >= t.Count) return null;
+                    string name = Name(t[i++]);
+                    string edge = t[i++].Text;
+                    if (edge != "starts" && edge != "ends") return null;
+                    sb.Append("the ").Append(name).Append(' ').Append(kind).Append(' ').Append(edge);
+                    break;
+                }
+                case "input":
+                    if (i >= t.Count) return null;
+                    sb.Append(Name(t[i++])).Append(" is pressed");
+                    break;
+                case "area":
+                {
+                    if (i + 1 >= t.Count) return null;
+                    string name = Name(t[i++]);
+                    string edge = t[i++].Text;
+                    if (edge == "entered") sb.Append("a unit enters ").Append(name);
+                    else if (edge == "left") sb.Append("a unit leaves ").Append(name);
+                    else return null;
+                    break;
+                }
+                default: return null;
+            }
+
+            if (Is(t, i, "ON", exactCase: true))
+            {
+                i++;
+                if (i + 1 >= t.Count) return null;
+                sb.Append(", for ");
+                string cls = t[i++].Text;
+                if (cls == "unit") sb.Append("unit ").Append(t[i++].Text);
+                else if (cls == "template") sb.Append("every ").Append(Name(t[i++]));
+                else if (cls == "holders" && Is(t, i, "of", exactCase: true) && i + 1 < t.Count) { i++; sb.Append("holders of ").Append(Name(t[i++])); }
+                else return null;
+            }
+
+            if (Is(t, i, "IF", exactCase: true))
+            {
+                i++;
+                sb.Append(", if ");
+                while (true)
+                {
+                    if (i >= t.Count) return null;
+                    if (Is(t, i, "not", exactCase: true) && Is(t, i + 1, "in", exactCase: true) && i + 2 < t.Count)
+                    {
+                        sb.Append("it is not in ").Append(Name(t[i + 2]));
+                        i += 3;
+                    }
+                    else if (Is(t, i, "in", exactCase: true) && i + 1 < t.Count)
+                    {
+                        sb.Append("it is in ").Append(Name(t[i + 1]));
+                        i += 2;
+                    }
+                    else
+                    {
+                        if (i + 2 >= t.Count) return null;
+                        string lane = Name(t[i++]);
+                        string cmp = CmpWords(t[i++].Text);
+                        if (cmp == null) return null;
+                        sb.Append(lane).Append(" is ").Append(cmp).Append(' ').Append(t[i++].Text);
+                        if (Is(t, i, "of", exactCase: true))
+                        {
+                            if (i + 1 >= t.Count) return null;
+                            sb.Append(" of ").Append(Name(t[i + 1]));
+                            i += 2;
+                        }
+                    }
+                    if (!Is(t, i, "AND", exactCase: true)) break;
+                    i++;
+                    sb.Append(" and ");
+                }
+            }
+
+            if (!Is(t, i++, "THEN", exactCase: true)) return null;
+            sb.Append(", then ");
+            while (true)
+            {
+                if (i >= t.Count) return null;
+                sb.Append(Name(t[i++]));
+                if (i < t.Count && IsNumber(t[i])) sb.Append(' ').Append(t[i++].Text);
+                if (Is(t, i, "for", exactCase: true))
+                {
+                    if (!Is(t, i + 2, "frames", exactCase: true)) return null;
+                    sb.Append(" for ").Append(t[i + 1].Text).Append(" frames");
+                    i += 3;
+                }
+                if (Is(t, i, "to", exactCase: true))
+                {
+                    if (!Is(t, i + 1, "other", exactCase: true)) return null;
+                    sb.Append(" to the other unit");
+                    i += 2;
+                }
+                if (Is(t, i, "with", exactCase: true))
+                {
+                    if (i + 1 >= t.Count) return null;
+                    sb.Append(" with ").Append(t[i + 1].Text);
+                    i += 2;
+                }
+                if (!Is(t, i, "AND", exactCase: true)) break;
+                i++;
+                sb.Append(" and ");
+            }
+            if (Is(t, i, "ONCE", exactCase: true)) { i++; sb.Append(", only once"); }
+            if (i != t.Count) return null;
+            return sb.Append('.').ToString();
+        }
+
+        /// <summary>Words into the exact text. Every name comes out in double quotes, which the exact parser accepts.</summary>
+        public static TextResult ToExact(string words, out string exact)
+        {
+            return ToExact(words, out exact, out _);
+        }
+
+        // map: pairs of (byte offset in the exact text, char offset in the words), one pair per token written.
+        static TextResult ToExact(string words, out string exact, out List<int> map)
+        {
+            exact = null;
+            map = new List<int>();
+            words = words ?? string.Empty;
+            TextResult r = default;
+            List<Token> t = Split(words, punctuation: true);
+            if (t == null) { r.Error = TextError.BadName; r.Position = words.LastIndexOf('"'); return r; }   // an open quote
+            var w = new ExactWriter { Map = map };
+            int i = 0;
+
+            bool Fail(TextError error, int at)
+            {
+                r.Error = error;
+                r.Position = at < t.Count ? t[at].Start : words.Length;
+                return false;
+            }
+
+            bool Word(string keyword) { if (Is(t, i, keyword, exactCase: false)) { i++; return true; } return false; }
+            void Comma() { if (i < t.Count && t[i].Text == ",") i++; }
+            bool TakeName(out Token name)
+            {
+                name = default;
+                if (i >= t.Count || t[i].Text == "," || t[i].Text == ".") return false;
+                if (!t[i].Quoted && (IsNumber(t[i]) || Keywords.Contains(t[i].Text))) return false;
+                name = t[i++];
+                return true;
+            }
+            bool TakeNumber(out Token number)
+            {
+                number = default;
+                if (i >= t.Count || t[i].Quoted || !IsNumber(t[i])) return false;
+                number = t[i++];
+                return true;
+            }
+
+            if (!Word("when")) { Fail(TextError.Expected, i); return r; }
+            w.Key("WHEN", t[0].Start);
+
+            // trigger
+            Token n, num;
+            if (Word("the"))
+            {
+                if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
+                string kind = Is(t, i, "event", false) ? "event" : Is(t, i, "clip", false) ? "clip" : null;
+                if (kind == null) { Fail(TextError.Expected, i); return r; }
+                i++;
+                string edge = Is(t, i, "starts", false) ? "starts" : Is(t, i, "ends", false) ? "ends" : null;
+                if (edge == null) { Fail(TextError.Expected, i); return r; }
+                i++;
+                w.Key(kind, n.Start).Name(n).Key(edge, t[i - 1].Start);
+            }
+            else if (Word("a"))
+            {
+                if (!Word("unit")) { Fail(TextError.Expected, i); return r; }
+                string edge = Is(t, i, "enters", false) ? "entered" : Is(t, i, "leaves", false) ? "left" : null;
+                if (edge == null) { Fail(TextError.Expected, i); return r; }
+                i++;
+                if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
+                w.Key("area", n.Start).Name(n).Key(edge, n.Start);
+            }
+            else
+            {
+                if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
+                if (!Word("is") || !Word("pressed")) { Fail(TextError.Expected, i); return r; }
+                w.Key("input", n.Start).Name(n);
+            }
+
+            Comma();
+            if (Word("for"))
+            {
+                int at = t[i - 1].Start;
+                w.Key("ON", at);
+                if (Word("unit"))
+                {
+                    if (!TakeNumber(out num)) { Fail(TextError.Expected, i); return r; }
+                    w.Key("unit", num.Start).Raw(num);
+                }
+                else if (Word("every"))
+                {
+                    if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
+                    w.Key("template", n.Start).Name(n);
+                }
+                else if (Word("holders"))
+                {
+                    if (!Word("of") || !TakeName(out n)) { Fail(TextError.Expected, i); return r; }
+                    w.Key("holders", n.Start).Key("of", n.Start).Name(n);
+                }
+                else { Fail(TextError.Expected, i); return r; }
+                Comma();
+            }
+
+            if (Word("if"))
+            {
+                w.Key("IF", t[i - 1].Start);
+                while (true)
+                {
+                    if (Is(t, i, "it", false) && !t[i].Quoted)
+                    {
+                        i++;
+                        if (!Word("is")) { Fail(TextError.Expected, i); return r; }
+                        bool not = Word("not");
+                        if (!Word("in") || !TakeName(out n)) { Fail(TextError.Expected, i); return r; }
+                        if (not) w.Key("not", n.Start);
+                        w.Key("in", n.Start).Name(n);
+                    }
+                    else
+                    {
+                        if (!TakeName(out n) || !Word("is")) { Fail(TextError.Expected, i); return r; }
+                        string cmp;
+                        if (Word("below")) cmp = "<";
+                        else if (Word("above")) cmp = ">";
+                        else if (Word("exactly")) cmp = "=";
+                        else if (Word("not")) cmp = "!=";
+                        else if (Word("at")) { cmp = Word("most") ? "<=" : Word("least") ? ">=" : null; }
+                        else cmp = null;
+                        if (cmp == null || !TakeNumber(out num)) { Fail(TextError.Expected, i); return r; }
+                        w.Name(n).Key(cmp, num.Start).Raw(num);
+                        if (Word("of"))
+                        {
+                            if (!TakeName(out Token of)) { Fail(TextError.Expected, i); return r; }
+                            w.Key("of", of.Start).Name(of);
+                        }
+                    }
+                    if (!Word("and")) break;
+                    w.Key("AND", t[i - 1].Start);
+                }
+                Comma();
+            }
+
+            if (!Word("then")) { Fail(TextError.Expected, i); return r; }
+            w.Key("THEN", t[i - 1].Start);
+            while (true)
+            {
+                if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
+                w.Name(n);
+                if (TakeNumber(out num)) w.Raw(num);
+                if (Word("for"))
+                {
+                    if (!TakeNumber(out num) || !Word("frames")) { Fail(TextError.Expected, i); return r; }
+                    w.Key("for", num.Start).Raw(num).Key("frames", num.Start);
+                }
+                if (Word("to"))
+                {
+                    int at = t[i - 1].Start;
+                    if (!Word("the") || !Word("other") || !Word("unit")) { Fail(TextError.Expected, i); return r; }
+                    w.Key("to", at).Key("other", at);
+                }
+                if (Word("with"))
+                {
+                    if (!TakeNumber(out num)) { Fail(TextError.Expected, i); return r; }
+                    w.Key("with", num.Start).Raw(num);
+                }
+                if (!Word("and")) break;
+                w.Key("AND", t[i - 1].Start);
+            }
+            Comma();
+            if (Word("only"))
+            {
+                if (!Word("once")) { Fail(TextError.Expected, i); return r; }
+                w.Key("ONCE", t[i - 1].Start);
+            }
+            if (i < t.Count && t[i].Text == ".") i++;
+            if (i != t.Count) { Fail(TextError.Trailing, i); return r; }
+            exact = w.Sb.ToString();
+            return r;
+        }
+
+        // ------------------------------------------------------------------ pieces
+
+        struct Token
+        {
+            public string Text;      // without the quotes
+            public bool Quoted;
+            public int Start;        // char index in the source
+        }
+
+        sealed class ExactWriter
+        {
+            public readonly StringBuilder Sb = new StringBuilder(128);
+            public List<int> Map;
+            int bytes;
+
+            void Start(int from)
+            {
+                if (Sb.Length > 0) { Sb.Append(' '); bytes++; }
+                Map.Add(bytes);
+                Map.Add(from);
+            }
+
+            public ExactWriter Key(string keyword, int from) { Start(from); Sb.Append(keyword); bytes += keyword.Length; return this; }
+
+            public ExactWriter Raw(Token t) { Start(t.Start); Sb.Append(t.Text); bytes += Encoding.UTF8.GetByteCount(t.Text); return this; }
+
+            public ExactWriter Name(Token t)
+            {
+                Start(t.Start);
+                Sb.Append('"').Append(t.Text).Append('"');
+                bytes += 2 + Encoding.UTF8.GetByteCount(t.Text);
+                return this;
+            }
+        }
+
+        /// <summary>Splits at spaces, keeps quoted names whole, and (for words) makes ',' and '.' their own tokens. Null on an open quote.</summary>
+        static List<Token> Split(string s, bool punctuation)
+        {
+            var list = new List<Token>();
+            int i = 0;
+            while (i < s.Length)
+            {
+                char c = s[i];
+                if (c == ' ' || c == '\t' || c == '\n' || c == '\r') { i++; continue; }
+                if (c == '"')
+                {
+                    int end = s.IndexOf('"', i + 1);
+                    if (end < 0) return null;
+                    list.Add(new Token { Text = s.Substring(i + 1, end - i - 1), Quoted = true, Start = i });
+                    i = end + 1;
+                    continue;
+                }
+                if (punctuation && (c == ',' || c == '.'))
+                {
+                    list.Add(new Token { Text = c.ToString(), Start = i });
+                    i++;
+                    continue;
+                }
+                int from = i;
+                while (i < s.Length)
+                {
+                    char k = s[i];
+                    if (k == ' ' || k == '\t' || k == '\n' || k == '\r' || k == '"') break;
+                    if (punctuation && (k == ',' || k == '.')) break;
+                    i++;
+                }
+                list.Add(new Token { Text = s.Substring(from, i - from), Start = from });
+            }
+            return list;
+        }
+
+        static bool Is(List<Token> t, int i, string keyword, bool exactCase)
+        {
+            if (i >= t.Count || t[i].Quoted) return false;
+            return string.Equals(t[i].Text, keyword, exactCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool IsNumber(Token t)
+        {
+            if (t.Quoted || t.Text.Length == 0) return false;
+            char c = t.Text[0];
+            return (c >= '0' && c <= '9') || c == '-';
+        }
+
+        /// <summary>A name from the exact text, quoted again when the words would read it as a keyword.</summary>
+        static string Name(Token t)
+        {
+            if (t.Quoted || Keywords.Contains(t.Text)) return "\"" + t.Text + "\"";
+            return t.Text;
+        }
+
+        static string CmpWords(string cmp)
+        {
+            switch (cmp)
+            {
+                case "<": return "below";
+                case "<=": return "at most";
+                case ">": return "above";
+                case ">=": return "at least";
+                case "=": return "exactly";
+                case "!=": return "not";
+                default: return null;
+            }
+        }
+    }
+}
+```
+
 ## `src/Bond.Author/Bond.Author.csproj`
 
 The project file. (14 lines)
@@ -9336,7 +9820,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/RuleTests.cs`
 
-The road of a rule: builder, canonical form, text, generated cases, loop check. (742 lines)
+The road of a rule: builder, canonical form, text, generated cases, loop check. (813 lines)
 
 ```csharp
 using System;
@@ -9741,6 +10225,77 @@ namespace Bond.Tests
             T.Equal(TextError.NeverTrue, Parse("WHEN input Hit IF Health < 5 AND Health > 7 THEN Xyz", out d1).Error, "it parses, but it could never fire");
             T.Equal(TextError.Expected, Parse("", out d1).Error, "empty text");
             T.Equal(25, Parse("WHEN input Hit IF Health << 5 THEN Xyz", out d1).Position, "the error says where: byte 25 is the bad operator");
+        }
+
+        /// <summary>The friendlier wording is the exact text in other words: same law, same random rules, same awkward names.</summary>
+        public static void Rule_words_round_trip()
+        {
+            T.Begin("rule words");
+            Rng rng = new Rng(777);
+            ToyNames names = default;
+            int never = 0, quoted = 0, stable = 0, refused = 0;
+            for (int round = 0; round < 30000; round++)
+            {
+                ReactorDef d = RandomDef(ref rng, small: false, dirty: true);
+                TextResult w = RuleWords.Write(ref d, ref names, out string words);
+                T.Check(w.Ok && words != null, "every well-formed definition can be said in words: " + w.Error);
+                if (words.IndexOf('"') >= 0) quoted++;
+
+                ReactorDef c = d;
+                RuleReason why = RuleForm.Canonical(ref c);
+                TextResult p = RuleWords.Parse(words, ref names, out ReactorDef parsed);
+                if (why == RuleReason.NeverTrue) { never++; T.Equal(TextError.NeverTrue, p.Error, "a contradiction is reported in words too"); continue; }
+                T.Check(p.Ok && RuleForm.Same(ref parsed, ref c), "Parse(Write(d)) != Canonical(d): " + p.Error + " at " + p.Position + " in " + words);
+
+                // The words and the exact text name the same rule, so each comes back from the other unchanged.
+                string exact = Text(ref c);
+                T.Check(RuleWords.ToExact(words, out string back).Ok, "words into exact text");
+                T.Check(Parse(back, out ReactorDef viaExact).Ok && RuleForm.Same(ref viaExact, ref c), "the exact text of the words is the rule");
+                RuleWords.Write(ref c, ref names, out string again);
+                T.Equal(again, RuleWords.FromExact(exact), "words from the definition and from its exact text agree");
+
+                // Damage one character. Whatever is still accepted must be a stable rule.
+                char[] chars = words.ToCharArray();
+                int at = rng.Below(chars.Length);
+                string odd = rng.Below(2) == 0
+                    ? words.Remove(at, 1)
+                    : words.Insert(at, " ,.\"%9aT".Substring(rng.Below(8), 1));
+                TextResult q = RuleWords.Parse(odd, ref names, out ReactorDef oddDef);
+                if (!q.Ok) { refused++; T.Check(q.Position >= 0 && q.Position <= odd.Length, "the error points inside the words"); continue; }
+                stable++;
+                RuleWords.Write(ref oddDef, ref names, out string oddWords);
+                T.Check(RuleWords.Parse(oddWords, ref names, out ReactorDef oddBack).Ok && RuleForm.Same(ref oddBack, ref oddDef), "accepted words are not stable");
+            }
+            T.Check(never > 100 && quoted > 1000 && stable > 1000 && refused > 5000,
+                    "coverage: " + never + " contradictions, " + quoted + " with quoted names, " + stable + " damaged but valid, " + refused + " refused");
+
+            // By hand: each piece of the wording, and the exact text it stands for.
+            const string sentence = "When Hit is pressed, for holders of FireSword, if Health is below 20% of MaxHealth and it is not in Raging, then Xyz for 30 frames, only once.";
+            T.Check(Parse("WHEN input Hit ON holders of FireSword IF Health < 20% of MaxHealth AND not in Raging THEN Xyz for 30 frames ONCE", out ReactorDef d1).Ok, "parse");
+            RuleWords.Write(ref d1, ref names, out string said);
+            T.Equal(sentence, said, "the README example in words");
+            T.Check(RuleWords.Parse("when Hit IS PRESSED for holders of FireSword if Health is below 20% of MaxHealth and it is not in Raging then Xyz for 30 frames only once", ref names, out ReactorDef loose).Ok
+                    && RuleForm.Same(ref loose, ref d1), "keywords in any case (names keep theirs), commas and the full stop optional");
+            T.Equal("When the LowHealth event ends, for every \"Boss Monster\", if MoveSpeed is not 5 and Health is at least 3/7 of MaxHealth, then Speed -200 to the other unit with 3 and Heal.",
+                    FromText("WHEN event LowHealth ends ON template \"Boss Monster\" IF Health >= 3/7 of MaxHealth AND MoveSpeed != 5 THEN Speed -200 to other with 3 AND Heal"), "events, templates, fractions, other, with; conditions in canonical order");
+            T.Equal("When a unit leaves \"in\", for unit 7, if Health is exactly 0 and it is in Raging, then Undo.",
+                    FromText("WHEN area \"in\" left ON unit 7 IF in Raging AND Health = 0 THEN Undo"), "areas, units, levels, and a verb named like nothing in particular");
+            T.Equal("When \"AND\" is pressed, then Rage.", FromText("WHEN input \"AND\" THEN Rage"), "a grammar word stays quoted");
+            T.Equal("When the \"Shield Up\" clip starts, then Heal 5.", FromText("WHEN clip \"Shield Up\" starts THEN Heal 5"), "clips");
+            T.Equal(TextError.UnknownName, RuleWords.Parse("When Nope is pressed, then Xyz.", ref names, out _).Error, "a name the pack does not have");
+            T.Equal(5, RuleWords.Parse("When Nope is pressed, then Xyz.", ref names, out _).Position, "the error points at the word");
+            T.Equal(TextError.Expected, RuleWords.Parse("When Hit is pressed, if Health is under 5, then Xyz.", ref names, out _).Error, "an operator the wording does not have");
+            T.Equal(TextError.Expected, RuleWords.Parse("When Hit is pressed, Xyz.", ref names, out _).Error, "then is needed");
+            T.Equal(TextError.Trailing, RuleWords.Parse("When Hit is pressed, then Xyz. And more", ref names, out _).Error, "words after the end");
+            T.Equal(TextError.BadName, RuleWords.Parse("When \"Hit is pressed, then Xyz.", ref names, out _).Error, "an open quote");
+        }
+
+        static string FromText(string exact)
+        {
+            T.Check(Parse(exact, out ReactorDef d).Ok, "parse " + exact);
+            ToyNames names = default;
+            RuleWords.Write(ref d, ref names, out string words);
+            return words;
         }
 
         // ================================================================== generated test cases
@@ -11699,7 +12254,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/Program.cs`
 
-The runner. (87 lines)
+The runner. (88 lines)
 
 ```csharp
 using System;
@@ -11772,6 +12327,7 @@ namespace Bond.Tests
             Run("a sentence becomes a live rule", RuleTests.A_sentence_becomes_a_live_rule);
             Run("canonical form (brute force)", RuleTests.Canonical_form_matches_brute_force);
             Run("rule text round trips", RuleTests.Rule_text_round_trips);
+            Run("rule words round trip", RuleTests.Rule_words_round_trip);
             Run("generated cases agree with the matcher", RuleTests.Generated_cases_agree_with_the_matcher);
             Run("loop check (brute force)", RuleTests.Loop_check_matches_brute_force);
             Run("the cap cuts only real chains", ChainTests.The_cap_cuts_only_real_chains);

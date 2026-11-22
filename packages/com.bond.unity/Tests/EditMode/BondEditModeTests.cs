@@ -206,6 +206,12 @@ namespace Bond.Unity.Tests.EditMode
                 Assert.That(p.Ok, Is.True);
                 Assert.That(RuleForm.Hash(ref roundTripped), Is.EqualTo(RuleForm.Hash(ref def1)));
 
+                // The friendlier words name the same rule, and the rule box accepts them typed (issue #10).
+                Assert.That(a1.Words, Is.EqualTo("When Hit is pressed, if Health is below 50% of MaxHealth, then Shield 80 for 60 frames."));
+                var a3 = BondAuthorHelper.AnalyzeRule(rt, a1.Words);
+                Assert.That(a3.Ok, Is.True, a3.LoopSummary);
+                Assert.That(a3.CanonicalText, Is.EqualTo(a1.CanonicalText));
+
                 // 2-rule feedback cycle: LowHealth -> Shield -> EventShielded -> DamagePulse -> LowHealth
                 var armRes = BondAuthorHelper.ArmRule(rt, "WHEN event Shielded starts THEN DamagePulse 25",
                     BondArenaIds.IssuerPlayer, 10000, out var firstArm);

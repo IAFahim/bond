@@ -19,6 +19,7 @@ namespace Bond.Unity
         private Label _lblStat;
         private Label _lblConfidence;
         private Label _lblCanonical;
+        private Label _lblWords;
         private Label _lblLoopBadge;
         private TextField _txtRule;
         private SliderInt _sldConfidence;
@@ -40,6 +41,7 @@ namespace Bond.Unity
         public string HashText => _lblHash != null ? _lblHash.text : string.Empty;
         public string StatText => _lblStat != null ? _lblStat.text : string.Empty;
         public string CanonicalText => _lblCanonical != null ? _lblCanonical.text : string.Empty;
+        public string WordsText => _lblWords != null ? _lblWords.text : string.Empty;
         public string LoopBadgeText => _lblLoopBadge != null ? _lblLoopBadge.text : string.Empty;
 
         private void OnEnable()
@@ -92,6 +94,7 @@ namespace Bond.Unity
             _lblStat = _root.Q<Label>("lbl-stat");
             _lblConfidence = _root.Q<Label>("lbl-confidence");
             _lblCanonical = _root.Q<Label>("lbl-canonical");
+            _lblWords = _root.Q<Label>("lbl-words");
             _lblLoopBadge = _root.Q<Label>("lbl-loop-badge");
             _txtRule = _root.Q<TextField>("txt-rule");
             _sldConfidence = _root.Q<SliderInt>("sld-confidence");
@@ -176,6 +179,7 @@ namespace Bond.Unity
                 string prefix = admit.HasValue ? $"[{admit.Value.Verdict}] " : string.Empty;
                 _lblCanonical.text = prefix + (string.IsNullOrEmpty(analysis.CanonicalText) ? analysis.LoopSummary : analysis.CanonicalText);
             }
+            if (_lblWords != null) _lblWords.text = analysis.Ok ? analysis.Words : string.Empty;
             if (_lblLoopBadge != null)
             {
                 _lblLoopBadge.text = analysis.LoopSummary;

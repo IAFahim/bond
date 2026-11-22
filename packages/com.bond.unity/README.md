@@ -53,8 +53,9 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 
 **Middle: rules and commands.**
 
-- **Rule box + Analyze & Arm Rule.** Type a sentence, for example `WHEN input Hit IF Health < 50% of MaxHealth THEN Shield 80 for 60 frames`. You get back:
-  - the canonical form, i.e. how the core reads the rule back (`50%` becomes `1/2 of`);
+- **Rule box + Analyze & Arm Rule.** Type a rule as exact text, for example `WHEN input Hit IF Health < 50% of MaxHealth THEN Shield 80 for 60 frames`, or in words, for example `When Hit is pressed, if Health is below 50% of MaxHealth, then Shield 80 for 60 frames.` You get back:
+  - the canonical form, i.e. how the core reads the rule back (`2/4 of` becomes `50% of`, conditions come in a fixed order);
+  - the same rule in words, under it. The words are for reading; what you confirm is the exact text;
   - the loop badge;
   - the rule's id, if the rule armed.
 - **Confidence slider.** How sure the issuer is, in basis points. Strike Target is a low-risk verb:
@@ -138,7 +139,7 @@ Leave out `-quit` when you pass `-runTests`. Use absolute paths for the result a
 | `BurstProbeRunsUnderBurstAndNeverFallsBackToManaged` | The step job really runs as Burst code. |
 | `EcsSystemsRunUnderBurstWithZeroWarmAllocations` | 32 warm frames through the ECS systems allocate 0 bytes. |
 | `Rewind60FramesAndReplayMatchesStateHashExactly` | Rewind plus replay lands on the same state hash. |
-| `RuleTextRoundTripAndLoopDetectionMatchCoreAndAuthor` | Parse → write → parse gives the same canonical bytes, and a 2-rule loop is found. |
+| `RuleTextRoundTripAndLoopDetectionMatchCoreAndAuthor` | Parse → write → parse gives the same canonical bytes, the rule typed in words gives the same canonical text, and a 2-rule loop is found. |
 | `BuildBatchAssetsExistAndAreValid` | The builder writes every playground asset. |
 | `LockstepControllerStepsRewindsAndTriggersAllPresets` | All six presets do what they claim. |
 | `EcsModeOnlyStepsWhenTheControllerSteps` | Pause really pauses in ECS mode (no double step). |

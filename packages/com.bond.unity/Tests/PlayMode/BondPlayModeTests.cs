@@ -153,6 +153,7 @@ namespace Bond.Unity.Tests.PlayMode
             Assert.That(panel.FrameText, Is.EqualTo("FRAME 10"));
             Assert.That(panel.HashText, Does.StartWith("HASH 0x"));
             Assert.That(panel.CanonicalText, Does.Contain("Thorns"));
+            Assert.That(panel.WordsText, Does.StartWith("When Hit is pressed"));
         }
 
         // The owner's walk: open the built playground scene, press Play, see it run.

@@ -12,6 +12,8 @@ namespace Bond.Unity
         public TextError ParseError;
         public int ErrorPosition;
         public string CanonicalText = string.Empty;
+        /// <summary>The same rule in friendlier words (RuleWords). Shown next to the exact text, never instead of it.</summary>
+        public string Words = string.Empty;
         public ReactorDef Definition;
         public bool HasLoop;
         public int LoopCount;
@@ -67,9 +69,13 @@ namespace Bond.Unity
                 return res;
             }
 
-            byte[] utf8 = Encoding.UTF8.GetBytes(ruleText.Trim());
+            string trimmed = ruleText.Trim();
+            byte[] utf8 = Encoding.UTF8.GetBytes(trimmed);
             BondArenaRuleNames names = rt->GetRuleNames();
             TextResult tr = RuleText.Parse(utf8, ref names, out ReactorDef def);
+            // The typed door takes the exact text or the friendlier words; the exact text starts with WHEN.
+            if (!tr.Ok && !trimmed.StartsWith("WHEN ", StringComparison.Ordinal))
+                tr = RuleWords.Parse(trimmed, ref names, out def);
             res.ParseError = tr.Error;
             res.ErrorPosition = tr.Position;
             res.Definition = def;
@@ -77,7 +83,7 @@ namespace Bond.Unity
             if (!tr.Ok)
             {
                 res.Ok = false;
-                res.LoopSummary = $"Parse error ({tr.Error} at byte {tr.Position})";
+                res.LoopSummary = $"Parse error ({tr.Error} at {tr.Position})";
                 return res;
             }
 
@@ -86,7 +92,8 @@ namespace Bond.Unity
             if (written.Ok && written.Position > 0)
                 res.CanonicalText = Encoding.UTF8.GetString(canonicalBuf, 0, written.Position);
             else
-                res.CanonicalText = ruleText.Trim();
+                res.CanonicalText = trimmed;
+            if (RuleWords.Write(ref def, ref names, out string words).Ok) res.Words = words;
 
             var armedDefs = CollectArmedDefinitions(rt, out var armedGrantIds);
             var combined = new ReactorDef[armedDefs.Count + 1];
