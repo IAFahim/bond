@@ -10,9 +10,12 @@ The second part (section 3b, and the second table of section 4) is the road of a
 **Status, plainly**
 
 - It compiles for `netstandard2.1` and `net10.0`, C# 9, warnings as errors, no dependencies.
-- 45 tests, 4,325,044 checks, all green, on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
+- 47 tests, 4,328,085 checks, all green (2026-11-22), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
-- **It has not been run against real sv or real Needle**, and not inside Unity or Burst. Neither library was available where this was written. `Bond.Core` references neither library by design (law 1 of the plan), which is why it could be built and tested alone. The file that touches both, `glue/SvNeedleGlue.example.cs`, is written against your two briefs and is **not compiled**.
+- `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
+- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (6 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. They pass, but `eng/bond-verify.sh` does not run them yet and the sibling commits are not pinned (issue #2).
+- **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. It does not yet talk to sv, tl or gi inside Unity (issue #1), and no player build has been made (issue #4).
+- `glue/SvNeedleGlue.example.cs` is still **not compiled** (issue #6). Open work is tracked in the GitHub issues of this repo.
 
 ## 1. What is in the folder
 
@@ -349,6 +352,8 @@ I changed these while writing it. Each is deliberate.
 ## 9. What is left for your AI
 
 In this order. Each item is smaller than what is here, and has a clear test.
+
+> **Status as of 2026-11-22.** Items 2, 3, 5, 6 and 8 have .NET code and passing tests: `src/Sv.Bond`, `src/Bond.Gen` (including `CauseVerifier`, which probes every verb against a real sv frame loop), `HostPorts.cs` / `BondWire`, and `tests/Bond.Integration.Tests`. Those tests are not yet run by `eng/bond-verify.sh` (#2), and whether every original gate below is met exactly has not been re-checked (#3). Item 4 is done for Bond alone (`packages/com.bond.unity`) but is not wired to sv (#1). Item 1 (#3, #6) and item 7 (#5) are open. The list below is the original plan, kept as written.
 
 1. **Answer the VERIFY list of the plan in both repositories**, then make `glue/SvNeedleGlue.example.cs` compile. The lines marked VERIFY in that file are the open ones: the layer argument of `StatOp.Add`, the free range of stat source ids, how to ask sv for the template of a slot.
 2. **First wire** (phase 1 of the plan): the Hello pack, one tool family, `NeedleHost.StartTyped`, drain, `Admit`, `Apply`, `Step`. Gate: a typed sentence and the same thing done by direct `Send` and `Modify` give equal sv digests on every frame.
@@ -914,7 +919,7 @@ namespace Bond
 
 ## `src/Bond.Core/BondLoop.cs`
 
-The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,522 lines)
+The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,620 lines)
 
 ```csharp
 using System;
@@ -1010,6 +1015,7 @@ namespace Bond
             public uint First;               // the first frame ever applied
             public uint Next;                // the frame Apply expects
             public uint DerivedSeq;
+            public int PendingCount;
             public uint* IssuerSeq;          // [256] next command seq per issuer
             public uint* GrantCounter;       // [256] last grant counter per issuer
             public long* RateTokens;         // [256] in 1/1024 of a command
@@ -1264,6 +1270,9 @@ namespace Bond
         /// <param name="issuer">0..254</param>
         /// <param name="confidenceBp">0..10000, see Fixed.ConfidenceToBasisPoints</param>
         /// <param name="now">the frame the simulation is about to run</param>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         public AdmitResult Admit(ref BondCommand cmd, ref BondContext ctx, ushort issuer, int confidenceBp, uint now)
         {
             AdmitResult r = default;
@@ -1280,7 +1289,7 @@ namespace Bond
             if (((row->IssuerClasses >> (cls & 15)) & 1) == 0) return Reject(ref r, Reason.IssuerNotAllowed);
 
             // A new sentence from this issuer replaces whatever was waiting for "confirm".
-            CancelPending(issuer);
+            if (s->PendingCount != 0) CancelPending(issuer);
 
             if (cmd.Who >= Who.Count || ((row->WhoMask >> (int)cmd.Who) & 1) == 0) return Reject(ref r, Reason.WhoNotAllowed);
             if (row->MaxAgeFrames > 0 && now > ctx.SubmitFrame && now - ctx.SubmitFrame > (uint)row->MaxAgeFrames)
@@ -1312,7 +1321,7 @@ namespace Bond
                 bool ask = false;
                 if (!trusted)
                 {
-                    if (!TakeToken(issuer, now)) return Reject(ref r, Reason.RateLimited);
+                    if (!trusted && s->Config.RateBurst > 0 && !TakeToken(issuer, now)) return Reject(ref r, Reason.RateLimited);
                     int risk = (int)row->Risk & 3;
                     if (confidenceBp < s->Tables.AskAt[risk]) return Reject(ref r, Reason.LowConfidence);
                     if (row->Recipe != Recipe.Query)
@@ -1366,6 +1375,7 @@ namespace Bond
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static int One(uint slot, uint* targets)
         {
             if (slot == BondIds.NoSlot) return 0;
@@ -1373,6 +1383,7 @@ namespace Bond
             return 1;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         int Resolve(ref BondCommand cmd, BondContext* ctx, uint* targets, out ushort mask, out long maskCount, out Reason why)
         {
             mask = BondIds.NoMask;
@@ -1433,6 +1444,7 @@ namespace Bond
         }
 
         /// <summary>Clamp or reject. After this, amount and frames are inside the verb's limits.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static Reason Limits(VerbRow* row, bool hasAmount, int saidAmount, bool hasFrames, int saidFrames, out int amount, out int frames)
         {
             amount = hasAmount ? saidAmount : row->DefaultAmount;
@@ -1458,6 +1470,7 @@ namespace Bond
             return Reason.None;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool TakeToken(ushort issuer, uint now)
         {
             int burst = s->Config.RateBurst;
@@ -1502,6 +1515,9 @@ namespace Bond
         /// (reactor effects), so both go through the same recipes and the same limits.
         /// Frame, Seq and the absolute expiry are filled in later, when the frame is known.
         /// </summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         Reason Build(VerbRow* row, ushort verb, ushort issuer, uint source, int amount, int frames, bool hasArg0, uint arg0, uint arg1,
                      uint* targets, int n, ushort mask, long maskCount, BondContext* ctx, byte depth,
                      ref OpBuffer buffer, out uint firstGrant, out int grants, out bool more)
@@ -1739,6 +1755,7 @@ namespace Bond
         }
 
         /// <summary>Stamps the frame and stores the command. A full frame pushes it to the next one (whole).</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void Insert(BondOp* ops, int* weights, int* rel, int count, uint now, ref AdmitResult r)
         {
             for (int d = 0; d <= s->Config.MaxDefer; d++)
@@ -1782,6 +1799,7 @@ namespace Bond
                 if (p->Expires < soonest) { soonest = p->Expires; slot = i; }   // none free: the oldest one goes
             }
             PendingSlot* q = s->Pending + slot;
+            if (q->Used == 0) s->PendingCount++;
             q->Used = 1;
             q->Issuer = issuer;
             q->Verb = r.Verb;
@@ -1808,14 +1826,16 @@ namespace Bond
 
         public bool HasPending(ushort issuer, uint now)
         {
+            if (s->PendingCount == 0) return false;
             int i = FindPending(issuer);
             return i >= 0 && now <= s->Pending[i].Expires;
         }
 
         public void CancelPending(ushort issuer)
         {
+            if (s->PendingCount == 0) return;
             int i = FindPending(issuer);
-            if (i >= 0) s->Pending[i].Used = 0;
+            if (i >= 0) { s->Pending[i].Used = 0; s->PendingCount--; }
         }
 
         /// <summary>
@@ -1827,10 +1847,11 @@ namespace Bond
             AdmitResult r = default;
             r.Target0 = BondIds.NoSlot;
             if (s->Mode == Mode.Off) return Reject(ref r, Reason.Disabled);
-            int i = FindPending(issuer);
+            int i = s->PendingCount != 0 ? FindPending(issuer) : -1;
             if (i < 0) return Reject(ref r, Reason.NothingToConfirm);
             PendingSlot* p = s->Pending + i;
             p->Used = 0;
+            s->PendingCount--;
             r.Verb = p->Verb;
             r.Seq = p->Seq;
             r.FirstGrant = p->FirstGrant;
@@ -1935,6 +1956,9 @@ namespace Bond
         /// Hands the host every op of this frame. The log sees the command ops that leave the rewind window
         /// during this call: they are final, in canonical order, and are what a replay file should hold.
         /// </summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         public FrameResult Apply<TSink, TLog>(uint frame, ref TSink sink, ref TLog log)
             where TSink : struct, IOpSink
             where TLog : struct, IOpVisitor
@@ -1955,30 +1979,36 @@ namespace Bond
             ReleaseGrantMasks grantMasks;
             grantMasks.Masks = s->Masks;
             uint keep = (uint)s->Config.KeepBack;
-            s->Ledger.Purge(frame > keep ? frame - keep : 0, ref grantMasks);
+            if (s->Ledger.TombCount > 0) s->Ledger.Purge(frame > keep ? frame - keep : 0, ref grantMasks);
 
             s->ReactorCounterAt[frame & (uint)(s->Config.Window - 1)] = s->GrantCounter[BondIds.ReactorIssuer];
 
             // 1. Grants that end by themselves at this frame, by id.
-            int due = s->Ledger.Due(frame, s->Scratch, s->Config.Grants);
-            for (int i = 0; i < due; i++)
+            if (s->Ledger.HasDueAt(frame))
             {
-                CloseGrant(s->Scratch[i], frame, OpFlags.None, ref sink);
-                s->Stats.GrantsExpired++;
+                int due = s->Ledger.Due(frame, s->Scratch, s->Config.Grants);
+                for (int i = 0; i < due; i++)
+                {
+                    CloseGrant(s->Scratch[i], frame, OpFlags.None, ref sink);
+                    s->Stats.GrantsExpired++;
+                }
             }
 
             // 2. Commands.  3. Reactor ops scheduled by Observe(frame - 1).
-            Run(s->Input, frame, ref sink);
-            Run(s->Derived, frame, ref sink);
+            int inFirst = s->Input.First(frame);
+            if (inFirst >= 0) RunFrom(s->Input, inFirst, frame, ref sink);
+            int derFirst = s->Derived.First(frame);
+            if (derFirst >= 0) RunFrom(s->Derived, derFirst, frame, ref sink);
 
             s->Next = frame + 1;
             return FrameResult.Ok;
         }
 
-        void Run<TSink>(Journal journal, uint frame, ref TSink sink) where TSink : struct, IOpSink
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void RunFrom<TSink>(Journal journal, int node, uint frame, ref TSink sink) where TSink : struct, IOpSink
         {
             uint skip = 0;
-            for (int node = journal.First(frame); node >= 0; node = journal.Next(node))
+            for (; node >= 0; node = journal.Next(node))
             {
                 BondOp* op = journal.Op(node);
                 switch (op->Kind)
@@ -2115,67 +2145,126 @@ namespace Bond
         /// Cost: nothing when no reactor is armed; otherwise one hash probe per edge of a kind that has a
         /// listener, plus the work of the reactors that fire.
         /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        FrameResult AbortObserveNotSorted(uint target, uint counterBefore, uint frame)
+        {
+            ReleaseOpMasks release;
+            release.Masks = s->Masks;
+            s->Derived.Truncate(target, ref release);
+            s->GrantCounter[BondIds.ReactorIssuer] = counterBefore;
+            s->Reactors.ClearFired(frame);
+            return FrameResult.EdgesNotSorted;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public FrameResult Observe<TReader>(uint frame, Edge* edges, int count, ref TReader reader)
             where TReader : struct, IStateReader
         {
             if (s->Started == 0 || frame + 1 != s->Next) return FrameResult.WrongFrame;
-            Reactors reactors = s->Reactors;
-            if (reactors.ArmedCount == 0 || count <= 0) return FrameResult.Ok;
+            if (s->Reactors.ArmedCount == 0 || count <= 0) return FrameResult.Ok;
+            return ObserveActive(frame, edges, count, ref reader);
+        }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
+        FrameResult ObserveActive<TReader>(uint frame, Edge* edges, int count, ref TReader reader)
+            where TReader : struct, IStateReader
+        {
+            Reactors reactors = s->Reactors;
+
+            reactors.EnsureHot();
             uint target = frame + 1;
             uint counterBefore = s->GrantCounter[BondIds.ReactorIssuer];
             s->DerivedSeq = 0;
             ulong previous = 0;
+            byte kindMask = reactors.KindMask;
+            ulong* edgeBits = reactors.EdgeBitsPtr;
+            int* directStart = reactors.DirectStartPtr;
+            ushort* directCount = reactors.DirectCountPtr;
+            Reactors.HotArm* hot = reactors.HotPtr;
+            ushort* overflowCount = reactors.OverflowCountPtr;
 
             for (int i = 0; i < count; i++)
             {
-                Edge* edge = edges + i;
-                ulong key = edge->SortKey;
-                if (key < previous)
-                {
-                    // Roll back whatever this call scheduled, so a bad edge list has no effect at all.
-                    ReleaseOpMasks release;
-                    release.Masks = s->Masks;
-                    s->Derived.Truncate(target, ref release);
-                    s->GrantCounter[BondIds.ReactorIssuer] = counterBefore;
-                    reactors.ClearFired(frame);
-                    return FrameResult.EdgesNotSorted;
-                }
+                Edge* e = edges + i;
+                ulong key = e->SortKey;
+                if (key < previous) return AbortObserveNotSorted(target, counterBefore, frame);
                 previous = key;
-                if (edge->Kind == EdgeKind.None || edge->Kind >= EdgeKind.Count) { s->Stats.BadEdges++; continue; }
-                if (!reactors.Listens(edge->Kind)) continue;
-
-                uint armKey = Reactors.KeyOf(edge->Kind, edge->Id);
-                for (int arm = reactors.FirstArm(armKey); arm >= 0; arm = reactors.NextArm(arm))
+                uint kind = (uint)e->Kind;
+                if (kind - 1u >= (uint)(EdgeKind.Count - 1)) { s->Stats.BadEdges++; continue; }
+                if ((kindMask & (1u << (int)kind)) == 0) continue;
+                ushort id = e->Id;
+                if (id < Reactors.DirectEdgeIds)
                 {
-                    if (reactors.ArmKey(arm) != armKey) continue;
-                    ReactorDef* def = reactors.Def(reactors.ArmDef(arm));
-                    if (!Reactors.Matches(def, edge->Slot, ref reader)) continue;
-
-                    int depth = TaintDepth(edge->Slot, frame, RuleForm.EdgeClass(ref s->Tables, edge->Kind, edge->Id));
-                    if (depth >= s->Config.MaxDepth) { s->Stats.Suppressed++; continue; }
-                    bool once = (def->Flags & ReactorFlags.Once) != 0;
-                    if (once && !reactors.MarkFired(arm, frame)) continue;      // once means one edge, the first in canonical order
-                    s->Stats.Fires++;
-
-                    Effect* effects = &def->E0;
-                    for (int e = 0; e < def->EffectCount; e++)
-                        Fire(&effects[e], edge->Slot, edge->Other, (byte)(depth + 1), target);
-
-                    if (once)
+                    if ((edgeBits[(kind << 2) + (id >> 6)] & (1UL << (id & 63))) == 0) continue;
+                    int idx = ((int)kind << 8) + id;
+                    int start = directStart[idx];
+                    int end = start + directCount[idx];
+                    for (int hIdx = start; hIdx < end; hIdx++)
                     {
-                        BondOp close = default;
-                        close.Frame = target;
-                        close.Issuer = BondIds.ReactorIssuer;
-                        close.Seq = s->DerivedSeq++;
-                        close.Kind = OpKind.GrantClose;
-                        close.Flags = OpFlags.Derived;
-                        close.Grant = reactors.ArmGrant(arm);
-                        close.Target = BondIds.NoSlot;
-                        close.Mask = BondIds.NoMask;
-                        close.Depth = (byte)(depth + 1);
-                        int zero = 0;
-                        if (s->Derived.AddCommand(&close, 1, &zero) != JournalAdd.Ok) s->Stats.DerivedDropped++;
+                        Reactors.HotArm* ha = hot + hIdx;
+                        if (!reactors.MatchesHot(ha, e->Slot, ref reader)) continue;
+                        int depth = TaintDepth(e->Slot, frame, RuleForm.EdgeClass(ref s->Tables, e->Kind, id));
+                        if (depth >= s->Config.MaxDepth) { s->Stats.Suppressed++; continue; }
+                        bool once = (ha->Flags & ReactorFlags.Once) != 0;
+                        if (once && !reactors.MarkFired(ha->Arm, frame)) continue;
+                        // Once means one edge, the first in canonical order.
+                        s->Stats.Fires++;
+                        ReactorDef* def = reactors.Def(ha->Def);
+                        Effect* effects = &def->E0;
+                        for (int ei = 0; ei < def->EffectCount; ei++)
+                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target);
+                        if (once)
+                        {
+                            BondOp close = default;
+                            close.Frame = target;
+                            close.Issuer = BondIds.ReactorIssuer;
+                            close.Seq = s->DerivedSeq++;
+                            close.Flags = OpFlags.Derived;
+                            close.Kind = OpKind.GrantClose;
+                            close.Grant = reactors.ArmGrant(ha->Arm);
+                            close.Target = BondIds.NoSlot;
+                            close.Mask = BondIds.NoMask;
+                            close.Depth = (byte)(depth + 1);
+                            int zero = 0;
+                            if (s->Derived.AddCommand(&close, 1, &zero) != JournalAdd.Ok) s->Stats.DerivedDropped++;
+                        }
+                    }
+                }
+                else
+                {
+                    if (overflowCount[kind] == 0) continue;
+                    uint armKey = Reactors.KeyOf(e->Kind, id);
+                    for (int arm = reactors.FirstArm(armKey); arm >= 0; arm = reactors.NextArm(arm))
+                    {
+                        if (reactors.ArmKey(arm) != armKey) continue;
+                        ReactorDef* def = reactors.Def(reactors.ArmDef(arm));
+                        if (!Reactors.Matches(def, e->Slot, ref reader)) continue;
+                        int depth = TaintDepth(e->Slot, frame, RuleForm.EdgeClass(ref s->Tables, e->Kind, id));
+                        if (depth >= s->Config.MaxDepth) { s->Stats.Suppressed++; continue; }
+                        bool once = (def->Flags & ReactorFlags.Once) != 0;
+                        if (once && !reactors.MarkFired(arm, frame)) continue;
+                        s->Stats.Fires++;
+                        Effect* effects = &def->E0;
+                        for (int ei = 0; ei < def->EffectCount; ei++)
+                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target);
+                        if (once)
+                        {
+                            BondOp close = default;
+                            close.Frame = target;
+                            close.Issuer = BondIds.ReactorIssuer;
+                            close.Seq = s->DerivedSeq++;
+                            close.Flags = OpFlags.Derived;
+                            close.Kind = OpKind.GrantClose;
+                            close.Grant = reactors.ArmGrant(arm);
+                            close.Target = BondIds.NoSlot;
+                            close.Mask = BondIds.NoMask;
+                            close.Depth = (byte)(depth + 1);
+                            int zero = 0;
+                            if (s->Derived.AddCommand(&close, 1, &zero) != JournalAdd.Ok) s->Stats.DerivedDropped++;
+                        }
                     }
                 }
             }
@@ -2183,6 +2272,9 @@ namespace Bond
         }
 
         /// <summary>One reactor effect: the same lowering and the same limits as a command.</summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         void Fire(Effect* fx, uint self, uint other, byte depth, uint targetFrame)
         {
             if (!ReactorVerbOk(fx->Verb)) { s->Stats.DerivedRejected++; return; }
@@ -2348,12 +2440,15 @@ namespace Bond
             s->Ledger.Rewind(frame, ref grantMasks);
 
             // The armed set is a function of the live reactor grants. Rebuild it.
-            s->Reactors.DisarmAll();
-            Ledger ledger = s->Ledger;
-            for (int e = ledger.NextLive(0); e >= 0; e = ledger.NextLive(e + 1))
+            if (s->Reactors.ArmedCount != 0 || s->Ledger.LiveReactors != 0)
             {
-                Grant* g = ledger.At(e);
-                if (g->Kind == GrantKind.Reactor) s->Reactors.Arm(g->Amount, g->Id);
+                s->Reactors.DisarmAll();
+                Ledger ledger = s->Ledger;
+                for (int e = ledger.NextLive(0); e >= 0; e = ledger.NextLive(e + 1))
+                {
+                    Grant* g = ledger.At(e);
+                    if (g->Kind == GrantKind.Reactor) s->Reactors.Arm(g->Amount, g->Id);
+                }
             }
 
             // Reactor ops for `frame` came from Observe(frame - 1), which is still history. Later ones are not.
@@ -2413,7 +2508,7 @@ namespace Bond
         /// </summary>
         public static void Sort(Edge* edges, int count, Edge* scratch)
         {
-            if (count < 2) return;
+            if (count < 2 || IsSorted(edges, count)) return;
             Edge* from = edges;
             Edge* to = scratch;
             for (int width = 1; width < count; width *= 2)
@@ -2432,9 +2527,17 @@ namespace Bond
             if (from != edges) Mem.Copy(edges, from, (long)count * sizeof(Edge));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsSorted(Edge* edges, int count)
         {
-            for (int i = 1; i < count; i++) if (edges[i].SortKey < edges[i - 1].SortKey) return false;
+            if (count < 2) return true;
+            ulong prev = edges[0].SortKey;
+            for (int i = 1; i < count; i++)
+            {
+                ulong cur = edges[i].SortKey;
+                if (cur < prev) return false;
+                prev = cur;
+            }
             return true;
         }
     }
@@ -2443,10 +2546,11 @@ namespace Bond
 
 ## `src/Bond.Core/Journal.cs`
 
-The frame-indexed log of ops. (280 lines)
+The frame-indexed log of ops. (299 lines)
 
 ```csharp
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Bond
@@ -2652,6 +2756,7 @@ namespace Bond
         void FreeFrame<TVisitor>(uint frame, ref TVisitor removed) where TVisitor : struct, IOpVisitor
         {
             Bucket* b = h->Buckets + (frame & (uint)h->Mask);
+            if (b->Ops == 0) return;
             int cur = b->Head;
             while (cur >= 0)
             {
@@ -2671,11 +2776,23 @@ namespace Bond
         /// current - keepBack go. The visitor sees every op that leaves, oldest frame first, in canonical
         /// order: that is the place to write a replay file.
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Advance<TVisitor>(uint current, ref TVisitor evicted) where TVisitor : struct, IOpVisitor
         {
             h->Current = current;
             uint newBase = current > (uint)h->KeepBack ? current - (uint)h->KeepBack : 0;
             if (newBase <= h->Base) return;
+            if (newBase - h->Base == 1 && h->Buckets[h->Base & (uint)h->Mask].Ops == 0)
+            {
+                h->Base = newBase;
+                return;
+            }
+            AdvanceSlow(newBase, ref evicted);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void AdvanceSlow<TVisitor>(uint newBase, ref TVisitor evicted) where TVisitor : struct, IOpVisitor
+        {
             uint span = newBase - h->Base;
             if (span > (uint)h->Window) span = (uint)h->Window;
             for (uint i = 0; i < span; i++) FreeFrame(h->Base + i, ref evicted);
@@ -2698,14 +2815,19 @@ namespace Bond
         // ---------------------------------------------------------------------------------
 
         /// <summary>First node of a frame, or -1. Walk with Next. Order is canonical.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int First(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Head : -1; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Next(int node) { return h->Nodes[node].Next; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public BondOp* Op(int node) { return &h->Nodes[node].Op; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int CountAt(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Ops : 0; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int WeightAt(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Weight : 0; }
 
         /// <summary>Copies a frame's ops in canonical order (for the network or a file). Returns the count copied.</summary>
@@ -2730,10 +2852,11 @@ namespace Bond
 
 ## `src/Bond.Core/Ledger.cs`
 
-Everything that can be taken back. (276 lines)
+Everything that can be taken back. (333 lines)
 
 ```csharp
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Bond
@@ -2743,13 +2866,13 @@ namespace Bond
     public struct Grant
     {
         public uint Id;
-        public uint Born;      // the frame it began
-        public uint End;       // the frame it closed; uint.MaxValue while live
-        public uint Expire;    // the frame it closes by itself; 0: never
-        public uint Seq;       // the command that made it
+        public uint Born;          // the frame it began
+        public uint End;           // the frame it closed; uint.MaxValue while live
+        public uint Expire;        // the frame it closes by itself; 0: never
+        public uint Seq;           // the command that made it
         public uint Target;
         public uint Source;
-        public int Amount;     // kind data: flag count, host amount, reactor definition id
+        public int Amount;         // kind data: flag count, host amount, reactor id
         public ushort Issuer;
         public ushort Verb;
         public ushort Mask;
@@ -2765,18 +2888,12 @@ namespace Bond
 
     /// <summary>
     /// The registry of everything that can be taken back: stat grants, flags, host grants, armed reactors.
-    ///
     /// The ledger is rewindable without a log. A closed grant is not deleted: it keeps the frame it closed
-    /// at (a tombstone). Rewind(f) then is exact:
-    ///     born at or after f      -> never existed at f       -> delete
-    ///     closed at or after f    -> was still live at f      -> live again
-    /// Tombstones are freed once their frame leaves the rewind window (Purge).
-    ///
-    /// Invariants
-    ///   L1  An id is in the ledger at most once (live or tombstone).
-    ///   L2  Tombstones are queued in the order of their End frame.
-    ///   L3  A live grant with Expire != 0 is in the expiry wheel; nothing else is.
-    ///   L4  No allocation after Create.
+    /// (at a tombstone). Rewind(f) then is exact:
+    ///   - born at or after f   -&gt; never existed at f     -&gt; delete
+    ///   - closed at or after f -&gt; was still live at f     -&gt; live again
+    /// Tombstones are queued in the order of End, so the suffix with Expire != 0 is the expiry wheel; nothing else is.
+    /// No allocation after Create.
     /// </summary>
     public readonly unsafe struct Ledger
     {
@@ -2786,12 +2903,13 @@ namespace Bond
             public int* HashHeads;
             public int* WheelHeads;
             public int* Tomb;
-            public int Capacity, FreeHead, Used, LiveCount;
-            public int HashMask, WheelMask, TombMask, TombHead, TombCount;
+            public ulong* LiveBits;
+            public uint* BlockMaxBorn;
+            public int Capacity, FreeHead, Used, LiveCount, LiveReactors, BlockCount;
+            public int HashMask, WheelMask, TombHead, TombMask, TombCount;
         }
 
         readonly Header* h;
-
         Ledger(Header* header) { h = header; }
 
         public static Ledger Create(int capacity, int wheelSlots)
@@ -2811,6 +2929,10 @@ namespace Bond
             int tomb = Bits.CeilPow2(capacity);
             p->TombMask = tomb - 1;
             p->Tomb = (int*)Mem.Alloc((long)tomb * 4);
+            int blocks = (capacity + 63) >> 6;
+            p->BlockCount = blocks;
+            p->LiveBits = (ulong*)Mem.Alloc((long)blocks * 8);
+            p->BlockMaxBorn = (uint*)Mem.Alloc((long)blocks * 4);
             for (int i = 0; i < capacity; i++) p->G[i].HashNext = i + 1 < capacity ? i + 1 : -1;
             p->FreeHead = 0;
             return new Ledger(p);
@@ -2823,20 +2945,25 @@ namespace Bond
             Mem.Free(h->HashHeads);
             Mem.Free(h->WheelHeads);
             Mem.Free(h->Tomb);
+            Mem.Free(h->LiveBits);
+            Mem.Free(h->BlockMaxBorn);
             Mem.Free(h);
         }
 
         public bool IsCreated { get { return h != null; } }
         public int Capacity { get { return h->Capacity; } }
         public int LiveCount { get { return h->LiveCount; } }
+        public int LiveReactors { get { return h->LiveReactors; } }
         public int UsedCount { get { return h->Used; } }
         public int FreeCount { get { return h->Capacity - h->Used; } }
-
+        public int TombCount { get { return h->TombCount; } }
         public Grant* At(int entry) { return h->G + entry; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         int HashOf(uint id) { return (int)(Hash64.Mix(id) & (ulong)h->HashMask); }
 
         /// <summary>The entry of an id (live or tombstone), or -1.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Find(uint id)
         {
             if (id == 0) return -1;
@@ -2845,21 +2972,37 @@ namespace Bond
             return -1;
         }
 
-        public bool IsLive(uint id)
-        {
-            int e = Find(id);
-            return e >= 0 && h->G[e].Live;
-        }
+        public bool IsLive(uint id) { int e = Find(id); return e >= 0 && h->G[e].Live; }
 
-        /// <summary>The next live entry at or after from, or -1. For the rare scans (undo, revoke).</summary>
+        /// <summary>The next live entry at or after from, or -1. Uses the 64-bit LiveBits bitmap.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int NextLive(int from)
         {
-            for (int e = from < 0 ? 0 : from; e < h->Capacity; e++)
-                if (h->G[e].Id != 0 && h->G[e].Live) return e;
+            if ((uint)from >= (uint)h->Capacity) return -1;
+            int b = from >> 6;
+            ulong w = h->LiveBits[b] & (~0UL << (from & 63));
+            if (w != 0) return (b << 6) + Bits.Tzcnt(w);
+            for (b++; b < h->BlockCount; b++)
+            {
+                w = h->LiveBits[b];
+                if (w != 0) return (b << 6) + Bits.Tzcnt(w);
+            }
             return -1;
         }
 
-        // ---------------------------------------------------------------------------------
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void MarkLive(int e, uint born)
+        {
+            int b = e >> 6;
+            h->LiveBits[b] |= 1UL << (e & 63);
+            if (born > h->BlockMaxBorn[b]) h->BlockMaxBorn[b] = born;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void ClearLive(int e)
+        {
+            h->LiveBits[e >> 6] &= ~(1UL << (e & 63));
+        }
 
         /// <summary>Adds a live grant. False when the id is 0, already present, or the ledger is full.</summary>
         public bool Open(ref Grant proto, out int entry)
@@ -2877,8 +3020,10 @@ namespace Bond
             g->WheelPrev = -1;
             g->WheelNext = -1;
             if (g->Expire != 0) WheelLink(e);
+            MarkLive(e, g->Born);
             h->Used++;
             h->LiveCount++;
+            if (g->Kind == GrantKind.Reactor) h->LiveReactors++;
             entry = e;
             return true;
         }
@@ -2890,9 +3035,11 @@ namespace Bond
             if (g->Id == 0 || !g->Live) return false;
             if (g->Expire != 0) WheelUnlink(entry);
             g->End = frame;
+            ClearLive(entry);
             h->Tomb[(h->TombHead + h->TombCount) & h->TombMask] = entry;
             h->TombCount++;
             h->LiveCount--;
+            if (g->Kind == GrantKind.Reactor) h->LiveReactors--;
             return true;
         }
 
@@ -2902,9 +3049,14 @@ namespace Bond
             Grant* g = h->G + entry;
             if (g->Id == 0 || !g->Live) return;
             if (g->Expire != 0) WheelUnlink(entry);
+            ClearLive(entry);
             h->LiveCount--;
+            if (g->Kind == GrantKind.Reactor) h->LiveReactors--;
             FreeEntry(entry, ref visitor);
         }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool HasDueAt(uint frame) { return h->WheelHeads[frame & (uint)h->WheelMask] >= 0; }
 
         /// <summary>
         /// The live grants that expire at this frame, sorted by id. Returns how many were written.
@@ -2912,8 +3064,10 @@ namespace Bond
         /// </summary>
         public int Due(uint frame, int* entries, int max)
         {
+            int head = h->WheelHeads[frame & (uint)h->WheelMask];
+            if (head < 0) return 0;
             int n = 0;
-            for (int e = h->WheelHeads[frame & (uint)h->WheelMask]; e >= 0 && n < max; e = h->G[e].WheelNext)
+            for (int e = head; e >= 0 && n < max; e = h->G[e].WheelNext)
             {
                 if (h->G[e].Expire != frame) continue;
                 int i = n++;
@@ -2941,16 +3095,39 @@ namespace Bond
                 {
                     g->End = uint.MaxValue;
                     h->LiveCount++;
+                    if (g->Kind == GrantKind.Reactor) h->LiveReactors++;
                     if (g->Expire != 0) WheelLink(e);
+                    MarkLive(e, g->Born);
                 }
             }
-            for (int e = 0; e < h->Capacity; e++)
+            for (int b = 0; b < h->BlockCount; b++)
             {
-                Grant* g = h->G + e;
-                if (g->Id == 0 || !g->Live || g->Born < frame) continue;
-                if (g->Expire != 0) WheelUnlink(e);
-                h->LiveCount--;
-                FreeEntry(e, ref visitor);
+                ulong w = h->LiveBits[b];
+                if (w == 0) { h->BlockMaxBorn[b] = 0; continue; }
+                if (h->BlockMaxBorn[b] < frame) continue;
+                uint maxRemain = 0;
+                int baseIdx = b << 6;
+                ulong cur = w;
+                while (cur != 0)
+                {
+                    int bit = Bits.Tzcnt(cur);
+                    cur &= cur - 1;
+                    int e = baseIdx + bit;
+                    Grant* g = h->G + e;
+                    if (g->Born >= frame)
+                    {
+                        if (g->Expire != 0) WheelUnlink(e);
+                        ClearLive(e);
+                        h->LiveCount--;
+                        if (g->Kind == GrantKind.Reactor) h->LiveReactors--;
+                        FreeEntry(e, ref visitor);
+                    }
+                    else if (g->Born > maxRemain)
+                    {
+                        maxRemain = g->Born;
+                    }
+                }
+                h->BlockMaxBorn[b] = maxRemain;
             }
         }
 
@@ -2971,6 +3148,7 @@ namespace Bond
 
         void FreeEntry<TVisitor>(int e, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {
+            ClearLive(e);
             Grant* g = h->G + e;
             visitor.Freed(ref *g);
             int bucket = HashOf(g->Id);
@@ -3001,9 +3179,10 @@ namespace Bond
         void WheelUnlink(int e)
         {
             Grant* g = h->G + e;
-            int bucket = (int)(g->Expire & (uint)h->WheelMask);
-            if (g->WheelPrev >= 0) h->G[g->WheelPrev].WheelNext = g->WheelNext; else h->WheelHeads[bucket] = g->WheelNext;
-            if (g->WheelNext >= 0) h->G[g->WheelNext].WheelPrev = g->WheelPrev;
+            int prev = g->WheelPrev, next = g->WheelNext;
+            if (prev < 0) h->WheelHeads[(int)(g->Expire & (uint)h->WheelMask)] = next;
+            else h->G[prev].WheelNext = next;
+            if (next >= 0) h->G[next].WheelPrev = prev;
             g->WheelPrev = -1;
             g->WheelNext = -1;
         }
@@ -3013,10 +3192,9 @@ namespace Bond
 
 ## `src/Bond.Core/Reactors.cs`
 
-When / if / then as data. (288 lines)
+When / if / then as data. (431 lines)
 
 ```csharp
-using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -3024,16 +3202,18 @@ namespace Bond
 {
     /// <summary>
     /// Reactor definitions and the set that is switched on.
-    ///
     /// A reactor is one guarded transition: an edge comes in, levels guard it, verbs go out. It has no
     /// loops and no memory. Definitions are immutable. Arming one is a grant in the ledger, so a reactor
     /// can expire, be undone, and rewinds with everything else.
-    ///
-    /// The armed set is indexed by edge (kind, id). Inside one edge the armed reactors are kept sorted by
-    /// grant id, so the order they fire in never depends on the order they were armed in.
+    /// The armed set is indexed by edge (kind, id) with a direct cache-line-packed HotArm table
+    /// for id &lt; 256 and a per-kind/per-id bitmask so edge misses skip in 1-2 cycles with zero hashing.
     /// </summary>
     public readonly unsafe struct Reactors
     {
+        public const int DirectEdgeKinds = (int)EdgeKind.Count;
+        public const int DirectEdgeIds = 256;
+        const int DirectTableEntries = DirectEdgeKinds * DirectEdgeIds;
+
         [StructLayout(LayoutKind.Sequential)]
         struct ArmEntry
         {
@@ -3041,7 +3221,20 @@ namespace Bond
             public uint Key;
             public int Def;
             public int Next;
-            public uint Fired;   // frame + 1 of the last fire of a Once reactor
+            public uint Fired;     // frame + 1 of the last fire of a Once reactor
+        }
+
+        [StructLayout(LayoutKind.Sequential, Size = 48)]
+        public struct HotArm
+        {
+            public int Arm;        // index in Arms
+            public int Def;        // index in Defs
+            public uint ClassArg;
+            public ClassKind Class;
+            public byte CondCount;
+            public ReactorFlags Flags;
+            public Cond C0;
+            public Cond C1;
         }
 
         struct Header
@@ -3050,12 +3243,18 @@ namespace Bond
             public int* DefArms;       // -1: free slot. Otherwise the number of arms that use the definition.
             public ArmEntry* Arms;
             public int* Heads;
-            public int DefCapacity, ArmCapacity, ArmFree, ArmCount, HeadMask;
+            public HotArm* Hot;
+            public int* DirectStart;
+            public ushort* DirectCount;
+            public int DefCapacity, ArmCapacity, ArmFree, ArmCount, HeadMask, HotCount;
+            public byte ActiveKindMask;
+            public byte HotDirty;
             public fixed int KindCount[(int)EdgeKind.Count];
+            public fixed ulong EdgeBits[DirectEdgeKinds * 4];
+            public fixed ushort OverflowCount[DirectEdgeKinds];
         }
 
         readonly Header* h;
-
         Reactors(Header* header) { h = header; }
 
         public static Reactors Create(int definitions, int arms)
@@ -3072,6 +3271,9 @@ namespace Bond
             int heads = Bits.CeilPow2(arms * 2);
             p->HeadMask = heads - 1;
             p->Heads = (int*)Mem.Alloc((long)heads * 4);
+            p->Hot = (HotArm*)Mem.Alloc((long)arms * sizeof(HotArm));
+            p->DirectStart = (int*)Mem.Alloc((long)DirectTableEntries * 4);
+            p->DirectCount = (ushort*)Mem.Alloc((long)DirectTableEntries * 2);
             Reactors r = new Reactors(p);
             r.DisarmAll();
             return r;
@@ -3084,20 +3286,26 @@ namespace Bond
             Mem.Free(h->DefArms);
             Mem.Free(h->Arms);
             Mem.Free(h->Heads);
+            Mem.Free(h->Hot);
+            Mem.Free(h->DirectStart);
+            Mem.Free(h->DirectCount);
             Mem.Free(h);
         }
 
         public bool IsCreated { get { return h != null; } }
         public int ArmedCount { get { return h->ArmCount; } }
         public int DefCapacity { get { return h->DefCapacity; } }
+        public byte KindMask { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->ActiveKindMask; } }
+        public ulong* EdgeBitsPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->EdgeBits; } }
+        public int* DirectStartPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectStart; } }
+        public ushort* DirectCountPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectCount; } }
+        public HotArm* HotPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->Hot; } }
+        public ushort* OverflowCountPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->OverflowCount; } }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static uint KeyOf(EdgeKind kind, ushort id) { return ((uint)kind << 16) | id; }
 
-
-        // ---------------------------------------------------------------------------------
-        //  Definitions
-        // ---------------------------------------------------------------------------------
+        // ---------- Definitions ----------
 
         /// <summary>Checks the shape of a definition. Verbs are checked by the loop, which owns the tables.</summary>
         public static bool IsWellFormed(ref ReactorDef d)
@@ -3106,7 +3314,6 @@ namespace Bond
             if (d.Class > ClassKind.Holds) return false;
             if (d.CondCount > 4 || d.EffectCount < 1 || d.EffectCount > 4) return false;
             fixed (Cond* c = &d.C0)
-            {
                 for (int i = 0; i < d.CondCount; i++)
                 {
                     if (c[i].Op > Cmp.Ne) return false;
@@ -3118,12 +3325,9 @@ namespace Bond
                         default: return false;
                     }
                 }
-            }
             fixed (Effect* e = &d.E0)
-            {
                 for (int i = 0; i < d.EffectCount; i++)
                     if (e[i].To > EffectTo.Other) return false;
-            }
             return true;
         }
 
@@ -3151,7 +3355,6 @@ namespace Bond
         }
 
         public bool IsDefined(int id) { return (uint)id < (uint)h->DefCapacity && h->DefArms[id] >= 0; }
-
         public ReactorDef* Def(int id) { return h->Defs + id; }
 
         /// <summary>Frees a definition that nothing arms. The caller must also know no tombstone refers to it.</summary>
@@ -3162,9 +3365,7 @@ namespace Bond
             return true;
         }
 
-        // ---------------------------------------------------------------------------------
-        //  The armed set
-        // ---------------------------------------------------------------------------------
+        // ---------- The armed set ----------
 
         public bool Arm(int def, uint grant)
         {
@@ -3172,11 +3373,9 @@ namespace Bond
             ReactorDef* d = h->Defs + def;
             uint key = KeyOf(d->Edge, d->EdgeId);
             int bucket = (int)(Hash64.Mix(key) & (ulong)h->HeadMask);
-
             int prev = -1, cur = h->Heads[bucket];
             while (cur >= 0 && h->Arms[cur].Grant < grant) { prev = cur; cur = h->Arms[cur].Next; }
             if (cur >= 0 && h->Arms[cur].Grant == grant) return false;
-
             int a = h->ArmFree;
             h->ArmFree = h->Arms[a].Next;
             h->Arms[a].Grant = grant;
@@ -3187,7 +3386,19 @@ namespace Bond
             if (prev < 0) h->Heads[bucket] = a; else h->Arms[prev].Next = a;
             h->ArmCount++;
             h->DefArms[def]++;
-            h->KindCount[(int)d->Edge]++;
+            int kind = (int)d->Edge;
+            h->KindCount[kind]++;
+            h->ActiveKindMask |= (byte)(1 << kind);
+            if (d->EdgeId < DirectEdgeIds)
+            {
+                int slot = (kind << 2) + (d->EdgeId >> 6);
+                h->EdgeBits[slot] |= 1UL << (d->EdgeId & 63);
+            }
+            else
+            {
+                h->OverflowCount[kind]++;
+            }
+            h->HotDirty = 1;
             return true;
         }
 
@@ -3195,7 +3406,8 @@ namespace Bond
         {
             if (!IsDefined(def)) return false;
             ReactorDef* d = h->Defs + def;
-            int bucket = (int)(Hash64.Mix(KeyOf(d->Edge, d->EdgeId)) & (ulong)h->HeadMask);
+            uint key = KeyOf(d->Edge, d->EdgeId);
+            int bucket = (int)(Hash64.Mix(key) & (ulong)h->HeadMask);
             int prev = -1, cur = h->Heads[bucket];
             while (cur >= 0 && h->Arms[cur].Grant != grant) { prev = cur; cur = h->Arms[cur].Next; }
             if (cur < 0) return false;
@@ -3204,18 +3416,97 @@ namespace Bond
             h->ArmFree = cur;
             h->ArmCount--;
             h->DefArms[def]--;
-            h->KindCount[(int)d->Edge]--;
+            int kind = (int)d->Edge;
+            if (--h->KindCount[kind] == 0)
+                h->ActiveKindMask &= (byte)~(1 << kind);
+            if (d->EdgeId < DirectEdgeIds)
+            {
+                bool any = false;
+                for (int a = h->Heads[bucket]; a >= 0; a = h->Arms[a].Next)
+                    if (h->Arms[a].Key == key) { any = true; break; }
+                if (!any)
+                {
+                    int slot = (kind << 2) + (d->EdgeId >> 6);
+                    h->EdgeBits[slot] &= ~(1UL << (d->EdgeId & 63));
+                }
+            }
+            else
+            {
+                h->OverflowCount[kind]--;
+            }
+            h->HotDirty = 1;
             return true;
         }
 
         public void DisarmAll()
         {
             for (int i = 0; i < h->ArmCapacity; i++) h->Arms[i].Next = i + 1 < h->ArmCapacity ? i + 1 : -1;
-            h->ArmFree = 0;
-            h->ArmCount = 0;
             Mem.Fill(h->Heads, h->HeadMask + 1, -1);
             for (int i = 0; i < h->DefCapacity; i++) if (h->DefArms[i] > 0) h->DefArms[i] = 0;
-            for (int i = 0; i < (int)EdgeKind.Count; i++) h->KindCount[i] = 0;
+            for (int i = 0; i < (int)EdgeKind.Count; i++)
+            {
+                h->KindCount[i] = 0;
+                h->OverflowCount[i] = 0;
+                h->EdgeBits[i * 4 + 0] = 0;
+                h->EdgeBits[i * 4 + 1] = 0;
+                h->EdgeBits[i * 4 + 2] = 0;
+                h->EdgeBits[i * 4 + 3] = 0;
+            }
+            h->ActiveKindMask = 0;
+            h->HotCount = 0;
+            h->HotDirty = 0;
+            h->ArmFree = 0;
+            h->ArmCount = 0;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void EnsureHot()
+        {
+            if (h->HotDirty != 0) RebuildHot();
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void RebuildHot()
+        {
+            h->HotDirty = 0;
+            int pos = 0;
+            byte kindMask = h->ActiveKindMask;
+            while (kindMask != 0)
+            {
+                int kind = Bits.Tzcnt((ulong)kindMask);
+                kindMask &= (byte)(kindMask - 1);
+                int baseSlot = kind << 2;
+                int directBase = kind << 8;
+                for (int w = 0; w < 4; w++)
+                {
+                    ulong bits = h->EdgeBits[baseSlot + w];
+                    while (bits != 0)
+                    {
+                        int id = (w << 6) + Bits.Tzcnt(bits);
+                        bits &= bits - 1;
+                        uint key = KeyOf((EdgeKind)kind, (ushort)id);
+                        int start = pos;
+                        for (int arm = FirstArm(key); arm >= 0; arm = NextArm(arm))
+                        {
+                            if (ArmKey(arm) != key) continue;
+                            int defIdx = h->Arms[arm].Def;
+                            ReactorDef* d = h->Defs + defIdx;
+                            HotArm* dst = h->Hot + pos++;
+                            dst->Arm = arm;
+                            dst->Def = defIdx;
+                            dst->ClassArg = d->ClassArg;
+                            dst->Class = d->Class;
+                            dst->CondCount = d->CondCount;
+                            dst->Flags = d->Flags;
+                            dst->C0 = d->C0;
+                            dst->C1 = d->C1;
+                        }
+                        h->DirectStart[directBase + id] = start;
+                        h->DirectCount[directBase + id] = (ushort)(pos - start);
+                    }
+                }
+            }
+            h->HotCount = pos;
         }
 
         /// <summary>True when at least one armed reactor listens to this kind of edge.</summary>
@@ -3232,6 +3523,7 @@ namespace Bond
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public uint ArmKey(int arm) { return h->Arms[arm].Key; }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public uint ArmGrant(int arm) { return h->Arms[arm].Grant; }
 
         /// <summary>
@@ -3245,7 +3537,7 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Forgets the marks of one frame (used when an Observe call is rolled back).</summary>
+        /// <summary>Forgets the marks of one frame (used when an observe call is rolled back).</summary>
         public void ClearFired(uint frame)
         {
             for (int i = 0; i < h->ArmCapacity; i++) if (h->Arms[i].Fired == frame + 1) h->Arms[i].Fired = 0;
@@ -3253,9 +3545,7 @@ namespace Bond
 
         public int ArmDef(int arm) { return h->Arms[arm].Def; }
 
-        // ---------------------------------------------------------------------------------
-        //  Conditions. Exact integer math: 32-bit values times 32-bit factors fit in 64 bits.
-        // ---------------------------------------------------------------------------------
+        // ---------- Conditions. Exact integer math: 32-bit values times 32-bit factors fit in 64 bits. ----------
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Compare(long left, Cmp op, long right)
@@ -3271,6 +3561,7 @@ namespace Bond
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Test<TReader>(ref Cond c, uint slot, ref TReader reader) where TReader : struct, IStateReader
         {
             switch (c.Form)
@@ -3287,6 +3578,7 @@ namespace Bond
         }
 
         /// <summary>Does this definition fire for this slot? Class first, then every condition.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Matches<TReader>(ReactorDef* d, uint slot, ref TReader reader) where TReader : struct, IStateReader
         {
             switch (d->Class)
@@ -3297,9 +3589,39 @@ namespace Bond
                 case ClassKind.Holds: if (reader.Read(slot, (ushort)d->ClassArg) <= 0) return false; break;
                 default: return false;
             }
+            if (d->CondCount == 0) return true;
+            if (!Test(ref d->C0, slot, ref reader)) return false;
+            if (d->CondCount == 1) return true;
+            if (!Test(ref d->C1, slot, ref reader)) return false;
+            if (d->CondCount == 2) return true;
             Cond* c = &d->C0;
-            for (int i = 0; i < d->CondCount; i++)
-                if (!Test(ref c[i], slot, ref reader)) return false;
+            if (!Test(ref c[2], slot, ref reader)) return false;
+            if (d->CondCount == 4 && !Test(ref c[3], slot, ref reader)) return false;
+            return true;
+        }
+
+        /// <summary>Matches from packed 48-byte HotArm without touching Defs[] unless CondCount &gt; 2.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool MatchesHot<TReader>(HotArm* hot, uint slot, ref TReader reader) where TReader : struct, IStateReader
+        {
+            switch (hot->Class)
+            {
+                case ClassKind.Any: break;
+                case ClassKind.Unit: if (slot != hot->ClassArg) return false; break;
+                case ClassKind.Template: if ((uint)reader.TemplateOf(slot) != hot->ClassArg) return false; break;
+                case ClassKind.Holds: if (reader.Read(slot, (ushort)hot->ClassArg) <= 0) return false; break;
+                default: return false;
+            }
+            int conds = hot->CondCount;
+            if (conds == 0) return true;
+            if (!Test(ref hot->C0, slot, ref reader)) return false;
+            if (conds == 1) return true;
+            if (!Test(ref hot->C1, slot, ref reader)) return false;
+            if (conds == 2) return true;
+            ReactorDef* d = h->Defs + hot->Def;
+            Cond* c = &d->C0;
+            if (!Test(ref c[2], slot, ref reader)) return false;
+            if (conds == 4 && !Test(ref c[3], slot, ref reader)) return false;
             return true;
         }
     }
@@ -3308,10 +3630,11 @@ namespace Bond
 
 ## `src/Bond.Core/Rules.cs`
 
-A rule said clause by clause, its canonical form, and the hop test for loops. (715 lines)
+A rule said clause by clause, its canonical form, and the hop test for loops. (814 lines)
 
 ```csharp
 using System;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Bond
@@ -3772,76 +4095,174 @@ namespace Bond
         /// being defined): about n * n hop tests for n stored rules, no allocation. Also -1 for a rule
         /// table of more than 2048 definitions (the work arrays live on the stack).
         /// </summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
         public static int ChainWith(Reactors reactors, ref ReactorDef added, ref BondTables tables, int depthFrames)
         {
             int n = reactors.DefCapacity;
             if (n > 2048) return -1;
-            // up[i]: longest chain ending in stored rule i. down[i]: longest chain starting in it. 0: not known yet.
-            int* up = stackalloc int[n];
-            int* down = stackalloc int[n];
-            byte* open = stackalloc byte[n];
-            for (int i = 0; i < n; i++) { up[i] = 0; down[i] = 0; open[i] = 0; }
-
             fixed (ReactorDef* d = &added)
             {
-                if (Feeds(ref *d, ref *d, ref tables, depthFrames)) return -1;
-                int before = 0, after = 0;
-                for (int i = 0; i < n; i++)
+                ulong dTrig = EdgeBit(ref tables, d->Edge, d->EdgeId);
+                byte dCls = (byte)d->Class;
+                uint dArg = d->ClassArg;
+                ulong dSa = 0, dSs = 0;
+                byte dWild = 0;
+                Effect* dfx = &d->E0;
+                for (int e = 0; e < d->EffectCount; e++)
                 {
-                    if (!reactors.IsDefined(i)) continue;
-                    if (Feeds(ref *reactors.Def(i), ref *d, ref tables, depthFrames))
+                    ulong c = CausesOf(ref tables, ref dfx[e], depthFrames, true);
+                    if (dfx[e].To == EffectTo.Self)
                     {
-                        int len = Longest(reactors, i, up, open, true, ref tables, depthFrames);
-                        if (len < 0) return -1;
-                        if (len > before) before = len;
+                        dSs |= c;
+                        if (c == ulong.MaxValue) dWild |= 2;
+                    }
+                    else
+                    {
+                        dSa |= c;
+                        if (c == ulong.MaxValue) dWild |= 1;
                     }
                 }
-                for (int i = 0; i < n; i++) open[i] = 0;
+                if ((dWild & 3) != 0 || ((dSa | dSs) & dTrig) != 0) return -1;
+
+                int* active = stackalloc int[n];
+                ulong* trig = stackalloc ulong[n];
+                ulong* soonAny = stackalloc ulong[n];
+                ulong* soonSame = stackalloc ulong[n];
+                byte* wild = stackalloc byte[n];
+                byte* cls = stackalloc byte[n];
+                uint* arg = stackalloc uint[n];
+                int m = 0;
                 for (int i = 0; i < n; i++)
                 {
                     if (!reactors.IsDefined(i)) continue;
-                    if (Feeds(ref *d, ref *reactors.Def(i), ref tables, depthFrames))
+                    ReactorDef* r = reactors.Def(i);
+                    active[m] = i;
+                    trig[m] = EdgeBit(ref tables, r->Edge, r->EdgeId);
+                    cls[m] = (byte)r->Class;
+                    arg[m] = r->ClassArg;
+                    ulong sa = 0, ss = 0;
+                    byte w = 0;
+                    Effect* rfx = &r->E0;
+                    for (int e = 0; e < r->EffectCount; e++)
                     {
-                        int len = Longest(reactors, i, down, open, false, ref tables, depthFrames);
-                        if (len < 0) return -1;
-                        if (len > after) after = len;
+                        ulong c = CausesOf(ref tables, ref rfx[e], depthFrames, true);
+                        if (rfx[e].To == EffectTo.Self)
+                        {
+                            ss |= c;
+                            if (c == ulong.MaxValue) w |= 2;
+                        }
+                        else
+                        {
+                            sa |= c;
+                            if (c == ulong.MaxValue) w |= 1;
+                        }
                     }
+                    soonAny[m] = sa;
+                    soonSame[m] = ss;
+                    wild[m] = w;
+                    m++;
+                }
+                if (m == 0) return 1;
+
+                int* up = stackalloc int[m];
+                int* down = stackalloc int[m];
+                byte* open = stackalloc byte[m];
+                for (int i = 0; i < m; i++) { up[i] = 0; down[i] = 0; open[i] = 0; }
+
+                ulong dAll = dSa | dSs;
+                int before = 0, after = 0;
+                for (int i = 0; i < m; i++)
+                {
+                    byte wi = wild[i];
+                    ulong iAll = soonAny[i] | soonSame[i];
+                    if (wi == 0 && (iAll & dTrig) == 0) continue;
+                    bool feedsD = (wi & 1) != 0 || (soonAny[i] & dTrig) != 0
+                               || (((wi & 2) != 0 || (soonSame[i] & dTrig) != 0) && !Apart(cls[i], arg[i], dCls, dArg));
+                    if (!feedsD) continue;
+                    int len = LongestFast(m, i, up, open, true, trig, soonAny, soonSame, wild, cls, arg);
+                    if (len < 0) return -1;
+                    if (len > before) before = len;
+                }
+                for (int i = 0; i < m; i++) open[i] = 0;
+                for (int i = 0; i < m; i++)
+                {
+                    ulong ti = trig[i];
+                    if (dWild == 0 && (dAll & ti) == 0) continue;
+                    bool dFeeds = (dWild & 1) != 0 || (dSa & ti) != 0
+                               || (((dWild & 2) != 0 || (dSs & ti) != 0) && !Apart(dCls, dArg, cls[i], arg[i]));
+                    if (!dFeeds) continue;
+                    int len = LongestFast(m, i, down, open, false, trig, soonAny, soonSame, wild, cls, arg);
+                    if (len < 0) return -1;
+                    if (len > after) after = len;
                 }
                 // A loop through the new rule: something it feeds (directly or not) feeds it back.
-                for (int i = 0; i < n; i++)
+                for (int i = 0; i < m; i++)
                 {
-                    if (!reactors.IsDefined(i) || down[i] == 0) continue;      // down[i] != 0: reachable from the new rule
-                    if (Feeds(ref *reactors.Def(i), ref *d, ref tables, depthFrames)) return -1;
+                    if (down[i] == 0) continue;
+                    byte wi = wild[i];
+                    ulong iAll = soonAny[i] | soonSame[i];
+                    if (wi == 0 && (iAll & dTrig) == 0) continue;
+                    bool feedsD = (wi & 1) != 0 || (soonAny[i] & dTrig) != 0
+                               || (((wi & 2) != 0 || (soonSame[i] & dTrig) != 0) && !Apart(cls[i], arg[i], dCls, dArg));
+                    if (feedsD) return -1;
                 }
                 return before + 1 + after;
             }
         }
 
-        /// <summary>Longest chain ending (backward) or starting (forward) in a stored rule. -1: a loop among stored rules.</summary>
-        static int Longest(Reactors reactors, int start, int* memo, byte* open, bool backward, ref BondTables tables, int depthFrames)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool Apart(byte ca, uint aa, byte cb, uint ab)
         {
-            // An explicit stack: a chain can be as long as the rule table, and this must not recurse that deep.
-            int n = reactors.DefCapacity;
-            int* stack = stackalloc int[n];
-            int* next = stackalloc int[n];
-            int top = 0;
+            return (ca == (byte)ClassKind.Unit && cb == (byte)ClassKind.Unit && aa != ab)
+                || (ca == (byte)ClassKind.Template && cb == (byte)ClassKind.Template && aa != ab);
+        }
+
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [SkipLocalsInit]
+#endif
+        static int LongestFast(int m, int start, int* memo, byte* open, bool backward,
+            ulong* trig, ulong* soonAny, ulong* soonSame, byte* wild, byte* cls, uint* arg)
+        {
             if (memo[start] != 0) return memo[start];
-            stack[0] = start; next[start] = 0; open[start] = 1;
-            int* best = stackalloc int[n];
-            best[start] = 0;
+            int* stack = stackalloc int[m];
+            int* next = stackalloc int[m];
+            int* best = stackalloc int[m];
+            int top = 0;
+            stack[0] = start; next[start] = 0; open[start] = 1; best[start] = 0;
             while (top >= 0)
             {
                 int node = stack[top];
                 bool pushed = false;
-                for (int j = next[node]; j < n; j++)
+                int jStart = next[node];
+                ulong nTrig = trig[node];
+                ulong nSa = soonAny[node], nSs = soonSame[node], nAll = nSa | nSs;
+                byte nWild = wild[node];
+                byte nCls = cls[node];
+                uint nArg = arg[node];
+                for (int j = jStart; j < m; j++)
                 {
-                    if (!reactors.IsDefined(j)) continue;
-                    bool hop = backward ? Feeds(ref *reactors.Def(j), ref *reactors.Def(node), ref tables, depthFrames)
-                                        : Feeds(ref *reactors.Def(node), ref *reactors.Def(j), ref tables, depthFrames);
+                    bool hop;
+                    if (backward)
+                    {
+                        byte wj = wild[j];
+                        ulong jAll = soonAny[j] | soonSame[j];
+                        if (wj == 0 && (jAll & nTrig) == 0) continue;
+                        hop = (wj & 1) != 0 || (soonAny[j] & nTrig) != 0
+                           || (((wj & 2) != 0 || (soonSame[j] & nTrig) != 0) && !Apart(cls[j], arg[j], nCls, nArg));
+                    }
+                    else
+                    {
+                        ulong tj = trig[j];
+                        if (nWild == 0 && (nAll & tj) == 0) continue;
+                        hop = (nWild & 1) != 0 || (nSa & tj) != 0
+                           || (((nWild & 2) != 0 || (nSs & tj) != 0) && !Apart(nCls, nArg, cls[j], arg[j]));
+                    }
                     if (!hop) continue;
                     if (open[j] != 0) return -1;
                     if (memo[j] != 0) { if (memo[j] > best[node]) best[node] = memo[j]; continue; }
-                    next[node] = j;                 // come back to j when it is done
+                    next[node] = j;
                     stack[++top] = j; next[j] = 0; open[j] = 1; best[j] = 0;
                     pushed = true;
                     break;
@@ -4030,10 +4451,11 @@ namespace Bond
 
 ## `src/Bond.Core/RuleText.cs`
 
-A rule as exact text, both ways: the read-back and the typed door. (529 lines)
+A rule as exact text, both ways: the read-back and the typed door. (708 lines)
 
 ```csharp
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Bond
 {
@@ -4097,13 +4519,51 @@ namespace Bond
     {
         const int MaxName = 255;
 
-        static readonly string[] Keywords =
+        // bit 0 (1): Plain name byte | bit 1 (2): Digit or '-' | bit 2 (4): Invalid in name (< 0x20 or '"')
+        static ReadOnlySpan<byte> CharFlags => new byte[256]
         {
-            "WHEN", "ON", "IF", "AND", "THEN", "ONCE", "event", "input", "clip", "area", "starts", "ends", "entered", "left",
-            "unit", "template", "holders", "of", "in", "not", "for", "frames", "to", "other", "with",
+            4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4, // 0x00..0x1F
+            0,0,4,0,0,0,0,0, 0,0,0,0,0,3,0,0, 3,3,3,3,3,3,3,3, 3,3,0,0,0,0,0,0, // 0x20..0x3F ('"'=34->4, '-'=45->3, '0'-'9'=48..57->3)
+            0,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,0,0,0,0,1, // 0x40..0x5F ('A'-'Z'->1, '_'->1)
+            0,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,0,0,0,0,0, // 0x60..0x7F ('a'-'z'->1)
+            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, // 0x80..0x9F
+            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, // 0xA0..0xBF
+            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, // 0xC0..0xDF
+            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, // 0xE0..0xFF
         };
 
-        static readonly string[] CmpText = { "<", "<=", ">", ">=", "=", "!=" };
+        static ReadOnlySpan<byte> KwWhen => new byte[] { (byte)'W', (byte)'H', (byte)'E', (byte)'N' };
+        static ReadOnlySpan<byte> KwOn => new byte[] { (byte)'O', (byte)'N' };
+        static ReadOnlySpan<byte> KwIf => new byte[] { (byte)'I', (byte)'F' };
+        static ReadOnlySpan<byte> KwAnd => new byte[] { (byte)'A', (byte)'N', (byte)'D' };
+        static ReadOnlySpan<byte> KwThen => new byte[] { (byte)'T', (byte)'H', (byte)'E', (byte)'N' };
+        static ReadOnlySpan<byte> KwOnce => new byte[] { (byte)'O', (byte)'N', (byte)'C', (byte)'E' };
+        static ReadOnlySpan<byte> KwEvent => new byte[] { (byte)'e', (byte)'v', (byte)'e', (byte)'n', (byte)'t' };
+        static ReadOnlySpan<byte> KwInput => new byte[] { (byte)'i', (byte)'n', (byte)'p', (byte)'u', (byte)'t' };
+        static ReadOnlySpan<byte> KwClip => new byte[] { (byte)'c', (byte)'l', (byte)'i', (byte)'p' };
+        static ReadOnlySpan<byte> KwArea => new byte[] { (byte)'a', (byte)'r', (byte)'e', (byte)'a' };
+        static ReadOnlySpan<byte> KwStarts => new byte[] { (byte)'s', (byte)'t', (byte)'a', (byte)'r', (byte)'t', (byte)'s' };
+        static ReadOnlySpan<byte> KwEnds => new byte[] { (byte)'e', (byte)'n', (byte)'d', (byte)'s' };
+        static ReadOnlySpan<byte> KwEntered => new byte[] { (byte)'e', (byte)'n', (byte)'t', (byte)'e', (byte)'r', (byte)'e', (byte)'d' };
+        static ReadOnlySpan<byte> KwLeft => new byte[] { (byte)'l', (byte)'e', (byte)'f', (byte)'t' };
+        static ReadOnlySpan<byte> KwUnit => new byte[] { (byte)'u', (byte)'n', (byte)'i', (byte)'t' };
+        static ReadOnlySpan<byte> KwTemplate => new byte[] { (byte)'t', (byte)'e', (byte)'m', (byte)'p', (byte)'l', (byte)'a', (byte)'t', (byte)'e' };
+        static ReadOnlySpan<byte> KwHolders => new byte[] { (byte)'h', (byte)'o', (byte)'l', (byte)'d', (byte)'e', (byte)'r', (byte)'s' };
+        static ReadOnlySpan<byte> KwOf => new byte[] { (byte)'o', (byte)'f' };
+        static ReadOnlySpan<byte> KwIn => new byte[] { (byte)'i', (byte)'n' };
+        static ReadOnlySpan<byte> KwNot => new byte[] { (byte)'n', (byte)'o', (byte)'t' };
+        static ReadOnlySpan<byte> KwFor => new byte[] { (byte)'f', (byte)'o', (byte)'r' };
+        static ReadOnlySpan<byte> KwFrames => new byte[] { (byte)'f', (byte)'r', (byte)'a', (byte)'m', (byte)'e', (byte)'s' };
+        static ReadOnlySpan<byte> KwTo => new byte[] { (byte)'t', (byte)'o' };
+        static ReadOnlySpan<byte> KwOther => new byte[] { (byte)'o', (byte)'t', (byte)'h', (byte)'e', (byte)'r' };
+        static ReadOnlySpan<byte> KwWith => new byte[] { (byte)'w', (byte)'i', (byte)'t', (byte)'h' };
+
+        static ReadOnlySpan<byte> CmpLt => new byte[] { (byte)'<' };
+        static ReadOnlySpan<byte> CmpLe => new byte[] { (byte)'<', (byte)'=' };
+        static ReadOnlySpan<byte> CmpGt => new byte[] { (byte)'>' };
+        static ReadOnlySpan<byte> CmpGe => new byte[] { (byte)'>', (byte)'=' };
+        static ReadOnlySpan<byte> CmpEq => new byte[] { (byte)'=' };
+        static ReadOnlySpan<byte> CmpNe => new byte[] { (byte)'!', (byte)'=' };
 
         // =================================================================================
         //  Write
@@ -4115,6 +4575,7 @@ namespace Bond
             public int At;
             public TextError Error;
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Byte(byte b)
             {
                 if (Error != TextError.None) return;
@@ -4123,28 +4584,48 @@ namespace Bond
             }
 
             /// <summary>A word of the grammar, with a space in front unless it starts the text.</summary>
-            public void Word(string ascii)
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public void Word(ReadOnlySpan<byte> utf8)
             {
-                if (At > 0) Byte((byte)' ');
-                for (int i = 0; i < ascii.Length; i++) Byte((byte)ascii[i]);
+                if (Error != TextError.None) return;
+                if (At > 0)
+                {
+                    if (At >= To.Length) { Error = TextError.NoRoom; return; }
+                    To[At++] = (byte)' ';
+                }
+                int rem = To.Length - At;
+                if (utf8.Length <= rem)
+                {
+                    utf8.CopyTo(To.Slice(At));
+                    At += utf8.Length;
+                }
+                else
+                {
+                    utf8.Slice(0, rem).CopyTo(To.Slice(At));
+                    At += rem;
+                    Error = TextError.NoRoom;
+                }
             }
 
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+            [SkipLocalsInit]
+#endif
             public void Digits(long value)
             {
-                if (value < 0) { Byte((byte)'-'); }
+                if (Error != TextError.None) return;
+                if (value < 0) Byte((byte)'-');
                 ulong v = value < 0 ? (ulong)(-(value + 1)) + 1 : (ulong)value;
                 Span<byte> digits = stackalloc byte[20];
                 int n = 0;
-                do { digits[n++] = (byte)('0' + (int)(v % 10)); v /= 10; } while (v != 0);
+                do { digits[n++] = (byte)('0' + (int)(v % 10)); v /= 10; } while (v > 0);
                 while (n > 0) Byte(digits[--n]);
             }
 
-            public void Number(long value)
-            {
-                if (At > 0) Byte((byte)' ');
-                Digits(value);
-            }
+            public void Number(long value) { if (At > 0) Byte((byte)' '); Digits(value); }
 
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+            [SkipLocalsInit]
+#endif
             public void Name<TNames>(NameKind kind, uint id, ref TNames names) where TNames : struct, IRuleNames
             {
                 if (Error != TextError.None) return;
@@ -4153,39 +4634,134 @@ namespace Bond
                 if (n < 0) { Error = TextError.UnknownName; return; }
                 if (n == 0 || n > MaxName) { Error = TextError.BadName; return; }
                 name = name.Slice(0, n);
-                bool plain = !IsDigitOrMinus(name[0]);
-                for (int i = 0; i < n; i++)
+                byte flags = CharFlags[name[0]];
+                bool plain = (flags & 2) == 0 && (flags & 1) != 0;
+                if ((flags & 4) != 0) { Error = TextError.BadName; return; }
+                for (int i = 1; i < n; i++)
                 {
-                    if (name[i] < 0x20 || name[i] == (byte)'"') { Error = TextError.BadName; return; }
-                    if (!IsPlain(name[i])) plain = false;
+                    byte cf = CharFlags[name[i]];
+                    if ((cf & 4) != 0) { Error = TextError.BadName; return; }
+                    if ((cf & 1) == 0) plain = false;
                 }
                 if (plain && IsKeyword(name)) plain = false;
                 if (At > 0) Byte((byte)' ');
-                if (!plain) Byte((byte)'"');
-                for (int i = 0; i < n; i++) Byte(name[i]);
-                if (!plain) Byte((byte)'"');
+                if (plain)
+                {
+                    int rem = To.Length - At;
+                    if (n <= rem)
+                    {
+                        name.CopyTo(To.Slice(At));
+                        At += n;
+                    }
+                    else
+                    {
+                        name.Slice(0, rem).CopyTo(To.Slice(At));
+                        At += rem;
+                        Error = TextError.NoRoom;
+                    }
+                }
+                else
+                {
+                    Byte((byte)'"');
+                    int rem = To.Length - At;
+                    if (n <= rem)
+                    {
+                        name.CopyTo(To.Slice(At));
+                        At += n;
+                    }
+                    else
+                    {
+                        name.Slice(0, rem).CopyTo(To.Slice(At));
+                        At += rem;
+                        Error = TextError.NoRoom;
+                        return;
+                    }
+                    Byte((byte)'"');
+                }
             }
         }
 
-        static bool IsDigitOrMinus(byte b) { return (b >= (byte)'0' && b <= (byte)'9') || b == (byte)'-'; }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool IsDigitOrMinus(byte b) { return (CharFlags[b] & 2) != 0; }
 
-        static bool IsPlain(byte b)
-        {
-            return (b >= (byte)'a' && b <= (byte)'z') || (b >= (byte)'A' && b <= (byte)'Z') || (b >= (byte)'0' && b <= (byte)'9')
-                || b == (byte)'_' || b == (byte)'.' || b == (byte)'-' || b >= 0x80;
-        }
-
-        static bool Is(ReadOnlySpan<byte> token, string ascii)
-        {
-            if (token.Length != ascii.Length) return false;
-            for (int i = 0; i < ascii.Length; i++) if (token[i] != (byte)ascii[i]) return false;
-            return true;
-        }
-
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static bool IsKeyword(ReadOnlySpan<byte> token)
         {
-            for (int i = 0; i < Keywords.Length; i++) if (Is(token, Keywords[i])) return true;
-            return false;
+            switch (token.Length)
+            {
+                case 2:
+                    switch (token[0])
+                    {
+                        case (byte)'O': return token[1] == (byte)'N';
+                        case (byte)'I': return token[1] == (byte)'F';
+                        case (byte)'o': return token[1] == (byte)'f';
+                        case (byte)'i': return token[1] == (byte)'n';
+                        case (byte)'t': return token[1] == (byte)'o';
+                        default: return false;
+                    }
+                case 3:
+                    switch (token[0])
+                    {
+                        case (byte)'A': return token.SequenceEqual(KwAnd);
+                        case (byte)'n': return token.SequenceEqual(KwNot);
+                        case (byte)'f': return token.SequenceEqual(KwFor);
+                        default: return false;
+                    }
+                case 4:
+                    switch (token[0])
+                    {
+                        case (byte)'W': return token.SequenceEqual(KwWhen);
+                        case (byte)'T': return token.SequenceEqual(KwThen);
+                        case (byte)'O': return token.SequenceEqual(KwOnce);
+                        case (byte)'c': return token.SequenceEqual(KwClip);
+                        case (byte)'a': return token.SequenceEqual(KwArea);
+                        case (byte)'e': return token.SequenceEqual(KwEnds);
+                        case (byte)'l': return token.SequenceEqual(KwLeft);
+                        case (byte)'u': return token.SequenceEqual(KwUnit);
+                        case (byte)'w': return token.SequenceEqual(KwWith);
+                        default: return false;
+                    }
+                case 5:
+                    switch (token[0])
+                    {
+                        case (byte)'e': return token.SequenceEqual(KwEvent);
+                        case (byte)'i': return token.SequenceEqual(KwInput);
+                        case (byte)'o': return token.SequenceEqual(KwOther);
+                        default: return false;
+                    }
+                case 6:
+                    switch (token[0])
+                    {
+                        case (byte)'s': return token.SequenceEqual(KwStarts);
+                        case (byte)'f': return token.SequenceEqual(KwFrames);
+                        default: return false;
+                    }
+                case 7:
+                    switch (token[0])
+                    {
+                        case (byte)'h': return token.SequenceEqual(KwHolders);
+                        case (byte)'e': return token.SequenceEqual(KwEntered);
+                        default: return false;
+                    }
+                case 8:
+                    return token[0] == (byte)'t' && token.SequenceEqual(KwTemplate);
+                default:
+                    return false;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void WriteCmp(ref Writer w, Cmp op)
+        {
+            switch (op)
+            {
+                case Cmp.Lt: w.Word(CmpLt); break;
+                case Cmp.Le: w.Word(CmpLe); break;
+                case Cmp.Gt: w.Word(CmpGt); break;
+                case Cmp.Ge: w.Word(CmpGe); break;
+                case Cmp.Eq: w.Word(CmpEq); break;
+                default: w.Word(CmpNe); break;
+            }
         }
 
         static NameKind TriggerNames(EdgeKind kind)
@@ -4209,65 +4785,56 @@ namespace Bond
             if (!Reactors.IsWellFormed(ref d)) { result.Error = TextError.Malformed; return result; }
             Writer w = default;
             w.To = destination;
-
-            w.Word("WHEN");
+            w.Word(KwWhen);
             switch (d.Edge)
             {
-                case EdgeKind.EventEnter: w.Word("event"); w.Name(NameKind.Event, d.EdgeId, ref names); w.Word("starts"); break;
-                case EdgeKind.EventLeave: w.Word("event"); w.Name(NameKind.Event, d.EdgeId, ref names); w.Word("ends"); break;
-                case EdgeKind.Input: w.Word("input"); w.Name(NameKind.Input, d.EdgeId, ref names); break;
-                case EdgeKind.ClipStart: w.Word("clip"); w.Name(NameKind.Clip, d.EdgeId, ref names); w.Word("starts"); break;
-                case EdgeKind.ClipEnd: w.Word("clip"); w.Name(NameKind.Clip, d.EdgeId, ref names); w.Word("ends"); break;
-                case EdgeKind.AreaEnter: w.Word("area"); w.Name(NameKind.Area, d.EdgeId, ref names); w.Word("entered"); break;
-                default: w.Word("area"); w.Name(NameKind.Area, d.EdgeId, ref names); w.Word("left"); break;
+                case EdgeKind.EventEnter: w.Word(KwEvent); w.Name(NameKind.Event, d.EdgeId, ref names); w.Word(KwStarts); break;
+                case EdgeKind.EventLeave: w.Word(KwEvent); w.Name(NameKind.Event, d.EdgeId, ref names); w.Word(KwEnds); break;
+                case EdgeKind.Input: w.Word(KwInput); w.Name(NameKind.Input, d.EdgeId, ref names); break;
+                case EdgeKind.ClipStart: w.Word(KwClip); w.Name(NameKind.Clip, d.EdgeId, ref names); w.Word(KwStarts); break;
+                case EdgeKind.ClipEnd: w.Word(KwClip); w.Name(NameKind.Clip, d.EdgeId, ref names); w.Word(KwEnds); break;
+                case EdgeKind.AreaEnter: w.Word(KwArea); w.Name(NameKind.Area, d.EdgeId, ref names); w.Word(KwEntered); break;
+                default: w.Word(KwArea); w.Name(NameKind.Area, d.EdgeId, ref names); w.Word(KwLeft); break;
             }
-
             switch (d.Class)
             {
-                case ClassKind.Unit: w.Word("ON"); w.Word("unit"); w.Number(d.ClassArg); break;
-                case ClassKind.Template: w.Word("ON"); w.Word("template"); w.Name(NameKind.Template, d.ClassArg, ref names); break;
-                case ClassKind.Holds: w.Word("ON"); w.Word("holders"); w.Word("of"); w.Name(NameKind.Lane, d.ClassArg, ref names); break;
+                case ClassKind.Unit: w.Word(KwOn); w.Word(KwUnit); w.Number(d.ClassArg); break;
+                case ClassKind.Template: w.Word(KwOn); w.Word(KwTemplate); w.Name(NameKind.Template, d.ClassArg, ref names); break;
+                case ClassKind.Holds: w.Word(KwOn); w.Word(KwHolders); w.Word(KwOf); w.Name(NameKind.Lane, d.ClassArg, ref names); break;
             }
-
             fixed (Cond* conds = &d.C0)
-            {
                 for (int i = 0; i < d.CondCount; i++)
                 {
                     Cond* c = conds + i;
-                    w.Word(i == 0 ? "IF" : "AND");
+                    w.Word(i == 0 ? KwIf : KwAnd);
                     if (c->Form == CondForm.Level)
                     {
-                        if (c->Num == 0) w.Word("not");
-                        w.Word("in");
+                        if (c->Num == 0) w.Word(KwNot);
+                        w.Word(KwIn);
                         w.Name(NameKind.Event, c->A, ref names);
                         continue;
                     }
                     w.Name(NameKind.Lane, c->A, ref names);
-                    w.Word(CmpText[(int)c->Op]);
+                    WriteCmp(ref w, c->Op);
                     if (c->Form == CondForm.ValueConst) { w.Number(c->Num); continue; }
                     long percent = 100 % c->Den == 0 ? (long)c->Num * (100 / c->Den) : long.MaxValue;
                     if (percent >= int.MinValue && percent <= int.MaxValue) { w.Number(percent); w.Byte((byte)'%'); }
                     else { w.Number(c->Num); w.Byte((byte)'/'); w.Digits(c->Den); }
-                    w.Word("of");
+                    w.Word(KwOf);
                     w.Name(NameKind.Lane, c->B, ref names);
                 }
-            }
-
             fixed (Effect* effects = &d.E0)
-            {
                 for (int i = 0; i < d.EffectCount; i++)
                 {
                     Effect* e = effects + i;
-                    w.Word(i == 0 ? "THEN" : "AND");
+                    w.Word(i == 0 ? KwThen : KwAnd);
                     w.Name(NameKind.Verb, e->Verb, ref names);
                     if (e->Amount != 0) w.Number(e->Amount);
-                    if (e->Frames != 0) { w.Word("for"); w.Number(e->Frames); w.Word("frames"); }
-                    if (e->To == EffectTo.Other) { w.Word("to"); w.Word("other"); }
-                    if (e->Arg0 != 0) { w.Word("with"); w.Number(e->Arg0); }
+                    if (e->Frames != 0) { w.Word(KwFor); w.Number(e->Frames); w.Word(KwFrames); }
+                    if (e->To == EffectTo.Other) { w.Word(KwTo); w.Word(KwOther); }
+                    if (e->Arg0 != 0) { w.Word(KwWith); w.Number(e->Arg0); }
                 }
-            }
-
-            if ((d.Flags & ReactorFlags.Once) != 0) w.Word("ONCE");
+            if ((d.Flags & ReactorFlags.Once) != 0) w.Word(KwOnce);
             result.Error = w.Error;
             result.Position = w.At;
             return result;
@@ -4280,48 +4847,52 @@ namespace Bond
         ref struct Reader
         {
             public ReadOnlySpan<byte> Text;
-            public int At;            // start of the token that was read last, for error positions
+            public int At;           // start of the token that was read last, for error positions
             int next;
 
             /// <summary>The next token without taking it. False at the end of the text.</summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool Peek(out ReadOnlySpan<byte> token, out bool quoted, out int after)
             {
                 int i = next;
-                while (i < Text.Length && Text[i] <= 0x20) i++;
+                ReadOnlySpan<byte> txt = Text;
+                int len = txt.Length;
+                while (i < len && txt[i] <= 0x20) i++;
                 At = i;
                 token = default; quoted = false; after = i;
-                if (i >= Text.Length) return false;
-                if (Text[i] == (byte)'"')
+                if (i >= len) return false;
+                if (txt[i] == (byte)'"')
                 {
                     int close = i + 1;
-                    while (close < Text.Length && Text[close] != (byte)'"') close++;
-                    if (close >= Text.Length) { token = Text.Slice(i); after = Text.Length; return true; }   // no closing quote: never a name
-                    token = Text.Slice(i + 1, close - i - 1);
+                    while (close < len && txt[close] != (byte)'"') close++;
+                    if (close >= len) { token = txt.Slice(i); after = len; return true; } // no closing quote: never a name
+                    token = txt.Slice(i + 1, close - i - 1);
                     quoted = true;
                     after = close + 1;
                     return true;
                 }
                 int end = i;
-                while (end < Text.Length && Text[end] > 0x20) end++;
-                token = Text.Slice(i, end - i);
+                while (end < len && txt[end] > 0x20) end++;
+                token = txt.Slice(i, end - i);
                 after = end;
                 return true;
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Take(int after) { next = after; }
 
-            public bool Word(string keyword)
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            public bool Word(ReadOnlySpan<byte> keyword)
             {
-                ReadOnlySpan<byte> token; bool quoted; int after;
-                if (!Peek(out token, out quoted, out after) || quoted || !Is(token, keyword)) return false;
+                if (!Peek(out ReadOnlySpan<byte> token, out bool quoted, out int after) || quoted || !token.SequenceEqual(keyword)) return false;
                 next = after;
                 return true;
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool AtEnd()
             {
-                ReadOnlySpan<byte> token; bool quoted; int after;
-                return !Peek(out token, out quoted, out after);
+                return !Peek(out _, out _, out _);
             }
         }
 
@@ -4334,8 +4905,9 @@ namespace Bond
             if (i >= token.Length || token.Length - i > 18) return false;
             for (; i < token.Length; i++)
             {
-                if (token[i] < (byte)'0' || token[i] > (byte)'9') return false;
-                value = value * 10 + (token[i] - (byte)'0');
+                uint d = (uint)(token[i] - (byte)'0');
+                if (d > 9u) return false;
+                value = value * 10 + d;
             }
             if (negative) value = -value;
             return true;
@@ -4344,8 +4916,7 @@ namespace Bond
         static TextError Name<TNames>(ref Reader r, NameKind kind, ref TNames names, out uint id) where TNames : struct, IRuleNames
         {
             id = 0;
-            ReadOnlySpan<byte> token; bool quoted; int after;
-            if (!r.Peek(out token, out quoted, out after)) return TextError.Expected;
+            if (!r.Peek(out ReadOnlySpan<byte> token, out bool quoted, out int after)) return TextError.Expected;
             if (!quoted && (token.Length == 0 || token[0] == (byte)'"' || IsDigitOrMinus(token[0]) || IsKeyword(token))) return TextError.Expected;
             if (token.Length == 0 || token.Length > MaxName) return TextError.BadName;
             if (!names.Find(kind, token, out id)) return TextError.UnknownName;
@@ -4356,8 +4927,7 @@ namespace Bond
         static TextError Number(ref Reader r, long min, long max, out long value)
         {
             value = 0;
-            ReadOnlySpan<byte> token; bool quoted; int after;
-            if (!r.Peek(out token, out quoted, out after) || quoted) return TextError.Expected;
+            if (!r.Peek(out ReadOnlySpan<byte> token, out bool quoted, out int after) || quoted) return TextError.Expected;
             if (!ParseLong(token, out value) || value < min || value > max) return TextError.BadNumber;
             r.Take(after);
             return TextError.None;
@@ -4365,8 +4935,25 @@ namespace Bond
 
         static bool NextIsNumber(ref Reader r)
         {
-            ReadOnlySpan<byte> token; bool quoted; int after;
-            return r.Peek(out token, out quoted, out after) && !quoted && token.Length > 0 && IsDigitOrMinus(token[0]);
+            return r.Peek(out ReadOnlySpan<byte> token, out bool quoted, out _) && !quoted && token.Length > 0 && IsDigitOrMinus(token[0]);
+        }
+
+        static int ParseCmpOp(ReadOnlySpan<byte> token)
+        {
+            if (token.Length == 1)
+            {
+                if (token[0] == (byte)'<') return (int)Cmp.Lt;
+                if (token[0] == (byte)'>') return (int)Cmp.Gt;
+                if (token[0] == (byte)'=') return (int)Cmp.Eq;
+                return -1;
+            }
+            if (token.Length == 2 && token[1] == (byte)'=')
+            {
+                if (token[0] == (byte)'<') return (int)Cmp.Le;
+                if (token[0] == (byte)'>') return (int)Cmp.Ge;
+                if (token[0] == (byte)'!') return (int)Cmp.Ne;
+            }
+            return -1;
         }
 
         static TextError ParseCond<TNames>(ref Reader r, ref TNames names, out Cond c) where TNames : struct, IRuleNames
@@ -4374,8 +4961,8 @@ namespace Bond
             c = default;
             uint id;
             TextError e;
-            bool not = r.Word("not");
-            if (r.Word("in"))
+            bool not = r.Word(KwNot);
+            if (r.Word(KwIn))
             {
                 if ((e = Name(ref r, NameKind.Event, ref names, out id)) != TextError.None) return e;
                 if (id > ushort.MaxValue) return TextError.Malformed;
@@ -4383,18 +4970,17 @@ namespace Bond
                 return TextError.None;
             }
             if (not) return TextError.Expected;
-
             if ((e = Name(ref r, NameKind.Lane, ref names, out id)) != TextError.None) return e;
             if (id > ushort.MaxValue) return TextError.Malformed;
             ushort lane = (ushort)id;
 
-            int op = -1;
-            for (int i = 0; i < CmpText.Length; i++) if (r.Word(CmpText[i])) { op = i; break; }
+            if (!r.Peek(out ReadOnlySpan<byte> cmpTok, out bool cmpQuoted, out int cmpAfter) || cmpQuoted) return TextError.Expected;
+            int op = ParseCmpOp(cmpTok);
             if (op < 0) return TextError.Expected;
+            r.Take(cmpAfter);
 
             // NUMBER, NUMBER% or NUMBER/NUMBER, as one token.
-            ReadOnlySpan<byte> token; bool quoted; int after;
-            if (!r.Peek(out token, out quoted, out after) || quoted || token.Length == 0) return TextError.Expected;
+            if (!r.Peek(out ReadOnlySpan<byte> token, out bool quoted, out int after) || quoted || token.Length == 0) return TextError.Expected;
             long num, den = 0;
             bool ratio = false;
             int slash = token.IndexOf((byte)'/');
@@ -4413,10 +4999,9 @@ namespace Bond
             if (num < int.MinValue || num > int.MaxValue) return TextError.BadNumber;
             r.Take(after);
 
-            if (!ratio && r.Word("of")) { den = 1; ratio = true; }
-            else if (ratio && !r.Word("of")) return TextError.Expected;
+            if (!ratio && r.Word(KwOf)) { den = 1; ratio = true; }
+            else if (ratio && !r.Word(KwOf)) return TextError.Expected;
             if (!ratio) { c = Cond.Value(lane, (Cmp)op, (int)num); return TextError.None; }
-
             if ((e = Name(ref r, NameKind.Lane, ref names, out id)) != TextError.None) return e;
             if (id > ushort.MaxValue) return TextError.Malformed;
             c = Cond.Ratio(lane, (Cmp)op, (int)num, (int)den, (ushort)id);
@@ -4437,18 +5022,18 @@ namespace Bond
                 if ((e = Number(ref r, int.MinValue, int.MaxValue, out v)) != TextError.None) return e;
                 fx.Amount = (int)v;
             }
-            if (r.Word("for"))
+            if (r.Word(KwFor))
             {
                 if ((e = Number(ref r, int.MinValue, int.MaxValue, out v)) != TextError.None) return e;
                 fx.Frames = (int)v;
-                if (!r.Word("frames")) return TextError.Expected;
+                if (!r.Word(KwFrames)) return TextError.Expected;
             }
-            if (r.Word("to"))
+            if (r.Word(KwTo))
             {
-                if (!r.Word("other")) return TextError.Expected;
+                if (!r.Word(KwOther)) return TextError.Expected;
                 fx.To = EffectTo.Other;
             }
-            if (r.Word("with"))
+            if (r.Word(KwWith))
             {
                 if ((e = Number(ref r, 0, uint.MaxValue, out v)) != TextError.None) return e;
                 fx.Arg0 = (uint)v;
@@ -4461,47 +5046,66 @@ namespace Bond
             uint id;
             long v;
             TextError e;
-            if (!r.Word("WHEN")) return TextError.Expected;
+            if (!r.Word(KwWhen)) return TextError.Expected;
 
-            if (r.Word("event"))
+            if (!r.Peek(out ReadOnlySpan<byte> trigTok, out bool trigQuoted, out int trigAfter) || trigQuoted)
+                return TextError.Expected;
+            if (trigTok.SequenceEqual(KwEvent))
             {
+                r.Take(trigAfter);
                 if ((e = Name(ref r, NameKind.Event, ref names, out id)) != TextError.None) return e;
-                if (r.Word("starts")) d.Edge = EdgeKind.EventEnter; else if (r.Word("ends")) d.Edge = EdgeKind.EventLeave; else return TextError.Expected;
+                if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
+                if (dirTok.SequenceEqual(KwStarts)) { r.Take(dirAfter); d.Edge = EdgeKind.EventEnter; }
+                else if (dirTok.SequenceEqual(KwEnds)) { r.Take(dirAfter); d.Edge = EdgeKind.EventLeave; }
+                else return TextError.Expected;
             }
-            else if (r.Word("input"))
+            else if (trigTok.SequenceEqual(KwInput))
             {
+                r.Take(trigAfter);
                 if ((e = Name(ref r, NameKind.Input, ref names, out id)) != TextError.None) return e;
                 d.Edge = EdgeKind.Input;
             }
-            else if (r.Word("clip"))
+            else if (trigTok.SequenceEqual(KwClip))
             {
+                r.Take(trigAfter);
                 if ((e = Name(ref r, NameKind.Clip, ref names, out id)) != TextError.None) return e;
-                if (r.Word("starts")) d.Edge = EdgeKind.ClipStart; else if (r.Word("ends")) d.Edge = EdgeKind.ClipEnd; else return TextError.Expected;
+                if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
+                if (dirTok.SequenceEqual(KwStarts)) { r.Take(dirAfter); d.Edge = EdgeKind.ClipStart; }
+                else if (dirTok.SequenceEqual(KwEnds)) { r.Take(dirAfter); d.Edge = EdgeKind.ClipEnd; }
+                else return TextError.Expected;
             }
-            else if (r.Word("area"))
+            else if (trigTok.SequenceEqual(KwArea))
             {
+                r.Take(trigAfter);
                 if ((e = Name(ref r, NameKind.Area, ref names, out id)) != TextError.None) return e;
-                if (r.Word("entered")) d.Edge = EdgeKind.AreaEnter; else if (r.Word("left")) d.Edge = EdgeKind.AreaLeave; else return TextError.Expected;
+                if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
+                if (dirTok.SequenceEqual(KwEntered)) { r.Take(dirAfter); d.Edge = EdgeKind.AreaEnter; }
+                else if (dirTok.SequenceEqual(KwLeft)) { r.Take(dirAfter); d.Edge = EdgeKind.AreaLeave; }
+                else return TextError.Expected;
             }
             else return TextError.Expected;
             if (id > ushort.MaxValue) return TextError.Malformed;
             d.EdgeId = (ushort)id;
 
-            if (r.Word("ON"))
+            if (r.Word(KwOn))
             {
-                if (r.Word("unit"))
+                if (!r.Peek(out ReadOnlySpan<byte> clsTok, out bool clsQuoted, out int clsAfter) || clsQuoted) return TextError.Expected;
+                if (clsTok.SequenceEqual(KwUnit))
                 {
+                    r.Take(clsAfter);
                     if ((e = Number(ref r, 0, uint.MaxValue, out v)) != TextError.None) return e;
                     d.Class = ClassKind.Unit; d.ClassArg = (uint)v;
                 }
-                else if (r.Word("template"))
+                else if (clsTok.SequenceEqual(KwTemplate))
                 {
+                    r.Take(clsAfter);
                     if ((e = Name(ref r, NameKind.Template, ref names, out id)) != TextError.None) return e;
                     d.Class = ClassKind.Template; d.ClassArg = id;
                 }
-                else if (r.Word("holders"))
+                else if (clsTok.SequenceEqual(KwHolders))
                 {
-                    if (!r.Word("of")) return TextError.Expected;
+                    r.Take(clsAfter);
+                    if (!r.Word(KwOf)) return TextError.Expected;
                     if ((e = Name(ref r, NameKind.Lane, ref names, out id)) != TextError.None) return e;
                     if (id > ushort.MaxValue) return TextError.Malformed;
                     d.Class = ClassKind.Holds; d.ClassArg = id;
@@ -4509,10 +5113,9 @@ namespace Bond
                 else return TextError.Expected;
             }
 
-            if (r.Word("IF"))
+            if (r.Word(KwIf))
             {
                 fixed (Cond* conds = &d.C0)
-                {
                     do
                     {
                         if (d.CondCount >= 4) return TextError.TooMany;
@@ -4520,13 +5123,11 @@ namespace Bond
                         if ((e = ParseCond(ref r, ref names, out c)) != TextError.None) return e;
                         conds[d.CondCount++] = c;
                     }
-                    while (r.Word("AND"));
-                }
+                    while (r.Word(KwAnd));
             }
 
-            if (!r.Word("THEN")) return TextError.Expected;
+            if (!r.Word(KwThen)) return TextError.Expected;
             fixed (Effect* effects = &d.E0)
-            {
                 do
                 {
                     if (d.EffectCount >= 4) return TextError.TooMany;
@@ -4534,10 +5135,9 @@ namespace Bond
                     if ((e = ParseEffect(ref r, ref names, out fx)) != TextError.None) return e;
                     effects[d.EffectCount++] = fx;
                 }
-                while (r.Word("AND"));
-            }
+                while (r.Word(KwAnd));
 
-            if (r.Word("ONCE")) d.Flags |= ReactorFlags.Once;
+            if (r.Word(KwOnce)) d.Flags |= ReactorFlags.Once;
             return r.AtEnd() ? TextError.None : TextError.Trailing;
         }
 
@@ -4566,68 +5166,193 @@ namespace Bond
 
 ## `src/Bond.Core/ChunkMask.cs`
 
-Sets of entities, one word per sv chunk. (176 lines)
+Sets of entities, one word per sv chunk. (362 lines)
 
 ```csharp
 using System;
 using System.Runtime.CompilerServices;
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
+#endif
 
 namespace Bond
 {
     /// <summary>
     /// Sets of entities. An sv chunk is 64 rows, so a set is one 64-bit word per chunk:
-    /// bit i of word c is slot c * 64 + i. A million entities are 15,625 words (125 KB).
-    /// Plain scalar loops on purpose: Burst vectorizes them, and at this size they take microseconds.
+    /// bit i of word c is slot c * 64 + i. A Million entities are 15,625 words (125 KB).
+    /// Vectorized on .NET 10 (AVX-512 / AVX2), 4x unrolled scalar on netstandard2.1 / Burst / BOND_PORTABLE.
     /// </summary>
     public static unsafe class ChunkMask
     {
         public static void Clear(ulong* m, int words) { Mem.Clear(m, (long)words * 8); }
 
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
         public static void Fill(ulong* m, int words)
         {
-            for (int i = 0; i < words; i++) m[i] = ulong.MaxValue;
+            int i = 0;
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+            if (Avx2.IsSupported && words >= 8)
+            {
+                Vector256<ulong> ones = Vector256<ulong>.AllBitsSet;
+                for (; i <= words - 8; i += 8)
+                {
+                    Vector256.Store(ones, m + i);
+                    Vector256.Store(ones, m + i + 4);
+                }
+            }
+#endif
+            for (; i <= words - 4; i += 4)
+            {
+                m[i] = ulong.MaxValue;
+                m[i + 1] = ulong.MaxValue;
+                m[i + 2] = ulong.MaxValue;
+                m[i + 3] = ulong.MaxValue;
+            }
+            for (; i < words; i++) m[i] = ulong.MaxValue;
         }
 
         public static void Copy(ulong* dst, ulong* src, int words) { Mem.Copy(dst, src, (long)words * 8); }
 
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
         public static void And(ulong* dst, ulong* a, ulong* b, int words)
         {
-            for (int i = 0; i < words; i++) dst[i] = a[i] & b[i];
+            int i = 0;
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+            if (Avx2.IsSupported && words >= 16)
+            {
+                for (; i <= words - 16; i += 16)
+                {
+                    Vector256.Store(Vector256.Load(a + i) & Vector256.Load(b + i), dst + i);
+                    Vector256.Store(Vector256.Load(a + i + 4) & Vector256.Load(b + i + 4), dst + i + 4);
+                    Vector256.Store(Vector256.Load(a + i + 8) & Vector256.Load(b + i + 8), dst + i + 8);
+                    Vector256.Store(Vector256.Load(a + i + 12) & Vector256.Load(b + i + 12), dst + i + 12);
+                }
+            }
+#endif
+            for (; i <= words - 4; i += 4)
+            {
+                dst[i] = a[i] & b[i];
+                dst[i + 1] = a[i + 1] & b[i + 1];
+                dst[i + 2] = a[i + 2] & b[i + 2];
+                dst[i + 3] = a[i + 3] & b[i + 3];
+            }
+            for (; i < words; i++) dst[i] = a[i] & b[i];
         }
 
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
         public static void Or(ulong* dst, ulong* a, ulong* b, int words)
         {
-            for (int i = 0; i < words; i++) dst[i] = a[i] | b[i];
+            int i = 0;
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+            if (Avx2.IsSupported && words >= 16)
+            {
+                for (; i <= words - 16; i += 16)
+                {
+                    Vector256.Store(Vector256.Load(a + i) | Vector256.Load(b + i), dst + i);
+                    Vector256.Store(Vector256.Load(a + i + 4) | Vector256.Load(b + i + 4), dst + i + 4);
+                    Vector256.Store(Vector256.Load(a + i + 8) | Vector256.Load(b + i + 8), dst + i + 8);
+                    Vector256.Store(Vector256.Load(a + i + 12) | Vector256.Load(b + i + 12), dst + i + 12);
+                }
+            }
+#endif
+            for (; i <= words - 4; i += 4)
+            {
+                dst[i] = a[i] | b[i];
+                dst[i + 1] = a[i + 1] | b[i + 1];
+                dst[i + 2] = a[i + 2] | b[i + 2];
+                dst[i + 3] = a[i + 3] | b[i + 3];
+            }
+            for (; i < words; i++) dst[i] = a[i] | b[i];
         }
 
         /// <summary>dst = a and not b.</summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
         public static void AndNot(ulong* dst, ulong* a, ulong* b, int words)
         {
-            for (int i = 0; i < words; i++) dst[i] = a[i] & ~b[i];
+            int i = 0;
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+            if (Avx2.IsSupported && words >= 16)
+            {
+                for (; i <= words - 16; i += 16)
+                {
+                    Vector256.Store(Avx2.AndNot(Vector256.Load(b + i), Vector256.Load(a + i)), dst + i);
+                    Vector256.Store(Avx2.AndNot(Vector256.Load(b + i + 4), Vector256.Load(a + i + 4)), dst + i + 4);
+                    Vector256.Store(Avx2.AndNot(Vector256.Load(b + i + 8), Vector256.Load(a + i + 8)), dst + i + 8);
+                    Vector256.Store(Avx2.AndNot(Vector256.Load(b + i + 12), Vector256.Load(a + i + 12)), dst + i + 12);
+                }
+            }
+#endif
+            for (; i <= words - 4; i += 4)
+            {
+                dst[i] = a[i] & ~b[i];
+                dst[i + 1] = a[i + 1] & ~b[i + 1];
+                dst[i + 2] = a[i + 2] & ~b[i + 2];
+                dst[i + 3] = a[i + 3] & ~b[i + 3];
+            }
+            for (; i < words; i++) dst[i] = a[i] & ~b[i];
         }
 
-        public static long Count(ulong* m, int words)
-        {
-            long n = 0;
-            for (int i = 0; i < words; i++) n += Bits.PopCount(m[i]);
-            return n;
-        }
-
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
         public static bool Any(ulong* m, int words)
         {
-            ulong acc = 0;
-            for (int i = 0; i < words; i++) acc |= m[i];
-            return acc != 0;
+            int i = 0;
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+            if (Avx2.IsSupported && words >= 16)
+            {
+                for (; i <= words - 16; i += 16)
+                {
+                    Vector256<ulong> acc = (Vector256.Load(m + i) | Vector256.Load(m + i + 4))
+                        | (Vector256.Load(m + i + 8) | Vector256.Load(m + i + 12));
+                    if (acc != Vector256<ulong>.Zero) return true;
+                }
+            }
+#endif
+            for (; i < words; i++)
+                if (m[i] != 0) return true;
+            return false;
+        }
+
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
+        public static long Count(ulong* m, int words)
+        {
+            long a0 = 0, a1 = 0, a2 = 0, a3 = 0, a4 = 0, a5 = 0, a6 = 0, a7 = 0;
+            int i = 0;
+            for (; i <= words - 8; i += 8)
+            {
+                a0 += Bits.PopCount(m[i]);
+                a1 += Bits.PopCount(m[i + 1]);
+                a2 += Bits.PopCount(m[i + 2]);
+                a3 += Bits.PopCount(m[i + 3]);
+                a4 += Bits.PopCount(m[i + 4]);
+                a5 += Bits.PopCount(m[i + 5]);
+                a6 += Bits.PopCount(m[i + 6]);
+                a7 += Bits.PopCount(m[i + 7]);
+            }
+            for (; i < words; i++) a0 += Bits.PopCount(m[i]);
+            return a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Set(ulong* m, uint slot) { m[slot >> 6] |= 1UL << (int)(slot & 63); }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Reset(ulong* m, uint slot) { m[slot >> 6] &= ~(1UL << (int)(slot & 63)); }
+        public static bool Test(ulong* m, uint slot) { return (m[slot >> 6] & (1UL << (int)(slot & 63))) != 0; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool Test(ulong* m, uint slot) { return (m[slot >> 6] >> (int)(slot & 63) & 1) != 0; }
+        public static void Reset(ulong* m, uint slot) { m[slot >> 6] &= ~(1UL << (int)(slot & 63)); }
 
         /// <summary>Sets every row of a run of chunks. A template fills its own chunks, so this selects a template.</summary>
         public static void SetChunks(ulong* m, int firstChunk, int chunkCount)
@@ -4639,37 +5364,102 @@ namespace Bond
         /// Visits every member in ascending slot order. That is chunk order, which is sv's fastest load shape.
         /// Returns the number visited.
         /// </summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
         public static long ForEach<TVisitor>(ulong* m, int words, ref TVisitor visitor) where TVisitor : struct, ISlotVisitor
         {
             long n = 0;
             for (int c = 0; c < words; c++)
             {
                 ulong w = m[c];
+                if (w == 0) continue;
                 uint baseSlot = (uint)c << 6;
+                if (w == ulong.MaxValue)
+                {
+                    n += 64;
+                    for (uint i = 0; i < 64; i++)
+                        visitor.Visit(baseSlot + i);
+                    continue;
+                }
+                n += Bits.PopCount(w);
                 while (w != 0)
                 {
                     visitor.Visit(baseSlot + (uint)Bits.Tzcnt(w));
                     w &= w - 1;
-                    n++;
                 }
             }
             return n;
         }
 
         /// <summary>One chunk of a 32-bit lane (64 values) against a constant: the rows where "value op rhs" holds.</summary>
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+#endif
         public static ulong FromLane(int* lane64, Cmp op, int rhs)
         {
-            ulong m = 0;
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+            if (Avx2.IsSupported)
+            {
+                Vector256<int> vr = Vector256.Create(rhs);
+                Vector256<int> v0 = Vector256.Load(lane64);
+                Vector256<int> v1 = Vector256.Load(lane64 + 8);
+                Vector256<int> v2 = Vector256.Load(lane64 + 16);
+                Vector256<int> v3 = Vector256.Load(lane64 + 24);
+                Vector256<int> v4 = Vector256.Load(lane64 + 32);
+                Vector256<int> v5 = Vector256.Load(lane64 + 40);
+                Vector256<int> v6 = Vector256.Load(lane64 + 48);
+                Vector256<int> v7 = Vector256.Load(lane64 + 56);
+                ulong m;
+                switch (op)
+                {
+                    case Cmp.Gt:
+                    case Cmp.Le:
+                        m = (ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(v0, vr).AsSingle())
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(v1, vr).AsSingle()) << 8)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(v2, vr).AsSingle()) << 16)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(v3, vr).AsSingle()) << 24)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(v4, vr).AsSingle()) << 32)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(v5, vr).AsSingle()) << 40)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(v6, vr).AsSingle()) << 48)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(v7, vr).AsSingle()) << 56);
+                        return op == Cmp.Le ? ~m : m;
+                    case Cmp.Lt:
+                    case Cmp.Ge:
+                        m = (ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(vr, v0).AsSingle())
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(vr, v1).AsSingle()) << 8)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(vr, v2).AsSingle()) << 16)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(vr, v3).AsSingle()) << 24)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(vr, v4).AsSingle()) << 32)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(vr, v5).AsSingle()) << 40)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(vr, v6).AsSingle()) << 48)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareGreaterThan(vr, v7).AsSingle()) << 56);
+                        return op == Cmp.Ge ? ~m : m;
+                    case Cmp.Eq:
+                    case Cmp.Ne:
+                        m = (ulong)(uint)Avx2.MoveMask(Avx2.CompareEqual(v0, vr).AsSingle())
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareEqual(v1, vr).AsSingle()) << 8)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareEqual(v2, vr).AsSingle()) << 16)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareEqual(v3, vr).AsSingle()) << 24)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareEqual(v4, vr).AsSingle()) << 32)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareEqual(v5, vr).AsSingle()) << 40)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareEqual(v6, vr).AsSingle()) << 48)
+                          | ((ulong)(uint)Avx2.MoveMask(Avx2.CompareEqual(v7, vr).AsSingle()) << 56);
+                        return op == Cmp.Ne ? ~m : m;
+                }
+            }
+#endif
+            ulong res = 0;
             switch (op)
             {
-                case Cmp.Lt: for (int i = 0; i < 64; i++) m |= (lane64[i] < rhs ? 1UL : 0UL) << i; break;
-                case Cmp.Le: for (int i = 0; i < 64; i++) m |= (lane64[i] <= rhs ? 1UL : 0UL) << i; break;
-                case Cmp.Gt: for (int i = 0; i < 64; i++) m |= (lane64[i] > rhs ? 1UL : 0UL) << i; break;
-                case Cmp.Ge: for (int i = 0; i < 64; i++) m |= (lane64[i] >= rhs ? 1UL : 0UL) << i; break;
-                case Cmp.Eq: for (int i = 0; i < 64; i++) m |= (lane64[i] == rhs ? 1UL : 0UL) << i; break;
-                case Cmp.Ne: for (int i = 0; i < 64; i++) m |= (lane64[i] != rhs ? 1UL : 0UL) << i; break;
+                case Cmp.Lt: for (int i = 0; i < 64; i++) res |= (lane64[i] < rhs ? 1UL : 0UL) << i; break;
+                case Cmp.Le: for (int i = 0; i < 64; i++) res |= (lane64[i] <= rhs ? 1UL : 0UL) << i; break;
+                case Cmp.Gt: for (int i = 0; i < 64; i++) res |= (lane64[i] > rhs ? 1UL : 0UL) << i; break;
+                case Cmp.Ge: for (int i = 0; i < 64; i++) res |= (lane64[i] >= rhs ? 1UL : 0UL) << i; break;
+                case Cmp.Eq: for (int i = 0; i < 64; i++) res |= (lane64[i] == rhs ? 1UL : 0UL) << i; break;
+                case Cmp.Ne: for (int i = 0; i < 64; i++) res |= (lane64[i] != rhs ? 1UL : 0UL) << i; break;
             }
-            return m;
+            return res;
         }
     }
 
@@ -4688,7 +5478,6 @@ namespace Bond
         }
 
         readonly Header* h;
-
         MaskStore(Header* header) { h = header; }
 
         public static MaskStore Create(int masks, int chunkCount)
@@ -4702,6 +5491,8 @@ namespace Bond
             return new MaskStore(p);
         }
 
+        public bool IsCreated { get { return h != null; } }
+
         public void Dispose()
         {
             if (h == null) return;
@@ -4710,7 +5501,6 @@ namespace Bond
             Mem.Free(h);
         }
 
-        public bool IsCreated { get { return h != null; } }
         public int ChunkCount { get { return h->ChunkCount; } }
         public int Capacity { get { return h->Masks; } }
 
@@ -4728,13 +5518,9 @@ namespace Bond
         }
 
         public bool IsLive(ushort id) { return id < h->Masks && h->Refs[id] > 0; }
-
         public void AddRef(ushort id) { if (IsLive(id)) h->Refs[id]++; }
-
         public void Release(ushort id) { if (IsLive(id)) h->Refs[id]--; }
-
         public int RefCount(ushort id) { return id < h->Masks ? h->Refs[id] : 0; }
-
         public ulong* Words(ushort id) { return h->Words + (long)id * h->ChunkCount; }
 
         public long Count(ushort id) { return IsLive(id) ? ChunkMask.Count(Words(id), h->ChunkCount) : 0; }
@@ -4885,12 +5671,16 @@ namespace Bond
 
 ## `src/Bond.Core/Primitives.cs`
 
-Memory, bits, hashes, fixed point. (201 lines)
+Memory, bits, hashes, fixed point. (241 lines)
 
 ```csharp
 using System;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if UNITY_5_3_OR_NEWER
+using Unity.Collections;
+using Unity.Collections.LowLevel.Unsafe;
+#endif
 
 namespace Bond
 {
@@ -4911,7 +5701,9 @@ namespace Bond
         {
             if (bytes < 1) bytes = 1;
             void* p;
-#if NET6_0_OR_GREATER && !BOND_PORTABLE
+#if UNITY_5_3_OR_NEWER
+            p = UnsafeUtility.Malloc(bytes, Align, Allocator.Persistent);
+#elif NET6_0_OR_GREATER && !BOND_PORTABLE
             p = NativeMemory.AlignedAlloc((nuint)bytes, Align);
 #else
             // Over-allocate and keep the raw pointer just in front of the aligned block.
@@ -4927,7 +5719,9 @@ namespace Bond
         public static void Free(void* p)
         {
             if (p == null) return;
-#if NET6_0_OR_GREATER && !BOND_PORTABLE
+#if UNITY_5_3_OR_NEWER
+            UnsafeUtility.Free(p, Allocator.Persistent);
+#elif NET6_0_OR_GREATER && !BOND_PORTABLE
             NativeMemory.AlignedFree(p);
 #else
             Marshal.FreeHGlobal((IntPtr)((void**)p)[-1]);
@@ -4936,6 +5730,9 @@ namespace Bond
 
         public static void Clear(void* p, long bytes)
         {
+#if UNITY_5_3_OR_NEWER
+            if (bytes > 0) UnsafeUtility.MemClear(p, bytes);
+#else
             byte* b = (byte*)p;
             while (bytes > 0)
             {
@@ -4944,11 +5741,16 @@ namespace Bond
                 b += n;
                 bytes -= n;
             }
+#endif
         }
 
         public static void Copy(void* destination, void* source, long bytes)
         {
+#if UNITY_5_3_OR_NEWER
+            if (bytes > 0) UnsafeUtility.MemCpy(destination, source, bytes);
+#else
             Buffer.MemoryCopy(source, destination, bytes, bytes);
+#endif
         }
 
         public static void Fill(int* p, int count, int value)
@@ -4973,6 +5775,19 @@ namespace Bond
 #endif
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int PopCount32(uint v)
+        {
+#if NETCOREAPP3_0_OR_GREATER && !BOND_PORTABLE
+            return System.Numerics.BitOperations.PopCount(v);
+#else
+            v -= (v >> 1) & 0x55555555U;
+            v = (v & 0x33333333U) + ((v >> 2) & 0x33333333U);
+            v = (v + (v >> 4)) & 0x0F0F0F0FU;
+            return (int)((v * 0x01010101U) >> 24);
+#endif
+        }
+
         /// <summary>Index of the lowest set bit. 64 when v is 0.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int Tzcnt(ulong v)
@@ -4982,6 +5797,17 @@ namespace Bond
 #else
             if (v == 0) return 64;
             return PopCount((v & (~v + 1)) - 1);
+#endif
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int Tzcnt32(uint v)
+        {
+#if NETCOREAPP3_0_OR_GREATER && !BOND_PORTABLE
+            return System.Numerics.BitOperations.TrailingZeroCount(v);
+#else
+            if (v == 0) return 32;
+            return PopCount32((v & (~v + 1)) - 1);
 #endif
         }
 
@@ -5085,6 +5911,173 @@ namespace Bond
             double f = Math.Ceiling(seconds * framesPerSecond);
             if (!(f <= int.MaxValue)) return false;
             frames = (int)f;
+            return true;
+        }
+    }
+}
+```
+
+## `src/Bond.Core/HostPorts.cs`
+
+Host-op port ranges (OpKind 64..255) and BondWire frame packets. (160 lines)
+
+```csharp
+using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+
+namespace Bond
+{
+    /// <summary>
+    /// Standardized HostOp port ranges (OpKind 64..255) so Bond connects to sv, tl, Gi, SA,
+    /// ecs-kernels, and P2P transports (Pinhole.Net) with zero coupling inside Bond.Core.
+    /// </summary>
+    public static class BondPorts
+    {
+        // tl / tl.unity (64..71)
+        public const byte TlStart = 64;
+        public const byte TlStop = 65;
+        public const byte TlPause = 66;
+        public const byte TlResume = 67;
+        public const byte TlSeek = 68;
+        public const byte TlReverse = 69;
+        public const byte TlSetSpeed = 70;
+        public const byte TlReset = 71;
+
+        // Gi / grid-influence (72..79)
+        public const byte GiPlace = 72;
+        public const byte GiMove = 73;
+        public const byte GiRemove = 74;
+        public const byte GiStamp = 75;
+        public const byte GiSetGain = 76;
+
+        // SA / sa-motion (80..87)
+        public const byte SaPlayClip = 80;
+        public const byte SaTransition = 81;
+        public const byte SaStop = 82;
+        public const byte SaSetSpeed = 83;
+
+        // ecs-kernels (88..95)
+        public const byte KernelSetParam = 88;
+        public const byte KernelTrigger = 89;
+
+        // Transport / P2P control (96..127)
+        public const byte WireControl = 96;
+
+        // Open game / custom extension ports (128..255)
+        public const byte CustomFirst = 128;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsTl(byte kind) { return kind >= TlStart && kind <= TlReset; }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsGi(byte kind) { return kind >= GiPlace && kind < SaPlayClip; }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsSa(byte kind) { return kind >= SaPlayClip && kind < KernelSetParam; }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsKernel(byte kind) { return kind >= KernelSetParam && kind < WireControl; }
+    }
+
+    /// <summary>Struct-constrained zero-virtual-call handler for HostOpKind >= 64.</summary>
+    public unsafe interface IHostOpHandler
+    {
+        void Handle(ref BondOp op, uint target);
+    }
+
+    /// <summary>No-op handler eliminated by JIT / Burst when unused.</summary>
+    public unsafe struct NoHostOpHandler : IHostOpHandler
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Handle(ref BondOp op, uint target) { }
+    }
+
+    /// <summary>
+    /// Zero-allocation deterministic frame wire codec for P2P / Pinhole.Net replication.
+    /// Encodes one input frame of BondOps with PackHash and StateHash.
+    /// </summary>
+    public static unsafe class BondWire
+    {
+        public const uint Magic = 0x444E4F42u; // "BOND"
+        public const int HeaderBytes = 32;
+
+        [StructLayout(LayoutKind.Sequential, Pack = 4)]
+        struct WireHeader
+        {
+            public uint Magic;
+            public uint Frame;
+            public int OpCount;
+            public int Flags;
+            public ulong PackHash;
+            public ulong StateHash;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static int ByteSize(int opCount) { return HeaderBytes + opCount * sizeof(BondOp); }
+
+        /// <summary>
+        /// Writes a frame's input ops into destination (0 B managed allocation).
+        /// Returns total byte count written, or -1 if destination is too small.
+        /// </summary>
+        public static int WriteFrame(BondLoop bond, uint frame, ulong packHash, Span<byte> destination, out int opCount)
+        {
+            int count = bond.Input.CountAt(frame);
+            opCount = count;
+            int total = ByteSize(count);
+            if (destination.Length < total) return -1;
+
+            WireHeader hdr = default;
+            hdr.Magic = Magic;
+            hdr.Frame = frame;
+            hdr.OpCount = count;
+            hdr.Flags = 0;
+            hdr.PackHash = packHash;
+            hdr.StateHash = bond.StateHash();
+
+            fixed (byte* dst = destination)
+            {
+                *(WireHeader*)dst = hdr;
+                if (count > 0)
+                    bond.CopyInputFrame(frame, (BondOp*)(dst + HeaderBytes), count);
+            }
+            return total;
+        }
+
+        /// <summary>
+        /// Reads and validates a wire frame packet into caller-provided BondOp span (0 B managed allocation).
+        /// </summary>
+        public static bool ReadFrame(
+            ReadOnlySpan<byte> packet,
+            out uint frame,
+            out ulong packHash,
+            out ulong stateHash,
+            Span<BondOp> opsOut,
+            out int opCount)
+        {
+            frame = 0;
+            packHash = 0;
+            stateHash = 0;
+            opCount = 0;
+            if (packet.Length < HeaderBytes) return false;
+
+            WireHeader hdr;
+            fixed (byte* src = packet)
+            {
+                hdr = *(WireHeader*)src;
+                if (hdr.Magic != Magic || hdr.OpCount < 0) return false;
+                int expected = ByteSize(hdr.OpCount);
+                if (packet.Length < expected || opsOut.Length < hdr.OpCount) return false;
+                frame = hdr.Frame;
+                packHash = hdr.PackHash;
+                stateHash = hdr.StateHash;
+                opCount = hdr.OpCount;
+                if (hdr.OpCount > 0)
+                {
+                    fixed (BondOp* dst = opsOut)
+                        Mem.Copy(dst, src + HeaderBytes, (long)hdr.OpCount * sizeof(BondOp));
+                }
+            }
             return true;
         }
     }
@@ -5747,7 +6740,7 @@ namespace Bond.Author
 
 ## `src/Bond.Author/Loops.cs`
 
-The cause list, and the loop report for a set of rules. (259 lines)
+The cause list, and the loop report for a set of rules. (338 lines)
 
 ```csharp
 using System;
@@ -5864,40 +6857,119 @@ namespace Bond.Author
         }
 
         /// <summary>depthFrames: BondConfig.DepthFrames of the game (4 by default).</summary>
-        public static LoopReport Check(ReactorDef[] rules, ref BondTables tables, int depthFrames = 4)
+        public static unsafe LoopReport Check(ReactorDef[] rules, ref BondTables tables, int depthFrames = 4)
         {
             int n = rules.Length;
-            // arc[i][j]: 0 none, 1 only later (a timed effect ends), 2 at once (the hop the depth cap follows)
-            byte[][] arc = new byte[n][];
-            for (int i = 0; i < n; i++)
-            {
-                arc[i] = new byte[n];
-                for (int j = 0; j < n; j++)
-                {
-                    if (RuleForm.Feeds(ref rules[i], ref rules[j], ref tables, depthFrames)) arc[i][j] = 2;
-                    else if (RuleForm.FeedsLater(ref rules[i], ref rules[j], ref tables, depthFrames)) arc[i][j] = 1;
-                }
-            }
-            bool[] once = new bool[n];
-            for (int i = 0; i < n; i++) once[i] = (rules[i].Flags & ReactorFlags.Once) != 0;
-
             LoopReport report = new LoopReport();
-            List<int[]> components = Components(arc, n);
-            bool fastKnot = false;
-            foreach (int[] component in components)
+            if (n == 0) return report;
+
+            ulong[] trigArr = n > 1024 ? new ulong[n] : null;
+            ulong[] saArr = n > 1024 ? new ulong[n] : null;
+            ulong[] ssArr = n > 1024 ? new ulong[n] : null;
+            ulong[] laArr = n > 1024 ? new ulong[n] : null;
+            ulong[] lsArr = n > 1024 ? new ulong[n] : null;
+            ulong[] allArr = n > 1024 ? new ulong[n] : null;
+            byte[] wildArr = n > 1024 ? new byte[n] : null;
+            byte[] clsArr = n > 1024 ? new byte[n] : null;
+            uint[] argArr = n > 1024 ? new uint[n] : null;
+
+            ulong* trig = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* soonAny = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* soonSame = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* laterAny = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* laterSame = stackalloc ulong[n <= 1024 ? n : 0];
+            ulong* allMask = stackalloc ulong[n <= 1024 ? n : 0];
+            byte* wild = stackalloc byte[n <= 1024 ? n : 0];
+            byte* cls = stackalloc byte[n <= 1024 ? n : 0];
+            uint* arg = stackalloc uint[n <= 1024 ? n : 0];
+
+            fixed (ulong* pTrig = trigArr, pSa = saArr, pSs = ssArr, pLa = laArr, pLs = lsArr, pAll = allArr)
+            fixed (byte* pWild = wildArr, pCls = clsArr)
+            fixed (uint* pArg = argArr)
+            fixed (ReactorDef* rp = rules)
             {
-                if (component.Length == 1 && arc[component[0]][component[0]] == 0) continue;
-                bool[] inside = new bool[n];
-                foreach (int v in component) inside[v] = true;
-                if (ShortestCycle(arc, n, inside, null, 2) != null) fastKnot = true;
-                int[] path = ShortestCycle(arc, n, inside, once, 2);
-                LoopKind kind = LoopKind.Fast;
-                if (path == null) { path = ShortestCycle(arc, n, inside, once, 1); kind = LoopKind.Slow; }
-                if (path == null) { path = ShortestCycle(arc, n, inside, null, 1); kind = LoopKind.Bounded; }
-                report.Loops.Add(new Loop { Kind = kind, Path = path });
+                if (n > 1024)
+                {
+                    trig = pTrig; soonAny = pSa; soonSame = pSs;
+                    laterAny = pLa; laterSame = pLs; allMask = pAll;
+                    wild = pWild; cls = pCls; arg = pArg;
+                }
+                for (int i = 0; i < n; i++)
+                {
+                    ReactorDef* a = rp + i;
+                    trig[i] = RuleForm.EdgeBit(ref tables, a->Edge, a->EdgeId);
+                    cls[i] = (byte)a->Class;
+                    arg[i] = a->ClassArg;
+                    ulong sa = 0, ss = 0, la = 0, ls = 0;
+                    byte w = 0;
+                    Effect* fx = &a->E0;
+                    for (int e = 0; e < a->EffectCount; e++)
+                    {
+                        ulong cs = RuleForm.CausesOf(ref tables, ref fx[e], depthFrames, true);
+                        ulong cl = RuleForm.CausesOf(ref tables, ref fx[e], depthFrames, false);
+                        if (fx[e].To == EffectTo.Self)
+                        {
+                            ss |= cs; ls |= cl;
+                            if (cs == ulong.MaxValue) w |= 2;
+                            if (cl == ulong.MaxValue) w |= 8;
+                        }
+                        else
+                        {
+                            sa |= cs; la |= cl;
+                            if (cs == ulong.MaxValue) w |= 1;
+                            if (cl == ulong.MaxValue) w |= 4;
+                        }
+                    }
+                    soonAny[i] = sa;
+                    soonSame[i] = ss;
+                    laterAny[i] = la;
+                    laterSame[i] = ls;
+                    allMask[i] = sa | ss | la | ls;
+                    wild[i] = w;
+                }
+
+                // arc[i][j]: 0 none, 1 only later (a timed effect ends), 2 at once (the hop the depth cap follows)
+                byte[][] arc = new byte[n][];
+                for (int i = 0; i < n; i++)
+                {
+                    byte[] row = new byte[n];
+                    arc[i] = row;
+                    ulong am = allMask[i];
+                    byte wi = wild[i];
+                    if (am == 0 && wi == 0) continue;
+                    ulong sa = soonAny[i], ss = soonSame[i], la = laterAny[i], ls = laterSame[i];
+                    byte ci = cls[i];
+                    uint ai = arg[i];
+                    for (int j = 0; j < n; j++)
+                    {
+                        ulong tj = trig[j];
+                        if (wi == 0 && (am & tj) == 0) continue;
+                        bool apart = (ci == (byte)ClassKind.Unit && cls[j] == (byte)ClassKind.Unit && ai != arg[j])
+                                  || (ci == (byte)ClassKind.Template && cls[j] == (byte)ClassKind.Template && ai != arg[j]);
+                        if ((wi & 1) != 0 || (sa & tj) != 0 || (!apart && ((wi & 2) != 0 || (ss & tj) != 0))) row[j] = 2;
+                        else if ((wi & 4) != 0 || (la & tj) != 0 || (!apart && ((wi & 8) != 0 || (ls & tj) != 0))) row[j] = 1;
+                    }
+                }
+                bool[] once = new bool[n];
+                for (int i = 0; i < n; i++) once[i] = (rp[i].Flags & ReactorFlags.Once) != 0;
+
+                List<int[]> components = Components(arc, n);
+                bool fastKnot = false;
+                foreach (int[] component in components)
+                {
+                    if (component.Length == 1 && arc[component[0]][component[0]] == 0) continue;
+                    bool[] inside = new bool[n];
+                    foreach (int v in component) inside[v] = true;
+                    if (ShortestCycle(arc, n, inside, null, 2) != null) fastKnot = true;
+                    int[] path = ShortestCycle(arc, n, inside, once, 2);
+                    LoopKind kind = LoopKind.Fast;
+                    if (path == null) { path = ShortestCycle(arc, n, inside, once, 1); kind = LoopKind.Slow; }
+                    if (path == null) { path = ShortestCycle(arc, n, inside, null, 1); kind = LoopKind.Bounded; }
+                    report.Loops.Add(new Loop { Kind = kind, Path = path });
+                }
+                report.LongestChain = fastKnot ? -1 : LongestPath(arc, n, 2);
+                return report;
             }
-            report.LongestChain = fastKnot ? -1 : LongestPath(arc, n, 2);
-            return report;
         }
 
         /// <summary>Tarjan's strongly connected components, without recursion.</summary>
@@ -9919,7 +10991,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/AloneTests.cs`
 
-Each layer against its slow form. (536 lines)
+Each layer against its slow form. (683 lines)
 
 ```csharp
 using System;
@@ -10455,6 +11527,153 @@ namespace Bond.Tests
             T.Equal(12, sizeof(Edge), "Edge is 12 bytes");
             T.Equal(16, sizeof(Cond), "Cond is 16 bytes");
             T.Equal(16, sizeof(Effect), "Effect is 16 bytes");
+        }
+
+        struct SlotRecorder : ISlotVisitor
+        {
+            public uint* Out;
+            public int Count;
+            public int Max;
+            public void Visit(uint slot)
+            {
+                if (Count < Max) Out[Count] = slot;
+                Count++;
+            }
+        }
+
+        public static void Host_ports_and_wire_codec()
+        {
+            T.Begin("host ports and wire codec");
+            T.Check(BondPorts.IsTl(BondPorts.TlStart) && BondPorts.IsTl(BondPorts.TlReset), "tl range inclusive");
+            T.Check(!BondPorts.IsTl((byte)(BondPorts.TlStart - 1)) && !BondPorts.IsTl(BondPorts.GiPlace), "tl boundaries");
+            T.Check(BondPorts.IsGi(BondPorts.GiPlace) && BondPorts.IsGi(BondPorts.GiSetGain), "gi range");
+            T.Check(!BondPorts.IsGi(BondPorts.TlReset) && !BondPorts.IsGi(BondPorts.SaPlayClip), "gi boundaries");
+            T.Check(BondPorts.IsSa(BondPorts.SaPlayClip) && BondPorts.IsSa(BondPorts.SaSetSpeed), "sa range");
+            T.Check(!BondPorts.IsSa(BondPorts.GiSetGain) && !BondPorts.IsSa(BondPorts.KernelSetParam), "sa boundaries");
+            T.Check(BondPorts.IsKernel(BondPorts.KernelSetParam) && BondPorts.IsKernel(BondPorts.KernelTrigger), "kernel range");
+            T.Check(!BondPorts.IsKernel(BondPorts.SaSetSpeed) && !BondPorts.IsKernel(BondPorts.WireControl), "kernel boundaries");
+
+            var noop = new NoHostOpHandler();
+            BondOp dummy = default;
+            noop.Handle(ref dummy, 0);
+
+            T.Equal(BondWire.HeaderBytes + 3 * sizeof(BondOp), BondWire.ByteSize(3), "wire packet byte size");
+
+            // Build a deterministic 2-op wire packet and verify ReadFrame round-trip + malformed rejections + 0 B alloc.
+            const int N = 2;
+            byte* pkt = stackalloc byte[BondWire.HeaderBytes + N * sizeof(BondOp)];
+            *(uint*)(pkt + 0) = BondWire.Magic;
+            *(uint*)(pkt + 4) = 42u;       // Frame
+            *(int*)(pkt + 8) = N;          // OpCount
+            *(int*)(pkt + 12) = 0;         // Flags
+            *(ulong*)(pkt + 16) = 0x1122334455667788UL; // PackHash
+            *(ulong*)(pkt + 24) = 0x8877665544332211UL; // StateHash
+
+            BondOp* srcOps = (BondOp*)(pkt + BondWire.HeaderBytes);
+            srcOps[0] = new BondOp { Kind = OpKind.GrantOpen, Frame = 42u, Issuer = 7, Seq = 1, Target = 19, Verb = 3, Amount = 100 };
+            srcOps[1] = new BondOp { Kind = OpKind.Send, Frame = 42u, Issuer = 7, Seq = 2, Target = 20, Verb = 4, Amount = -50 };
+
+            BondOp* outOps = stackalloc BondOp[4];
+            Span<byte> pktSpan = new Span<byte>(pkt, BondWire.ByteSize(N));
+            Span<BondOp> outSpan = new Span<BondOp>(outOps, 4);
+
+            uint rf;
+            ulong rp, rs;
+            int rc;
+            T.Check(BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "valid packet parses");
+            T.Equal(42u, rf, "wire frame");
+            T.Check(rp == 0x1122334455667788UL && rs == 0x8877665544332211UL, "wire hashes");
+            T.Equal(N, rc, "wire opCount");
+            T.Check(outOps[0].Target == 19 && outOps[0].Amount == 100 && outOps[1].Target == 20 && outOps[1].Amount == -50, "wire ops exact");
+
+            // Warm allocation check
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 64; i++)
+                T.Check(BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "warm wire parse");
+            long alloc = GC.GetAllocatedBytesForCurrentThread() - before;
+            T.Equal(0, alloc, "wire read allocates nothing");
+
+            // Rejection cases: truncated, small out span, bad magic, negative opCount
+            T.Check(!BondWire.ReadFrame(pktSpan.Slice(0, BondWire.HeaderBytes - 1), out rf, out rp, out rs, outSpan, out rc), "short header rejected");
+            T.Check(!BondWire.ReadFrame(pktSpan.Slice(0, BondWire.ByteSize(N) - 1), out rf, out rp, out rs, outSpan, out rc), "short body rejected");
+            T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan.Slice(0, 1), out rc), "small out buffer rejected");
+
+            *(uint*)(pkt + 0) = 0xDEADBEEFu;
+            T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "bad magic rejected");
+            *(uint*)(pkt + 0) = BondWire.Magic;
+            *(int*)(pkt + 8) = -1;
+            T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "negative opCount rejected");
+        }
+
+        public static void ChunkMask_words_and_foreach_differential()
+        {
+            T.Begin("chunkmask tail and scalar differential");
+            int[] wordCounts = { 0, 1, 3, 4, 7, 8, 9, 15, 16, 17, 65 };
+            ulong* a = stackalloc ulong[65];
+            ulong* b = stackalloc ulong[65];
+            ulong* dst = stackalloc ulong[65];
+            ulong* refMask = stackalloc ulong[65];
+            uint* visited = stackalloc uint[65 * 64];
+
+            uint rng = 0x9E3779B9u;
+            for (int wi = 0; wi < wordCounts.Length; wi++)
+            {
+                int w = wordCounts[wi];
+                ChunkMask.Clear(a, w);
+                ChunkMask.Fill(b, w);
+                for (int i = 0; i < w; i++)
+                {
+                    T.Check(a[i] == 0UL && b[i] == ulong.MaxValue, "Fill 0/all");
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    ulong lo = rng;
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    ulong hi = rng;
+                    a[i] = (i & 3) == 0 ? ulong.MaxValue : ((hi << 32) | lo);
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    lo = rng;
+                    rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5;
+                    hi = rng;
+                    b[i] = (i & 3) == 1 ? 0UL : ((hi << 32) | lo);
+                }
+
+                ChunkMask.And(dst, a, b, w);
+                long expectedCount = 0;
+                bool expectedAny = false;
+                for (int i = 0; i < w; i++)
+                {
+                    refMask[i] = a[i] & b[i];
+                    T.Check(dst[i] == refMask[i], "And word match");
+                    ulong x = refMask[i];
+                    while (x != 0) { expectedCount++; x &= x - 1; }
+                    if (refMask[i] != 0) expectedAny = true;
+                }
+                T.Equal(expectedCount, ChunkMask.Count(dst, w), "Count differential");
+                T.Check(ChunkMask.Any(dst, w) == expectedAny, "Any differential");
+
+                SlotRecorder rec = default;
+                rec.Out = visited;
+                rec.Max = 65 * 64;
+                long got = ChunkMask.ForEach(dst, w, ref rec);
+                T.Equal(expectedCount, got, "ForEach count matches");
+                T.Equal(expectedCount, (long)rec.Count, "ForEach visitor count matches");
+
+                int idx = 0;
+                for (uint s = 0; s < (uint)(w * 64); s++)
+                {
+                    bool set = ((refMask[s >> 6] >> (int)(s & 63)) & 1UL) != 0;
+                    if (set)
+                    {
+                        T.Equal(s, visited[idx], "ForEach slot order");
+                        idx++;
+                    }
+                }
+
+                ChunkMask.Or(dst, a, b, w);
+                for (int i = 0; i < w; i++) T.Check(dst[i] == (a[i] | b[i]), "Or word match");
+
+                ChunkMask.AndNot(dst, a, b, w);
+                for (int i = 0; i < w; i++) T.Check(dst[i] == (a[i] & ~b[i]), "AndNot word match");
+            }
         }
     }
 }
@@ -10992,7 +12211,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/Program.cs`
 
-The runner. (85 lines)
+The runner. (87 lines)
 
 ```csharp
 using System;
@@ -11071,6 +12290,8 @@ namespace Bond.Tests
             Run("a proven rule set is never cut", ChainTests.A_proven_rule_set_is_never_cut);
             Run("rewind keeps the marks exact", ChainTests.Rewind_keeps_the_marks_exact);
             Run("P4   rule code allocates nothing", ChainTests.Rule_code_allocates_nothing);
+            Run("host ports and wire codec", AloneTests.Host_ports_and_wire_codec);
+            Run("chunkmask tail and scalar differential", AloneTests.ChunkMask_words_and_foreach_differential);
 
             Console.WriteLine();
             Console.WriteLine(T.Failures == 0

@@ -17,6 +17,7 @@ sections = [
         ("src/Bond.Core/ChunkMask.cs", "Sets of entities, one word per sv chunk."),
         ("src/Bond.Core/NameTable.cs", "Spoken names to slots."),
         ("src/Bond.Core/Primitives.cs", "Memory, bits, hashes, fixed point."),
+        ("src/Bond.Core/HostPorts.cs", "Host-op port ranges (OpKind 64..255) and BondWire frame packets."),
         ("src/Bond.Core/Bond.Core.csproj", "The project file."),
     ]),
     ("Part 3. The checks for authoring time", "Compiled and tested. Authoring time only; managed code.", [
