@@ -178,7 +178,7 @@ namespace Bond.Integration.Tests
               "includeRuleVerbs": true,
               "autoExtractSvCauses": {{auto}},
               "acceptAt": [ 0, 7500, 9000, 9500 ],
-              "askAt": [ 0, 5000, 7000, 8000 ],
+              "askAt": [ 0, 3000, 7000, 8000 ],
               "inputs": [ { "name": "HitButton", "id": 0 }, { "name": "JumpButton", "id": 1 } ],
               "clips": [ { "name": "IntroClip", "id": 1 }, { "name": "LoopClip", "id": 2 } ],
               "areas": [ { "name": "FireZone", "id": 0 } ],

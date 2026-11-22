@@ -114,14 +114,14 @@ namespace Bond.Integration.Tests
             using var a = new Arena();
             int start = a.Loop.Read(a.Boss, (int)Intrinsic.Health);
 
-            // 1. Low confidence (0.40, under AskAt 5000 for the Low-risk "hit"): refused, nothing journaled.
-            var low = Recorded(0.40f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
+            // 1. Low confidence (0.20, under AskAt 3000 for the Low-risk "hit"): refused, nothing journaled.
+            var low = Recorded(0.20f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
             var r = a.Speak(ref low);
             Assert.Equal(Verdict.Rejected, r.Verdict);
             Assert.Equal(Reason.LowConfidence, r.Reason);
             Assert.Equal(0, a.Bond.Input.CountAt(0));
 
-            // 2. Medium confidence (0.62, between AskAt 5000 and AcceptAt 7500): read back, waits for Confirm.
+            // 2. Medium confidence (0.62, between AskAt 3000 and AcceptAt 7500): read back, waits for Confirm.
             var mid = Recorded(0.62f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
             r = a.Speak(ref mid);
             Assert.Equal(Verdict.NeedsConfirm, r.Verdict);
@@ -219,6 +219,55 @@ namespace Bond.Integration.Tests
             Assert.Equal(Verdict.Accepted, r.Verdict);
             Assert.Equal(FrameResult.Ok, a.ApplyAndStep(0));
             Assert.Equal(start - damage, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
+        }
+
+        /// <summary>
+        /// Needle 3 calibration set for the Low-risk ask threshold (issue #8), each sentence in a fresh session.
+        /// Asked = confidence at or over AskAt[Low] (read back to the player), else refused. The pack's 3000 asks for
+        /// six of the seven right calls and refuses three of the four wrong ones. The two misses are pinned on purpose:
+        /// "attack my target" is right but under 3000, and "boost my power" names the wrong target at 0.72, which no
+        /// threshold can refuse without refusing the right ones. Head confidence ranks the verb choice, not the
+        /// arguments, so the read-back (AcceptAt 7500, which no Needle 3 call reaches) is what catches a wrong target.
+        /// If the model, the schema or the thresholds change, this fails and the set is measured again.
+        /// </summary>
+        [Fact]
+        public void Needle3CalibrationSetLandsOnTheMeasuredSideOfTheAskThreshold()
+        {
+            string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));
+            if (!File.Exists(model)) { output.WriteLine("needle3.cact not found at " + model + "; calibration not run"); return; }
+
+            (string Say, string Call, bool Asked)[] set =
+            {
+                ("hit my target for 35 damage", "hit {\"target\":\"my_target\",\"damage\":35}", true),
+                ("hit the orc boss for 35 damage", "hit {\"target\":\"orc boss\",\"damage\":35}", true),
+                ("attack the goblin for 10", "hit {\"target\":\"goblin\",\"damage\":10}", true),
+                ("hit me for 5", "hit {\"target\":\"me\",\"damage\":5}", true),
+                ("heal me for 40", "heal {\"who\":\"me\",\"amount\":40}", true),
+                ("hit the selected units for 25", "hit {\"target\":\"selection\",\"damage\":25}", true),
+                ("attack my target for 15", "hit {\"target\":\"my_target\",\"damage\":15}", false),               // right, under AskAt
+                ("hit whoever I'm aiming at for 20", "hit {\"target\":\"20\"}", false),                               // wrong
+                ("hit the last one who attacked me for 30", "hit {\"target\":\"my_target\",\"damage\":30}", false), // wrong
+                ("strike the goblin for 50", "hit {\"target\":\"my_target\",\"damage\":50}", false),                // wrong
+                ("boost my power by 15 for 200 frames", "boost_power {\"who\":\"my_target\",\"amount\":15,\"frames\":200}", true), // wrong, read back
+                ("what time is it", "", false),
+                ("tell me a joke", "", false),
+            };
+
+            using var a = new Arena();
+            using var m = Model.Open(model);
+            using var session = new NeedleSession(m, Encoding.UTF8.GetString(BondArenaCommands.Schema));
+            foreach (var (say, expected, asked) in set)
+            {
+                session.Reset();
+                var result = session.Complete(say);
+                int bp = Fixed.ConfidenceToBasisPoints(result.Confidence ?? 0f);
+                string call = string.Join("; ", result.FunctionCalls.Select(c => c.Name + " " + c.ArgumentsJson));
+                output.WriteLine($"{bp,5} bp | {say} => {call}");
+                Assert.Equal(expected, call);
+                if (call.Length == 0) continue;
+                Assert.Equal(asked, bp >= a.AskAtLow);
+                Assert.True(bp < a.AcceptAtLow, say + ": no Needle 3 call is accepted without the read-back");
+            }
         }
     }
 }
