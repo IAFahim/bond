@@ -22,9 +22,15 @@ namespace Bond.Integration.Tests
         {
             string env = Environment.GetEnvironmentVariable("BOND_SV_ROOT");
             if (!string.IsNullOrEmpty(env)) return env;
+            return System.IO.Path.Combine(System.IO.Directory.GetParent(BondRoot())!.FullName, "sv");
+        }
+
+        /// <summary>The bond repo root: the folder that holds BOND-CORE.md, found by walking up from the test binary.</summary>
+        public static string BondRoot()
+        {
             for (var d = new System.IO.DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
                 if (System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "BOND-CORE.md")))
-                    return System.IO.Path.Combine(d.Parent?.FullName ?? d.FullName, "sv");
+                    return d.FullName;
             throw new InvalidOperationException("bond repo root not found; set BOND_SV_ROOT to an sv checkout");
         }
 

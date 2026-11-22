@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using System.Linq;
+using System.Text.Json;
+using Bond;
+using Needle;
+using Sv.Host;
+using Sv.Kernels.Lego;
+using Xunit;
+using Xunit.Abstractions;
+using SvHostOptions = Sv.Host.HostOptions;
+
+namespace Bond.Integration.Tests
+{
+    /// <summary>
+    /// A Needle reply, as the host publishes it on a NeedleChannel, carried through Bond:
+    /// confidence -> admit (accept / ask / refuse) -> Confirm -> journal -> sv frame.
+    /// </summary>
+    public unsafe class NeedleReplyConfirmTests
+    {
+        readonly ITestOutputHelper output;
+        public NeedleReplyConfirmTests(ITestOutputHelper output) { this.output = output; }
+
+        /// <summary>A ChannelReply filled exactly the way NeedleHost.PublishDrain fills it (calls as the RenderCalls JSON array).</summary>
+        static ChannelReply Recorded(float confidence, string callsJson)
+        {
+            var bytes = Encoding.UTF8.GetBytes(callsJson);
+            ChannelReply reply = default;
+            reply.Ticket = 1;
+            reply.Reply = new Reply(ReplyStatus.Called, FailureReason.None, ReplyFlags.None,
+                confidence, confidence, confidence, 1, bytes.Length, 0, 0, 0, 0, 0, 0, 0);
+            bytes.CopyTo(Utf8.AsSpan(ref reply.Calls, bytes.Length));
+            return reply;
+        }
+
+        /// <summary>The calls in a ChannelReply, decoded from the wire bytes: [{"name":..,"arguments":{..}}, ...].</summary>
+        static List<FunctionCall> CallsOf(ref ChannelReply reply)
+        {
+            var calls = new List<FunctionCall>();
+            using var doc = JsonDocument.Parse(Utf8.AsSpan(ref reply.Calls, reply.Reply.Utf8Length).ToArray());
+            foreach (var c in doc.RootElement.EnumerateArray())
+                calls.Add(new FunctionCall(c.GetProperty("name").GetString()!, c.GetProperty("arguments").GetRawText()));
+            return calls;
+        }
+
+        sealed class Arena : IDisposable
+        {
+            public readonly TestArenaHelper.LiveBondTables Live;
+            public readonly FrameLoop<HostKernels> Loop;
+            public BondLoop Bond;
+            public ArenaCommandHandler Handler;
+            public readonly int Hero, Boss;
+            /// <summary>Thresholds (basis points) for "hit", a Low-risk verb, as the pack config sets them.</summary>
+            public readonly int AskAtLow, AcceptAtLow;
+            /// <summary>The model speaks for the player: issuer 2, class Player, not trusted, so the confidence gate applies.</summary>
+            public const ushort Player = 2;
+
+            public Arena()
+            {
+                var (plan, pack) = TestArenaHelper.LoadLegoPack();
+                var cfg = global::Bond.Gen.BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+                Live = TestArenaHelper.BuildLiveTables(plan, cfg);
+                AskAtLow = cfg.AskAt[(int)RiskClass.Low];
+                AcceptAtLow = cfg.AcceptAt[(int)RiskClass.Low];
+                BondConfig bondCfg = BondConfig.Default;
+                bondCfg.Window = 256;
+                bondCfg.KeepBack = 64;
+                bondCfg.InputDelay = 0;
+                Bond = BondLoop.Create(bondCfg, Live.Tables);
+                Loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                Hero = Loop.Spawn(0);
+                Boss = Loop.Spawn(0);
+                Bond.Names.Add(Hash64.Name("Orc Boss"u8), (uint)Boss);
+                Handler = new ArenaCommandHandler
+                {
+                    Bond = Bond,
+                    Context = new BondContext { SubmitFrame = 0, Speaker = (uint)Hero, Target = (uint)Boss, SetMask = BondIds.NoMask },
+                    Issuer = Player,
+                    Now = 0,
+                    HitVerb = (ushort)Live.VerbIndex("hit"),
+                    HealVerb = (ushort)Live.VerbIndex("heal"),
+                    BoostVerb = (ushort)Live.VerbIndex("boost_power"),
+                };
+            }
+
+            /// <summary>Dispatch every call of a reply at the reply's confidence; returns the last admit result.</summary>
+            public AdmitResult Speak(ref ChannelReply reply)
+            {
+                Handler.ConfidenceBp = (ushort)Fixed.ConfidenceToBasisPoints(reply.Reply.Confidence);
+                foreach (var call in CallsOf(ref reply))
+                {
+                    Assert.True(BondArenaCommands.TryBind(call, out var cmd), "bind " + call.Name);
+                    BondArenaCommands.Dispatch(ref Handler, cmd);
+                }
+                return Handler.LastResult;
+            }
+
+            public FrameResult ApplyAndStep(uint frame)
+            {
+                var sink = new Sv.Bond.SvBondSink<HostKernels, NoHostOpHandler>(Loop, default);
+                var r = Bond.Apply(frame, ref sink);
+                Loop.Step();
+                return r;
+            }
+
+            public void Dispose() { Bond.Dispose(); Loop.Dispose(); Live.Dispose(); }
+        }
+
+        [Fact]
+        public void RecordedNeedleReplyGoesThroughConfidenceAndConfirmIntoTheJournal()
+        {
+            using var a = new Arena();
+            int start = a.Loop.Read(a.Boss, (int)Intrinsic.Health);
+
+            // 1. Low confidence (0.40, under AskAt 5000 for the Low-risk "hit"): refused, nothing journaled.
+            var low = Recorded(0.40f, "[{\"name\":\"hit\",\"arguments\":{\"who\":\"my_target\",\"damage\":35}}]");
+            var r = a.Speak(ref low);
+            Assert.Equal(Verdict.Rejected, r.Verdict);
+            Assert.Equal(Reason.LowConfidence, r.Reason);
+            Assert.Equal(0, a.Bond.Input.CountAt(0));
+
+            // 2. Medium confidence (0.62, between AskAt 5000 and AcceptAt 7500): read back, waits for Confirm.
+            var mid = Recorded(0.62f, "[{\"name\":\"hit\",\"arguments\":{\"who\":\"my_target\",\"damage\":35}}]");
+            r = a.Speak(ref mid);
+            Assert.Equal(Verdict.NeedsConfirm, r.Verdict);
+            Assert.True(a.Bond.HasPending(Arena.Player, 0));
+            Assert.Equal(0, a.Bond.Input.CountAt(0));
+
+            // The person says yes: exactly the read-back ops are journaled and land on the boss.
+            r = a.Bond.Confirm(Arena.Player, 0);
+            Assert.Equal(Verdict.Accepted, r.Verdict);
+            Assert.Equal((uint)a.Boss, r.Target0);
+            Assert.False(a.Bond.HasPending(Arena.Player, 0));
+            Assert.True(a.Bond.Input.CountAt(0) > 0, "confirmed ops are in the input journal");
+            Assert.Equal(FrameResult.Ok, a.ApplyAndStep(0));
+            int afterConfirm = a.Loop.Read(a.Boss, (int)Intrinsic.Health);
+            Assert.Equal(start - 35, afterConfirm);
+
+            // 3. A second ask that the person declines: cancelled, nothing applied.
+            a.Handler.Now = 1; a.Handler.Context.SubmitFrame = 1;
+            var declined = Recorded(0.62f, "[{\"name\":\"hit_named\",\"arguments\":{\"named\":\"orc boss\",\"damage\":15}}]");
+            Assert.Equal(Verdict.NeedsConfirm, a.Speak(ref declined).Verdict);
+            a.Bond.CancelPending(Arena.Player);
+            Assert.Equal(Reason.NothingToConfirm, a.Bond.Confirm(Arena.Player, 1).Reason);
+            Assert.Equal(0, a.Bond.Input.CountAt(1));
+            Assert.Equal(FrameResult.Ok, a.ApplyAndStep(1));
+            Assert.Equal(afterConfirm, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
+
+            // 4. High confidence (0.93 >= AcceptAt 7500): accepted without asking.
+            a.Handler.Now = 2; a.Handler.Context.SubmitFrame = 2;
+            var high = Recorded(0.93f, "[{\"name\":\"hit_named\",\"arguments\":{\"named\":\"orc   boss\",\"damage\":15}}]");
+            r = a.Speak(ref high);
+            Assert.Equal(Verdict.Accepted, r.Verdict);
+            Assert.Equal((uint)a.Boss, r.Target0);
+            Assert.True(a.Bond.Input.CountAt(2) > 0);
+            Assert.Equal(FrameResult.Ok, a.ApplyAndStep(2));
+            Assert.Equal(afterConfirm - 15, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
+        }
+
+        /// <summary>
+        /// The real model in the loop when the needle-cs checkout has it (ref/hf/needle3.cact, not in git).
+        /// Without the file this prints why and passes: the recorded-reply test above is the gate.
+        /// </summary>
+        [Fact]
+        public void RealNeedleModelReplyFlowsThroughBondWhenTheModelIsPresent()
+        {
+            string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));
+            if (!File.Exists(model)) { output.WriteLine("needle3.cact not found at " + model + "; real-model check not run"); return; }
+
+            using var m = Model.Open(model);
+            using var session = new NeedleSession(m, Encoding.UTF8.GetString(BondArenaCommands.Schema));
+            // Logged only: needle3 reads "my target" as a unit name (hit_named "my target"), which Bond refuses with NoTarget.
+            var loose = session.Complete("hit my target for 35 damage");
+            output.WriteLine("needle3 (my target): " + string.Join("; ", loose.FunctionCalls.Select(c => c.Name + " " + c.ArgumentsJson)));
+            var result = session.Complete("hit the orc boss for 35 damage");
+            float conf = result.Confidence ?? 0f;
+            output.WriteLine($"needle3: confidence {conf:0.000}, calls {result.FunctionCalls.Count}: " +
+                string.Join("; ", result.FunctionCalls.Select(c => c.Name + " " + c.ArgumentsJson)));
+            Assert.NotEmpty(result.FunctionCalls);
+
+            var hit = result.FunctionCalls.First(c => c.Name == "hit_named");
+            int damage;
+            using (var args = JsonDocument.Parse(hit.ArgumentsJson)) damage = args.RootElement.GetProperty("damage").GetInt32();
+
+            using var a = new Arena();
+            int start = a.Loop.Read(a.Boss, (int)Intrinsic.Health);
+            int bp = Fixed.ConfidenceToBasisPoints(conf);
+            a.Handler.ConfidenceBp = (ushort)bp;
+            foreach (var call in result.FunctionCalls)
+            {
+                Assert.True(BondArenaCommands.TryBind(call, out var cmd), "bind " + call.Name);
+                BondArenaCommands.Dispatch(ref a.Handler, cmd);
+            }
+            var r = a.Handler.LastResult;
+            output.WriteLine($"bond: {bp} bp (ask at {a.AskAtLow}, accept at {a.AcceptAtLow}) -> verdict {r.Verdict}, reason {r.Reason}");
+
+            // Whatever the model's confidence, Bond must give the verdict its thresholds say, and the arena must match it.
+            if (bp < a.AskAtLow)
+            {
+                Assert.Equal(Verdict.Rejected, r.Verdict);
+                Assert.Equal(Reason.LowConfidence, r.Reason);
+                Assert.Equal(0, a.Bond.Input.CountAt(0));
+                Assert.Equal(FrameResult.Ok, a.ApplyAndStep(0));
+                Assert.Equal(start, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
+                return;
+            }
+            if (bp < a.AcceptAtLow)
+            {
+                Assert.Equal(Verdict.NeedsConfirm, r.Verdict);
+                r = a.Bond.Confirm(Arena.Player, 0);
+            }
+            Assert.Equal(Verdict.Accepted, r.Verdict);
+            Assert.Equal(FrameResult.Ok, a.ApplyAndStep(0));
+            Assert.Equal(start - damage, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
+        }
+    }
+}
