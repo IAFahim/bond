@@ -29,6 +29,7 @@ namespace Bond.Unity.Editor
             var config = LoadOrCreateConfig();
             var presets = LoadOrCreatePresets();
             var panelSettings = LoadOrCreatePanelSettings();
+            EnsureUrpIfInstalled();
             var timeline = CreateOrUpdateShowcaseTimeline();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
@@ -157,6 +158,13 @@ namespace Bond.Unity.Editor
             so.FindProperty("m_PanelSettings").objectReferenceValue = panelSettings;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(doc);
+        }
+
+        /// <summary>Sets up URP when the project has it installed but no pipeline yet (Bond.Unity.Editor.Urp compiles only with URP).</summary>
+        public static void EnsureUrpIfInstalled()
+        {
+            var setup = System.Type.GetType("Bond.Unity.Editor.Urp.BondUrpSetup, Bond.Unity.Editor.Urp");
+            setup?.GetMethod("EnsureUrp")?.Invoke(null, null);
         }
 
         public static PanelSettings LoadOrCreatePanelSettings()

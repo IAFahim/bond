@@ -28,6 +28,55 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 
 *Bond > Bond Studio* opens an editor window. It analyses a rule sentence (canonical form, loop check, scenarios) without entering Play mode.
 
+## The sv playground: Bond on the real Lego pack (for designers)
+
+The playground above runs Bond against its own small arena. This one runs Bond against **sv**, the real
+simulation, with the Lego pack: the units, values and events a game would have. sv steps in its own
+`SvStepSystem`; Bond applies the frame's commands and rule effects before it and watches sv's events after it.
+This is the place to try rules.
+
+**Set up (once per project).**
+
+1. Add sv next to Bond in `Packages/manifest.json` (paths relative to the `Packages` folder):
+
+   ```json
+   "com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
+   "com.sv.engine": "file:<path to sv>/packages/com.sv.engine",
+   "com.sv.unity.v4": "file:<path to sv>/packages/com.sv.unity.v4",
+   "com.unity.render-pipelines.universal": "17.7.0"
+   ```
+
+   Without the two sv packages the sv playground is left out of the build and the rest of Bond works as before.
+   URP is needed to see anything: in a Built-in project the cameras of both playgrounds draw nothing in Unity 7.
+2. Choose *Bond > Build Sv Lego Playground*. It writes `Assets/BondSvPlayground/BondSvPlayground.unity` and, if the
+   project has URP installed but no pipeline yet, sets one up (`Assets/BondPlayground/URP`).
+3. Open the scene and press Play.
+
+**What you see.** Eight Lego units in a ring: dummy, rifleman, beast, shielded, vampire, thorny, phoenix and tank.
+A unit is green to red with its health, taller with more power, yellow while stunned, grey when dead, with a cyan
+ring while it has a shield. The white disc marks the target.
+
+**What you can do.**
+
+| Where | What |
+|---|---|
+| Top bar | frame, sv digest, rule fires; Pause/Run, one Step, speed (1 to 60 frames per second), *Rewind 30 & replay* (proves the replay gives the same world), *Back 30* (go back and stay; running on replays what was said), *Reset* |
+| Units (left) | every unit's Health/MaxHealth, Shield, Power and its events (LowHealth, Stunned, Dead), read from sv every frame. Click a unit to make it the target. *Speaker* is who says the command. |
+| Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. `play_tl`, `place_aura` and `play_motion` are accepted but do nothing here: this scene has no tl, gi or sa bridge yet (#1). |
+| Inputs (left) | *Press HitButton* / *Press JumpButton* on the target: an input edge, which rules can trigger on. |
+| Rules (right) | type a rule as exact text (`WHEN input HitButton THEN boost_power 35 for 180 frames`) or in words (`When HitButton is pressed, then boost_power 35 for 180 frames.`). *Check* shows the exact text you would confirm, the words, and whether it can loop with the rules already armed. *Arm rule* arms it. |
+| Pack rules (right) | the rules in `packs/lego/rules.bond.json`, each with *Arm*. The trace says whether the armed rule has its row's hash. |
+| Armed rules (right) | what is live, with *Revoke*. |
+| Trace (right) | verdicts, rule fires, rewinds, newest first. |
+
+A rule armed on a frame is live from the next frame. The names you can use are the pack's: inputs `HitButton`,
+`JumpButton`; events `LowHealth`, `Stunned`, `Dead`; values such as `Health`, `MaxHealth`, `Shield`, `Power`;
+verbs as on the buttons.
+
+**Changing the pack.** The Lego code the scene compiles (`Runtime/SvLego/Generated`) comes from
+`packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
+bond repo; a rule row that does not build stops it with the row and the reason.
+
 ## What you see
 
 **Arena.** 24 units. The capsule is the hero (team 0, blue) and the spheres are enemies (team 1, pink). The colour shows the unit's current state: red flash = hit, green flash = healed, cyan = shielded, orange = thorns.
@@ -124,6 +173,18 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Tests/` | EditMode and PlayMode tests (see below). |
 
 ## Tests
+
+With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeSv`, `Tests/PlayModeSv`):
+
+| Test | What it proves |
+|---|---|
+| `BondDrivesTheLegoSvWorldAroundSvStepSystem` | Through the ECS systems on the real Lego sv world: Bond and sv count the same frames; a pack rule fires on an input edge and its grant lands in sv; a hit goes through sv's rules; rewind 30 frames and replay gives the same sv digest and Bond state, with an input pressed inside those 30 frames; the timed grant closes after 180 frames. |
+| `EveryPackRuleHasItsRowsHashAndArms` | Each rule of `rules.bond.json` parses in Unity to its row's hash and arms. |
+| `WordsAndExactTextArmTheSameRule` | A rule in words and in exact text check to the same exact text and arm; an unknown name is refused; the loop trap is reported. |
+| `APlayersUnsureCommandWaitsForConfirm` | A Player's hit at 5000 bp waits for Confirm and does nothing until then; at 1000 bp it is refused. |
+| `SvPlaygroundSceneRunsAndTheHudDrivesIt` | The built scene runs on its own through the ECS systems; the HUD has a row per unit and a button per verb; a verb button hits a unit in sv; a rule typed in words arms and fires; rewind and replay from the HUD gives the same digest. |
+| `SvPlaygroundScreenshot` | Not a check. With `BOND_SCREENSHOT=<file>.ppm` and an editor run without `-nographics`, writes a picture of the running playground. |
+
 
 To run the tests, add the package to `"testables"` in the project's `manifest.json`. Then use *Window > General > Test Runner*, or run them from the command line:
 

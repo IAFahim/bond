@@ -93,6 +93,18 @@ namespace Bond.Unity.Sv.Tests.PlayMode
         /// Not a check: renders the playground (camera and HUD) to a PNG for a person to look at. Runs only when
         /// BOND_SCREENSHOT names the file, and needs a graphics device (run the editor without -nographics).
         /// </summary>
+        /// <summary>A binary PPM (no image module needed), top row first; convert it to PNG outside Unity.</summary>
+        static void WritePpm(string path, Color32[] a, int w, int h)
+        {
+            var header = System.Text.Encoding.ASCII.GetBytes("P6\n" + w + " " + h + "\n255\n");
+            var bytes = new byte[header.Length + w * h * 3];
+            header.CopyTo(bytes, 0);
+            int o = header.Length;
+            for (int y = h - 1; y >= 0; y--)
+                for (int x = 0; x < w; x++) { var c = a[y * w + x]; bytes[o++] = c.r; bytes[o++] = c.g; bytes[o++] = c.b; }
+            System.IO.File.WriteAllBytes(path, bytes);
+        }
+
         [UnityTest]
         public IEnumerator SvPlaygroundScreenshot()
         {
@@ -148,19 +160,14 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 Texture2D world = Read(camRt), ui = Read(uiRt);
                 var a = world.GetPixels32();
                 var b = ui.GetPixels32();
+                WritePpm(path + ".world.ppm", a, w, h);
+                WritePpm(path + ".ui.ppm", b, w, h);
                 for (int i = 0; i < a.Length; i++)
                 {
                     float k = b[i].a / 255f;
                     a[i] = new Color32((byte)(a[i].r * (1 - k) + b[i].r * k), (byte)(a[i].g * (1 - k) + b[i].g * k), (byte)(a[i].b * (1 - k) + b[i].b * k), 255);
                 }
-                // A binary PPM (no image module needed), top row first; convert it to PNG outside Unity.
-                var header = System.Text.Encoding.ASCII.GetBytes("P6\n" + w + " " + h + "\n255\n");
-                var bytes = new byte[header.Length + w * h * 3];
-                header.CopyTo(bytes, 0);
-                int o = header.Length;
-                for (int y = h - 1; y >= 0; y--)
-                    for (int x = 0; x < w; x++) { var c = a[y * w + x]; bytes[o++] = c.r; bytes[o++] = c.g; bytes[o++] = c.b; }
-                System.IO.File.WriteAllBytes(path, bytes);
+                WritePpm(path, a, w, h);
                 cam.targetTexture = null;
                 Debug.Log("BOND_SCREENSHOT written: " + path);
             }

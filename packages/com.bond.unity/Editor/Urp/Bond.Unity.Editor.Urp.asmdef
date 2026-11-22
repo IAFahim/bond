@@ -1,0 +1,27 @@
+{
+  "name": "Bond.Unity.Editor.Urp",
+  "rootNamespace": "Bond.Unity.Editor.Urp",
+  "references": [
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Runtime"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_URP"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.unity.render-pipelines.universal",
+      "expression": "",
+      "define": "BOND_URP"
+    }
+  ],
+  "noEngineReferences": false
+}

@@ -22,6 +22,7 @@ namespace Bond.Unity.SvLego.Editor
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondPlayground");
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondSvPlayground");
             PanelSettings panelSettings = BondPlaygroundBuilder.LoadOrCreatePanelSettings();
+            BondPlaygroundBuilder.EnsureUrpIfInstalled();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -53,6 +54,7 @@ namespace Bond.Unity.SvLego.Editor
             playground.Document = doc;
             playground.Style = AssetDatabase.LoadAssetAtPath<StyleSheet>(PackageUssPath);
             playground.UnitsRoot = units.transform;
+            playground.Floor = floor.GetComponent<Renderer>();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
             BondPlaygroundBuilder.UpdateBuildSettingsScene(ScenePath);

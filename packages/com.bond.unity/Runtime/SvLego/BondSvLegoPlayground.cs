@@ -21,6 +21,8 @@ namespace Bond.Unity.SvLego
         public PanelSettings PanelSettings;
         public StyleSheet Style;
         public Transform UnitsRoot;
+        [Tooltip("Painted dark so the units stand out")]
+        public Renderer Floor;
         [Tooltip("sv frames per second while running")]
         public float StepsPerSecond = 20f;
         [Tooltip("Drive sv through the ECS systems (SvStepSystem with Bond around it). Off: this component steps it.")]
@@ -144,6 +146,7 @@ namespace Bond.Unity.SvLego
                 ring.transform.localScale = new Vector3(2.2f, 0.04f, 2.2f);
                 rings.Add(ring.transform);
             }
+            if (Floor != null) Paint(Floor.transform, new Color(0.1f, 0.13f, 0.19f));
             GameObject m = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             m.name = "Target Marker";
             RemoveCollider(m);
