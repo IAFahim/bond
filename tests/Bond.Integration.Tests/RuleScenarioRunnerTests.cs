@@ -52,8 +52,8 @@ namespace Bond.Integration.Tests
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();
             var cfg = Bond.Gen.BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
-            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
-            var names = new TestArenaHelper.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            var names = new global::Bond.Gen.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
 
             int total = 0, fires = 0;
             foreach (string text in Rules)
@@ -78,8 +78,8 @@ namespace Bond.Integration.Tests
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();
             var cfg = Bond.Gen.BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
-            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
-            var names = new TestArenaHelper.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            var names = new global::Bond.Gen.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
             var tables = live.Tables;
             List<Bond.Gen.BondRuleRows.Loaded> rows = Bond.Gen.BondRuleRows.Load(TestArenaHelper.BuildLegoRulesJson(), ref names, ref tables);
             Assert.Equal(Rules.Length, rows.Count);
@@ -99,7 +99,7 @@ namespace Bond.Integration.Tests
             Assert.Equal(11, fires);
         }
 
-        void RunCases(string label, ref ReactorDef def, Sv.Rules.PackPlan plan, HostPack pack, TestArenaHelper.LiveBondTables live, ref int total, ref int fires)
+        void RunCases(string label, ref ReactorDef def, Sv.Rules.PackPlan plan, HostPack pack, global::Bond.Gen.LiveBondTables live, ref int total, ref int fires)
         {
             RuleVars vars = new RuleVars();
             vars.LaneRange = lane =>
@@ -129,7 +129,7 @@ namespace Bond.Integration.Tests
         }
 
         /// <summary>One case in a fresh world: arm the rule, write the case into sv, send the trigger, see if Power moved.</summary>
-        static bool Play(HostPack pack, TestArenaHelper.LiveBondTables live, ref ReactorDef def, RuleVars vars, Scenario s, out string state)
+        static bool Play(HostPack pack, global::Bond.Gen.LiveBondTables live, ref ReactorDef def, RuleVars vars, Scenario s, out string state)
         {
             BondConfig bondCfg = BondConfig.Default;
             bondCfg.Window = 256;
@@ -195,7 +195,7 @@ namespace Bond.Integration.Tests
         /// The same case in sv's reference interpreter: spawn the unit, arm the rule, write the case into the
         /// reference state, send the trigger, step the interpreter with Bond's ops, see if Power moved.
         /// </summary>
-        static bool PlayReference(Sv.Rules.PackPlan plan, TestArenaHelper.LiveBondTables live, ref ReactorDef def, RuleVars vars, Scenario s)
+        static bool PlayReference(Sv.Rules.PackPlan plan, global::Bond.Gen.LiveBondTables live, ref ReactorDef def, RuleVars vars, Scenario s)
         {
             BondConfig bondCfg = BondConfig.Default;
             bondCfg.Window = 256;

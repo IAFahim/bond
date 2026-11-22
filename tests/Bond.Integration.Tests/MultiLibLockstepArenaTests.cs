@@ -21,7 +21,7 @@ namespace Bond.Integration.Tests
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();
             BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
-            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
 
             BondConfig bondCfg = BondConfig.Default;
             bondCfg.Window = 256;
@@ -71,7 +71,7 @@ namespace Bond.Integration.Tests
                 Assert.Equal(RuleReason.None, draft.Then(healVerb, 30, 0, EffectTo.Self));
                 Assert.Equal(RuleReason.None, draft.Build(ref live.Tables, out RuleSet rule));
 
-                var names = new TestArenaHelper.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+                var names = new global::Bond.Gen.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
                 Span<byte> textBuf = stackalloc byte[512];
                 TextResult written = RuleText.Write(ref rule.On, textBuf, ref names);
                 Assert.True(written.Ok);
@@ -83,6 +83,14 @@ namespace Bond.Integration.Tests
                 int reactorId = bond.DefineReactor(ref rule.On);
                 Assert.True(reactorId >= 0);
 
+                // A second rule on an input edge: inputs are history too, so the rewind below must replay the press.
+                RuleDraft onPress = default;
+                Assert.Equal(RuleReason.None, onPress.When(EdgeKind.Input, 0));
+                Assert.Equal(RuleReason.None, onPress.Then(boostVerb, 7, 20, EffectTo.Self));
+                Assert.Equal(RuleReason.None, onPress.Build(ref live.Tables, out RuleSet pressRule));
+                int pressId = bond.DefineReactor(ref pressRule.On);
+                Assert.True(pressId >= 0);
+
                 var ctx = BondContext.Empty(0);
                 ctx.Speaker = (uint)slot1;
                 ctx.Target = (uint)slot0;
@@ -90,6 +98,8 @@ namespace Bond.Integration.Tests
                 // Frame 0: arm reactor
                 var armCmd = new BondCommand { Verb = armVerb, Who = Who.None, Presence = Has.Arg0, Arg0 = (uint)reactorId };
                 Assert.Equal(Verdict.Accepted, bond.Admit(ref armCmd, ref ctx, 0, 10000, 0).Verdict);
+                var armPress = new BondCommand { Verb = armVerb, Who = Who.None, Presence = Has.Arg0, Arg0 = (uint)pressId };
+                Assert.Equal(Verdict.Accepted, bond.Admit(ref armPress, ref ctx, 0, 10000, 0).Verdict);
                 session.Tick();
                 session.Tick(); // frame 1
 
@@ -110,12 +120,17 @@ namespace Bond.Integration.Tests
                 Assert.Equal(Verdict.Accepted, bond.Admit(ref cSa, ref ctx, 0, 10000, 2).Verdict);
                 Assert.Equal(Verdict.Accepted, bond.Admit(ref cHit, ref ctx, 0, 10000, 2).Verdict);
 
+                int powerBefore = loop.Read(slot0, (int)Stat.Power);
                 while (bond.NextFrame < 15)
+                {
+                    if (bond.NextFrame == 5) session.InjectInputEdge(0, (uint)slot0);
                     session.Tick();
+                }
+                Assert.Equal(powerBefore + 7, loop.Read(slot0, (int)Stat.Power));   // the press fired its rule (the +12 boost ran out at frame 10)
 
                 // Verify all systems responded
                 Assert.Equal(45, loop.Read(slot0, (int)Intrinsic.Health)); // 100 - 85 + 30 reactor heal
-                Assert.True(bond.Stats.Fires >= 1);
+                Assert.True(bond.Stats.Fires >= 2);
                 short giVal = Gi.World.QueryAt(giWorld, giGrid, giLayer, 16f, 16f);
                 Assert.True(giVal > 0, $"Expected positive Gi influence at (16,16), got {giVal}");
                 Assert.True(saState.NormalizedTime(slot0, 0) > 0f);

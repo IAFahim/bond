@@ -1,0 +1,28 @@
+{
+  "name": "Bond.Unity.SvLego.Editor",
+  "rootNamespace": "Bond.Unity.SvLego.Editor",
+  "references": [
+    "Bond.Unity.Editor",
+    "Bond.Unity.SvLego",
+    "Bond.Unity.Sv"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}

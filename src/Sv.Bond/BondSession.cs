@@ -25,6 +25,8 @@ namespace Sv.Bond
         readonly int maxRemoteOps;
         readonly List<Edge> tempEdges;
         readonly List<Edge> pendingInputEdges;
+        // Inputs are history like commands: the inputs observed on each frame, so Rewind replays them.
+        readonly Dictionary<uint, Edge[]> inputHistory = new Dictionary<uint, Edge[]>();
         bool disposed;
 
         public BondSession(
@@ -84,10 +86,15 @@ namespace Sv.Bond
                 tempEdges.Add(new Edge(k, (ushort)evs[i].Event, (uint)evs[i].Slot));
             }
 
+            inputHistory.TryGetValue(frame, out Edge[] earlier);
+            if (earlier != null) tempEdges.AddRange(earlier);
             if (pendingInputEdges.Count > 0)
             {
-                for (int i = 0; i < pendingInputEdges.Count; i++)
-                    tempEdges.Add(pendingInputEdges[i]);
+                tempEdges.AddRange(pendingInputEdges);
+                var all = new Edge[(earlier?.Length ?? 0) + pendingInputEdges.Count];
+                earlier?.CopyTo(all, 0);
+                pendingInputEdges.CopyTo(all, earlier?.Length ?? 0);
+                inputHistory[frame] = all;
                 pendingInputEdges.Clear();
             }
 
@@ -128,8 +135,11 @@ namespace Sv.Bond
             if (Sa != null && !Sa.RestoreSnapshot(svFrame))
                 return false;
 
+            var waiting = pendingInputEdges.ToArray();   // pressed for the next new frame, not for the replayed ones
+            pendingInputEdges.Clear();
             while (Bond.NextFrame < targetFrame)
                 Tick();
+            pendingInputEdges.AddRange(waiting);
 
             return true;
         }

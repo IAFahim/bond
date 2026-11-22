@@ -46,7 +46,7 @@ namespace Bond.Integration.Tests
 
             // 1. Full cause table (autoExtractSvCauses = true) passes cleanly on Lego dummy template
             BondPackConfig fullCfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(autoExtractSvCauses: true, includeHitCauses: true));
-            using (var liveFull = TestArenaHelper.BuildLiveTables(plan, fullCfg))
+            using (var liveFull = global::Bond.Gen.LiveTables.Build(plan, fullCfg))
             {
                 CauseVerifyReport report = CauseVerifier.Verify<HostKernels>(
                     pack,
@@ -62,7 +62,7 @@ namespace Bond.Integration.Tests
 
             // 2. Intentionally omitting LowHealth/Dead from hit (autoExtractSvCauses = false) is caught by CauseVerifier
             BondPackConfig brokenCfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(autoExtractSvCauses: false, includeHitCauses: false));
-            using (var liveBroken = TestArenaHelper.BuildLiveTables(plan, brokenCfg))
+            using (var liveBroken = global::Bond.Gen.LiveTables.Build(plan, brokenCfg))
             {
                 // Keep CausesKnown unset? No, mark hit as claiming zero causes so CauseVerifier flags omitted edges
                 int hitIdx = liveBroken.VerbIndex("hit");

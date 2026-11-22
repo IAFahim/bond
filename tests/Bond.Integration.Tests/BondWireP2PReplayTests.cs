@@ -16,7 +16,7 @@ namespace Bond.Integration.Tests
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();
             BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
-            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
 
             BondConfig bondCfg = BondConfig.Default;
             bondCfg.Window = 256;

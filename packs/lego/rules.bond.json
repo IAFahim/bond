@@ -1,0 +1,27 @@
+{
+  "rules": [
+    { "name": "reactive_thorns",
+      "when": { "input": "HitButton" },
+      "then": [ { "verb": "boost_power", "amount": 35, "frames": 180 } ] },
+    { "name": "low_hp_shield",
+      "when": { "event": "LowHealth", "edge": "starts" },
+      "if": [ { "lane": "Shield", "cmp": "=", "value": 0 } ],
+      "then": [ { "verb": "boost_power", "amount": 80, "frames": 45 } ] },
+    { "name": "loop_trap_first",
+      "when": { "event": "LowHealth" },
+      "then": [ { "verb": "boost_power", "amount": 80, "frames": 30 } ] },
+    { "name": "loop_trap_second",
+      "when": { "event": "Stunned", "edge": "starts" },
+      "then": [ { "verb": "boost_power", "amount": 25 } ] },
+    { "name": "readme_example",
+      "when": { "input": "HitButton" },
+      "if": [ { "lane": "Health", "cmp": "<", "percent": 50, "of": "MaxHealth" } ],
+      "then": [ { "verb": "boost_power", "amount": 80, "frames": 60 } ] },
+    { "name": "low_hp_not_stunned",
+      "when": { "input": "HitButton" },
+      "if": [ { "lane": "Health", "cmp": "<", "ratio": [1, 5], "of": "MaxHealth" },
+              { "lane": "Shield", "cmp": ">", "value": 5 },
+              { "not_in": "Stunned" } ],
+      "then": [ { "verb": "boost_power", "amount": 12, "frames": 8 } ] }
+  ]
+}

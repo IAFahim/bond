@@ -1,0 +1,6 @@
+{
+  "aliases": [
+    { "kind": "Lane", "spoken": "hp", "target": "Health" },
+    { "kind": "Verb", "spoken": "strike", "target": "hit" }
+  ]
+}

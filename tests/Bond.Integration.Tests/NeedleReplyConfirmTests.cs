@@ -47,7 +47,7 @@ namespace Bond.Integration.Tests
 
         sealed class Arena : IDisposable
         {
-            public readonly TestArenaHelper.LiveBondTables Live;
+            public readonly global::Bond.Gen.LiveBondTables Live;
             public readonly FrameLoop<HostKernels> Loop;
             public BondLoop Bond;
             public ArenaCommandHandler Handler;
@@ -61,7 +61,7 @@ namespace Bond.Integration.Tests
             {
                 var (plan, pack) = TestArenaHelper.LoadLegoPack();
                 var cfg = global::Bond.Gen.BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
-                Live = TestArenaHelper.BuildLiveTables(plan, cfg);
+                Live = global::Bond.Gen.LiveTables.Build(plan, cfg);
                 AskAtLow = cfg.AskAt[(int)RiskClass.Low];
                 AcceptAtLow = cfg.AcceptAt[(int)RiskClass.Low];
                 BondConfig bondCfg = BondConfig.Default;

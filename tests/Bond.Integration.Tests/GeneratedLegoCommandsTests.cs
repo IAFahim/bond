@@ -45,7 +45,7 @@ namespace Bond.Integration.Tests
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();
             BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(), TestArenaHelper.BuildLegoWordsJson());
-            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
 
             BondConfig bondCfg = BondConfig.Default;
             bondCfg.Window = 256;
@@ -135,8 +135,8 @@ namespace Bond.Integration.Tests
 
             var (plan, _) = TestArenaHelper.LoadLegoPack();
             BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(), TestArenaHelper.BuildLegoWordsJson());
-            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
-            var names = new TestArenaHelper.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            var names = new global::Bond.Gen.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
             const string text = "WHEN input HitButton THEN boost_power 35 for 180 frames";
             Assert.True(RuleText.Parse(Encoding.UTF8.GetBytes(text), ref names, out ReactorDef expected).Error == TextError.None);
 

@@ -206,6 +206,7 @@ namespace Bond.Unity.Tests.PlayMode
 
                 var panel = Object.FindAnyObjectByType<BondPanelController>();
                 Assert.That(panel, Is.Not.Null);
+                Assert.That(panel.Document.panelSettings, Is.Not.Null, "a UIDocument without panel settings draws nothing");
                 panel.Refresh();
                 Assert.That(panel.FrameText, Does.StartWith("FRAME "));
                 Assert.That(panel.FrameText, Is.Not.EqualTo("FRAME 0"));

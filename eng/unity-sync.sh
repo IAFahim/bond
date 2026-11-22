@@ -28,15 +28,20 @@ case "$dest" in
   *) dest="$root/$dest" ;;
 esac
 
+# The sv glue that has no tl, gi or sa in it: the Unity assembly Bond.Unity.Sv compiles these copies.
+sv_glue="SvBondSink.cs SvBondSource.cs SvStateReader.cs"
+
 sources() {
   (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
   (cd "$root/src/Bond.Author" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Author/|')
+  for f in $sv_glue; do printf 'Runtime/Sv/Glue/%s\n' "$f"; done
 }
 
 src_of() {
   case "$1" in
     Runtime/Core/*)   printf '%s' "$root/src/Bond.Core/${1#Runtime/Core/}" ;;
     Runtime/Author/*) printf '%s' "$root/src/Bond.Author/${1#Runtime/Author/}" ;;
+    Runtime/Sv/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/Sv/Glue/}" ;;
     *) return 1 ;;
   esac
 }
@@ -86,8 +91,8 @@ sums() {
 
 if [ "$mode" = sync ]; then
   wanted=$(sources)
-  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author"
-  for area in Runtime/Core Runtime/Author; do
+  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author" "$dest/Runtime/Sv/Glue"
+  for area in Runtime/Core Runtime/Author Runtime/Sv/Glue; do
     [ -d "$dest/$area" ] || continue
     (cd "$dest" && find "$area" -type f -name '*.cs' | sort) | while read -r present; do
       if ! printf '%s\n' "$wanted" | grep -qxF "$present"; then
@@ -110,9 +115,9 @@ if [ "$mode" = sync ]; then
   # The last commit that touched the copied sources, not HEAD: HEAD moves with every commit
   # (including the one that records this file), so it would never settle.
   (cd "$root" && {
-    c=$(git log -1 --format=%H -- src/Bond.Core src/Bond.Author 2>/dev/null) || c=""
+    c=$(git log -1 --format=%H -- src/Bond.Core src/Bond.Author src/Sv.Bond 2>/dev/null) || c=""
     if [ -z "$c" ]; then printf 'uncommitted\n'
-    elif [ -n "$(git status --porcelain -- src/Bond.Core src/Bond.Author)" ]; then printf '%s-dirty\n' "$c"
+    elif [ -n "$(git status --porcelain -- src/Bond.Core src/Bond.Author src/Sv.Bond)" ]; then printf '%s-dirty\n' "$c"
     else printf '%s\n' "$c"; fi
   }) > "$dest/SOURCE_COMMIT"
   echo "synced $(wc -l < "$dest/SHA256SUMS") files into $dest"
@@ -133,7 +138,7 @@ done < "$dest/SHA256SUMS"
 
 extras=$(
   {
-    (cd "$dest" && find Runtime/Core Runtime/Author -type f -not -name '*.meta' 2>/dev/null | sort)
+    (cd "$dest" && { find Runtime/Core Runtime/Author -type f -not -name '*.meta'; find Runtime/Sv/Glue -type f -not -name '*.meta'; } 2>/dev/null | sort)
     cut -c 67- "$dest/SHA256SUMS" | sort
   } | sort | uniq -u
 )

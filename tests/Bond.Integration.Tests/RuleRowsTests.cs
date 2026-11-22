@@ -22,8 +22,8 @@ namespace Bond.Integration.Tests
         {
             var (plan, _) = TestArenaHelper.LoadLegoPack();
             var cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
-            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
-            var names = new TestArenaHelper.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            var names = new global::Bond.Gen.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
             var tables = live.Tables;
             List<BondRuleRows.Loaded> rows = BondRuleRows.Load(TestArenaHelper.BuildLegoRulesJson(), ref names, ref tables);
 
@@ -76,8 +76,8 @@ namespace Bond.Integration.Tests
         {
             var (plan, _) = TestArenaHelper.LoadLegoPack();
             var cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
-            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
-            var names = new TestArenaHelper.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            var names = new global::Bond.Gen.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
             var tables = live.Tables;
             const string json = """
             {

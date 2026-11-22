@@ -81,13 +81,14 @@ namespace Bond.Unity.Editor
             director.extrapolationMode = DirectorWrapMode.Loop;
 
             var uiDoc = rigGo.AddComponent<UIDocument>();
-            uiDoc.panelSettings = panelSettings;
+            SetPanelSettings(uiDoc, panelSettings);
             var uxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(PackageUxmlPath);
             var uss = AssetDatabase.LoadAssetAtPath<StyleSheet>(PackageUssPath);
             if (uxml != null) uiDoc.visualTreeAsset = uxml;
 
             var panel = rigGo.AddComponent<BondPanelController>();
             panel.Document = uiDoc;
+            panel.PanelSettings = panelSettings;
             panel.UxmlAsset = uxml;
             panel.StyleAsset = uss;
 
@@ -144,7 +145,21 @@ namespace Bond.Unity.Editor
             return created;
         }
 
-        private static PanelSettings LoadOrCreatePanelSettings()
+        /// <summary>
+        /// Assigns a UIDocument's panel settings so that it is saved with the scene. In a batch build the plain
+        /// property setter left m_PanelSettings empty in the saved scene, and a document with no panel settings
+        /// draws nothing; writing the serialized field does stick.
+        /// </summary>
+        public static void SetPanelSettings(UIDocument doc, PanelSettings panelSettings)
+        {
+            doc.panelSettings = panelSettings;
+            var so = new SerializedObject(doc);
+            so.FindProperty("m_PanelSettings").objectReferenceValue = panelSettings;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(doc);
+        }
+
+        public static PanelSettings LoadOrCreatePanelSettings()
         {
             var existing = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
             if (existing != null) return existing;
@@ -197,14 +212,14 @@ namespace Bond.Unity.Editor
             EditorUtility.SetDirty(asset);
         }
 
-        private static void EnsureFolder(string parent, string folderName)
+        public static void EnsureFolder(string parent, string folderName)
         {
             string full = Path.Combine(parent, folderName);
             if (!AssetDatabase.IsValidFolder(full))
                 AssetDatabase.CreateFolder(parent, folderName);
         }
 
-        private static void UpdateBuildSettingsScene(string scenePath)
+        public static void UpdateBuildSettingsScene(string scenePath)
         {
             var scenes = EditorBuildSettings.scenes;
             for (int i = 0; i < scenes.Length; i++)

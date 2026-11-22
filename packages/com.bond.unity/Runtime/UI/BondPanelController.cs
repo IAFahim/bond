@@ -7,6 +7,8 @@ namespace Bond.Unity
     public sealed unsafe class BondPanelController : MonoBehaviour
     {
         public UIDocument Document;
+        [Tooltip("Used when the UIDocument has none, so the HUD always draws")]
+        public PanelSettings PanelSettings;
         public VisualTreeAsset UxmlAsset;
         public StyleSheet StyleAsset;
         public BondLockstepController Controller;
@@ -46,6 +48,9 @@ namespace Bond.Unity
 
         private void OnEnable()
         {
+            // Unity 7000.0.0a20 saves a UIDocument's panel settings set from an editor script as empty; a document
+            // without panel settings draws nothing, so the builder also gives this component the reference.
+            if (Document != null && Document.panelSettings == null && PanelSettings != null) Document.panelSettings = PanelSettings;
             TryBindUi();
             if (Controller != null) Controller.Panel = this;
             Refresh();

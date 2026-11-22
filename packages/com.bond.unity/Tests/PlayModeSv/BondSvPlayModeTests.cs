@@ -1,0 +1,178 @@
+using System.Collections;
+using Bond.Unity.SvLego;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace Bond.Unity.Sv.Tests.PlayMode
+{
+    /// <summary>
+    /// The designer playground scene, played as a designer would: it runs on its own through the ECS systems, the
+    /// HUD shows the units, a verb button hits a unit in sv, a pack rule armed from the HUD fires on an input.
+    /// </summary>
+    public sealed class BondSvPlayModeTests
+    {
+        const string ScenePath = "Assets/BondSvPlayground/BondSvPlayground.unity";
+
+        static IEnumerator Wait(float seconds)
+        {
+            float until = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < until) yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator SvPlaygroundSceneRunsAndTheHudDrivesIt()
+        {
+#if UNITY_EDITOR
+            if (!System.IO.File.Exists(ScenePath))
+                Assert.Ignore("Sv playground scene not built in this project (menu Bond > Build Sv Lego Playground).");
+            var load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                ScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
+            while (!load.isDone) yield return null;
+            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(ScenePath);
+            try
+            {
+                var pgs = Object.FindObjectsByType<BondSvLegoPlayground>();
+                Assert.That(pgs.Length, Is.EqualTo(1));
+                var pg = pgs[0];
+                yield return Wait(0.3f);
+                Assert.That(pg.Session, Is.Not.Null, "the session started");
+                Assert.That(pg.UsesEcsWorld, Is.True, "sv steps in SvStepSystem with Bond's systems around it");
+                var s = pg.Session;
+                uint f0 = s.Frame;
+                yield return Wait(1.0f);
+                Assert.That(s.Frame, Is.GreaterThan(f0 + 10u), "the world runs on its own (20 frames/s)");
+                Assert.That((long)s.Frame, Is.EqualTo(s.World.Frame), "Bond and sv in step");
+
+                BondSvLegoPanel panel = pg.Panel;
+                Assert.That(panel, Is.Not.Null);
+                Assert.That(pg.Document.panelSettings, Is.Not.Null, "a UIDocument without panel settings draws nothing");
+                Assert.That(panel.UnitRowCount, Is.EqualTo(s.Units.Count), "one HUD row per unit");
+                Assert.That(panel.Root.Q<Button>("verb-hit"), Is.Not.Null, "a button per verb");
+                panel.Refresh(1f);
+                Assert.That(panel.FrameText, Does.StartWith("FRAME "));
+
+                // Hit the beast from the HUD.
+                pg.Target = 2;
+                int health = s.Health(2);
+                panel.SayVerb("hit");
+                Assert.That(panel.ResultText, Does.StartWith("Accepted"), panel.ResultText);
+                yield return Wait(0.4f);
+                Assert.That(s.Health(2), Is.LessThan(health), "the hit landed in sv");
+
+                // Arm a rule typed in words, then press the input it waits for.
+                panel.SetRuleText("When HitButton is pressed, then boost_power 35 for 180 frames.");
+                Assert.That(panel.CheckRule().Ok, Is.True);
+                Assert.That(panel.ExactText, Is.EqualTo("WHEN input HitButton THEN boost_power 35 for 180 frames"));
+                Assert.That(panel.ArmRule().Verdict, Is.EqualTo(Bond.Verdict.Accepted));
+                yield return Wait(0.3f);
+                int power = s.Power(1);
+                s.PressInput("HitButton", 1);
+                yield return Wait(0.4f);
+                Assert.That(s.Power(1), Is.EqualTo(power + 35), "the rule fired on the input and the boost is in sv");
+
+                // Rewind and replay from the HUD's button: the same world afterwards.
+                s.Driver.Paused = true;
+                ulong digest = s.World.Digest();
+                Assert.That(s.RewindAndReplay(30), Is.True);
+                Assert.That(s.World.Digest(), Is.EqualTo(digest));
+            }
+            finally
+            {
+                if (scene.IsValid() && scene.isLoaded)
+                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+            }
+#else
+            Assert.Ignore("editor only");
+            yield break;
+#endif
+        }
+
+        /// <summary>
+        /// Not a check: renders the playground (camera and HUD) to a PNG for a person to look at. Runs only when
+        /// BOND_SCREENSHOT names the file, and needs a graphics device (run the editor without -nographics).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SvPlaygroundScreenshot()
+        {
+#if UNITY_EDITOR
+            string path = System.Environment.GetEnvironmentVariable("BOND_SCREENSHOT");
+            if (string.IsNullOrEmpty(path)) Assert.Ignore("set BOND_SCREENSHOT to a .png path to render the playground");
+            if (!System.IO.File.Exists(ScenePath)) Assert.Ignore("Sv playground scene not built");
+            var load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                ScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
+            while (!load.isDone) yield return null;
+            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(ScenePath);
+            try
+            {
+                var pg = Object.FindAnyObjectByType<BondSvLegoPlayground>();
+                yield return Wait(0.5f);
+                var s = pg.Session;
+                s.ArmPackRule(0, out _);
+                s.ArmPackRule(1, out _);
+                yield return Wait(0.3f);
+                pg.Target = 2;
+                s.Say("hit", 2, 60, 0, BondSvLegoSession.Designer, 10000);
+                s.Say("stun", 4, 0, 200, BondSvLegoSession.Designer, 10000);
+                s.Say("hit", 7, 40, 0, BondSvLegoSession.Player, 5000);
+                s.PressInput("HitButton", 1);
+                pg.Panel.SetRuleText("When the LowHealth event starts, if Shield is exactly 0, then boost_power 80 for 45 frames.");
+                pg.Panel.CheckRule();
+                yield return Wait(1.0f);
+
+                const int w = 1920, h = 1080;
+                var cam = Camera.main;
+                var camRt = new RenderTexture(w, h, 24);
+                cam.targetTexture = camRt;
+                var uiRt = new RenderTexture(w, h, 24);
+                var ps = Object.Instantiate(pg.Document.panelSettings);
+                ps.targetTexture = uiRt;
+                ps.clearColor = true;
+                ps.colorClearValue = new Color(0, 0, 0, 0);
+                pg.Document.panelSettings = ps;
+                pg.Panel.Refresh(1f);
+                for (int i = 0; i < 10; i++) yield return null;
+                cam.Render();
+
+                Texture2D Read(RenderTexture rt)
+                {
+                    var prev = RenderTexture.active;
+                    RenderTexture.active = rt;
+                    var t = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                    t.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                    t.Apply();
+                    RenderTexture.active = prev;
+                    return t;
+                }
+                Texture2D world = Read(camRt), ui = Read(uiRt);
+                var a = world.GetPixels32();
+                var b = ui.GetPixels32();
+                for (int i = 0; i < a.Length; i++)
+                {
+                    float k = b[i].a / 255f;
+                    a[i] = new Color32((byte)(a[i].r * (1 - k) + b[i].r * k), (byte)(a[i].g * (1 - k) + b[i].g * k), (byte)(a[i].b * (1 - k) + b[i].b * k), 255);
+                }
+                // A binary PPM (no image module needed), top row first; convert it to PNG outside Unity.
+                var header = System.Text.Encoding.ASCII.GetBytes("P6\n" + w + " " + h + "\n255\n");
+                var bytes = new byte[header.Length + w * h * 3];
+                header.CopyTo(bytes, 0);
+                int o = header.Length;
+                for (int y = h - 1; y >= 0; y--)
+                    for (int x = 0; x < w; x++) { var c = a[y * w + x]; bytes[o++] = c.r; bytes[o++] = c.g; bytes[o++] = c.b; }
+                System.IO.File.WriteAllBytes(path, bytes);
+                cam.targetTexture = null;
+                Debug.Log("BOND_SCREENSHOT written: " + path);
+            }
+            finally
+            {
+                if (scene.IsValid() && scene.isLoaded)
+                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+            }
+#else
+            Assert.Ignore("editor only");
+            yield break;
+#endif
+        }
+    }
+}

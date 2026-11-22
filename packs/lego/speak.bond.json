@@ -1,0 +1,150 @@
+{
+  "namespace": "Bond.Integration.Tests.Generated",
+  "commandInterface": "IBondGeneratedCommands",
+  "includeRuleVerbs": true,
+  "autoExtractSvCauses": true,
+  "acceptAt": [ 0, 7500, 9000, 9500 ],
+  "askAt": [ 0, 3000, 7000, 8000 ],
+  "inputs": [ { "name": "HitButton", "id": 0 }, { "name": "JumpButton", "id": 1 } ],
+  "clips": [ { "name": "IntroClip", "id": 1 }, { "name": "LoopClip", "id": 2 } ],
+  "areas": [ { "name": "FireZone", "id": 0 } ],
+  "verbs": [
+    {
+      "name": "hit",
+      "description": "Deal physical damage",
+      "recipe": "Send",
+      "risk": "Low",
+      "recordKind": "None",
+      "channel": "Physical",
+      "min": 1,
+      "max": 500,
+      "defaultAmount": 20,
+      "causes": [ { "kind": "EventEnter", "target": "LowHealth" }, { "kind": "EventEnter", "target": "Dead" } ],
+      "flags": [ "NeedsTarget", "SourceIsSpeaker" ],
+      "who": [ "Me", "MyTarget", "Aimed", "Named", "Set" ]
+    },
+    {
+      "name": "heal",
+      "description": "Restore health",
+      "recipe": "Send",
+      "risk": "Low",
+      "recordKind": "None",
+      "channel": "Healing",
+      "min": 1,
+      "max": 500,
+      "defaultAmount": 25,
+      "flags": [ "NeedsTarget" ],
+      "who": [ "Me", "MyTarget", "Named", "Set" ]
+    },
+    {
+      "name": "fire_hit",
+      "description": "Deal fire damage",
+      "recipe": "Send",
+      "risk": "Low",
+      "recordKind": "None",
+      "channel": "Fire",
+      "min": 1,
+      "max": 500,
+      "defaultAmount": 30,
+      "flags": [ "NeedsTarget" ],
+      "who": [ "Me", "MyTarget", "Named" ]
+    },
+    {
+      "name": "boost_power",
+      "description": "Grant temporary power stat",
+      "recipe": "StatGrant",
+      "risk": "Low",
+      "stat": "Power",
+      "defaultShape": "Added",
+      "shapeMask": [ "Added", "Additive", "Multi" ],
+      "layer": "Core",
+      "min": -50,
+      "max": 200,
+      "defaultAmount": 10,
+      "maxFrames": 600,
+      "defaultFrames": 120,
+      "flags": [ "NeedsTarget" ],
+      "who": [ "Me", "MyTarget", "Set" ]
+    },
+    {
+      "name": "stun",
+      "description": "Apply stun ticks",
+      "recipe": "FlagGrant",
+      "risk": "Medium",
+      "recordKind": "None",
+      "channel": "StunTime",
+      "min": 1,
+      "max": 100,
+      "defaultAmount": 5,
+      "maxFrames": 300,
+      "defaultFrames": 60,
+      "flags": [ "NeedsTarget" ],
+      "who": [ "MyTarget", "Named" ]
+    },
+    {
+      "name": "play_tl",
+      "description": "Start a tl timeline",
+      "recipe": "HostGrant",
+      "risk": "Low",
+      "hostKind": "TlStart",
+      "hostUndoKind": "TlStop",
+      "min": 1,
+      "max": 8,
+      "defaultAmount": 1,
+      "maxFrames": 600,
+      "defaultFrames": 60,
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "place_aura",
+      "description": "Place a Gi influence stamp",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "GiPlace",
+      "flags": [ "WithPlace" ],
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "play_motion",
+      "description": "Play an SA.Animation clip",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "SaPlayClip",
+      "min": 0,
+      "max": 8,
+      "defaultAmount": 0,
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "revoke_power",
+      "description": "Revoke power buffs",
+      "recipe": "Revoke",
+      "risk": "Low",
+      "revokesVerb": "boost_power",
+      "flags": [ "NeedsTarget" ],
+      "who": [ "MyTarget", "Me" ]
+    },
+    {
+      "name": "undo",
+      "description": "Undo last command",
+      "recipe": "Undo",
+      "risk": "Low",
+      "who": [ "None" ]
+    },
+    {
+      "name": "revoke_all",
+      "description": "Revoke all grants",
+      "recipe": "RevokeAll",
+      "risk": "High",
+      "who": [ "None" ]
+    },
+    {
+      "name": "arm_reactor",
+      "description": "Arm a reactor rule",
+      "recipe": "ArmReactor",
+      "risk": "Medium",
+      "allowedIssuers": [ "Designer", "Dev", "Player" ],
+      "who": [ "None" ]
+    }
+  ]
+}
