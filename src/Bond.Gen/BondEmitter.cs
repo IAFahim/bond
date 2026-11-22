@@ -924,7 +924,7 @@ namespace Bond.Gen
                 usedMethodNames.Add("RuleConfirm");
                 usedMethodNames.Add("RuleCancel");
             }
-            var methodMeta = new List<(int verbIndex, string methodName, bool hasTarget, bool namedOnly, string defaultWho, bool hasAmount, bool hasFrames, bool hasPlace, bool isQuery, bool isUndo, bool isRevokeAll)>();
+            var methodMeta = new List<(int verbIndex, string methodName, bool hasTarget, bool namedOnly, uint textWhoMask, string defaultWho, bool hasAmount, bool hasFrames, bool hasPlace, bool isQuery, bool isUndo, bool isRevokeAll)>();
 
             for (int i = 0; i < verbs.Length; i++)
             {
@@ -945,7 +945,7 @@ namespace Bond.Gen
                 bool hasAmount = v.Recipe == Recipe.Send || v.Recipe == Recipe.StatGrant || v.Recipe == Recipe.HostOp || v.Recipe == Recipe.HostGrant;
                 bool hasFrames = v.MaxFrames > 0 || v.Recipe == Recipe.FlagGrant || v.Recipe == Recipe.StatGrant || v.Recipe == Recipe.HostGrant;
                 bool allowsNamed = !isRevokeAll && !isUndo && hasTarget && (v.WhoMask & (1u << (int)Who.Named)) != 0;
-                bool onlyNamed = allowsNamed && v.WhoMask == (1u << (int)Who.Named);
+                bool onlyNamed = allowsNamed && (v.WhoMask & ~((1u << (int)Who.None) | (1u << (int)Who.Named))) == 0;
 
                 string defaultWho = "MyTarget";
                 if ((v.WhoMask & (1u << (int)Who.MyTarget)) != 0) defaultWho = "MyTarget";
@@ -955,6 +955,11 @@ namespace Bond.Gen
                 else if ((v.WhoMask & (1u << (int)Who.Selection)) != 0) defaultWho = "Selection";
                 else if ((v.WhoMask & (1u << (int)Who.Set)) != 0) defaultWho = "Set";
                 else if ((v.WhoMask & (1u << (int)Who.Named)) != 0) defaultWho = "Named";
+
+                // A verb that takes a unit's name next to Who keywords gets one tool whose target is free text: the doc lists
+                // the keywords, the sink maps a keyword to its Who and anything else to Who.Named (issue #9). A split
+                // <Verb>/<Verb>Named pair made Needle 3 send "my target" to the named tool as a unit name (issue #7).
+                uint textWhoMask = allowsNamed && !onlyNamed ? v.WhoMask & ~((1u << (int)Who.None) | (1u << (int)Who.Named)) : 0u;
 
                 void EmitToolDeclaration(string toolMethodName, string toolDesc, bool emitNamedParam)
                 {
@@ -967,6 +972,11 @@ namespace Bond.Gen
                     {
                         AppendSep();
                         sb.Append("[Param(\"Unit name\")] Utf8Text32 named");
+                    }
+                    else if (textWhoMask != 0)
+                    {
+                        AppendSep();
+                        sb.Append("[Param(\"").Append(TargetKeywordsDoc(textWhoMask)).Append("\")] Utf8Text32 target");
                     }
                     else if (!isRevokeAll && !isUndo && hasTarget)
                     {
@@ -996,15 +1006,10 @@ namespace Bond.Gen
                     }
 
                     sb.AppendLine(");");
-                    methodMeta.Add((i, toolMethodName, !isRevokeAll && !isUndo && hasTarget, emitNamedParam, defaultWho, hasAmount, hasFrames, hasPlace, isQuery, isUndo, isRevokeAll));
+                    methodMeta.Add((i, toolMethodName, !isRevokeAll && !isUndo && hasTarget, emitNamedParam, emitNamedParam ? 0u : textWhoMask, defaultWho, hasAmount, hasFrames, hasPlace, isQuery, isUndo, isRevokeAll));
                 }
 
                 EmitToolDeclaration(mName, desc, onlyNamed);
-                if (allowsNamed && !onlyNamed)
-                {
-                    string namedMethod = MakeUniqueIdent(mName + "Named", usedMethodNames);
-                    EmitToolDeclaration(namedMethod, desc + " (by unit name)", true);
-                }
             }
 
             if (cfg.IncludeRuleVerbs)
@@ -1068,6 +1073,11 @@ namespace Bond.Gen
                     AppendSep();
                     sb.Append("Utf8Text32 named");
                 }
+                else if (mm.textWhoMask != 0)
+                {
+                    AppendSep();
+                    sb.Append("Utf8Text32 target");
+                }
                 else if (mm.hasTarget)
                 {
                     AppendSep();
@@ -1103,6 +1113,14 @@ namespace Bond.Gen
                     sb.AppendLine("            cmd.Who = named.Length > 0 ? Who.Named : Who.None;");
                     sb.AppendLine("            if (named.Length > 0)");
                     sb.AppendLine("                cmd.NameHash = Hash64.Name(named.Span);");
+                }
+                else if (mm.textWhoMask != 0)
+                {
+                    sb.Append("            cmd.Who = WhoOf(target.Span, 0x").Append(mm.textWhoMask.ToString("X")).AppendLine("u);");
+                    sb.AppendLine("            if (cmd.Who == Who.Named && target.Length > 0)");
+                    sb.AppendLine("                cmd.NameHash = Hash64.Name(target.Span);");
+                    sb.AppendLine("            else if (cmd.Who == Who.Named)");
+                    sb.AppendLine("                cmd.Who = Who.None;");
                 }
                 else if (mm.hasTarget)
                 {
@@ -1262,9 +1280,67 @@ namespace Bond.Gen
                 sb.AppendLine("        }");
             }
 
+            bool anyTextTarget = false;
+            foreach (var mm in methodMeta) anyTextTarget |= mm.textWhoMask != 0;
+            if (anyTextTarget) EmitWhoOf(sb);
+
             sb.AppendLine("    }");
             sb.AppendLine("}");
             return sb.ToString();
+        }
+
+        /// <summary>The spoken keyword for each <see cref="Who"/> a free-text target may name, in <see cref="Who"/> order.</summary>
+        static readonly (Who who, string word)[] TargetKeywords =
+        {
+            (Who.Me, "me"), (Who.MyTarget, "my_target"), (Who.Aimed, "aimed"),
+            (Who.LastAttacker, "last_attacker"), (Who.Selection, "selection"), (Who.Set, "set"),
+        };
+
+        /// <summary>The target doc the model reads, for example "me, my_target, or a unit's name".</summary>
+        static string TargetKeywordsDoc(uint whoMask)
+        {
+            var doc = new StringBuilder();
+            foreach (var (who, word) in TargetKeywords)
+                if ((whoMask & (1u << (int)who)) != 0) doc.Append(word).Append(", ");
+            return doc.Append("or a unit's name").ToString();
+        }
+
+        /// <summary>Emits <c>WhoOf(text, allowed)</c>: a keyword the verb allows maps to its Who, anything else is a unit
+        /// name. ASCII case and ' ' versus '_' are ignored, so "my target" is the keyword my_target. No allocation and no
+        /// u8 literals, so the file also compiles under Unity's C# 9.</summary>
+        static void EmitWhoOf(StringBuilder sb)
+        {
+            sb.AppendLine();
+            sb.AppendLine("        /// <summary>A keyword the verb allows maps to its Who; anything else is a unit's name. ASCII case and");
+            sb.AppendLine("        /// ' ' versus '_' are ignored, so \"my target\" and \"My_Target\" are the keyword my_target.</summary>");
+            sb.AppendLine("        public static Who WhoOf(ReadOnlySpan<byte> text, uint allowed)");
+            sb.AppendLine("        {");
+            foreach (var (who, word) in TargetKeywords)
+                sb.Append("            if ((allowed & (1u << (int)Who.").Append(who).Append(")) != 0 && Keyword(text, Kw").Append(who)
+                  .Append(")) return Who.").Append(who).AppendLine(";");
+            sb.AppendLine("            return Who.Named;");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            foreach (var (who, word) in TargetKeywords)
+            {
+                sb.Append("        static ReadOnlySpan<byte> Kw").Append(who).Append(" => new byte[] { ");
+                for (int i = 0; i < word.Length; i++)
+                    sb.Append(i == 0 ? "" : ", ").Append("(byte)'").Append(word[i]).Append('\'');
+                sb.AppendLine(" };");
+            }
+            sb.AppendLine();
+            sb.AppendLine("        static bool Keyword(ReadOnlySpan<byte> text, ReadOnlySpan<byte> word)");
+            sb.AppendLine("        {");
+            sb.AppendLine("            if (text.Length != word.Length) return false;");
+            sb.AppendLine("            for (int i = 0; i < text.Length; i++)");
+            sb.AppendLine("            {");
+            sb.AppendLine("                byte c = text[i];");
+            sb.AppendLine("                if (c == (byte)' ') c = (byte)'_';");
+            sb.AppendLine("                else if (c >= (byte)'A' && c <= (byte)'Z') c = (byte)(c + 32);");
+            sb.AppendLine("                if (c != word[i]) return false;");
+            sb.AppendLine("            }");
+            sb.AppendLine("            return true;");
+            sb.AppendLine("        }");
         }
 
         static string MakeUniqueIdent(string raw, HashSet<string> used)

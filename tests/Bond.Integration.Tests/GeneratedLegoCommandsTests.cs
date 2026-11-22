@@ -1,0 +1,124 @@
+using System;
+using System.IO;
+using Bond;
+using Bond.Gen;
+using Bond.Integration.Tests.Generated;
+using Needle;
+using Needle.Tools;
+using Sv.Host;
+using Sv.Kernels.Lego;
+using Xunit;
+using SvHostOptions = Sv.Host.HostOptions;
+
+namespace Bond.Integration.Tests
+{
+    /// <summary>
+    /// The Lego pack's spoken commands as <c>Bond.Gen</c> emits them, checked in under <c>Generated/</c> so this project
+    /// compiles them for real: Needle's generator reads the <c>[NeedleTools]</c> interface and makes the schema the model
+    /// sees, and the generated sink is the code that turns a model call into a <c>BondCommand</c>.
+    /// </summary>
+    public class GeneratedLegoCommandsTests
+    {
+        static string GoldenPath() =>
+            Path.Combine(TestArenaHelper.BondRoot(), "tests", "Bond.Integration.Tests", "Generated", "LegoSayCommands.g.cs");
+
+        /// <summary>The checked-in file is what the emitter makes today. After changing <c>BondEmitter</c>, rewrite it with
+        /// <c>BOND_REGEN=1 dotnet test tests/Bond.Integration.Tests --filter CheckedInLegoCommandsMatchTheEmitter</c>,
+        /// then build again so the new file is compiled.</summary>
+        [Fact]
+        public void CheckedInLegoCommandsMatchTheEmitter()
+        {
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(), TestArenaHelper.BuildLegoWordsJson());
+            string emitted = BondEmitter.Emit(plan, cfg).SayCommandsCode.Replace("\r\n", "\n");
+            if (Environment.GetEnvironmentVariable("BOND_REGEN") == "1")
+                File.WriteAllText(GoldenPath(), emitted);
+            Assert.Equal(emitted, File.ReadAllText(GoldenPath()).Replace("\r\n", "\n"));
+        }
+
+        /// <summary>The generated sink, driven through Needle's generated bind and dispatch (issue #9). The four Lego verbs
+        /// that take names have one tool with a free-text target: a keyword the verb allows picks its Who, anything else
+        /// is looked up as a unit's name, and an empty target is no target. Warm dispatch allocates nothing.</summary>
+        [Fact]
+        public void GeneratedSinkMapsTargetKeywordsAndUnitNamesWithZeroWarmAlloc()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(), TestArenaHelper.BuildLegoWordsJson());
+            using var live = TestArenaHelper.BuildLiveTables(plan, cfg);
+
+            BondConfig bondCfg = BondConfig.Default;
+            bondCfg.Window = 256;
+            bondCfg.KeepBack = 64;
+            bondCfg.InputDelay = 0;
+            var bond = BondLoop.Create(bondCfg, live.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                int hero = loop.Spawn(0);
+                int boss = loop.Spawn(0);
+                int goblin = loop.Spawn(0);
+                bond.Names.Add(Hash64.Name("Orc Boss"u8), (uint)boss);
+
+                var sink = new BondSaySink
+                {
+                    Bond = bond,
+                    Context = new BondContext { SubmitFrame = 0, Speaker = (uint)hero, Target = (uint)goblin, SetMask = BondIds.NoMask },
+                    Issuer = 0,
+                    ConfidenceBp = 10000,
+                    Now = 0,
+                };
+
+                AdmitResult Say(string tool, string args)
+                {
+                    Assert.True(BondGeneratedCommands.TryBind(new FunctionCall(tool, args), out var cmd), tool + " " + args);
+                    BondGeneratedCommands.Dispatch(ref sink, cmd);
+                    sink.Now++;
+                    sink.Context.SubmitFrame++;
+                    return sink.LastResult;
+                }
+
+                // A keyword, in the spelling a model or a person uses: the verb's Who, not a unit called "my target".
+                AdmitResult r = Say("hit", "{\"target\":\"my target\",\"amount\":35}");
+                Assert.Equal(Verdict.Accepted, r.Verdict);
+                Assert.Equal((uint)goblin, r.Target0);
+                r = Say("heal", "{\"target\":\"ME\",\"amount\":5}");
+                Assert.Equal(Verdict.Accepted, r.Verdict);
+                Assert.Equal((uint)hero, r.Target0);
+
+                // Anything else is a unit's name, looked up in the name table.
+                r = Say("hit", "{\"target\":\"Orc Boss\",\"amount\":15}");
+                Assert.Equal(Verdict.Accepted, r.Verdict);
+                Assert.Equal((uint)boss, r.Target0);
+                r = Say("fire_hit", "{\"target\":\"nobody here\"}");
+                Assert.Equal(Verdict.Rejected, r.Verdict);
+                Assert.Equal(Reason.NoTarget, r.Reason);
+
+                // stun allows my_target and names only, so "me" is a name nobody has, never the speaker.
+                r = Say("stun", "{\"target\":\"me\"}");
+                Assert.Equal(Verdict.Rejected, r.Verdict);
+                Assert.Equal(Reason.NoTarget, r.Reason);
+
+                // An empty target is no target at all.
+                r = Say("hit", "{\"target\":\"\"}");
+                Assert.Equal(Verdict.Rejected, r.Verdict);
+
+                Assert.True(BondGeneratedCommands.TryBind(new FunctionCall("hit", "{\"target\":\"Orc Boss\",\"amount\":1}"), out var warmNamed));
+                Assert.True(BondGeneratedCommands.TryBind(new FunctionCall("hit", "{\"target\":\"my_target\",\"amount\":1}"), out var warmKeyword));
+                BondGeneratedCommands.Dispatch(ref sink, warmNamed);
+                BondGeneratedCommands.Dispatch(ref sink, warmKeyword);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < 200; i++)
+                {
+                    sink.Now++;
+                    sink.Context.SubmitFrame++;
+                    BondGeneratedCommands.Dispatch(ref sink, (i & 1) == 0 ? warmNamed : warmKeyword);
+                }
+                Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+    }
+}
