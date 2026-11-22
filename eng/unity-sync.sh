@@ -107,7 +107,14 @@ if [ "$mode" = sync ]; then
   rsp_content > "$dest/Runtime/Author/csc.rsp"
 
   printf '%s\n' "$wanted" | sums > "$dest/SHA256SUMS"
-  (cd "$root" && git rev-parse HEAD 2>/dev/null || printf 'uncommitted\n') > "$dest/SOURCE_COMMIT"
+  # The last commit that touched the copied sources, not HEAD: HEAD moves with every commit
+  # (including the one that records this file), so it would never settle.
+  (cd "$root" && {
+    c=$(git log -1 --format=%H -- src/Bond.Core src/Bond.Author 2>/dev/null) || c=""
+    if [ -z "$c" ]; then printf 'uncommitted\n'
+    elif [ -n "$(git status --porcelain -- src/Bond.Core src/Bond.Author)" ]; then printf '%s-dirty\n' "$c"
+    else printf '%s\n' "$c"; fi
+  }) > "$dest/SOURCE_COMMIT"
   echo "synced $(wc -l < "$dest/SHA256SUMS") files into $dest"
   exit 0
 fi

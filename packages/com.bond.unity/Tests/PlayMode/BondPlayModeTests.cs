@@ -154,5 +154,67 @@ namespace Bond.Unity.Tests.PlayMode
             Assert.That(panel.HashText, Does.StartWith("HASH 0x"));
             Assert.That(panel.CanonicalText, Does.Contain("Thorns"));
         }
+
+        // The owner's walk: open the built playground scene, press Play, see it run.
+        // Nothing is stepped by hand here; the scene's own wiring (ECS mode, auto step, Timeline, HUD) has to do it.
+        private const string PlaygroundScenePath = "Assets/BondPlayground/BondPlayground.unity";
+        private static int RuntimeUnitCount(BondLockstepController c) => c.RuntimePtr->UnitCount;
+
+        [UnityTest]
+        public IEnumerator PlaygroundSceneRunsOnItsOwnWhenPlayed()
+        {
+            if (!System.IO.File.Exists(PlaygroundScenePath))
+                Assert.Ignore("Playground scene not built in this project (menu Bond > Build Playground Scene).");
+
+            var load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                PlaygroundScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
+            while (!load.isDone) yield return null;
+            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(PlaygroundScenePath);
+            try
+            {
+                var ctrls = Object.FindObjectsByType<BondLockstepController>();
+                Assert.That(ctrls.Length, Is.EqualTo(1), "one controller in the scene");
+                var ctrl = ctrls[0];
+                Assert.That(ctrl.IsRuntimeReady, Is.True);
+                Assert.That(ctrl.UseEcsSimulation, Is.True, "the scene ships in ECS mode");
+
+                float until = Time.realtimeSinceStartup + 0.5f;
+                while (Time.realtimeSinceStartup < until) yield return null;
+                uint f0 = ctrl.CurrentFrame;
+                Transform root = ctrl.UnitsVisualRoot;
+                Assert.That(root, Is.Not.Null);
+                Assert.That(root.childCount, Is.EqualTo(RuntimeUnitCount(ctrl)), "one visual per arena unit");
+                var before = new Vector3[root.childCount];
+                for (int i = 0; i < before.Length; i++) before[i] = root.GetChild(i).localPosition;
+
+                until = Time.realtimeSinceStartup + 1.5f;
+                while (Time.realtimeSinceStartup < until) yield return null;
+                uint f1 = ctrl.CurrentFrame;
+                Assert.That(f0, Is.GreaterThan(0u), "arena stepped by itself after Play");
+                Assert.That(f1, Is.GreaterThan(f0 + 30u), "arena keeps stepping (~60 frames/s)");
+                Assert.That(ctrl.LastProbeResult, Is.EqualTo(BondBurstProbe.Burst));
+
+                int moved = 0;
+                for (int i = 0; i < before.Length; i++)
+                    if ((root.GetChild(i).localPosition - before[i]).sqrMagnitude > 1e-6f) moved++;
+                Assert.That(moved, Is.GreaterThan(0), "unit visuals follow the simulation");
+
+                var director = Object.FindAnyObjectByType<UnityEngine.Playables.PlayableDirector>();
+                Assert.That(director, Is.Not.Null);
+                Assert.That(director.state, Is.EqualTo(UnityEngine.Playables.PlayState.Playing), "showcase Timeline plays on its own");
+
+                var panel = Object.FindAnyObjectByType<BondPanelController>();
+                Assert.That(panel, Is.Not.Null);
+                panel.Refresh();
+                Assert.That(panel.FrameText, Does.StartWith("FRAME "));
+                Assert.That(panel.FrameText, Is.Not.EqualTo("FRAME 0"));
+                Assert.That(panel.Document.rootVisualElement.Q<VisualElement>("preset-bar"), Is.Not.Null);
+            }
+            finally
+            {
+                if (scene.IsValid() && scene.isLoaded)
+                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+            }
+        }
     }
 }

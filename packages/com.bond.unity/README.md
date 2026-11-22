@@ -1,0 +1,157 @@
+# Bond for Unity (`com.bond.unity`)
+
+This package runs the Bond core in Unity on Entities and Burst: typed commands, rules written as sentences, the grant ledger, and deterministic rewind. It includes a playground scene with a HUD so you can try all of that by clicking.
+
+The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.Core` and `src/Bond.Author`. Don't edit them here. Edit `src/` and run `eng/unity-sync.sh` (see [Keeping the core copy in sync](#keeping-the-core-copy-in-sync)).
+
+## Requirements
+
+- Unity `7000.0`. Verified only on **7000.0.0a20, Linux, in the Editor** (see the open issues).
+- The package pulls in Entities `7.0.0`, Burst `2.0.0`, Collections `7.0.0` and Timeline `7.0.0`.
+
+## Try it
+
+1. **Add the package.** In your project's `Packages/manifest.json`:
+
+   ```json
+   "dependencies": {
+     "com.bond.unity": "file:<path to bond>/packages/com.bond.unity"
+   }
+   ```
+
+   Or use *Window > Package Manager > + > Install package from disk* and pick `packages/com.bond.unity/package.json`.
+
+2. **Build the scene.** Choose *Bond > Build Playground Scene*. This writes `Assets/BondPlayground/`: the scene, a config, a preset library, panel settings, a showcase Timeline and a floor material. It also adds the scene to Build Settings.
+   Running it again rebuilds the scene and **resets the config and preset assets to their defaults**, so any edits you made to those two assets are lost.
+
+3. **Play.** Open `Assets/BondPlayground/BondPlayground.unity` and press Play. The arena runs at 60 frames per second without any input from you.
+
+*Bond > Bond Studio* opens an editor window. It analyses a rule sentence (canonical form, loop check, scenarios) without entering Play mode.
+
+## What you see
+
+**Arena.** 24 units. The capsule is the hero (team 0, blue) and the spheres are enemies (team 1, pink). The colour shows the unit's current state: red flash = hit, green flash = healed, cyan = shielded, orange = thorns.
+
+**Top bar.** Frame number, state hash, time scale, hero HP / shield / thorns, and Burst status:
+
+| Status | Meaning |
+|---|---|
+| `BURST: ON` | The step jobs ran as Burst-compiled code. |
+| `BURST: FALLBACK` | They ran as managed code. Something stopped Burst. |
+| `BURST: IDLE` | No step has run yet. |
+
+**Left: presets.** Each button runs one scenario.
+
+| Preset | What it does |
+|---|---|
+| Fireball Barrage | A Hit command on a set of targets, 45 damage each. |
+| Reactive Thorns | Arms `WHEN input Hit THEN Thorns 35 for 180 frames`. Press **Strike Target** afterwards: the hero turns orange and keeps Thorns for 180 frames. |
+| Low-HP Shield | Arms `WHEN event LowHealth starts IF Shield == 0 THEN Shield 80 for 45 frames`. Strike the hero below 25% health and it turns cyan. |
+| Slow-Mo Timeline | A host grant on `BondPorts.TlSetSpeed`: the arena runs at 0.25x for 120 frames, then returns to 1x. |
+| Loop Trap Demo | Arms two rules that would feed each other (LowHealth → Shield → Shielded → Nuke → LowHealth). The loop check reports the cycle. At confidence 7500 the rule waits for **Confirm** instead of arming silently. |
+| Rewind -30f & Replay | Rewinds 30 frames, replays them, and checks that the state hash matches. |
+
+**Middle: rules and commands.**
+
+- **Rule box + Analyze & Arm Rule.** Type a sentence, for example `WHEN input Hit IF Health < 50% of MaxHealth THEN Shield 80 for 60 frames`. You get back:
+  - the canonical form, i.e. how the core reads the rule back (`50%` becomes `1/2 of`);
+  - the loop badge;
+  - the rule's id, if the rule armed.
+- **Confidence slider.** How sure the issuer is, in basis points. Strike Target is a low-risk verb:
+  - at 8500 or above it is applied at once;
+  - from 6000 to 8499 it waits for Confirm;
+  - below 6000 it is rejected.
+
+  Medium-risk verbs (arming a rule) need 9500 to be applied at once and 6500 to be asked.
+- **Strike Target (-25 HP).** Sends a Hit command to the hero.
+- **Confirm Pending / Cancel Pending.** Resolves a command that is waiting for a decision.
+
+**Right: state.**
+
+- **Live grants.** Every open grant: what it is, its amount and when it expires. Each one has a **Revoke** button.
+- **Trace tape.** Every admit, reaction and rewind, with its verdict and reason.
+
+**Bottom: time.**
+
+| Control | What it does |
+|---|---|
+| Pause / Play | Stops or resumes stepping. |
+| +1f | Steps one frame. |
+| -30f Replay | Same as the Rewind preset. |
+| Reset | Rebuilds the arena from frame 0. |
+| Timeline Scrub | Rewinds to any frame in about the last 500 (the snapshot ring holds 512). |
+
+## Writing rules
+
+The grammar (from `docs/BOND-CORE.md`, section 3b):
+
+```text
+rule    :=  WHEN trigger [ON class] [IF cond {AND cond}] THEN effect {AND effect} [ONCE]
+trigger :=  event NAME (starts|ends)  |  input NAME  |  clip NAME (starts|ends)  |  area NAME (entered|left)
+class   :=  unit NUMBER  |  template NAME  |  holders of NAME
+cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME          cmp: <  <=  >  >=  =  !=
+effect  :=  NAME [NUMBER] [for NUMBER frames] [to other] [with NUMBER]             RATIO: 20%  or  3/7
+```
+
+These are the names the playground arena knows:
+
+| Kind | Names |
+|---|---|
+| Events | `LowHealth`, `Shielded`, `Invisible`, `Enraged` |
+| Inputs | `Hit`, `Cast`, `TimelinePulse` |
+| Clips | `Intro`, `Barrage`, `SlowMo` |
+| Areas | `Arena`, `Center` |
+| Lanes | `Health`, `MaxHealth`, `Shield`, `Speed`, `Thorns`, `PosX`, `PosY`, `Invuln` |
+| Verbs | `Hit`, `Heal`, `Shield`, `Thorns`, `Speed`, `Invisible`, `MoveTo`, `SlowMo`, `Nuke`, `RevokeShield`, `RevokeAll`, `DamagePulse`, `AreaEnter`, `AreaLeave`, `ArmReactor`, `Undo` |
+| Templates | `Hero`, `Knight`, `Turret` |
+
+A rule is refused before it arms if it is malformed, or if it uses a name the arena doesn't have. It is also refused if one of its effects falls outside the verb's limits: each verb has a minimum and maximum amount and a maximum duration, set in `BondPlaygroundConfig`. A rule that closes a loop still arms (the depth cap stops it at run time), but the loop badge shows the cycle before you arm it.
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `Runtime/Core`, `Runtime/Author` | Synced copies of `src/Bond.Core` and `src/Bond.Author`. Don't edit them here. |
+| `Runtime/BondArenaRuntime.cs` | The arena: unit lanes, verb table, cause table, the host sink that applies ops, rewind snapshots. All unmanaged. |
+| `Runtime/BondBurstJobs.cs` | The Burst jobs that step, observe and rewind the arena. |
+| `Runtime/BondLockstepController.cs` | The MonoBehaviour that owns the arena, steps it at a fixed rate, runs presets and draws the units. |
+| `Runtime/BondPrestepSystem.cs`, `BondPoststepSystem.cs`, `BondComponents.cs` | ECS path. The systems run only when the controller requests a step, so the arena never advances twice in one frame. |
+| `Runtime/BondAuthorHelper.cs` | Managed authoring calls: analyse a rule, arm it, list live grants. |
+| `Runtime/UI/` | HUD (`BondPanel.uxml`, `.uss`, `BondPanelController`). |
+| `Runtime/Timeline/` | A Timeline track and clip that send Bond commands. |
+| `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
+| `Tests/` | EditMode and PlayMode tests (see below). |
+
+## Tests
+
+To run the tests, add the package to `"testables"` in the project's `manifest.json`. Then use *Window > General > Test Runner*, or run them from the command line:
+
+```
+Unity -batchmode -nographics -projectPath <project> -runTests -testPlatform EditMode -testResults <abs>/edit.xml -logFile <abs>/edit.log
+Unity -batchmode -nographics -projectPath <project> -runTests -testPlatform PlayMode -testResults <abs>/play.xml -logFile <abs>/play.log
+```
+
+Leave out `-quit` when you pass `-runTests`. Use absolute paths for the result and log files.
+
+| Test | What it proves |
+|---|---|
+| `BurstProbeRunsUnderBurstAndNeverFallsBackToManaged` | The step job really runs as Burst code. |
+| `EcsSystemsRunUnderBurstWithZeroWarmAllocations` | 32 warm frames through the ECS systems allocate 0 bytes. |
+| `Rewind60FramesAndReplayMatchesStateHashExactly` | Rewind plus replay lands on the same state hash. |
+| `RuleTextRoundTripAndLoopDetectionMatchCoreAndAuthor` | Parse → write → parse gives the same canonical bytes, and a 2-rule loop is found. |
+| `BuildBatchAssetsExistAndAreValid` | The builder writes every playground asset. |
+| `LockstepControllerStepsRewindsAndTriggersAllPresets` | All six presets do what they claim. |
+| `EcsModeOnlyStepsWhenTheControllerSteps` | Pause really pauses in ECS mode (no double step). |
+| `HudPanelUxmlLoadsAndBindsToController` | The HUD loads and its labels update. |
+| `PlaygroundSceneRunsOnItsOwnWhenPlayed` | The built scene runs with nothing else in it: frames advance, units move, the Timeline plays. Skipped if the scene was not built. |
+
+## Keeping the core copy in sync
+
+From the repo root:
+
+```
+bash eng/unity-sync.sh          # copy src/Bond.Core and src/Bond.Author into Runtime/, write SHA256SUMS and SOURCE_COMMIT
+bash eng/unity-sync.sh --check  # fail if the copy drifted from src/
+```
+
+`SOURCE_COMMIT` holds the last commit that touched the copied sources. It gets a `-dirty` suffix when the sources have uncommitted changes.
