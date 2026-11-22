@@ -922,7 +922,7 @@ namespace Bond
 
 ## `src/Bond.Core/BondLoop.cs`
 
-The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,620 lines)
+The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,622 lines)
 
 ```csharp
 using System;
@@ -1493,14 +1493,16 @@ namespace Bond
             return true;
         }
 
+        // A grant id is issuer << 23 | a 23-bit counter, so every id is below 2^31.
+        // Hosts may use bit 31 as their own tag (Sv.Bond's SvBondSource does).
         uint NewGrant(ushort issuer)
         {
             uint* counter = s->GrantCounter + issuer;
             while (true)
             {
-                uint c = ++(*counter) & 0xFFFFFF;
+                uint c = ++(*counter) & 0x7FFFFF;
                 if (c == 0) continue;
-                uint id = ((uint)issuer << 24) | c;
+                uint id = ((uint)issuer << 23) | c;
                 if (s->Ledger.Find(id) < 0) return id;
             }
         }
@@ -9183,7 +9185,7 @@ namespace Bond.Tests
                                 {
                                     uint expire = (uint)op->Amount;
                                     T.Check(expire == 0 || (expire > op->Frame && expire - op->Frame <= (uint)row->MaxFrames), "duration inside limits");
-                                    T.Check(op->Grant != 0 && (op->Grant >> 24) == issuer, "grant id belongs to the issuer");
+                                    T.Check(op->Grant != 0 && (op->Grant >> 23) == issuer, "grant id belongs to the issuer");
                                     break;
                                 }
                                 case OpKind.GrantClose:

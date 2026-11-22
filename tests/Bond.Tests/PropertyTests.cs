@@ -516,7 +516,7 @@ namespace Bond.Tests
                                 {
                                     uint expire = (uint)op->Amount;
                                     T.Check(expire == 0 || (expire > op->Frame && expire - op->Frame <= (uint)row->MaxFrames), "duration inside limits");
-                                    T.Check(op->Grant != 0 && (op->Grant >> 24) == issuer, "grant id belongs to the issuer");
+                                    T.Check(op->Grant != 0 && (op->Grant >> 23) == issuer, "grant id belongs to the issuer");
                                     break;
                                 }
                                 case OpKind.GrantClose:
