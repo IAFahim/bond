@@ -14,7 +14,19 @@ namespace Bond.Integration.Tests
 {
     internal static unsafe class TestArenaHelper
     {
-        public const string LegoPackFolder = "/home/os/GitHub/sv/packs/lego";
+        /// <summary>The sv lego pack. Set BOND_SV_ROOT to an sv checkout, otherwise sv is expected next to this repo
+        /// (the folder that holds BOND-CORE.md, found by walking up from the test binary).</summary>
+        public static readonly string LegoPackFolder = System.IO.Path.Combine(SvRoot(), "packs", "lego");
+
+        private static string SvRoot()
+        {
+            string env = Environment.GetEnvironmentVariable("BOND_SV_ROOT");
+            if (!string.IsNullOrEmpty(env)) return env;
+            for (var d = new System.IO.DirectoryInfo(AppContext.BaseDirectory); d != null; d = d.Parent)
+                if (System.IO.File.Exists(System.IO.Path.Combine(d.FullName, "BOND-CORE.md")))
+                    return System.IO.Path.Combine(d.Parent?.FullName ?? d.FullName, "sv");
+            throw new InvalidOperationException("bond repo root not found; set BOND_SV_ROOT to an sv checkout");
+        }
 
         public sealed unsafe class LiveBondTables : IDisposable
         {
