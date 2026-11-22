@@ -10,7 +10,7 @@ The second part (section 3b, and the second table of section 4) is the road of a
 - 47 tests, 4,328,085 checks, all green (2026-11-22), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
 - `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
-- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (6 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. They pass, but `eng/bond-verify.sh` does not run them yet and the sibling commits are not pinned (issue #2).
+- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (6 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
 - **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. It does not yet talk to sv, tl or gi inside Unity (issue #1), and no player build has been made (issue #4).
 - `glue/SvNeedleGlue.example.cs` is still **not compiled** (issue #6). Open work is tracked in the GitHub issues of this repo.
 
@@ -42,6 +42,10 @@ bash eng/bond-verify.sh
 
 ```bash
 bash eng/bond-verify.sh bench
+```
+
+```bash
+bash eng/bond-verify.sh integration   # also the 6 tests against real sv, tl, grid-influence, sa-motion, needle-cs
 ```
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
@@ -350,7 +354,7 @@ I changed these while writing it. Each is deliberate.
 
 In this order. Each item is smaller than what is here, and has a clear test.
 
-> **Status as of 2026-11-22.** Items 2, 3, 5, 6 and 8 have .NET code and passing tests: `src/Sv.Bond`, `src/Bond.Gen` (including `CauseVerifier`, which probes every verb against a real sv frame loop), `HostPorts.cs` / `BondWire`, and `tests/Bond.Integration.Tests`. Those tests are not yet run by `eng/bond-verify.sh` (#2), and whether every original gate below is met exactly has not been re-checked (#3). Item 4 is done for Bond alone (`packages/com.bond.unity`) but is not wired to sv (#1). Item 1 (#3, #6) and item 7 (#5) are open. The list below is the original plan, kept as written.
+> **Status as of 2026-11-22.** Items 2, 3, 5, 6 and 8 have .NET code and passing tests: `src/Sv.Bond`, `src/Bond.Gen` (including `CauseVerifier`, which probes every verb against a real sv frame loop), `HostPorts.cs` / `BondWire`, and `tests/Bond.Integration.Tests`. `bash eng/bond-verify.sh integration` runs those tests against pinned sibling commits. Whether every original gate below is met exactly has not been re-checked (#3). Item 4 is done for Bond alone (`packages/com.bond.unity`) but is not wired to sv (#1). Item 1 (#3, #6) and item 7 (#5) are open. The list below is the original plan, kept as written.
 
 1. **Answer the VERIFY list of the plan in both repositories**, then make `glue/SvNeedleGlue.example.cs` compile. The lines marked VERIFY in that file are the open ones: the layer argument of `StatOp.Add`, the free range of stat source ids, how to ask sv for the template of a slot.
 2. **First wire** (phase 1 of the plan): the Hello pack, one tool family, `NeedleHost.StartTyped`, drain, `Admit`, `Apply`, `Step`. Gate: a typed sentence and the same thing done by direct `Send` and `Modify` give equal sv digests on every frame.

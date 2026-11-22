@@ -1,0 +1,10 @@
+# Sibling checkouts that src/Sv.Bond, src/Bond.Gen and tests/Bond.Integration.Tests build against.
+# Each must sit next to this repo (../sv, ../tl, ...). The integration run prints what it found and
+# fails when a checkout is missing, dirty, or not at the pinned commit (unless BOND_SIBLINGS=any).
+# Re-pin after a green run against newer commits: bash eng/bond-verify.sh pin
+# name             remote                                        commit
+sv               https://github.com/IAFahim/sv.git             eff683362fd93dcc86060091c3c493ac66c67d65
+tl               https://github.com/IAFahim/tl.git             8869f979838ff8e24050010d5c1326cf608025af
+grid-influence   https://github.com/IAFahim/grid-influence     60014c15fd3766b9dfd725d405e19b7fb5f9ed3b
+sa-motion        https://github.com/IAFahim/sa-motion.git      e56b12fe81fb7166c2c8a0984025220e3c07bb48
+needle-cs        https://github.com/iafahim/needle-cs          22ce9f3c8aad650d953fe2049e401fd78651d6ea
