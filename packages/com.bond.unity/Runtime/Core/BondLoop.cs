@@ -566,14 +566,16 @@ namespace Bond
             return true;
         }
 
+        // A grant id is issuer << 23 | a 23-bit counter, so every id is below 2^31.
+        // Hosts may use bit 31 as their own tag (Sv.Bond's SvBondSource does).
         uint NewGrant(ushort issuer)
         {
             uint* counter = s->GrantCounter + issuer;
             while (true)
             {
-                uint c = ++(*counter) & 0xFFFFFF;
+                uint c = ++(*counter) & 0x7FFFFF;
                 if (c == 0) continue;
-                uint id = ((uint)issuer << 24) | c;
+                uint id = ((uint)issuer << 23) | c;
                 if (s->Ledger.Find(id) < 0) return id;
             }
         }

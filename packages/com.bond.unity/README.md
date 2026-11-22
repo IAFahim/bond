@@ -46,7 +46,7 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 |---|---|
 | Fireball Barrage | A Hit command on a set of targets, 45 damage each. |
 | Reactive Thorns | Arms `WHEN input Hit THEN Thorns 35 for 180 frames`. Press **Strike Target** afterwards: the hero turns orange and keeps Thorns for 180 frames. |
-| Low-HP Shield | Arms `WHEN event LowHealth starts IF Shield == 0 THEN Shield 80 for 45 frames`. Strike the hero below 25% health and it turns cyan. |
+| Low-HP Shield | Arms `WHEN event LowHealth starts IF Shield = 0 THEN Shield 80 for 45 frames`. Strike the hero below 25% health and it turns cyan. |
 | Slow-Mo Timeline | A host grant on `BondPorts.TlSetSpeed`: the arena runs at 0.25x for 120 frames, then returns to 1x. |
 | Loop Trap Demo | Arms two rules that would feed each other (LowHealth → Shield → Shielded → Nuke → LowHealth). The loop check reports the cycle. At confidence 7500 the rule waits for **Confirm** instead of arming silently. |
 | Rewind -30f & Replay | Rewinds 30 frames, replays them, and checks that the state hash matches. |

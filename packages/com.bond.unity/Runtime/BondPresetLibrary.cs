@@ -75,9 +75,9 @@ namespace Bond.Unity
             {
                 Id = "low_hp_shield",
                 Label = "Low-HP Shield",
-                Subtitle = "WHEN event LowHealth starts IF Shield == 0 THEN Shield 80 for 45 frames",
+                Subtitle = "WHEN event LowHealth starts IF Shield = 0 THEN Shield 80 for 45 frames",
                 Kind = PresetActionKind.Rule,
-                RuleText = "WHEN event LowHealth starts IF Shield == 0 THEN Shield 80 for 45 frames",
+                RuleText = "WHEN event LowHealth starts IF Shield = 0 THEN Shield 80 for 45 frames",
                 ConfidenceBp = 10000
             });
 

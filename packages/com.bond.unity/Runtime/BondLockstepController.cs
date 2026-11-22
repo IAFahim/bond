@@ -428,14 +428,15 @@ namespace Bond.Unity
                     // confirm with the loop shown, instead of arming silently.
                     if (!string.IsNullOrWhiteSpace(entry.SecondaryRuleText))
                     {
-                        SubmitRuleText(entry.SecondaryRuleText, 10000, analyzeOnly: false);
+                        var secondary = SubmitRuleText(entry.SecondaryRuleText, 10000, analyzeOnly: false);
+                        if (!secondary.Ok) return false;
                         if (HasPendingConfirm()) ConfirmPending();
                         StepFrames(1);
                     }
                     var analysis = SubmitRuleText(entry.RuleText, entry.ConfidenceBp, analyzeOnly: false);
                     if (Panel != null)
                         Panel.SetRuleInputText(entry.RuleText, analysis);
-                    return true;
+                    return analysis.Ok;   // false when the preset text does not parse
                 }
 
                 case PresetActionKind.RewindDemo:
