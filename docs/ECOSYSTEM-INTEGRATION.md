@@ -22,9 +22,9 @@ Bond is structured as a zero-allocation, deterministic control & rule-authoring 
 
 ## 2. Staying Ready for Incoming `tl` & `tl.unity` Commits (`#669`, `perf/662-fused-row`, `#663`)
 
-- **Public host seams only**: `TlBondBridge` and `com.bond.unity` only consume public `Tl.Core` / `Tl.Unity` APIs (`TimelineWorld`, `TimelineRequest`, `TlRequests`, `TimelineStep`, `TimelineEvent<T>`, `KindIndex`). Zero `InternalsVisibleTo` across Unity Burst assemblies (prevents `BurstDiscardAttribute` / `CS0433` silent Burst fallbacks).
+- **Public host seams only**: `TlBondBridge` only consumes public `Tl.Core` / `Tl.Unity` APIs (`TimelineWorld`, `TimelineRequest`, `TlRequests`, `TimelineStep`, `TimelineEvent<T>`, `KindIndex`). Zero `InternalsVisibleTo` across Unity Burst assemblies (prevents `BurstDiscardAttribute` / `CS0433` silent Burst fallbacks).
 - **Zero static mutable state**: multi-world safe for both server/client test worlds and Unity Editor live preview.
-- **Bit-exact lockstep clock**: `BondLockstepController` drives `BondLoop.Rewind`, `SvWorld.Rewind`, and `tl.unity` `TimelineStep` on the exact same frame counter.
+- **Bit-exact lockstep clock (.NET)**: `BondSession` (`src/Sv.Bond`) rewinds `BondLoop`, the sv world, tl, gi and sa on the same frame counter; `MultiLibrarySessionRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` proves it. In Unity, `BondLockstepController` drives only `BondLoop` and its own playground arena; it is not wired to sv, tl.unity or gi-unity yet (issue #1).
 
 ---
 
