@@ -240,3 +240,96 @@
     font-size: 10px;
     padding: 1px 4px;
 }
+
+.bond-sv-body {
+    flex-direction: row;
+    flex-grow: 1;
+    margin-top: 8px;
+}
+
+.bond-sv-left {
+    flex-direction: column;
+    width: 420px;
+}
+
+.bond-sv-right {
+    flex-direction: column;
+    width: 460px;
+}
+
+.bond-sv-gap {
+    flex-grow: 1;
+}
+
+.bond-root .bond-sv-panel {
+    width: auto;
+    margin-bottom: 8px;
+}
+
+.bond-root .bond-sv-units {
+    max-height: 300px;
+}
+
+.bond-root .bond-sv-presets {
+    max-height: 150px;
+}
+
+.bond-root .bond-sv-armed {
+    max-height: 130px;
+}
+
+.bond-root .bond-sv-trace {
+    max-height: 170px;
+}
+
+.bond-root .bond-sv-unit-row {
+    -unity-text-align: middle-left;
+    margin-bottom: 3px;
+}
+
+.bond-sv-verbs {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.bond-root .bond-sv-verb {
+    margin-bottom: 4px;
+}
+
+.bond-sv-speed {
+    width: 110px;
+}
+
+.bond-sv-rule-field {
+    min-height: 48px;
+    white-space: normal;
+}
+
+.bond-sv-wrap {
+    white-space: normal;
+    flex-shrink: 1;
+}
+
+.bond-sv-field {
+    margin-bottom: 4px;
+}
+
+.bond-root .bond-sv-field > .unity-base-field__label {
+    color: #A8C7E6;
+    min-width: 110px;
+    width: 110px;
+}
+
+.bond-root .bond-sv-number {
+    flex-grow: 1;
+    flex-basis: 0;
+}
+
+.bond-root .bond-sv-number > .unity-base-field__label {
+    min-width: 56px;
+    width: 56px;
+}
+
+.bond-root .bond-sv-confidence .unity-base-slider__text-field {
+    min-width: 64px;
+}

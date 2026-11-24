@@ -1,0 +1,58 @@
+# Designer guide: the Bond sv playground
+
+Try commands and rules on the real Lego simulation (sv) and watch the units react.
+
+## Open it
+
+1. Install Unity 7000.0.0a20 and git (Unity fetches sv from GitHub the first time).
+2. Unity Hub: *Add project from disk*, pick `bond/unity/BondPlayground`. The first open takes a few minutes.
+3. Open `Assets/BondSvPlayground/BondSvPlayground.unity` and press Play.
+
+If the scene is missing, choose *Bond > Build Sv Lego Playground*. It rebuilds the scene and keeps your settings.
+
+What each part of the screen does: the package README, section "The sv playground"
+(`packages/com.bond.unity/README.md` in the bond repo).
+
+## What to change, and where
+
+| I want to change | Open | Field | Shows |
+|---|---|---|---|
+| which units there are, their names, how many | `Settings/BondSvLegoWorld` | Cast | on Reset or the next Play |
+| how fast the world runs | `Settings/BondSvLegoWorld` | Steps Per Second, Fastest Steps Per Second | on Reset |
+| start paused | `Settings/BondSvLegoWorld` | Start Paused | on Reset |
+| how far back a rewind reaches | `Settings/BondSvLegoWorld` | History Frames | on Reset |
+| how far the Rewind and Back buttons go | `Settings/BondSvLegoWorld` | Rewind Button Frames | on Reset |
+| who speaks, at what confidence, the rule in the box | `Settings/BondSvLegoWorld` | HUD starts with | on Reset |
+| unit colours (health, hurt, dead, stunned) | `Settings/BondSvLegoLook` | Colour shows Health | at once |
+| how tall power makes a unit | `Settings/BondSvLegoLook` | Height shows Power | at once |
+| ring size, body width, shield and target rings, floor | `Settings/BondSvLegoLook` | Where the units stand, Rings and floor | on Reset |
+| HUD panel sizes and colours | `Packages/Bond Runtime & Playground/Runtime/UI/BondPanel.uss` | the `bond-sv-*` classes | on Play |
+
+The World settings Inspector warns about values that cannot work together (an empty cast, buttons that go back
+further than the history).
+
+These need a programmer, because they change generated code (`bash eng/gen-unity-lego.sh` in the bond repo):
+
+| I want to change | File |
+|---|---|
+| the verbs, their limits, defaults and risk | `packs/lego/speak.bond.json` |
+| the pack rules in the HUD's list | `packs/lego/rules.bond.json` |
+| unit stats, events and sv's own rules | sv's `packs/lego` |
+
+## Rules you can type
+
+Exact text: `WHEN input HitButton IF Health < 50% of MaxHealth THEN boost_power 80 for 60 frames`
+
+Words: `When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames.`
+
+*Check* shows both forms, the test cases on each boundary and whether the rule can loop with the armed ones.
+Names you can use: inputs `HitButton`, `JumpButton`; events `LowHealth`, `Stunned`, `Dead`; values such as
+`Health`, `MaxHealth`, `Shield`, `Power`; the verbs on the buttons.
+
+## When something looks wrong
+
+- Nothing on screen, only a console error: the playground names the reference to assign. Rebuild the scene.
+- A command says *Needs confirm*: the issuer is not sure enough for that verb's risk. Press *Confirm pending*.
+- The HUD shows boxes but no text: someone added `com.unity.ugui` to the project. Remove it, or import
+  *Window > TextMeshPro > Import TMP Essential Resources*.
+- `play_tl`, `place_aura` and `play_motion` are accepted but do nothing yet (bond issue #14).

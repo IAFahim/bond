@@ -1,6 +1,7 @@
 using System.Collections;
 using Bond.Unity.SvLego;
 using NUnit.Framework;
+using Unity.Entities;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -180,6 +181,113 @@ namespace Bond.Unity.Sv.Tests.PlayMode
             Assert.Ignore("editor only");
             yield break;
 #endif
+        }
+
+        static BondSvLegoPlayground MakePlayground(string objectName, BondSvLegoWorldSettings world, BondSvLegoLook look, global::Unity.Entities.World ecsWorld)
+        {
+            var go = new GameObject(objectName);
+            go.SetActive(false);
+            var doc = go.AddComponent<UIDocument>();
+            var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            panelSettings.themeStyleSheet = ScriptableObject.CreateInstance<ThemeStyleSheet>();
+            doc.panelSettings = panelSettings;
+            var pg = go.AddComponent<BondSvLegoPlayground>();
+            pg.WorldSettings = world;
+            pg.Look = look;
+            pg.Document = doc;
+            if (ecsWorld != null) pg.Bind(ecsWorld);
+            go.SetActive(true);
+            return pg;
+        }
+
+        [UnityTest]
+        public IEnumerator TheSettingsAssetsDriveTheSceneAndTheHudInTwoWorldsSideBySide()
+        {
+            var world = ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();
+            world.Cast = new System.Collections.Generic.List<BondSvLegoCastMember>
+            {
+                new BondSvLegoCastMember { Template = LegoPackSv.Template.rifleman },
+                new BondSvLegoCastMember { Template = LegoPackSv.Template.beast },
+                new BondSvLegoCastMember { Template = LegoPackSv.Template.tank, Name = "Boss" },
+            };
+            world.RewindButtonFrames = 12;
+            world.StepsPerSecond = 30;
+            world.FastestStepsPerSecond = 90;
+            world.Issuer = BondSvLegoSession.Player;
+            world.ConfidenceBp = 5000;
+            world.StarterRule = "When JumpButton is pressed, then boost_power 5.";
+            var look = ScriptableObject.CreateInstance<BondSvLegoLook>();
+            look.Healthy = Color.blue;
+            look.RingRadius = 3f;
+            look.BodyWidth = 2f;
+
+            var second = new global::Unity.Entities.World("bond-second-world");
+            DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(second, DefaultWorldInitialization.GetAllSystems(WorldSystemFilterFlags.Default));
+            ScriptBehaviourUpdateOrder.AppendWorldToCurrentPlayerLoop(second);
+            BondSvLegoPlayground a = null, b = null;
+            try
+            {
+                a = MakePlayground("pg-default", world, look, null);
+                b = MakePlayground("pg-second", world, look, second);
+                yield return Wait(0.3f);
+                Assert.That(a.Session, Is.Not.Null);
+                Assert.That(b.Session, Is.Not.Null);
+                Assert.That(a.UsesEcsWorld && b.UsesEcsWorld, Is.True);
+
+                Assert.That(a.Session.Units.Count, Is.EqualTo(3), "the cast from the asset");
+                Assert.That(a.Session.Units[2].Name, Is.EqualTo("Boss"));
+                Assert.That(a.Panel.UnitRowCount, Is.EqualTo(3));
+                Assert.That(a.BodyOf(0).localScale.x, Is.EqualTo(2f), "the body width from the Look");
+                Vector3 p = a.BodyOf(0).localPosition;
+                Assert.That(new Vector2(p.x, p.z).magnitude, Is.EqualTo(3f).Within(1e-4f), "the ring radius from the Look");
+                Color c = a.BodyColourOf(0);
+                Assert.That(c.b, Is.GreaterThan(0.99f), "a unit at full health has the Look's Healthy colour");
+                Assert.That(c.r + c.g, Is.LessThan(0.01f));
+                Assert.That(a.Issuer, Is.EqualTo(BondSvLegoSession.Player));
+                Assert.That(a.ConfidenceBp, Is.EqualTo(5000));
+                Assert.That(a.Panel.Root.Q<TextField>("rule").value, Is.EqualTo(world.StarterRule));
+                Assert.That(a.Panel.Root.Q<SliderInt>("speed").highValue, Is.EqualTo(90));
+                Assert.That(a.Panel.Root.Query<Button>().Where(x => x.text == "Rewind 12 & replay").First(), Is.Not.Null, "the rewind button goes back the asset's frames");
+
+                a.Session.Driver.Paused = true;
+                uint aFrame = a.Session.Frame, bFrame = b.Session.Frame;
+                yield return Wait(0.5f);
+                Assert.That(a.Session.Frame, Is.EqualTo(aFrame), "the paused world stays");
+                Assert.That(b.Session.Frame, Is.GreaterThan(bFrame + 5u), "the other world runs on its own");
+                Assert.That((long)b.Session.Frame, Is.EqualTo(b.Session.World.Frame));
+
+                ScriptBehaviourUpdateOrder.RemoveWorldFromCurrentPlayerLoop(second);
+                second.Dispose();
+                second = null;
+                yield return null;
+                a.Session.Driver.Paused = false;
+                yield return Wait(0.3f);
+                Assert.That(a.Session.Frame, Is.GreaterThan(aFrame), "the default world still runs after the other one is gone");
+            }
+            finally
+            {
+                if (a != null) Object.Destroy(a.gameObject);
+                if (b != null) Object.Destroy(b.gameObject);
+                if (second != null && second.IsCreated)
+                {
+                    ScriptBehaviourUpdateOrder.RemoveWorldFromCurrentPlayerLoop(second);
+                    second.Dispose();
+                }
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AMissingSettingsAssetSaysWhatToAssignAndStartsNothing()
+        {
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("assign World Settings"));
+            var pg = MakePlayground("pg-missing", null, ScriptableObject.CreateInstance<BondSvLegoLook>(), null);
+            yield return null;
+            yield return null;
+            Assert.That(pg.Session, Is.Null);
+            Assert.That(pg.enabled, Is.False);
+            Object.Destroy(pg.gameObject);
+            yield return null;
         }
     }
 }

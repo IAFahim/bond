@@ -115,6 +115,7 @@ namespace Bond.Unity.Tests.PlayMode
             _rig = new GameObject("BondHudTestRig");
             var uiDoc = _rig.AddComponent<UIDocument>();
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            _panelSettings.themeStyleSheet = ScriptableObject.CreateInstance<ThemeStyleSheet>();
             uiDoc.panelSettings = _panelSettings;
 
             var uxml = AssetDatabase.LoadAssetAtPath<VisualTreeAsset>("Packages/com.bond.unity/Runtime/UI/BondPanel.uxml");

@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 70b0442e1a23cf4828875a31cffd8c6c, type: 3}
+  m_Name: BondSvLegoWorld
+  m_EditorClassIdentifier: Bond.Unity.SvLego::Bond.Unity.SvLego.BondSvLegoWorldSettings
+  Cast:
+  - Name: 
+    Template: 0
+  - Name: 
+    Template: 2
+  - Name: 
+    Template: 3
+  - Name: 
+    Template: 6
+  - Name: 
+    Template: 7
+  - Name: 
+    Template: 8
+  - Name: 
+    Template: 16
+  - Name: 
+    Template: 19
+  StepsPerSecond: 20
+  FastestStepsPerSecond: 60
+  StartPaused: 0
+  HistoryFrames: 64
+  RewindButtonFrames: 30
+  Issuer: 0
+  ConfidenceBp: 10000
+  StarterRule: When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames.

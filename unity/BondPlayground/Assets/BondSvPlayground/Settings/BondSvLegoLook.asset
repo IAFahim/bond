@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c2c0743513564458a4df69e715a0905, type: 3}
+  m_Name: BondSvLegoLook
+  m_EditorClassIdentifier: Bond.Unity.SvLego::Bond.Unity.SvLego.BondSvLegoLook
+  RingRadius: 7
+  BodyWidth: 1.2
+  PowerAtOneMetre: 10
+  PowerPerMetre: 60
+  ShortestBody: 0.5
+  TallestBody: 3
+  DeadBody: 0.4
+  Healthy: {r: 0.2, g: 0.9, b: 0.45, a: 1}
+  Hurt: {r: 0.95, g: 0.2, b: 0.2, a: 1}
+  Dead: {r: 0.25, g: 0.25, b: 0.28, a: 1}
+  Stunned: {r: 1, g: 0.9, b: 0.1, a: 1}
+  StunnedBlend: 0.65
+  Shield: {r: 0.3, g: 0.85, b: 1, a: 1}
+  ShieldRingSize: 2.2
+  TargetMarker: {r: 1, g: 1, b: 1, a: 1}
+  TargetMarkerSize: 2.8
+  Floor: {r: 0.1, g: 0.13, b: 0.19, a: 1}

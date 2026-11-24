@@ -12,6 +12,13 @@ namespace Bond.Unity.Sv.Tests
     /// </summary>
     public sealed class BondSvEditModeTests
     {
+        static BondSvLegoSession NewSession(System.Action<BondSvLegoWorldSettings> change = null)
+        {
+            var settings = UnityEngine.ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();
+            change?.Invoke(settings);
+            return new BondSvLegoSession(settings);
+        }
+
         sealed class EcsRig : System.IDisposable
         {
             public readonly World World;
@@ -24,10 +31,10 @@ namespace Bond.Unity.Sv.Tests
                 World = new World("bond-sv-test");
                 Sim = World.GetOrCreateSystemManaged<SimulationSystemGroup>();
                 Sim.AddSystemToUpdateList(World.GetOrCreateSystem<SvStepSystem>());
-                Sim.AddSystemToUpdateList(World.GetOrCreateSystemManaged<BondSvApplySystem>().SystemHandle);
-                Sim.AddSystemToUpdateList(World.GetOrCreateSystemManaged<BondSvObserveSystem>().SystemHandle);
+                Sim.AddSystemToUpdateList(World.GetOrCreateSystem<BondSvApplySystem>());
+                Sim.AddSystemToUpdateList(World.GetOrCreateSystem<BondSvObserveSystem>());
                 Sim.SortSystems();
-                S = new BondSvLegoSession();
+                S = NewSession();
                 S.Driver.StepsPerSecond = 0f;   // one sv frame per update
                 sv = SvEntities.Publish(World.EntityManager, S.World);
                 bond = BondSvEntities.Publish(World.EntityManager, S.Driver);
@@ -111,7 +118,7 @@ namespace Bond.Unity.Sv.Tests
         {
             for (int i = 0; i < BondGeneratedRules.Count; i++)
             {
-                using var s = new BondSvLegoSession();
+                using var s = NewSession();
                 Assert.That(s.PackRuleHash(i, out TextError error), Is.EqualTo(BondGeneratedRules.Hashes[i]), BondGeneratedRules.Names[i] + " " + error);
                 Assert.That(s.ArmPackRule(i, out bool hashOk).Verdict, Is.EqualTo(Verdict.Accepted), BondGeneratedRules.Names[i]);
                 Assert.That(hashOk, Is.True);
@@ -123,7 +130,7 @@ namespace Bond.Unity.Sv.Tests
         [Test]
         public void WordsAndExactTextArmTheSameRule()
         {
-            using var s = new BondSvLegoSession();
+            using var s = NewSession();
             var exact = s.CheckRule("WHEN input HitButton IF Health < 50% of MaxHealth THEN boost_power 80 for 60 frames");
             var words = s.CheckRule("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames.");
             Assert.That(exact.Ok && words.Ok, Is.True, exact.Summary + " / " + words.Summary);
@@ -146,7 +153,7 @@ namespace Bond.Unity.Sv.Tests
         [Test]
         public void APlayersUnsureCommandWaitsForConfirm()
         {
-            using var s = new BondSvLegoSession();
+            using var s = NewSession();
             const int tank = 7;
             int health = s.Health(tank);
             AdmitResult asked = s.Say("hit", tank, 40, 0, BondSvLegoSession.Player, 5000);
@@ -157,6 +164,81 @@ namespace Bond.Unity.Sv.Tests
             s.Step(); s.Step();
             Assert.That(s.Health(tank), Is.LessThan(health));
             Assert.That(s.Say("hit", tank, 40, 0, BondSvLegoSession.Player, 1000).Verdict, Is.EqualTo(Verdict.Rejected), "under askAt: refused");
+        }
+    
+        [Test]
+        public void TheCastTheSpeedAndTheHistoryComeFromTheWorldSettings()
+        {
+            using var s = NewSession(w =>
+            {
+                w.Cast = new System.Collections.Generic.List<BondSvLegoCastMember>
+                {
+                    new BondSvLegoCastMember { Template = LegoPackSv.Template.rifleman },
+                    new BondSvLegoCastMember { Template = LegoPackSv.Template.tank },
+                    new BondSvLegoCastMember { Template = LegoPackSv.Template.tank, Name = "Big tank" },
+                };
+                w.HistoryFrames = 16;
+                w.StepsPerSecond = 7;
+                w.StartPaused = true;
+            });
+            Assert.That(s.Units.Count, Is.EqualTo(3));
+            Assert.That(s.Units[0].Name, Is.EqualTo("rifleman"), "an empty name shows the template");
+            Assert.That(s.Units[2].Name, Is.EqualTo("Big tank"));
+            Assert.That(s.Units[2].Template, Is.EqualTo(LegoPackSv.Template.tank));
+            Assert.That(s.Bond.Config.KeepBack, Is.EqualTo(16));
+            Assert.That(s.Driver.StepsPerSecond, Is.EqualTo(7f));
+            Assert.That(s.Driver.Paused, Is.True);
+
+            for (int i = 0; i < 40; i++) s.Step();
+            Assert.That(s.Driver.OldestRewindable, Is.EqualTo(s.Frame - 16u), "a rewind reaches History Frames back, no further");
+            ulong digest = s.World.Digest();
+            Assert.That(s.RewindAndReplay(16), Is.True);
+            Assert.That(s.World.Digest(), Is.EqualTo(digest), "rewind and replay at the edge of the history");
+
+            using var big = NewSession(w => w.HistoryFrames = 300);
+            Assert.That(big.Bond.Config.KeepBack, Is.EqualTo(300));
+            Assert.That(big.Bond.Config.Window, Is.EqualTo(512), "Bond's window grows to hold the history");
+        }
+
+        [Test]
+        public void AnEmptyCastRefusesCommandsInsteadOfThrowing()
+        {
+            using var s = NewSession(w => w.Cast.Clear());
+            Assert.That(s.Units.Count, Is.EqualTo(0));
+            Assert.That(s.Say("hit", 0, 10, 0, BondSvLegoSession.Designer, 10000).Reason, Is.EqualTo(Reason.NoTarget));
+            Assert.That(s.PressInput("HitButton", 0), Is.False);
+            s.Step();
+            Assert.That(s.Frame, Is.EqualTo(1u));
+        }
+
+        [Test]
+        public void DisposingTheEcsWorldReleasesTheDriverItsHandleHeld()
+        {
+            var world = new World("bond-release-test");
+            world.GetOrCreateSystem<BondSvApplySystem>();
+            System.WeakReference driver = PublishDriverAndDropEveryOtherReference(world.EntityManager);
+            world.Dispose();
+            CollectEverything();
+            Assert.That(driver.IsAlive, Is.False, "the apply system frees the driver's GCHandle when its world is destroyed");
+        }
+
+        static void CollectEverything()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                System.GC.Collect();
+                System.GC.WaitForPendingFinalizers();
+            }
+        }
+
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static System.WeakReference PublishDriverAndDropEveryOtherReference(EntityManager manager)
+        {
+            var session = NewSession();
+            BondSvEntities.Publish(manager, session.Driver);
+            var weak = new System.WeakReference(session.Driver);
+            session.Dispose();
+            return weak;
         }
     }
 }

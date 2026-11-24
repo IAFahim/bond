@@ -1,0 +1,61 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f021f166c1477687098a2f9a66450696, type: 3}
+  m_Name: BondPlaygroundConfig
+  m_EditorClassIdentifier: Bond.Unity::Bond.Unity.BondPlaygroundConfig
+  settings:
+    UnitCount: 24
+    ArenaHalfExtent: 12
+    RingHistoryFrames: 512
+    FixedDeltaTime: 0.016666668
+    InitialHp: 100
+    MaxHp: 100
+    BaseMoveSpeed: 100
+    LowHealthThresholdPercent: 25
+    LowHealthChannelThreshold: 25
+    DefaultConfidenceBp: 10000
+    DefaultRewindDeltaFrames: 30
+    TimelineBaseSpeed: 1
+    SlowMoSpeedFactor: 0.25
+    SlowMoFrames: 120
+    DepthCap: 4
+    ReactorCapacity: 128
+    LedgerCapacity: 1024
+    UnitSeed: 2654435769
+  verbs:
+    HitMin: 1
+    HitMax: 500
+    HitDefault: 25
+    HealMin: 1
+    HealMax: 500
+    HealDefault: 25
+    ShieldMin: 1
+    ShieldMax: 500
+    ShieldDefault: 50
+    ShieldDefaultFrames: 60
+    ThornsMin: 1
+    ThornsMax: 500
+    ThornsDefault: 35
+    ThornsDefaultFrames: 120
+    SpeedMin: -80
+    SpeedMax: 500
+    SpeedDefault: 60
+    SpeedDefaultFrames: 120
+    InvisibleMaxFrames: 300
+    InvisibleDefaultFrames: 90
+    NukeMin: 1
+    NukeMax: 1000
+    NukeDefault: 25
+    SlowMoMin: 50
+    SlowMoMax: 2000
+    VerbMaxFrames: 600
+    VerbMaxTargets: 32

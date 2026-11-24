@@ -26,13 +26,18 @@ namespace Bond.Unity.Editor
         {
             EnsureFolder("Assets", "BondPlayground");
 
-            var config = LoadOrCreateConfig();
-            var presets = LoadOrCreatePresets();
-            var panelSettings = LoadOrCreatePanelSettings();
+            LoadOrCreateConfig();
+            LoadOrCreatePresets();
+            LoadOrCreatePanelSettings();
             EnsureUrpIfInstalled();
-            var timeline = CreateOrUpdateShowcaseTimeline();
+            CreateOrUpdateShowcaseTimeline();
+            AssetDatabase.SaveAssets();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            var config = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(ConfigPath);
+            var presets = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(PresetsPath);
+            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
 
             // Camera
             var camGo = new GameObject("Main Camera");
@@ -59,16 +64,16 @@ namespace Bond.Unity.Editor
             if (floorRenderer != null)
             {
                 Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                if (lit != null)
+                string matPath = OutputFolder + "/ArenaFloorMat.mat";
+                var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+                if (mat == null && lit != null)
                 {
-                    var mat = new Material(lit);
+                    mat = new Material(lit);
                     mat.name = "ArenaFloorMat";
                     mat.color = new Color(0.11f, 0.14f, 0.21f, 1f);
-                    string matPath = OutputFolder + "/ArenaFloorMat.mat";
-                    AssetDatabase.DeleteAsset(matPath);
                     AssetDatabase.CreateAsset(mat, matPath);
-                    floorRenderer.sharedMaterial = mat;
                 }
+                if (mat != null) floorRenderer.sharedMaterial = mat;
             }
 
             // Lockstep + Timeline + HUD Rig
@@ -121,12 +126,7 @@ namespace Bond.Unity.Editor
         private static BondPlaygroundConfig LoadOrCreateConfig()
         {
             var existing = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(ConfigPath);
-            if (existing != null)
-            {
-                existing.ResetDefaults();
-                EditorUtility.SetDirty(existing);
-                return existing;
-            }
+            if (existing != null) return existing;
             var created = BondPlaygroundConfig.CreateRuntimeDefault();
             AssetDatabase.CreateAsset(created, ConfigPath);
             return created;
@@ -135,12 +135,7 @@ namespace Bond.Unity.Editor
         private static BondPresetLibrary LoadOrCreatePresets()
         {
             var existing = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(PresetsPath);
-            if (existing != null)
-            {
-                existing.PopulateDefaults();
-                EditorUtility.SetDirty(existing);
-                return existing;
-            }
+            if (existing != null) return existing;
             var created = BondPresetLibrary.CreateRuntimeDefault();
             AssetDatabase.CreateAsset(created, PresetsPath);
             return created;
@@ -183,8 +178,7 @@ namespace Bond.Unity.Editor
         private static TimelineAsset CreateOrUpdateShowcaseTimeline()
         {
             var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
-            if (timeline != null)
-                AssetDatabase.DeleteAsset(TimelinePath);
+            if (timeline != null) return timeline;
 
             timeline = ScriptableObject.CreateInstance<TimelineAsset>();
             AssetDatabase.CreateAsset(timeline, TimelinePath);

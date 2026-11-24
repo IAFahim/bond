@@ -1,0 +1,12 @@
+/Library/
+/Temp/
+/Logs/
+/UserSettings/
+/obj/
+/Builds/
+/.vs/
+/.idea/
+*.csproj
+*.sln
+/Assets/StreamingAssets/needle3.cact
+/Assets/StreamingAssets/needle3.cact.meta

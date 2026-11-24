@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 373893994a65d528587da91df0a9b6ca, type: 3}
+  m_Name: BondPresetLibrary
+  m_EditorClassIdentifier: Bond.Unity::Bond.Unity.BondPresetLibrary
+  presets:
+  - Id: fireball_barrage
+    Label: Fireball Barrage
+    Subtitle: AoE / set mask strike dealing 45 damage across active targets
+    Kind: 0
+    RuleText: 
+    SecondaryRuleText: 
+    VerbId: 0
+    TargetWho: 7
+    Amount: 45
+    Frames: 0
+    ConfidenceBp: 10000
+    RewindDeltaFrames: 0
+    TimelineSpeed: 0
+  - Id: reactive_thorns
+    Label: Reactive Thorns
+    Subtitle: WHEN input Hit THEN Thorns 35 for 180 frames
+    Kind: 1
+    RuleText: WHEN input Hit THEN Thorns 35 for 180 frames
+    SecondaryRuleText: 
+    VerbId: 0
+    TargetWho: 0
+    Amount: 0
+    Frames: 0
+    ConfidenceBp: 10000
+    RewindDeltaFrames: 0
+    TimelineSpeed: 0
+  - Id: low_hp_shield
+    Label: Low-HP Shield
+    Subtitle: WHEN event LowHealth starts IF Shield = 0 THEN Shield 80 for 45 frames
+    Kind: 1
+    RuleText: WHEN event LowHealth starts IF Shield = 0 THEN Shield 80 for 45 frames
+    SecondaryRuleText: 
+    VerbId: 0
+    TargetWho: 0
+    Amount: 0
+    Frames: 0
+    ConfidenceBp: 10000
+    RewindDeltaFrames: 0
+    TimelineSpeed: 0
+  - Id: slowmo_timeline
+    Label: Slow-Mo Timeline
+    Subtitle: Host grant via BondPorts.TlSetSpeed (0.25x for 120 frames)
+    Kind: 4
+    RuleText: 
+    SecondaryRuleText: 
+    VerbId: 7
+    TargetWho: 1
+    Amount: 250
+    Frames: 120
+    ConfidenceBp: 10000
+    RewindDeltaFrames: 0
+    TimelineSpeed: 0.25
+  - Id: loop_trap_demo
+    Label: Loop Trap Demo
+    Subtitle: 2-rule causal cycle caught by Loops.Check before arming
+    Kind: 2
+    RuleText: WHEN event LowHealth starts THEN Shield 80 for 30 frames
+    SecondaryRuleText: WHEN event Shielded starts THEN Nuke 25
+    VerbId: 0
+    TargetWho: 0
+    Amount: 0
+    Frames: 0
+    ConfidenceBp: 7500
+    RewindDeltaFrames: 0
+    TimelineSpeed: 0
+  - Id: rewind_replay
+    Label: Rewind -30f & Replay
+    Subtitle: Deterministic time-travel -30 frames and replay to same StateHash
+    Kind: 3
+    RuleText: 
+    SecondaryRuleText: 
+    VerbId: 0
+    TargetWho: 0
+    Amount: 0
+    Frames: 0
+    ConfidenceBp: 0
+    RewindDeltaFrames: 30
+    TimelineSpeed: 0

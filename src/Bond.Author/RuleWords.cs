@@ -25,12 +25,20 @@ namespace Bond.Author
     /// </summary>
     public static class RuleWords
     {
-        static readonly HashSet<string> Keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        static bool IsKeyword(string word)
         {
-            "when", "is", "pressed", "the", "event", "clip", "starts", "ends", "a", "unit", "enters", "leaves",
-            "for", "every", "holders", "of", "if", "and", "it", "in", "not", "below", "above", "at", "most", "least",
-            "exactly", "then", "frames", "to", "other", "with", "only", "once",
-        };
+            switch (word.ToUpperInvariant())
+            {
+                case "WHEN": case "IS": case "PRESSED": case "THE": case "EVENT": case "CLIP": case "STARTS": case "ENDS":
+                case "A": case "UNIT": case "ENTERS": case "LEAVES": case "FOR": case "EVERY": case "HOLDERS": case "OF":
+                case "IF": case "AND": case "IT": case "IN": case "NOT": case "BELOW": case "ABOVE": case "AT":
+                case "MOST": case "LEAST": case "EXACTLY": case "THEN": case "FRAMES": case "TO": case "OTHER": case "WITH":
+                case "ONLY": case "ONCE":
+                    return true;
+                default:
+                    return false;
+            }
+        }
 
         /// <summary>The definition in words. The definition is written as it is, like <see cref="RuleText.Write"/>.</summary>
         public static TextResult Write<TNames>(ref ReactorDef d, ref TNames names, out string words)
@@ -218,7 +226,7 @@ namespace Bond.Author
             {
                 name = default;
                 if (i >= t.Count || t[i].Text == "," || t[i].Text == ".") return false;
-                if (!t[i].Quoted && (IsNumber(t[i]) || Keywords.Contains(t[i].Text))) return false;
+                if (!t[i].Quoted && (IsNumber(t[i]) || IsKeyword(t[i].Text))) return false;
                 name = t[i++];
                 return true;
             }
@@ -449,7 +457,7 @@ namespace Bond.Author
         /// <summary>A name from the exact text, quoted again when the words would read it as a keyword.</summary>
         static string Name(Token t)
         {
-            if (t.Quoted || Keywords.Contains(t.Text)) return "\"" + t.Text + "\"";
+            if (t.Quoted || IsKeyword(t.Text)) return "\"" + t.Text + "\"";
             return t.Text;
         }
 

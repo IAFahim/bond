@@ -52,7 +52,6 @@ namespace Bond.Unity.SvLego
             Clear();
             root = new VisualElement { name = "bond-sv-root" };
             root.AddToClassList("bond-root");
-            root.style.flexGrow = 1;
             if (style != null) root.styleSheets.Add(style);
             host.Add(root);
 
@@ -65,46 +64,41 @@ namespace Bond.Unity.SvLego
             firesLabel = Text("FIRES 0", "bond-metric");
             pendingLabel = Text("", "bond-metric");
             bar.Add(frameLabel); bar.Add(digestLabel); bar.Add(firesLabel); bar.Add(pendingLabel);
-            var spacer = new VisualElement();
-            spacer.style.flexGrow = 1;
-            bar.Add(spacer);
+            bar.Add(Box("bond-sv-gap"));
             runButton = SmallButton("Pause", () => { S.Driver.Paused = !S.Driver.Paused; });
             bar.Add(runButton);
             bar.Add(SmallButton("Step", () => { S.Driver.Paused = true; S.Step(); }));
-            speedLabel = Text("20 fps", "bond-metric-small");
-            var speed = new SliderInt(1, 60) { value = Mathf.RoundToInt(S.Driver.StepsPerSecond) };
-            speed.style.width = 110;
+            speedLabel = Text(Mathf.RoundToInt(S.Driver.StepsPerSecond) + " fps", "bond-metric-small");
+            int fastest = Mathf.Max(1, Mathf.Max(S.Settings.FastestStepsPerSecond, Mathf.RoundToInt(S.Driver.StepsPerSecond)));
+            var speed = new SliderInt(1, fastest) { value = Mathf.RoundToInt(S.Driver.StepsPerSecond), name = "speed" };
+            speed.AddToClassList("bond-sv-speed");
             speed.RegisterValueChangedCallback(e => { S.Driver.StepsPerSecond = e.newValue; });
             bar.Add(speed); bar.Add(speedLabel);
-            bar.Add(SmallButton("Rewind 30 & replay", () => S.RewindAndReplay(30)));
-            bar.Add(SmallButton("Back 30", () => { if (S.GoBack(30)) S.Driver.Paused = true; }));
+            int rewindFrames = S.Settings.RewindFrames;
+            bar.Add(SmallButton("Rewind " + rewindFrames + " & replay", () => S.RewindAndReplay(rewindFrames)));
+            bar.Add(SmallButton("Back " + rewindFrames, () => { if (S.GoBack(rewindFrames)) S.Driver.Paused = true; }));
             bar.Add(SmallButton("Reset", () => pg.ResetWorld()));
             root.Add(bar);
 
             // ---- body: a left column, the scene in the middle, a right column
-            var body = new VisualElement();
-            body.style.flexDirection = FlexDirection.Row;
-            body.style.flexGrow = 1;
-            body.style.marginTop = 8;
+            var body = Box("bond-sv-body");
             root.Add(body);
-            var left = Column(420);
-            var gap = new VisualElement();
-            gap.style.flexGrow = 1;
+            var left = Box("bond-sv-left");
+            var gap = Box("bond-sv-gap");
             gap.pickingMode = PickingMode.Ignore;
-            var right = Column(460);
+            var right = Box("bond-sv-right");
             body.Add(left); body.Add(gap); body.Add(right);
 
             // units
             var units = Panel();
             units.Add(Text("UNITS (sv Lego pack) - click to target", "bond-section"));
-            unitList = Scroll(300);
+            unitList = Scroll("bond-sv-units");
             for (int i = 0; i < S.Units.Count; i++)
             {
                 int index = i;
                 var b = new Button(() => pg.Target = index) { name = "unit-" + i };
                 b.AddToClassList("bond-btn-sm");
-                b.style.unityTextAlign = TextAnchor.MiddleLeft;
-                b.style.marginBottom = 3;
+                b.AddToClassList("bond-sv-unit-row");
                 unitRows.Add(b);
                 unitList.Add(b);
             }
@@ -124,28 +118,23 @@ namespace Bond.Unity.SvLego
             say.Add(Field(issuer));
             confidence = new SliderInt("Confidence (bp)", 0, 10000) { value = pg.ConfidenceBp, showInputField = true };
             confidence.RegisterValueChangedCallback(e => pg.ConfidenceBp = e.newValue);
-            Field(confidence);
-            var confidenceInput = confidence.Q<TextField>();
-            if (confidenceInput != null) confidenceInput.style.minWidth = 64;
-            say.Add(confidence);
+            confidence.AddToClassList("bond-sv-confidence");
+            say.Add(Field(confidence));
             var numbers = Row("bond-row");
             amountField = new TextField("Amount") { value = "0" };
             framesField = new TextField("Frames") { value = "0" };
-            amountField.style.flexGrow = 1; framesField.style.flexGrow = 1;
-            amountField.style.flexBasis = 0; framesField.style.flexBasis = 0;
-            numbers.Add(Field(amountField, 56)); numbers.Add(Field(framesField, 56));
+            amountField.AddToClassList("bond-sv-number"); framesField.AddToClassList("bond-sv-number");
+            numbers.Add(Field(amountField)); numbers.Add(Field(framesField));
             say.Add(numbers);
             say.Add(Text("0 means \"not said\": the verb's default applies", "bond-metric-small"));
-            var verbs = new VisualElement();
-            verbs.style.flexDirection = FlexDirection.Row;
-            verbs.style.flexWrap = Wrap.Wrap;
+            var verbs = Box("bond-sv-verbs");
             for (int v = 0; v < S.Verbs.Count; v++)
             {
                 string name = S.Verbs[v];
                 if (S.RecipeOf((ushort)v) == Recipe.ArmReactor) continue;
                 var b = SmallButton(name + " (" + S.RiskOf((ushort)v) + ")", () => SayVerb(name));
                 b.name = "verb-" + name;
-                b.style.marginBottom = 4;
+                b.AddToClassList("bond-sv-verb");
                 verbs.Add(b);
             }
             say.Add(verbs);
@@ -171,9 +160,8 @@ namespace Bond.Unity.SvLego
             // rules
             var rules = Panel();
             rules.Add(Text("RULES (exact text or words)", "bond-section"));
-            ruleField = new TextField { multiline = true, value = "When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames." };
-            ruleField.style.minHeight = 48;
-            ruleField.style.whiteSpace = WhiteSpace.Normal;
+            ruleField = new TextField { multiline = true, value = S.Settings.StarterRule ?? "", name = "rule" };
+            ruleField.AddToClassList("bond-sv-rule-field");
             rules.Add(ruleField);
             var ruleButtons = Row("bond-row");
             var check = new Button(() => CheckRule()) { text = "Check" };
@@ -187,28 +175,26 @@ namespace Bond.Unity.SvLego
             summaryLabel = Wrapped(Text("", "bond-loop-ok"));
             rules.Add(exactLabel); rules.Add(wordsLabel); rules.Add(summaryLabel);
             rules.Add(Text("PACK RULES (rules.bond.json)", "bond-section"));
-            var presets = Scroll(150);
+            var presets = Scroll("bond-sv-presets");
             for (int i = 0; i < BondGeneratedRules.Count; i++)
             {
                 int index = i;
                 var row = Row("bond-grant-row");
-                var label = Text(BondGeneratedRules.Words[i], "bond-trace-label");
-                label.style.whiteSpace = WhiteSpace.Normal;
-                label.style.flexShrink = 1;
+                var label = Wrapped(Text(BondGeneratedRules.Words[i], "bond-trace-label"));
                 row.Add(label);
                 row.Add(SmallButton("Arm", () => { Show(S.ArmPackRule(index, out _)); ruleField.value = BondGeneratedRules.Texts[index]; CheckRule(); }));
                 presets.Add(row);
             }
             rules.Add(presets);
             rules.Add(Text("ARMED RULES", "bond-section"));
-            armedList = Scroll(130);
+            armedList = Scroll("bond-sv-armed");
             rules.Add(armedList);
             right.Add(rules);
 
             // ---- the trace, under the rules
             var bottom = Panel();
             bottom.Add(Text("TRACE", "bond-section"));
-            traceList = Scroll(170);
+            traceList = Scroll("bond-sv-trace");
             bottom.Add(traceList);
             right.Add(bottom);
 
@@ -303,9 +289,7 @@ namespace Bond.Unity.SvLego
                 {
                     uint grant = a.Grant;
                     var row = Row("bond-grant-row");
-                    var label = Text("#" + grant + "  " + a.Text, "bond-trace-label");
-                    label.style.whiteSpace = WhiteSpace.Normal;
-                    label.style.flexShrink = 1;
+                    var label = Wrapped(Text("#" + grant + "  " + a.Text, "bond-trace-label"));
                     row.Add(label);
                     row.Add(SmallButton("Revoke", () => Show(S.Revoke(grant))));
                     armedList.Add(row);
@@ -346,45 +330,34 @@ namespace Bond.Unity.SvLego
         {
             var p = new VisualElement();
             p.AddToClassList("bond-panel");
-            p.style.width = new StyleLength(StyleKeyword.Auto);
-            p.style.marginBottom = 8;
+            p.AddToClassList("bond-sv-panel");
             return p;
         }
 
-        static VisualElement Column(float width)
+        static VisualElement Box(string cls)
         {
-            var c = new VisualElement();
-            c.style.flexDirection = FlexDirection.Column;
-            c.style.width = width;
-            return c;
+            var box = new VisualElement();
+            box.AddToClassList(cls);
+            return box;
         }
 
         static Label Wrapped(Label l)
         {
-            l.style.whiteSpace = WhiteSpace.Normal;
-            l.style.flexShrink = 1;
+            l.AddToClassList("bond-sv-wrap");
             return l;
         }
 
-        /// <summary>Field labels readable on the dark panels, and narrow enough to leave room for the value.</summary>
-        static T Field<T>(T field, float labelWidth = 110) where T : VisualElement
+        static T Field<T>(T field) where T : VisualElement
         {
-            var label = field.Q<Label>(className: "unity-base-field__label");
-            if (label != null)
-            {
-                label.style.color = new Color(0.66f, 0.78f, 0.9f);
-                label.style.minWidth = labelWidth;
-                label.style.width = labelWidth;
-            }
-            field.style.marginBottom = 4;
+            field.AddToClassList("bond-sv-field");
             return field;
         }
 
-        static ScrollView Scroll(float maxHeight)
+        static ScrollView Scroll(string cls)
         {
             var s = new ScrollView();
             s.AddToClassList("bond-scroll");
-            s.style.maxHeight = maxHeight;
+            s.AddToClassList(cls);
             return s;
         }
 

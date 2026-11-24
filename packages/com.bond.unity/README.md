@@ -6,12 +6,12 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 
 ## Requirements
 
-- Unity `7000.0`. Verified only on **7000.0.0a20, Linux, in the Editor** (see the open issues).
+- Unity `7000.0`. Verified on **7000.0.0a20, Linux**: the Editor for both playgrounds, and CoreCLR and IL2CPP players for the arena playground (see the open issues for the rest).
 - The package pulls in Entities `7.0.0`, Burst `2.0.0`, Collections `7.0.0` and Timeline `7.0.0`.
 
 ## Try it
 
-1. **Add the package.** In your project's `Packages/manifest.json`:
+1. **Add the package.** bond's own project `unity/BondPlayground` already has it (and sv, for the sv playground below). In your own project's `Packages/manifest.json`:
 
    ```json
    "dependencies": {
@@ -22,7 +22,7 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
    Or use *Window > Package Manager > + > Install package from disk* and pick `packages/com.bond.unity/package.json`.
 
 2. **Build the scene.** Choose *Bond > Build Playground Scene*. This writes `Assets/BondPlayground/`: the scene, a config, a preset library, panel settings, a showcase Timeline and a floor material. It also adds the scene to Build Settings.
-   Running it again rebuilds the scene and **resets the config and preset assets to their defaults**, so any edits you made to those two assets are lost.
+   Running it again rebuilds the scene and keeps the config, preset library, Timeline and floor material as they are, so your edits stay. Delete an asset to get its defaults back.
 
 3. **Play.** Open `Assets/BondPlayground/BondPlayground.unity` and press Play. The arena runs at 60 frames per second without any input from you.
 
@@ -35,24 +35,46 @@ simulation, with the Lego pack: the units, values and events a game would have. 
 `SvStepSystem`; Bond applies the frame's commands and rule effects before it and watches sv's events after it.
 This is the place to try rules.
 
-**Set up (once per project).**
+**Open it.** bond's own Unity project has everything set up: open `unity/BondPlayground` (Unity 7000.0.0a20,
+git installed), then `Assets/BondSvPlayground/BondSvPlayground.unity`, and press Play. What to change where is in
+that project's `Assets/BondSvPlayground/Designer Guide.md`.
 
-1. Add sv next to Bond in `Packages/manifest.json` (paths relative to the `Packages` folder):
+**In another project.** Add Bond, sv at the commit in bond's `eng/siblings.lock`, and URP to
+`Packages/manifest.json` (a `file:` path is relative to the `Packages` folder):
 
-   ```json
-   "com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
-   "com.sv.engine": "file:<path to sv>/packages/com.sv.engine",
-   "com.sv.unity.v4": "file:<path to sv>/packages/com.sv.unity.v4",
-   "com.unity.render-pipelines.universal": "17.7.0"
-   ```
+```json
+"com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
+"com.sv.engine": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#<sv commit>",
+"com.sv.unity.v4": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#<sv commit>",
+"com.unity.render-pipelines.universal": "17.7.0"
+```
 
-   Without the two sv packages the sv playground is left out of the build and the rest of Bond works as before.
-   URP is needed to see anything: in a Built-in project the cameras of both playgrounds draw nothing in Unity 7.
-2. Choose *Bond > Build Sv Lego Playground*. It writes `Assets/BondSvPlayground/BondSvPlayground.unity` and, if the
-   project has URP installed but no pipeline yet, sets one up (`Assets/BondPlayground/URP`).
-3. Open the scene and press Play.
+Leave out `com.unity.ugui` unless you need it (the URP template adds it): in 7000.0.0a20, with it installed, the
+HUD drew its panels and buttons but no text, and removing it alone brought the text back (the cause is not
+confirmed; TextMeshPro's missing Essential Resources is the likely one, so *Window > TextMeshPro > Import TMP
+Essential Resources* is the thing to try if you keep it). Both sv lines are needed: a Git package cannot pull in
+another Git package. Without them the sv playground is
+not compiled, and *Bond > Build Sv Lego Playground* says what is missing instead. URP is needed to see anything: in
+a Built-in project the cameras of both playgrounds draw nothing in Unity 7. Then choose *Bond > Build Sv Lego
+Playground*. It writes the scene and, once, the two settings assets in `Assets/BondSvPlayground/Settings`; a
+rebuild keeps them. If the project has URP installed but no pipeline at all, it sets one up.
 
-**What you see.** Eight Lego units in a ring: dummy, rifleman, beast, shielded, vampire, thorny, phoenix and tank.
+**Settings.** The playground reads two assets, so nothing a designer changes is in code:
+
+| Asset | Holds |
+|---|---|
+| `BondSvLegoWorld` (`BondSvLegoWorldSettings`) | the cast (name and Lego template of each unit), steps per second, start paused, rewind history, how far the Rewind and Back buttons go, and what the HUD starts with (issuer, confidence, the rule in the box) |
+| `BondSvLegoLook` (`BondSvLegoLook`) | ring radius, body width, how height follows Power, colours for health, hurt, dead, stunned, shield, target and floor |
+
+The HUD's sizes and colours are the `bond-sv-*` classes in `Runtime/UI/BondPanel.uss`. A missing asset reference
+is an error that names what to assign, and the playground then starts nothing. sv's capacity follows the cast
+(one 64-slot chunk per unit), and Bond's journal window follows the history.
+
+**Two worlds.** `BondSvLegoPlayground.Bind(world)` runs the playground in that ECS world; without it, the
+default world. Each world has its own sv, Bond and systems (`TheSettingsAssetsDriveTheSceneAndTheHudInTwoWorldsSideBySide`).
+
+**What you see.** The cast in a ring; by default eight Lego units: dummy, rifleman, beast, shielded, vampire,
+thorny, phoenix and tank.
 A unit is green to red with its health, taller with more power, yellow while stunned, grey when dead, with a cyan
 ring while it has a shield. The white disc marks the target.
 
@@ -60,9 +82,9 @@ ring while it has a shield. The white disc marks the target.
 
 | Where | What |
 |---|---|
-| Top bar | frame, sv digest, rule fires; Pause/Run, one Step, speed (1 to 60 frames per second), *Rewind 30 & replay* (proves the replay gives the same world), *Back 30* (go back and stay; running on replays what was said), *Reset* |
+| Top bar | frame, sv digest, rule fires; Pause/Run, one Step, speed (1 to 60 frames per second by default), *Rewind 30 & replay* (proves the replay gives the same world), *Back 30* (go back and stay; running on replays what was said), *Reset* (starts again from frame 0 with the settings as they are now) |
 | Units (left) | every unit's Health/MaxHealth, Shield, Power and its events (LowHealth, Stunned, Dead), read from sv every frame. Click a unit to make it the target. *Speaker* is who says the command. |
-| Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. `play_tl`, `place_aura` and `play_motion` are accepted but do nothing here: this scene has no tl, gi or sa bridge yet (#1). |
+| Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. `play_tl`, `place_aura` and `play_motion` are accepted but do nothing here: this scene has no tl, gi or sa bridge yet (#14). |
 | Inputs (left) | *Press HitButton* / *Press JumpButton* on the target: an input edge, which rules can trigger on. |
 | Rules (right) | type a rule as exact text (`WHEN input HitButton THEN boost_power 35 for 180 frames`) or in words (`When HitButton is pressed, then boost_power 35 for 180 frames.`). *Check* shows the exact text you would confirm, the words, and whether it can loop with the rules already armed. *Arm rule* arms it. |
 | Pack rules (right) | the rules in `packs/lego/rules.bond.json`, each with *Arm*. The trace says whether the armed rule has its row's hash. |
@@ -183,10 +205,15 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 | `WordsAndExactTextArmTheSameRule` | A rule in words and in exact text check to the same exact text and arm; an unknown name is refused; the loop trap is reported. |
 | `APlayersUnsureCommandWaitsForConfirm` | A Player's hit at 5000 bp waits for Confirm and does nothing until then; at 1000 bp it is refused. |
 | `SvPlaygroundSceneRunsAndTheHudDrivesIt` | The built scene runs on its own through the ECS systems; the HUD has a row per unit and a button per verb; a verb button hits a unit in sv; a rule typed in words arms and fires; rewind and replay from the HUD gives the same digest. |
+| `TheCastTheSpeedAndTheHistoryComeFromTheWorldSettings` | A three-unit cast with a named unit, 16 frames of history, 7 steps per second and start paused all reach sv and Bond; a rewind reaches exactly the history and replays to the same digest; a 300-frame history grows Bond's window to 512. |
+| `AnEmptyCastRefusesCommandsInsteadOfThrowing` | With no units a command is refused (`NoTarget`) and an input does nothing. |
+| `DisposingTheEcsWorldReleasesTheDriverItsHandleHeld` | Destroying the ECS world frees the GCHandle the Bond driver was published with. |
+| `TheSettingsAssetsDriveTheSceneAndTheHudInTwoWorldsSideBySide` | Changed World and Look assets show in the scene and the HUD (cast, body width, ring radius, healthy colour, issuer, confidence, starter rule, speed range, rewind button). Two playgrounds in two ECS worlds: one paused, the other runs; disposing one world leaves the other running. |
+| `AMissingSettingsAssetSaysWhatToAssignAndStartsNothing` | A playground without its World Settings logs an error naming it and starts nothing. |
 | `SvPlaygroundScreenshot` | Not a check. With `BOND_SCREENSHOT=<file>.ppm` and an editor run without `-nographics`, writes a picture of the running playground. |
 
 
-To run the tests, add the package to `"testables"` in the project's `manifest.json`. Then use *Window > General > Test Runner*, or run them from the command line:
+bond's project `unity/BondPlayground` already lists the package in `"testables"`. In another project, add the package to `"testables"` in its `manifest.json`. Then use *Window > General > Test Runner*, or run them from the command line:
 
 ```
 Unity -batchmode -nographics -projectPath <project> -runTests -testPlatform EditMode -testResults <abs>/edit.xml -logFile <abs>/edit.log

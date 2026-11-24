@@ -1,11 +1,11 @@
 using System;
 using System.Runtime.InteropServices;
 using Sv.Unity;
+using Unity.Collections;
 using Unity.Entities;
 
 namespace Bond.Unity.Sv
 {
-    /// <summary>A handle to the driver, published on a singleton entity next to sv's <c>SvWorldHandle</c>.</summary>
     public struct BondSvHandle : IComponentData
     {
         public IntPtr Value;
@@ -13,7 +13,6 @@ namespace Bond.Unity.Sv
 
     public static class BondSvEntities
     {
-        /// <summary>Publishes the driver so the Bond systems run it around <c>SvStepSystem</c>. Returns the handle entity.</summary>
         public static Entity Publish(EntityManager manager, IBondSvDriver driver)
         {
             var entity = manager.CreateEntity(typeof(BondSvHandle));
@@ -33,53 +32,68 @@ namespace Bond.Unity.Sv
             handle.Value == IntPtr.Zero ? null : GCHandle.FromIntPtr(handle.Value).Target as IBondSvDriver;
     }
 
-    /// <summary>
-    /// Runs before sv steps: Bond applies the frame's ops (commands, reactor effects, expiries) into the sv world.
-    /// When the driver says not to step (paused, or between steps at its rate), sv's step system is switched off
-    /// for this update, so sv and Bond never drift apart.
-    /// </summary>
     [UpdateInGroup(typeof(SimulationSystemGroup), OrderFirst = true)]
     [UpdateBefore(typeof(SvStepSystem))]
-    public partial class BondSvApplySystem : SystemBase
+    public partial struct BondSvApplySystem : ISystem, ISystemStartStop
     {
-        protected override void OnCreate()
+        EntityQuery drivers;
+
+        public void OnCreate(ref SystemState state)
         {
-            RequireForUpdate<BondSvHandle>();
+            drivers = new EntityQueryBuilder(Allocator.Temp).WithAll<BondSvHandle>().Build(ref state);
+            state.RequireForUpdate(drivers);
         }
 
-        protected override void OnUpdate()
+        public void OnStartRunning(ref SystemState state)
         {
-            IBondSvDriver driver = BondSvEntities.DriverOf(SystemAPI.GetSingleton<BondSvHandle>());
-            bool step = driver != null && driver.BeforeStep(SystemAPI.Time.DeltaTime);
-            SetSvStep(step);
         }
 
-        /// <summary>When the driver goes away, sv's step system runs on its own again.</summary>
-        protected override void OnStopRunning()
+        public void OnUpdate(ref SystemState state)
         {
-            SetSvStep(true);
+            IBondSvDriver driver = BondSvEntities.DriverOf(drivers.GetSingleton<BondSvHandle>());
+            bool svStepsThisUpdate = driver != null && driver.BeforeStep(SystemAPI.Time.DeltaTime);
+            SetSvStepEnabled(ref state, svStepsThisUpdate);
         }
 
-        void SetSvStep(bool enabled)
+        public void OnStopRunning(ref SystemState state)
         {
-            SystemHandle sv = World.GetExistingSystem<SvStepSystem>();
-            if (sv != SystemHandle.Null) World.Unmanaged.ResolveSystemStateRef(sv).Enabled = enabled;
+            SetSvStepEnabled(ref state, true);
+        }
+
+        public void OnDestroy(ref SystemState state)
+        {
+            using NativeArray<Entity> handleEntities = drivers.ToEntityArray(Allocator.Temp);
+            foreach (Entity handleEntity in handleEntities)
+            {
+                var handle = state.EntityManager.GetComponentData<BondSvHandle>(handleEntity);
+                if (handle.Value == IntPtr.Zero) continue;
+                GCHandle.FromIntPtr(handle.Value).Free();
+                state.EntityManager.SetComponentData(handleEntity, default(BondSvHandle));
+            }
+        }
+
+        static void SetSvStepEnabled(ref SystemState state, bool enabled)
+        {
+            SystemHandle svStep = state.WorldUnmanaged.GetExistingUnmanagedSystem<SvStepSystem>();
+            if (svStep != SystemHandle.Null) state.WorldUnmanaged.ResolveSystemStateRef(svStep).Enabled = enabled;
         }
     }
 
-    /// <summary>Runs after sv steps: sv's events of that frame become edges, and Bond's reactors observe them.</summary>
     [UpdateInGroup(typeof(SimulationSystemGroup), OrderFirst = true)]
     [UpdateAfter(typeof(SvStepSystem))]
-    public partial class BondSvObserveSystem : SystemBase
+    public partial struct BondSvObserveSystem : ISystem
     {
-        protected override void OnCreate()
+        EntityQuery drivers;
+
+        public void OnCreate(ref SystemState state)
         {
-            RequireForUpdate<BondSvHandle>();
+            drivers = new EntityQueryBuilder(Allocator.Temp).WithAll<BondSvHandle>().Build(ref state);
+            state.RequireForUpdate(drivers);
         }
 
-        protected override void OnUpdate()
+        public void OnUpdate(ref SystemState state)
         {
-            BondSvEntities.DriverOf(SystemAPI.GetSingleton<BondSvHandle>())?.AfterStep();
+            BondSvEntities.DriverOf(drivers.GetSingleton<BondSvHandle>())?.AfterStep();
         }
     }
 }

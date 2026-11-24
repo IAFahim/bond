@@ -6,14 +6,13 @@ using UnityEngine.UIElements;
 
 namespace Bond.Unity.SvLego.Editor
 {
-    /// <summary>
-    /// Builds the designer playground scene: Bond driving the real Lego sv pack, with the HUD.
-    /// Bond > Build Sv Lego Playground, or batch: -executeMethod Bond.Unity.SvLego.Editor.BondSvPlaygroundBuilder.BuildBatch
-    /// </summary>
     public static class BondSvPlaygroundBuilder
     {
         public const string OutputFolder = "Assets/BondSvPlayground";
+        public const string SettingsFolder = OutputFolder + "/Settings";
         public const string ScenePath = OutputFolder + "/BondSvPlayground.unity";
+        public const string WorldSettingsPath = SettingsFolder + "/BondSvLegoWorld.asset";
+        public const string LookPath = SettingsFolder + "/BondSvLegoLook.asset";
         const string PackageUssPath = "Packages/com.bond.unity/Runtime/UI/BondPanel.uss";
 
         [MenuItem("Bond/Build Sv Lego Playground")]
@@ -21,10 +20,17 @@ namespace Bond.Unity.SvLego.Editor
         {
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondPlayground");
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondSvPlayground");
-            PanelSettings panelSettings = BondPlaygroundBuilder.LoadOrCreatePanelSettings();
+            BondPlaygroundBuilder.EnsureFolder(OutputFolder, "Settings");
+            BondPlaygroundBuilder.LoadOrCreatePanelSettings();
+            LoadOrCreate<BondSvLegoWorldSettings>(WorldSettingsPath);
+            LoadOrCreate<BondSvLegoLook>(LookPath);
+            AssetDatabase.SaveAssets();
             BondPlaygroundBuilder.EnsureUrpIfInstalled();
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            PanelSettings panelSettings = BondPlaygroundBuilder.LoadOrCreatePanelSettings();
+            var worldSettings = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(WorldSettingsPath);
+            var look = AssetDatabase.LoadAssetAtPath<BondSvLegoLook>(LookPath);
 
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
@@ -50,6 +56,8 @@ namespace Bond.Unity.SvLego.Editor
             var doc = rig.AddComponent<UIDocument>();
             BondPlaygroundBuilder.SetPanelSettings(doc, panelSettings);
             var playground = rig.AddComponent<BondSvLegoPlayground>();
+            playground.WorldSettings = worldSettings;
+            playground.Look = look;
             playground.PanelSettings = panelSettings;
             playground.Document = doc;
             playground.Style = AssetDatabase.LoadAssetAtPath<StyleSheet>(PackageUssPath);
@@ -60,7 +68,16 @@ namespace Bond.Unity.SvLego.Editor
             BondPlaygroundBuilder.UpdateBuildSettingsScene(ScenePath);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("BondSvPlaygroundBuilder: built " + ScenePath);
+            Debug.Log("BondSvPlaygroundBuilder: built " + ScenePath + " (settings kept: " + WorldSettingsPath + ", " + LookPath + ")");
+        }
+
+        static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        {
+            var existing = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (existing != null) return existing;
+            var created = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(created, path);
+            return created;
         }
     }
 }

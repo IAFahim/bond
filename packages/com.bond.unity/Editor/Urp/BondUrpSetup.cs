@@ -17,7 +17,7 @@ namespace Bond.Unity.Editor.Urp
         [MenuItem("Bond/Set Up URP for the Playgrounds")]
         public static void EnsureUrp()
         {
-            if (GraphicsSettings.defaultRenderPipeline != null) return;
+            if (HasARenderPipeline()) return;
             if (!AssetDatabase.IsValidFolder("Assets/BondPlayground")) AssetDatabase.CreateFolder("Assets", "BondPlayground");
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/BondPlayground", "URP");
 
@@ -40,6 +40,14 @@ namespace Bond.Unity.Editor.Urp
             QualitySettings.SetQualityLevel(current, false);
             AssetDatabase.SaveAssets();
             Debug.Log("BondUrpSetup: the project now renders through " + pipelinePath);
+        }
+
+        public static bool HasARenderPipeline()
+        {
+            if (GraphicsSettings.defaultRenderPipeline != null) return true;
+            for (int level = 0; level < QualitySettings.names.Length; level++)
+                if (QualitySettings.GetRenderPipelineAssetAt(level) != null) return true;
+            return false;
         }
     }
 }

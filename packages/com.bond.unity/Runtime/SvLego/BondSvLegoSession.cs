@@ -29,13 +29,6 @@ namespace Bond.Unity.SvLego
         public const ushort Designer = 0, Dev = 1, Player = 2, Script = 3;
         public static readonly string[] IssuerNames = { "Designer", "Dev", "Player", "Script" };
 
-        /// <summary>The cast, one of each kind of unit a designer wants to try rules on.</summary>
-        public static readonly Template[] Cast =
-        {
-            Template.dummy, Template.rifleman, Template.beast, Template.shielded,
-            Template.vampire, Template.thorny, Template.phoenix, Template.tank,
-        };
-
         public readonly BondGeneratedTables Tables;
         public GeneratedRuleNames Names;
         public readonly BondLoop Bond;
@@ -47,29 +40,43 @@ namespace Bond.Unity.SvLego
         readonly ushort armVerb;
         bool disposed;
 
-        public BondSvLegoSession(int entityCapacity = 1024)
+        public BondSvLegoSession(BondSvLegoWorldSettings settings)
         {
+            if (settings == null) throw new ArgumentNullException(nameof(settings), "a BondSvLegoWorldSettings asset");
+            Settings = settings;
+            int capacity = settings.EntityCapacity;
+            int history = Math.Max(BondSvLegoWorldSettings.MinHistoryFrames, Math.Min(BondSvLegoWorldSettings.MaxHistoryFrames, settings.HistoryFrames));
             Tables = new BondGeneratedTables();
             Names = default;
             BondConfig cfg = BondConfig.Default;
-            cfg.Window = 256;
-            cfg.KeepBack = 64;
+            cfg.KeepBack = history;
             cfg.InputDelay = 0;
-            cfg.ChunkCount = Math.Max(1, (entityCapacity + 63) / 64);
+            cfg.Window = WindowFor(history, cfg.InputDelay, cfg.MaxDefer);
+            cfg.ChunkCount = capacity / BondSvLegoWorldSettings.SlotsPerSvChunk;
             Bond = BondLoop.Create(cfg, Tables.Tables);
-            // sv keeps one template per 64-slot chunk, so the capacity covers a chunk for each kind in the cast.
-            // A snapshot every frame: a rewind lands exactly on the frame asked for.
-            World = PackWorld.Create(new HostOptions { EntityCapacity = entityCapacity, FramesPerEpoch = 1, RingEpochs = 128 });
+            World = PackWorld.Create(new HostOptions { EntityCapacity = capacity, FramesPerEpoch = 1, RingEpochs = 2 * history });
             Driver = new BondSvDriver<HostKernels, NoHostOpHandler>(Bond, World);
+            Driver.StepsPerSecond = settings.StepsPerSecond;
+            Driver.Paused = settings.StartPaused;
 
             for (int v = 0; v < Tables.Tables.VerbCount; v++) Verbs.Add(NameOf(NameKind.Verb, (uint)v));
             armVerb = (ushort)Verbs.IndexOf("arm_reactor");
-            foreach (Template t in Cast)
+            foreach (BondSvLegoCastMember member in settings.Cast)
             {
-                int slot = World.Spawn((int)t);
-                Units.Add(new LegoUnit { Slot = slot, Template = t, Name = t.ToString() });
+                int slot = World.Spawn((int)member.Template);
+                Units.Add(new LegoUnit { Slot = slot, Template = member.Template, Name = member.ShownName });
             }
-            Driver.Note("Lego pack: " + Units.Count + " units, " + Verbs.Count + " verbs, " + BondGeneratedRules.Count + " pack rules");
+            Driver.Note("Lego pack: " + Units.Count + " units, " + Verbs.Count + " verbs, " + BondGeneratedRules.Count + " pack rules, " + history + " frames of history");
+        }
+
+        public readonly BondSvLegoWorldSettings Settings;
+
+        static int WindowFor(int keepBack, int inputDelay, int maxDefer)
+        {
+            int need = Math.Max(256, keepBack + inputDelay + maxDefer + 2);
+            int window = 8;
+            while (window < need) window <<= 1;
+            return window;
         }
 
         public uint Frame => Driver.Frame;
@@ -121,6 +128,7 @@ namespace Bond.Unity.SvLego
         {
             AdmitResult r = default;
             if (!TryVerb(verbName, out ushort verb)) { r.Verdict = Verdict.Rejected; r.Reason = Reason.UnknownVerb; return r; }
+            if (Units.Count == 0) { r.Verdict = Verdict.Rejected; r.Reason = Reason.NoTarget; return r; }
             VerbRow* row = Tables.Tables.Verbs + verb;
             var cmd = new BondCommand { Verb = verb };
             if ((row->WhoMask & (1 << (int)Who.MyTarget)) != 0) cmd.Who = Who.MyTarget;
@@ -159,7 +167,7 @@ namespace Bond.Unity.SvLego
         /// <summary>An input edge (HitButton, JumpButton) on a unit, for the frame that runs next.</summary>
         public bool PressInput(string input, int unit)
         {
-            if (!Names.Find(NameKind.Input, Encoding.UTF8.GetBytes(input), out uint id)) return false;
+            if (Units.Count == 0 || !Names.Find(NameKind.Input, Encoding.UTF8.GetBytes(input), out uint id)) return false;
             Driver.InjectInput((ushort)id, (uint)Units[Clamp(unit)].Slot);
             Driver.Note("input " + input + " on " + Units[Clamp(unit)].Name);
             return true;
@@ -258,7 +266,7 @@ namespace Bond.Unity.SvLego
 
         // ------------------------------------------------------------------ pieces
 
-        int Clamp(int unit) => unit < 0 ? 0 : unit >= Units.Count ? Units.Count - 1 : unit;
+        int Clamp(int unit) => Units.Count == 0 ? 0 : unit < 0 ? 0 : unit >= Units.Count ? Units.Count - 1 : unit;
 
         public string NameOf(NameKind kind, uint id)
         {

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Bond.Unity.Sv;
 using Sv.Unity;
@@ -8,32 +7,31 @@ using UnityEngine.UIElements;
 
 namespace Bond.Unity.SvLego
 {
-    /// <summary>
-    /// The designer's playground: Bond driving the real Lego sv pack in the scene. The sv world steps in
-    /// <c>SvStepSystem</c>; Bond applies before it and observes after it (BondSvApplySystem, BondSvObserveSystem).
-    /// Units are spheres: green to red with health, taller with power, a cyan ring while shielded, yellow while
-    /// stunned, grey when dead. The HUD (BondSvLegoPanel) is where commands and rules are said.
-    /// </summary>
     public sealed class BondSvLegoPlayground : MonoBehaviour
     {
-        public UIDocument Document;
-        [Tooltip("Used when the UIDocument has none, so the HUD always draws")]
-        public PanelSettings PanelSettings;
-        public StyleSheet Style;
-        public Transform UnitsRoot;
-        [Tooltip("Painted dark so the units stand out")]
-        public Renderer Floor;
-        [Tooltip("sv frames per second while running")]
-        public float StepsPerSecond = 20f;
-        [Tooltip("Drive sv through the ECS systems (SvStepSystem with Bond around it). Off: this component steps it.")]
-        public bool UseEcs = true;
-        public bool StartPaused;
+        [Header("Settings (assets a designer edits)")]
+        [Tooltip("The cast, the speed, the rewind history and what the HUD starts with")]
+        public BondSvLegoWorldSettings WorldSettings;
+        [Tooltip("Colours and sizes of the units, rings and floor")]
+        public BondSvLegoLook Look;
 
-        // What the designer has chosen in the HUD.
-        [NonSerialized] public int Target;
-        [NonSerialized] public int Speaker;
-        [NonSerialized] public ushort Issuer = BondSvLegoSession.Designer;
-        [NonSerialized] public int ConfidenceBp = 10000;
+        [Header("Scene")]
+        public UIDocument Document;
+        [Tooltip("Assigned to the UIDocument at start when it has none, so the HUD always draws")]
+        public PanelSettings PanelSettings;
+        [Tooltip("The HUD's stylesheet: layout, sizes and colours of the panels")]
+        public StyleSheet Style;
+        [Tooltip("Where the unit bodies are made. Empty: under this object.")]
+        public Transform UnitsRoot;
+        [Tooltip("Painted in the Look's floor colour")]
+        public Renderer Floor;
+        [Tooltip("On: sv steps in SvStepSystem with Bond's systems around it. Off: this component steps it (no ECS).")]
+        public bool UseEcs = true;
+
+        [System.NonSerialized] public int Target;
+        [System.NonSerialized] public int Speaker;
+        [System.NonSerialized] public ushort Issuer;
+        [System.NonSerialized] public int ConfidenceBp;
 
         public BondSvLegoSession Session { get; private set; }
         public bool UsesEcsWorld { get; private set; }
@@ -44,21 +42,37 @@ namespace Bond.Unity.SvLego
         Transform marker;
         MaterialPropertyBlock block;
         Entity svHandle = Entity.Null, bondHandle = Entity.Null;
+        World boundWorld;
         World ecs;
+
+        public void Bind(World world)
+        {
+            if (Session != null && world != boundWorld)
+            {
+                boundWorld = world;
+                ResetWorld();
+                return;
+            }
+            boundWorld = world;
+        }
+
+        World WorldToRunIn => boundWorld != null && boundWorld.IsCreated ? boundWorld : World.DefaultGameObjectInjectionWorld;
 
         void Start()
         {
             Begin();
         }
 
-        /// <summary>Creates the session, publishes it to the ECS world, builds the units and the HUD. Safe to call again.</summary>
         public void Begin()
         {
             if (Session != null) return;
-            Session = new BondSvLegoSession();
-            Session.Driver.StepsPerSecond = StepsPerSecond;
-            Session.Driver.Paused = StartPaused;
-            ecs = UseEcs ? World.DefaultGameObjectInjectionWorld : null;
+            if (!HasEverythingAssigned()) { enabled = false; return; }
+            Session = new BondSvLegoSession(WorldSettings);
+            Issuer = (ushort)Mathf.Clamp(WorldSettings.Issuer, 0, BondSvLegoSession.IssuerNames.Length - 1);
+            ConfidenceBp = Mathf.Clamp(WorldSettings.ConfidenceBp, 0, 10000);
+            Target = Mathf.Clamp(Target, 0, Mathf.Max(0, Session.Units.Count - 1));
+            Speaker = Mathf.Clamp(Speaker, 0, Mathf.Max(0, Session.Units.Count - 1));
+            ecs = UseEcs ? WorldToRunIn : null;
             UsesEcsWorld = ecs != null && ecs.IsCreated;
             if (UsesEcsWorld)
             {
@@ -66,18 +80,26 @@ namespace Bond.Unity.SvLego
                 svHandle = SvEntities.Publish(em, Session.World);
                 bondHandle = BondSvEntities.Publish(em, Session.Driver);
             }
-            Session.Driver.Note(UsesEcsWorld ? "stepping through SvStepSystem with Bond's systems around it" : "stepping without ECS");
+            Session.Driver.Note(UsesEcsWorld ? "stepping through SvStepSystem in world '" + ecs.Name + "' with Bond's systems around it" : "stepping without ECS");
             BuildBodies();
-            if (Document != null)
-            {
-                if (Document.panelSettings == null && PanelSettings != null) Document.panelSettings = PanelSettings;
-                if (Document.panelSettings == null) Debug.LogWarning("BondSvLegoPlayground: the UIDocument has no PanelSettings, so the HUD cannot draw. Rebuild the scene (Bond > Build Sv Lego Playground).");
-                Panel = new BondSvLegoPanel(this);
-                Panel.Build(Document.rootVisualElement, Style);
-            }
+            if (Document.panelSettings == null) Document.panelSettings = PanelSettings;
+            Panel = new BondSvLegoPanel(this);
+            Panel.Build(Document.rootVisualElement, Style);
         }
 
-        /// <summary>Throws the world away and starts again from frame 0 with no rules armed.</summary>
+        bool HasEverythingAssigned()
+        {
+            var missing = new List<string>();
+            if (WorldSettings == null) missing.Add("World Settings (a BondSvLegoWorldSettings asset)");
+            if (Look == null) missing.Add("Look (a BondSvLegoLook asset)");
+            if (Document == null) missing.Add("Document (the UIDocument for the HUD)");
+            else if (Document.panelSettings == null && PanelSettings == null) missing.Add("Panel Settings (the HUD cannot draw without it)");
+            if (missing.Count == 0) return true;
+            Debug.LogError("BondSvLegoPlayground on '" + name + "': assign " + string.Join(", ", missing) +
+                           " in the Inspector. Bond > Build Sv Lego Playground makes a scene with all of them.", this);
+            return false;
+        }
+
         public void ResetWorld()
         {
             End();
@@ -114,6 +136,7 @@ namespace Bond.Unity.SvLego
             Panel?.Clear();
             Panel = null;
             foreach (Transform t in bodies) if (t != null) Destroy(t.gameObject);
+            foreach (Transform t in rings) if (t != null) Destroy(t.gameObject);
             bodies.Clear();
             rings.Clear();
             if (marker != null) Destroy(marker.gameObject);
@@ -121,39 +144,37 @@ namespace Bond.Unity.SvLego
             Session = null;
         }
 
-        // ------------------------------------------------------------------ visuals
-
         void BuildBodies()
         {
             Transform root = UnitsRoot != null ? UnitsRoot : transform;
             block = new MaterialPropertyBlock();
-            int n = Session.Units.Count;
-            for (int i = 0; i < n; i++)
+            int count = Session.Units.Count;
+            for (int i = 0; i < count; i++)
             {
-                float a = i * Mathf.PI * 2f / n;
-                var pos = new Vector3(Mathf.Cos(a) * 7f, 0f, Mathf.Sin(a) * 7f);
+                float angle = i * Mathf.PI * 2f / count;
+                var groundPosition = new Vector3(Mathf.Cos(angle) * Look.RingRadius, 0f, Mathf.Sin(angle) * Look.RingRadius);
                 GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 body.name = "Unit " + i + " " + Session.Units[i].Name;
                 body.transform.SetParent(root, false);
-                body.transform.localPosition = pos + Vector3.up;
+                body.transform.localPosition = groundPosition + Vector3.up;
                 bodies.Add(body.transform);
 
                 GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                ring.name = "Shield";
+                ring.name = "Shield " + i;
                 RemoveCollider(ring);
                 ring.transform.SetParent(root, false);
-                ring.transform.localPosition = pos + Vector3.up * 0.05f;
-                ring.transform.localScale = new Vector3(2.2f, 0.04f, 2.2f);
+                ring.transform.localPosition = groundPosition + Vector3.up * 0.05f;
+                ring.transform.localScale = new Vector3(Look.ShieldRingSize, 0.04f, Look.ShieldRingSize);
                 rings.Add(ring.transform);
             }
-            if (Floor != null) Paint(Floor.transform, new Color(0.1f, 0.13f, 0.19f));
+            if (Floor != null) Paint(Floor.transform, Look.Floor);
             GameObject m = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             m.name = "Target Marker";
             RemoveCollider(m);
             m.transform.SetParent(root, false);
-            m.transform.localScale = new Vector3(2.8f, 0.02f, 2.8f);
+            m.transform.localScale = new Vector3(Look.TargetMarkerSize, 0.02f, Look.TargetMarkerSize);
             marker = m.transform;
-            Paint(marker, new Color(1f, 1f, 1f, 1f));
+            Paint(marker, Look.TargetMarker);
         }
 
         static void RemoveCollider(GameObject go)
@@ -169,18 +190,15 @@ namespace Bond.Unity.SvLego
                 int health = Session.Health(i), max = Mathf.Max(1, Session.MaxHealth(i));
                 bool dead = Session.Level(i, LegoPackSv.Event.Dead) || health <= 0;
                 bool stunned = Session.Level(i, LegoPackSv.Event.Stunned) || Session.StunTicks(i) > 0;
-                float ratio = Mathf.Clamp01(health / (float)max);
-                Color c = dead ? new Color(0.25f, 0.25f, 0.28f) : Color.Lerp(new Color(0.95f, 0.2f, 0.2f), new Color(0.2f, 0.9f, 0.45f), ratio);
-                if (stunned && !dead) c = Color.Lerp(c, new Color(1f, 0.9f, 0.1f), 0.65f);
-                Paint(bodies[i], c);
-                float height = dead ? 0.4f : Mathf.Clamp(1f + (Session.Power(i) - 10) / 60f, 0.5f, 3f);
-                bodies[i].localScale = new Vector3(1.2f, height, 1.2f);
+                Paint(bodies[i], Look.BodyColour(health / (float)max, stunned, dead));
+                float height = Look.BodyHeight(Session.Power(i), dead);
+                bodies[i].localScale = new Vector3(Look.BodyWidth, height, Look.BodyWidth);
                 Vector3 p = bodies[i].localPosition;
                 bodies[i].localPosition = new Vector3(p.x, height, p.z);
 
                 bool shielded = Session.Shield(i) > 0 && !dead;
                 rings[i].gameObject.SetActive(shielded);
-                if (shielded) Paint(rings[i], new Color(0.3f, 0.85f, 1f));
+                if (shielded) Paint(rings[i], Look.Shield);
             }
             if (marker != null && Target >= 0 && Target < bodies.Count)
             {
@@ -188,6 +206,15 @@ namespace Bond.Unity.SvLego
                 marker.localPosition = new Vector3(p.x, 0.02f, p.z);
             }
         }
+
+        public Color BodyColourOf(int unit)
+        {
+            if (unit < 0 || unit >= bodies.Count) return Color.clear;
+            bodies[unit].GetComponent<Renderer>().GetPropertyBlock(block);
+            return block.GetColor("_BaseColor");
+        }
+
+        public Transform BodyOf(int unit) => unit >= 0 && unit < bodies.Count ? bodies[unit] : null;
 
         void Paint(Transform t, Color c)
         {
