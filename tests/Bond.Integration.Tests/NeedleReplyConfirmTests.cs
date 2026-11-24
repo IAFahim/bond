@@ -227,7 +227,8 @@ namespace Bond.Integration.Tests
         /// Asked = confidence at or over AskAt[Low] (read back to the player), else refused. #12 measured right and wrong
         /// calls overlapping from under 100 to over 5000 bp on two sentence sets, so no threshold separates them: the
         /// pack asks for everything from 100 bp up and lets the read-back and Confirm catch a wrong verb or target. Every
-        /// call of this set is therefore asked, the three wrong ones included; nothing out of domain makes a call, and no
+        /// call of this set is therefore asked, the three wrong ones included; neither out-of-domain sentence of this set
+        /// makes a call (others can: #19's "speed of sound" clip made one at 188 bp, so it is read back too), and no
         /// Needle 3 call reaches AcceptAt 7500. If the model, the schema or the thresholds change, this fails and the set
         /// is measured again.
         /// </summary>

@@ -58,7 +58,8 @@ Commands can also be typed as a sentence, the way a player would say them ("hit 
 2. In Unity: *Bond > Build Sv Lego Playground*.
 3. Open `Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity` and press Play. The words box is at the top right.
 
-The sentence is spoken by the issuer chosen on the left. *Designer* is trusted: what Needle picks happens at once.
+The sentence is spoken by the issuer chosen on the left, and the HUD starts with *Designer*. A Designer is trusted:
+what Needle picks happens at once, even for an off-topic sentence (Needle sometimes picks a tool anyway).
 *Player* is what a real player gets: Needle is rarely sure (its confidence is often under 3000 of 10000), so a
 Player's command waits for *Confirm pending* with a read-back of what Bond understood. Each answer shows what Needle
 picked and what Bond did with it. Unit names are the names in the cast; when Needle answers "my_target" but your
