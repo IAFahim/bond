@@ -116,6 +116,10 @@ right:
 - Needle's confidence does not tell right calls from wrong ones (both range from under 100 to over 5000 bp), so the
   Lego pack asks for a Player's Low-risk calls from 100 bp up (`askAt[Low]`) instead of refusing under 3000: the
   read-back and *Confirm pending* are the check.
+- *Hold to talk* (shown when `whistle.cact` is in StreamingAssets, which `eng/needle-unity.sh` also copies): hold
+  the button and speak, let go, and Whistle writes the words into the box off the main thread, biased toward the
+  cast's unit names and the verbs in the Needle settings asset; the box then sends them to Needle like typed words.
+  A microphone is needed for live speech; `BondSvLegoNeedle.HearClip` takes recorded 16 kHz samples the same way.
 - Needle's model file and thread count are in `Assets/BondSvPlaygroundWords/BondSvLegoNeedle.asset`. Two threads by
   default: needle-cs#47 (a worker livelock seen at 4 threads) is still open.
 
@@ -239,6 +243,7 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 | `AMissingSettingsAssetSaysWhatToAssignAndStartsNothing` | A playground without its World Settings logs an error naming it and starts nothing. |
 | `RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv` | Needle installed: recorded calls (`hit beast 30` at 0.62 from a Player waits, then is confirmed and lands on the beast; `my_target` at 0.93 lands on the HUD's target; 0.1 is refused for low confidence; a name no unit has is refused). |
 | `ThePlayerSchemaHasEveryPlayerVerbAndNoRuleTools` | Needle installed: the schema Needle sees has the 11 player tools and no `rule_*` tool. |
+| `AClipHeldToTalkIsWrittenDownAndSentToNeedle` | Needle and Whistle installed: needle-cs's recorded clip goes through push-to-talk and Whistle (the words contain "speed of sound", as needle-cs's own test checks), lands in the words box and is answered by Needle. Skipped without the models or the clip. No recording of a game command exists yet, so this proves the path, not a voiced hit. |
 | `ASentenceTypedInTheHudReachesSvThroughTheRealModel` | Needle and its model installed: "hit the beast for 30" typed into the words scene goes through Needle 3 and Bond and lowers the beast's health. Skipped without the words scene or the model. |
 | `SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly` | The scripted sv run a player makes (`BondSvPlayerSmoke`) gives the same `BOND_SV_SMOKE` line twice, and its rewind and replay land on the same sv digest and Bond state. |
 | `SvPlaygroundScreenshot` | Not a check. With `BOND_SCREENSHOT=<file>.ppm` and an editor run without `-nographics`, writes a picture of the running playground. |

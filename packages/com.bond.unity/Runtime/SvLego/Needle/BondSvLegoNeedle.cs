@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading.Tasks;
 using Bond.Lego;
 using Needle;
 using UnityEngine;
@@ -21,7 +22,9 @@ namespace Bond.Unity.SvLego
         public string LastHeard { get; private set; } = "";
         public int Answers { get; private set; }
         public bool Ready => host != null;
-        public bool Waiting => waitingForTicket;
+        public bool Waiting => waitingForTicket || transcription != null;
+        public bool CanListen => whistle != null;
+        public bool Talking => talking;
         public readonly List<string> LastReadBack = new List<string>();
 
         NeedleHost host;
@@ -36,6 +39,17 @@ namespace Bond.Unity.SvLego
         int readBackVersion;
         int readBackShown = -1;
 
+        Model whistleModel;
+        Whistle whistle;
+        PushToTalk pushToTalk;
+        byte[] transcriptBytes;
+        WordSlice[] transcriptWords;
+        float[] microphoneChunk;
+        AudioClip microphoneClip;
+        int microphoneRead;
+        bool talking;
+        Task<string> transcription;
+
         void OnEnable()
         {
             if (Playground == null || Settings == null)
@@ -46,6 +60,114 @@ namespace Bond.Unity.SvLego
                 return;
             }
             StartNeedle();
+            StartWhistle();
+        }
+
+        void StartWhistle()
+        {
+            if (string.IsNullOrEmpty(Settings.WhistleModelFile)) return;
+            string modelPath = Path.Combine(Application.streamingAssetsPath, Settings.WhistleModelFile);
+            if (!File.Exists(modelPath)) return;
+            whistleModel = Model.Open(modelPath);
+            whistle = new Whistle(whistleModel, ThreadPolicy.Game.WithThreads(Mathf.Clamp(Settings.Threads, 1, 4)));
+            pushToTalk = new PushToTalk();
+            transcriptBytes = new byte[ChannelLimits.QueryCapacity];
+            transcriptWords = new WordSlice[64];
+            microphoneChunk = new float[Wav.SampleRate];
+        }
+
+        string[] WordsWhistleShouldExpect()
+        {
+            var words = new List<string>(Settings.SpokenWords ?? Array.Empty<string>());
+            if (Playground.Session != null) foreach (LegoUnit unit in Playground.Session.Units) words.Add(unit.Name);
+            return words.ToArray();
+        }
+
+        public bool StartTalking()
+        {
+            if (whistle == null || talking || transcription != null) return false;
+            if (Microphone.devices.Length == 0)
+            {
+                Status = "No microphone found: type instead";
+                return false;
+            }
+            pushToTalk.Hold();
+            microphoneClip = Microphone.Start(null, false, Whistle.MaxSeconds, Wav.SampleRate);
+            microphoneRead = 0;
+            talking = true;
+            Status = "Listening: speak, then let go of Hold to talk";
+            return true;
+        }
+
+        public void StopTalking()
+        {
+            if (!talking) return;
+            ReadMicrophone();
+            Microphone.End(null);
+            talking = false;
+            Transcribe();
+        }
+
+        public bool HearClip(float[] samples16kMono)
+        {
+            if (whistle == null || talking || transcription != null || samples16kMono == null) return false;
+            pushToTalk.Hold();
+            pushToTalk.Write(samples16kMono);
+            Transcribe();
+            return true;
+        }
+
+        void ReadMicrophone()
+        {
+            if (microphoneClip == null) return;
+            int written = Microphone.GetPosition(null);
+            while (microphoneRead < written)
+            {
+                int count = Math.Min(microphoneChunk.Length, written - microphoneRead);
+                if (count < microphoneChunk.Length)
+                {
+                    var tail = new float[count];
+                    microphoneClip.GetData(tail, microphoneRead);
+                    pushToTalk.Write(tail);
+                }
+                else
+                {
+                    microphoneClip.GetData(microphoneChunk, microphoneRead);
+                    pushToTalk.Write(microphoneChunk);
+                }
+                microphoneRead += count;
+            }
+        }
+
+        void Transcribe()
+        {
+            Whistle speech = whistle;
+            PushToTalk recording = pushToTalk;
+            byte[] utf8 = transcriptBytes;
+            WordSlice[] words = transcriptWords;
+            string[] expected = WordsWhistleShouldExpect();
+            transcription = Task.Run(() =>
+            {
+                SpeechSpan heard = recording.Release(speech, utf8, words, null, expected);
+                return Encoding.UTF8.GetString(utf8, 0, heard.Utf8Length).Trim();
+            });
+            Status = "Whistle is writing down what was said";
+        }
+
+        void FinishTranscription()
+        {
+            if (transcription == null || !transcription.IsCompleted) return;
+            Task<string> done = transcription;
+            transcription = null;
+            if (done.IsFaulted)
+            {
+                Status = "Whistle failed: " + done.Exception?.GetBaseException().Message;
+                return;
+            }
+            string sentence = done.Result;
+            if (sentenceField != null) sentenceField.value = sentence;
+            if (string.IsNullOrWhiteSpace(sentence)) { Status = "Whistle heard nothing"; return; }
+            Say(sentence);
         }
 
         void StartNeedle()
@@ -108,6 +230,8 @@ namespace Bond.Unity.SvLego
         void Update()
         {
             ShowOnTheHud();
+            if (talking) ReadMicrophone();
+            FinishTranscription();
             if (host != null)
             {
                 while (channel.TryReceive(out ChannelReply reply))
@@ -149,6 +273,15 @@ namespace Bond.Unity.SvLego
             say.AddToClassList("bond-btn-primary");
             row.Add(sentenceField);
             row.Add(say);
+            if (whistle != null)
+            {
+                var talk = new Button { text = "Hold to talk", name = "needle-talk" };
+                talk.AddToClassList("bond-btn");
+                talk.RegisterCallback<PointerDownEvent>(_ => StartTalking(), TrickleDown.TrickleDown);
+                talk.RegisterCallback<PointerUpEvent>(_ => StopTalking(), TrickleDown.TrickleDown);
+                talk.RegisterCallback<PointerLeaveEvent>(_ => StopTalking());
+                row.Add(talk);
+            }
             box.Add(row);
             statusLabel = new Label { name = "needle-status" };
             statusLabel.AddToClassList("bond-code");
@@ -177,6 +310,14 @@ namespace Bond.Unity.SvLego
 
         void OnDisable()
         {
+            if (talking) Microphone.End(null);
+            talking = false;
+            transcription?.Wait();
+            transcription = null;
+            whistle?.Dispose();
+            whistle = null;
+            whistleModel?.Dispose();
+            whistleModel = null;
             host?.Dispose();
             host = null;
             waitingForTicket = false;

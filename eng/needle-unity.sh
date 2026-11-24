@@ -14,6 +14,7 @@ manifest=$project/Packages/manifest.json
 needle=${NEEDLE_CS:-$root/../needle-cs}
 package_path=file:../../../../needle-cs/unity/com.needle.inference
 model=needle3.cact
+speech_model=whistle.cact
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
 set_manifest() {
@@ -56,13 +57,14 @@ echo "needle-unity: building needle-cs's Unity plugin"
 (cd "$needle" && bash tools/pack-unity.sh > /dev/null)
 git -C "$needle" checkout -- unity/com.needle.inference/Runtime/Plugins
 
-if [ ! -f "$needle/ref/hf/$model" ]; then
-  echo "needle-unity: downloading the Needle model (Hugging Face, Apache-2.0)"
+if [ ! -f "$needle/ref/hf/$model" ] || [ ! -f "$needle/ref/hf/whistle/$speech_model" ]; then
+  echo "needle-unity: downloading the Needle and Whistle models (Hugging Face, Apache-2.0)"
   (cd "$needle" && bash tools/fetch.sh)
 fi
 
 mkdir -p "$project/Assets/StreamingAssets"
 cp "$needle/ref/hf/$model" "$project/Assets/StreamingAssets/$model"
+cp "$needle/ref/hf/whistle/$speech_model" "$project/Assets/StreamingAssets/$speech_model"
 set_manifest add
 echo "needle-unity: ready. Open unity/BondPlayground, choose Bond > Build Sv Lego Playground once, then open"
 echo "  Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity: the sv playground with a 'Say it in words' box."

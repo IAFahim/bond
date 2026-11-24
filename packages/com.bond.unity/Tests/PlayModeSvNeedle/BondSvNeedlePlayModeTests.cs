@@ -64,5 +64,45 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
             yield break;
 #endif
         }
+
+        [UnityTest]
+        public IEnumerator AClipHeldToTalkIsWrittenDownAndSentToNeedle()
+        {
+#if UNITY_EDITOR
+            if (!System.IO.File.Exists(WordsScenePath))
+                Assert.Ignore("The words scene is not built: run bash eng/needle-unity.sh, then Bond > Build Sv Lego Playground.");
+            string clipPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "..", "..", "needle-cs", "ref", "audio", "record.wav"));
+            if (!System.IO.File.Exists(clipPath)) Assert.Ignore("No recorded clip at " + clipPath + " (needle-cs tools/fetch.sh)");
+            var load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                WordsScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
+            while (!load.isDone) yield return null;
+            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(WordsScenePath);
+            try
+            {
+                var needle = Object.FindAnyObjectByType<BondSvLegoNeedle>();
+                yield return Wait(0.3f);
+                if (!needle.Ready || !needle.CanListen) Assert.Ignore("Needs needle3.cact and whistle.cact in StreamingAssets: " + needle.Status);
+                Assert.That(needle.Playground.Panel.Root.Q<Button>("needle-talk"), Is.Not.Null, "Hold to talk is on the HUD");
+
+                int answersBefore = needle.Answers;
+                Assert.That(needle.HearClip(Needle.Wav.Read(clipPath)), Is.True, "the clip goes in the way the microphone's samples do");
+                float until = Time.realtimeSinceStartup + 180f;
+                while (needle.Waiting && Time.realtimeSinceStartup < until) yield return null;
+                Assert.That(needle.Waiting, Is.False, "Whistle and Needle answered within 180 s");
+                Debug.Log("BOND_VOICE heard='" + needle.LastHeard + "' answer=" + string.Join(" | ", needle.LastReadBack));
+                Assert.That(needle.LastHeard, Does.Contain("speed of sound"), "Whistle wrote down the clip (needle-cs's own test checks the same words)");
+                Assert.That(needle.Playground.Panel.Root.Q<TextField>("needle-sentence").value, Is.EqualTo(needle.LastHeard), "the words land in the words box");
+                Assert.That(needle.Answers, Is.EqualTo(answersBefore + 1), "the written-down words went to Needle and came back");
+            }
+            finally
+            {
+                if (scene.IsValid() && scene.isLoaded)
+                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+            }
+#else
+            Assert.Ignore("editor only");
+            yield break;
+#endif
+        }
     }
 }
