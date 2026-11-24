@@ -183,6 +183,38 @@ namespace Bond.Unity.Sv.Tests.PlayMode
 #endif
         }
 
+        [UnityTest]
+        public IEnumerator SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly()
+        {
+#if UNITY_EDITOR
+            if (!System.IO.File.Exists(ScenePath))
+                Assert.Ignore("Sv playground scene not built in this project (menu Bond > Build Sv Lego Playground).");
+            var load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                ScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
+            while (!load.isDone) yield return null;
+            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(ScenePath);
+            try
+            {
+                var pg = Object.FindAnyObjectByType<BondSvLegoPlayground>();
+                yield return Wait(0.3f);
+                string first = BondSvPlayerSmoke.Run(pg, 300, out bool firstReplayed);
+                string second = BondSvPlayerSmoke.Run(pg, 300, out bool secondReplayed);
+                Debug.Log(first);
+                Assert.That(firstReplayed && secondReplayed, Is.True, "rewind 30 and replay gives the same sv digest and Bond state: " + first);
+                Assert.That(second, Is.EqualTo(first), "the scripted run is the same every time");
+                Assert.That(first, Does.Contain("frame=300").And.Contain("rules=hash-ok"));
+            }
+            finally
+            {
+                if (scene.IsValid() && scene.isLoaded)
+                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+            }
+#else
+            Assert.Ignore("editor only");
+            yield break;
+#endif
+        }
+
         static BondSvLegoPlayground MakePlayground(string objectName, BondSvLegoWorldSettings world, BondSvLegoLook look, global::Unity.Entities.World ecsWorld)
         {
             var go = new GameObject(objectName);

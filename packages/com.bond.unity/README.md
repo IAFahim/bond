@@ -240,6 +240,7 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 | `RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv` | Needle installed: recorded calls (`hit beast 30` at 0.62 from a Player waits, then is confirmed and lands on the beast; `my_target` at 0.93 lands on the HUD's target; 0.1 is refused for low confidence; a name no unit has is refused). |
 | `ThePlayerSchemaHasEveryPlayerVerbAndNoRuleTools` | Needle installed: the schema Needle sees has the 11 player tools and no `rule_*` tool. |
 | `ASentenceTypedInTheHudReachesSvThroughTheRealModel` | Needle and its model installed: "hit the beast for 30" typed into the words scene goes through Needle 3 and Bond and lowers the beast's health. Skipped without the words scene or the model. |
+| `SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly` | The scripted sv run a player makes (`BondSvPlayerSmoke`) gives the same `BOND_SV_SMOKE` line twice, and its rewind and replay land on the same sv digest and Bond state. |
 | `SvPlaygroundScreenshot` | Not a check. With `BOND_SCREENSHOT=<file>.ppm` and an editor run without `-nographics`, writes a picture of the running playground. |
 
 
@@ -275,6 +276,22 @@ Unity -batchmode -nographics -quit -projectPath <project> -executeMethod Bond.Un
 ```
 
 Run with `-bondSmokeFrames N`, the player plays the same script as `SmokeRunMatchesTheScriptedHash`, prints one `BOND_SMOKE frame=N hash=... burst=ON|FALLBACK` line and quits. Verified 2026-11-22 on Unity 7000.0.0a20, Linux x86_64: the Editor, the CoreCLR player and the IL2CPP player all printed `frame=600 hash=0xDFB72E66057FB942 burst=ON`. Windows and macOS players have not been built.
+
+The sv playground builds the same way with `Bond.Unity.SvLego.Editor.BondSvPlayerBuild.BuildLinux`. Run it with
+`-bondSvSmokeFrames N` (at least 60): the player arms two pack rules, says three commands (one a Player's, confirmed),
+presses an input, rewinds 30 frames and replays, steps to frame N, prints one line and quits (exit 2 if the replay
+differed). The PlayMode test `SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly` prints the same line in the Editor.
+Verified 2026-11-25 on Unity 7000.0.0a20, Linux x86_64, with the default settings assets:
+
+| Run | Output |
+|---|---|
+| Editor | `BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 burst=ON` |
+| CoreCLR player | the same line |
+| IL2CPP player (`GameAssembly.so`) | the same line |
+
+A build sets the scripting backend for the build and sets the previous one back afterwards. A build also makes Unity
+re-save the URP template's settings assets and add `ProjectSettings/Packages`; in bond's project, revert those
+(`git checkout -- unity/BondPlayground`), and delete `Library/Bee` (an IL2CPP build leaves about 5 GB there).
 
 IL2CPP on Arch-based distros: Unity's bundled clang 15 needs `libncurses.so.6` and `libxml2.so.2`, which Arch no longer ships under those names. Without them the build fails at compile or link time. Put two symlinks in a private folder and pass it to the build only:
 

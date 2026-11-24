@@ -33,7 +33,8 @@ PY
 case "${1:-add}" in
   remove)
     set_manifest remove
-    echo "needle-unity: com.needle.inference removed from $manifest"
+    git -C "$root" checkout -- unity/BondPlayground/Packages/packages-lock.json 2>/dev/null || true
+    echo "needle-unity: com.needle.inference removed from $manifest (the words scene in Assets/BondSvPlaygroundWords stays, unused)"
     exit 0 ;;
   add) ;;
   -h|--help) sed -n 2,7p "$0"; exit 0 ;;

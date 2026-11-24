@@ -17,9 +17,9 @@ namespace Bond.Unity.Editor
         public const string OutArg = "-bondBuildOut";
         public const string BackendArg = "-bondBackend";
 
-        public static void BuildLinux() => Build(BuildTarget.StandaloneLinux64);
+        public static void BuildLinux() => BuildScene(BuildTarget.StandaloneLinux64, BondPlaygroundBuilder.ScenePath, BondPlaygroundBuilder.BuildBatch);
 
-        private static void Build(BuildTarget target)
+        public static void BuildScene(BuildTarget target, string scenePath, Action buildSceneWhenMissing)
         {
             string outPath = ArgValue(OutArg);
             if (string.IsNullOrEmpty(outPath))
@@ -28,15 +28,16 @@ namespace Bond.Unity.Editor
                 EditorApplication.Exit(1);
                 return;
             }
-            if (!System.IO.File.Exists(BondPlaygroundBuilder.ScenePath))
-                BondPlaygroundBuilder.BuildBatch();
+            if (!System.IO.File.Exists(scenePath))
+                buildSceneWhenMissing();
 
             var backend = ArgValue(BackendArg) == "il2cpp" ? ScriptingImplementation.IL2CPP : ScriptingImplementation.CoreCLR;
+            var backendBefore = PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone);
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, backend);
 
             var options = new BuildPlayerOptions
             {
-                scenes = new[] { BondPlaygroundBuilder.ScenePath },
+                scenes = new[] { scenePath },
                 locationPathName = outPath,
                 target = target,
                 options = BuildOptions.None,
@@ -44,6 +45,8 @@ namespace Bond.Unity.Editor
             BuildReport report = BuildPipeline.BuildPlayer(options);
             var s = report.summary;
             Debug.Log($"BOND_BUILD result={s.result} backend={PlayerSettings.GetScriptingBackend(NamedBuildTarget.Standalone)} errors={s.totalErrors} warnings={s.totalWarnings} bytes={s.totalSize} out={outPath}");
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, backendBefore);
+            AssetDatabase.SaveAssets();
             EditorApplication.Exit(s.result == BuildResult.Succeeded ? 0 : 1);
         }
 
