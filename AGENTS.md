@@ -70,7 +70,9 @@ bash eng/unity-sync.sh --check        # the Unity package's copies of src/ match
 
 Unity: `unity/BondPlayground` is the project to open and to test from (see `packages/com.bond.unity/README.md`). Run EditMode and PlayMode with the field notes' `unity-batch.sh`, read the XML counts and grep the log for `error CS` and own-code warnings.
 
-After changing `packs/lego` or the sv Lego pack, run `bash eng/gen-unity-lego.sh` and commit the output.
+After changing `packs/lego` or the sv Lego pack, run `bash eng/gen-unity-lego.sh` and commit the output (it also needs `../needle-cs` for Needle's generator).
+
+Needle in Unity is opt-in: `bash eng/needle-unity.sh` adds needle-cs's local package and model to `unity/BondPlayground` (never commit the manifest while it is in; `remove` takes it out). With it in, needle-cs's own `Needle.Bench.Tests` also runs and fails without `NEEDLE_MODEL`; judge bond's tests by the `Bond.*` test names.
 
 ## Where things are
 

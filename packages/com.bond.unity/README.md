@@ -95,6 +95,26 @@ A rule armed on a frame is live from the next frame. The names you can use are t
 `JumpButton`; events `LowHealth`, `Stunned`, `Dead`; values such as `Health`, `MaxHealth`, `Shield`, `Power`;
 verbs as on the buttons.
 
+**Words (Needle).** With needle-cs's Unity package installed, the playground can also be told what to do in a
+sentence, the way a player would say it. In the bond repo run `bash eng/needle-unity.sh` once (needle-cs next to
+bond; it builds needle-cs's Unity plugin, fetches the model if needed, copies `needle3.cact` into
+`Assets/StreamingAssets` and adds the package to the manifest; `remove` takes it out again). Then choose *Bond >
+Build Sv Lego Playground*: besides the usual scene it builds `Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity`
+(not in git, so designers without Needle never see a missing script). Its HUD has a *Say it in words* box at the top
+right:
+
+- The sentence goes to Needle 3 with the Lego player schema (`BondGeneratedCommands`, 11 tools, every tool in the
+  shortlist, each sentence on its own).
+- Needle's call goes to Bond as the issuer chosen on the left, at Needle's confidence. A Designer is trusted; a
+  Player's unsure call waits for *Confirm pending*, and under the ask threshold it is refused.
+- The box shows what was heard and Bond's read-back of each call: `Player said (Needle: Hit, 6200 bp): hit 30 on
+  beast -> NeedsConfirm`. A name no unit has is refused, never guessed. Unit names are the cast's names.
+- Needle's model file and thread count are in `Assets/BondSvPlaygroundWords/BondSvLegoNeedle.asset`. Two threads by
+  default: needle-cs#47 (a worker livelock seen at 4 threads) is still open.
+
+`com.needle.inference` cannot be installed from a Git URL today: the plugin dll its asmdef compiles against is made
+by needle-cs's `tools/pack-unity.sh` and is not in git. Do not commit the manifest while Needle is in it.
+
 **Changing the pack.** The Lego code the scene compiles (`Runtime/SvLego/Generated`) comes from
 `packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
 bond repo; a rule row that does not build stops it with the row and the reason.
@@ -210,6 +230,9 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 | `DisposingTheEcsWorldReleasesTheDriverItsHandleHeld` | Destroying the ECS world frees the GCHandle the Bond driver was published with. |
 | `TheSettingsAssetsDriveTheSceneAndTheHudInTwoWorldsSideBySide` | Changed World and Look assets show in the scene and the HUD (cast, body width, ring radius, healthy colour, issuer, confidence, starter rule, speed range, rewind button). Two playgrounds in two ECS worlds: one paused, the other runs; disposing one world leaves the other running. |
 | `AMissingSettingsAssetSaysWhatToAssignAndStartsNothing` | A playground without its World Settings logs an error naming it and starts nothing. |
+| `RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv` | Needle installed: recorded calls (`hit beast 30` at 0.62 from a Player waits, then is confirmed and lands on the beast; `my_target` at 0.93 lands on the HUD's target; 0.1 is refused for low confidence; a name no unit has is refused). |
+| `ThePlayerSchemaHasEveryPlayerVerbAndNoRuleTools` | Needle installed: the schema Needle sees has the 11 player tools and no `rule_*` tool. |
+| `ASentenceTypedInTheHudReachesSvThroughTheRealModel` | Needle and its model installed: "hit the beast for 30" typed into the words scene goes through Needle 3 and Bond and lowers the beast's health. Skipped without the words scene or the model. |
 | `SvPlaygroundScreenshot` | Not a check. With `BOND_SCREENSHOT=<file>.ppm` and an editor run without `-nographics`, writes a picture of the running playground. |
 
 

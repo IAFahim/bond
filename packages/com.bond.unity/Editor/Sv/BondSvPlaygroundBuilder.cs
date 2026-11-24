@@ -1,3 +1,4 @@
+using System;
 using Bond.Unity.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -13,7 +14,12 @@ namespace Bond.Unity.SvLego.Editor
         public const string ScenePath = OutputFolder + "/BondSvPlayground.unity";
         public const string WorldSettingsPath = SettingsFolder + "/BondSvLegoWorld.asset";
         public const string LookPath = SettingsFolder + "/BondSvLegoLook.asset";
+        public const string WordsFolder = "Assets/BondSvPlaygroundWords";
+        public const string WordsScenePath = WordsFolder + "/BondSvPlaygroundWords.unity";
+        public const string NeedleSettingsPath = WordsFolder + "/BondSvLegoNeedle.asset";
         const string PackageUssPath = "Packages/com.bond.unity/Runtime/UI/BondPanel.uss";
+        const string NeedleComponent = "Bond.Unity.SvLego.BondSvLegoNeedle, Bond.Unity.SvLego.Needle";
+        const string NeedleSettings = "Bond.Unity.SvLego.BondSvNeedleSettings, Bond.Unity.SvLego.Needle";
 
         [MenuItem("Bond/Build Sv Lego Playground")]
         public static void BuildBatch()
@@ -22,11 +28,32 @@ namespace Bond.Unity.SvLego.Editor
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondSvPlayground");
             BondPlaygroundBuilder.EnsureFolder(OutputFolder, "Settings");
             BondPlaygroundBuilder.LoadOrCreatePanelSettings();
-            LoadOrCreate<BondSvLegoWorldSettings>(WorldSettingsPath);
-            LoadOrCreate<BondSvLegoLook>(LookPath);
+            LoadOrCreate(typeof(BondSvLegoWorldSettings), WorldSettingsPath);
+            LoadOrCreate(typeof(BondSvLegoLook), LookPath);
             AssetDatabase.SaveAssets();
             BondPlaygroundBuilder.EnsureUrpIfInstalled();
 
+            BuildScene(ScenePath, null);
+            BondPlaygroundBuilder.UpdateBuildSettingsScene(ScenePath);
+
+            Type needleComponent = Type.GetType(NeedleComponent);
+            Type needleSettings = Type.GetType(NeedleSettings);
+            if (needleComponent != null && needleSettings != null)
+            {
+                BondPlaygroundBuilder.EnsureFolder("Assets", "BondSvPlaygroundWords");
+                LoadOrCreate(needleSettings, NeedleSettingsPath);
+                AssetDatabase.SaveAssets();
+                BuildScene(WordsScenePath, needleComponent);
+                Debug.Log("BondSvPlaygroundBuilder: Needle is installed, built " + WordsScenePath + " (words box; not in git)");
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+            Debug.Log("BondSvPlaygroundBuilder: built " + ScenePath + " (settings kept: " + WorldSettingsPath + ", " + LookPath + ")");
+        }
+
+        static void BuildScene(string scenePath, Type needleComponent)
+        {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             PanelSettings panelSettings = BondPlaygroundBuilder.LoadOrCreatePanelSettings();
             var worldSettings = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(WorldSettingsPath);
@@ -64,18 +91,23 @@ namespace Bond.Unity.SvLego.Editor
             playground.UnitsRoot = units.transform;
             playground.Floor = floor.GetComponent<Renderer>();
 
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            BondPlaygroundBuilder.UpdateBuildSettingsScene(ScenePath);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-            Debug.Log("BondSvPlaygroundBuilder: built " + ScenePath + " (settings kept: " + WorldSettingsPath + ", " + LookPath + ")");
+            if (needleComponent != null)
+            {
+                Component needle = rig.AddComponent(needleComponent);
+                var serialized = new SerializedObject(needle);
+                serialized.FindProperty("Playground").objectReferenceValue = playground;
+                serialized.FindProperty("Settings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ScriptableObject>(NeedleSettingsPath);
+                serialized.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            EditorSceneManager.SaveScene(scene, scenePath);
         }
 
-        static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        static ScriptableObject LoadOrCreate(Type type, string path)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<T>(path);
+            var existing = AssetDatabase.LoadAssetAtPath<ScriptableObject>(path);
             if (existing != null) return existing;
-            var created = ScriptableObject.CreateInstance<T>();
+            var created = ScriptableObject.CreateInstance(type);
             AssetDatabase.CreateAsset(created, path);
             return created;
         }

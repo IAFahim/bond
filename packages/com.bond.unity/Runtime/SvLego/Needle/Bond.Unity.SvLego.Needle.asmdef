@@ -1,0 +1,37 @@
+{
+  "name": "Bond.Unity.SvLego.Needle",
+  "rootNamespace": "Bond.Unity.SvLego.Needle",
+  "references": [
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Bond.Unity.SvLego",
+    "Needle.Unity",
+    "Sv.Engine.Core",
+    "Sv.Engine.Host",
+    "Sv.Unity.V4",
+    "Unity.Entities"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_NEEDLE"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.needle.inference",
+      "expression": "",
+      "define": "BOND_NEEDLE"
+    }
+  ],
+  "noEngineReferences": false
+}

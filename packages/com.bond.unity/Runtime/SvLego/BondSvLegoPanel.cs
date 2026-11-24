@@ -28,6 +28,7 @@ namespace Bond.Unity.SvLego
         SliderInt confidence;
         DropdownField issuer, speaker;
         BondSvRuleCheck lastCheck;
+        VisualElement rightColumn;
         string armedKey = "";
         int traceSeen = -1;
         float sinceRefresh;
@@ -87,6 +88,7 @@ namespace Bond.Unity.SvLego
             var gap = Box("bond-sv-gap");
             gap.pickingMode = PickingMode.Ignore;
             var right = Box("bond-sv-right");
+            rightColumn = right;
             body.Add(left); body.Add(gap); body.Add(right);
 
             // units
@@ -201,8 +203,17 @@ namespace Bond.Unity.SvLego
             Refresh(1f);
         }
 
+        public VisualElement AddPanelAtTopRight(string title)
+        {
+            var panel = Panel();
+            panel.Add(Text(title, "bond-section"));
+            rightColumn?.Insert(0, panel);
+            return panel;
+        }
+
         public void Clear()
         {
+            rightColumn = null;
             root?.RemoveFromHierarchy();
             root = null;
             unitRows.Clear();

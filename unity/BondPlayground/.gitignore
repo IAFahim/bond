@@ -10,3 +10,6 @@
 *.sln
 /Assets/StreamingAssets/needle3.cact
 /Assets/StreamingAssets/needle3.cact.meta
+/Assets/BondSvPlaygroundWords/
+/Assets/BondSvPlaygroundWords.meta
+/Assets/StreamingAssets.meta

@@ -1,0 +1,42 @@
+{
+  "name": "Bond.Unity.SvNeedle.Tests.EditMode",
+  "rootNamespace": "Bond.Unity.SvNeedle.Tests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Bond.Unity.SvLego",
+    "Bond.Unity.SvLego.Needle",
+    "Needle.Unity"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Needle.Inference.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_SV_UNITY",
+    "BOND_NEEDLE"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.needle.inference",
+      "expression": "",
+      "define": "BOND_NEEDLE"
+    }
+  ],
+  "noEngineReferences": false
+}

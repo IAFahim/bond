@@ -49,6 +49,21 @@ Words: `When HitButton is pressed, if Health is below 50% of MaxHealth, then boo
 Names you can use: inputs `HitButton`, `JumpButton`; events `LowHealth`, `Stunned`, `Dead`; values such as
 `Health`, `MaxHealth`, `Shield`, `Power`; the verbs on the buttons.
 
+## Say it in words (Needle)
+
+Commands can also be typed as a sentence, the way a player would say them ("hit the beast for 30", "heal me",
+"stun my target"). This needs needle-cs next to bond and one command in the bond repo:
+
+1. `bash eng/needle-unity.sh` (builds Needle for Unity, downloads the model the first time, adds it to this project).
+2. In Unity: *Bond > Build Sv Lego Playground*.
+3. Open `Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity` and press Play. The words box is at the top right.
+
+The sentence is spoken by the issuer chosen on the left. Pick *Designer* to try what Needle understands; pick
+*Player* to see what a real player gets: Needle's confidence is low today (around 1000 to 2500 of 10000), so a
+Player's words are mostly refused (bond issue #12). Each answer shows what Needle picked and what Bond did with it.
+Unit names are the names in the cast. Model file and threads: `Assets/BondSvPlaygroundWords/BondSvLegoNeedle`.
+`bash eng/needle-unity.sh remove` takes Needle out again; do not commit `Packages/manifest.json` while it is in.
+
 ## When something looks wrong
 
 - Nothing on screen, only a console error: the playground names the reference to assign. Rebuild the scene.

@@ -170,9 +170,11 @@ namespace Bond.Integration.Tests.Generated
         public RuleSet BuiltRule;
         public int LastChain;
         public AdmitResult LastResult;
+        public BondCommand LastCommand;
 
         public AdmitResult Admit(BondCommand cmd)
         {
+            LastCommand = cmd;
             LastResult = Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);
             return LastResult;
         }

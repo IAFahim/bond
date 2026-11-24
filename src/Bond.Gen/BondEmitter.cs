@@ -1065,9 +1065,11 @@ namespace Bond.Gen
             sb.AppendLine("        public RuleSet BuiltRule;");
             sb.AppendLine("        public int LastChain;");
             sb.AppendLine("        public AdmitResult LastResult;");
+            sb.AppendLine("        public BondCommand LastCommand;");
             sb.AppendLine();
             sb.AppendLine("        public AdmitResult Admit(BondCommand cmd)");
             sb.AppendLine("        {");
+            sb.AppendLine("            LastCommand = cmd;");
             sb.AppendLine("            LastResult = Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);");
             sb.AppendLine("            return LastResult;");
             sb.AppendLine("        }");

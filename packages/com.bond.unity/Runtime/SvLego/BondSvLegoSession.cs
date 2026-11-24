@@ -65,6 +65,7 @@ namespace Bond.Unity.SvLego
             {
                 int slot = World.Spawn((int)member.Template);
                 Units.Add(new LegoUnit { Slot = slot, Template = member.Template, Name = member.ShownName });
+                Bond.Names.Add(Hash64.Name(Encoding.UTF8.GetBytes(member.ShownName)), (uint)slot);
             }
             Driver.Note("Lego pack: " + Units.Count + " units, " + Verbs.Count + " verbs, " + BondGeneratedRules.Count + " pack rules, " + history + " frames of history");
         }
@@ -265,6 +266,18 @@ namespace Bond.Unity.SvLego
         }
 
         // ------------------------------------------------------------------ pieces
+
+        public string UnitNameOfSlot(uint slot)
+        {
+            foreach (LegoUnit u in Units) if ((uint)u.Slot == slot) return u.Name;
+            return "slot " + slot;
+        }
+
+        public int UnitOfSlot(uint slot)
+        {
+            for (int i = 0; i < Units.Count; i++) if ((uint)Units[i].Slot == slot) return i;
+            return -1;
+        }
 
         int Clamp(int unit) => Units.Count == 0 ? 0 : unit < 0 ? 0 : unit >= Units.Count ? Units.Count - 1 : unit;
 
