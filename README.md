@@ -7,10 +7,10 @@ The second part (section 3b, and the second table of section 4) is the road of a
 **Status, plainly**
 
 - It compiles for `netstandard2.1` and `net10.0`, C# 9, warnings as errors, no dependencies.
-- 48 tests, 4,501,675 checks, all green (2026-11-22), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
+- 51 tests, 4,543,681 checks, all green (2026-11-25), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
 - `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
-- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (17 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
+- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (18 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
 - **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). With sv's Unity packages installed, the package also drives the **real sv world**: Bond applies before sv's `SvStepSystem` and observes after it, and a designer playground on the Lego pack lets a designer say commands, type rules as exact text or words, arm the pack's rules, confirm, and rewind. **To try it, open `unity/BondPlayground` in Unity 7000.0.0a20**: it fetches sv from GitHub at the commit in `eng/siblings.lock`, and its `Assets/BondSvPlayground/Designer Guide.md` says what to change where (the cast, speed, history, colours live in two settings assets). tl, gi and sa are not yet wired inside Unity (issue #14), and Windows and macOS players have not been built. The open work for designers is tracked in issue #18.
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
 - **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 17 of 18 (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
@@ -28,6 +28,7 @@ The second part (section 3b, and the second table of section 4) is the road of a
 | `src/Bond.Core/Rules.cs` | 814 | a rule said clause by clause (`RuleDraft`), the canonical form, the hop and chain tests for loops |
 | `src/Bond.Core/RuleText.cs` | 708 | a rule as exact text, both ways: the read-back and the typed door |
 | `src/Bond.Core/ChunkMask.cs` | 362 | sets of entities as one 64-bit word per sv chunk; a counted mask pool |
+| `src/Bond.Core/SpokenTargets.cs` | 122 | a unit the sentence names, used when the model said only `my_target` (#12) |
 | `src/Bond.Core/NameTable.cs` | 129 | spoken names to slots; says "ambiguous" instead of guessing |
 | `src/Bond.Core/Primitives.cs` | 241 | memory, bits, hashes, and the one place floats become integers |
 | `src/Bond.Author/Conditions.cs` | 372 | static checks on rule conditions (authoring time, managed) |
@@ -47,7 +48,7 @@ bash eng/bond-verify.sh bench
 ```
 
 ```bash
-bash eng/bond-verify.sh integration   # also the 17 tests against real sv, tl, grid-influence, sa-motion, needle-cs
+bash eng/bond-verify.sh integration   # also the 18 tests against real sv, tl, grid-influence, sa-motion, needle-cs
 ```
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
@@ -186,7 +187,7 @@ The sessions are checked to be busy (thousands of accepted commands, hundreds of
 ```text
 $ bash eng/bond-verify.sh
 portable code paths (BOND_PORTABLE)
-bond-verify: all green (48 tests, 4,501,675 checks)
+bond-verify: all green (51 tests, 4,543,681 checks)
 built for netstandard2.1 and net10.0
 layer alone, against its slow form
   ok    journal                                                  630,999 checks     82 ms
@@ -251,7 +252,7 @@ rules: from clauses to a live, checked rule
   ok    host ports and wire codec                                     84 checks      0 ms
   ok    chunkmask tail and scalar differential                     2,956 checks      1 ms
 
-bond-verify: all green (48 tests, 4,501,675 checks)
+bond-verify: all green (51 tests, 4,543,681 checks)
 ```
 
 ## 6. Deliberate bugs

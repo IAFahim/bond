@@ -7,7 +7,15 @@ namespace Bond.Unity.SvLego
 {
     public static unsafe class BondSvLegoSpeech
     {
-        public static AdmitResult Speak(BondSvLegoSession session, ReadOnlySpan<BondGeneratedCommand> calls, float confidence,
+        public static AdmitResult Speak(BondSvLegoSession session, string sentence, ReadOnlySpan<BondGeneratedCommand> calls, float confidence,
+            ushort issuer, int targetUnit, int speakerUnit, List<string> readBack)
+        {
+            byte[] sentenceBytes = Encoding.UTF8.GetBytes(sentence ?? "");
+            fixed (byte* sentencePointer = sentenceBytes)
+                return Speak(session, sentencePointer, sentenceBytes.Length, calls, confidence, issuer, targetUnit, speakerUnit, readBack);
+        }
+
+        static AdmitResult Speak(BondSvLegoSession session, byte* sentence, int sentenceLength, ReadOnlySpan<BondGeneratedCommand> calls, float confidence,
             ushort issuer, int targetUnit, int speakerUnit, List<string> readBack)
         {
             int confidenceBp = Fixed.ConfidenceToBasisPoints(confidence);
@@ -25,6 +33,8 @@ namespace Bond.Unity.SvLego
                 Issuer = issuer,
                 ConfidenceBp = (ushort)Math.Max(0, Math.Min(10000, confidenceBp)),
                 Now = session.Frame,
+                Sentence = sentence,
+                SentenceLength = sentenceLength,
             };
 
             AdmitResult last = default;
@@ -39,14 +49,15 @@ namespace Bond.Unity.SvLego
             {
                 sink.LastCommand = default;
                 sink.LastResult = default;
+                sink.LastFix = TargetFix.Kept;
                 BondGeneratedCommands.Dispatch(ref sink, calls[i]);
                 last = sink.LastResult;
-                Tell(session, readBack, ReadBack(session, calls[i].Kind, sink.LastCommand, last, issuer, confidenceBp));
+                Tell(session, readBack, ReadBack(session, calls[i].Kind, sink.LastCommand, last, issuer, confidenceBp, sink.LastFix));
             }
             return last;
         }
 
-        public static string ReadBack(BondSvLegoSession session, BondGeneratedCommandKind kind, BondCommand command, AdmitResult result, ushort issuer, int confidenceBp)
+        public static string ReadBack(BondSvLegoSession session, BondGeneratedCommandKind kind, BondCommand command, AdmitResult result, ushort issuer, int confidenceBp, TargetFix fix)
         {
             var line = new StringBuilder(128);
             line.Append(BondSvLegoSession.IssuerNames[Math.Min((int)issuer, BondSvLegoSession.IssuerNames.Length - 1)])
@@ -57,6 +68,7 @@ namespace Bond.Unity.SvLego
             if (result.Targets > 0) line.Append(" on ").Append(session.UnitNameOfSlot(result.Target0));
             else if (command.Who == Who.Named) line.Append(" on a name no unit has");
             else if (command.Who != Who.None) line.Append(" on ").Append(command.Who);
+            if (fix == TargetFix.NamedInSentence) line.Append(" (Needle said my_target; the sentence names the unit)");
             line.Append(" -> ").Append(result.Verdict);
             if (result.Verdict != Verdict.Accepted && result.Reason != Reason.None) line.Append(" (").Append(result.Reason).Append(')');
             return line.ToString();

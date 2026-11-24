@@ -1066,6 +1066,9 @@ namespace Bond.Gen
             sb.AppendLine("        public int LastChain;");
             sb.AppendLine("        public AdmitResult LastResult;");
             sb.AppendLine("        public BondCommand LastCommand;");
+            sb.AppendLine("        public byte* Sentence;");
+            sb.AppendLine("        public int SentenceLength;");
+            sb.AppendLine("        public TargetFix LastFix;");
             sb.AppendLine();
             sb.AppendLine("        public AdmitResult Admit(BondCommand cmd)");
             sb.AppendLine("        {");
@@ -1134,10 +1137,12 @@ namespace Bond.Gen
                     sb.AppendLine("                cmd.NameHash = Hash64.Name(target.Span);");
                     sb.AppendLine("            else if (cmd.Who == Who.Named)");
                     sb.AppendLine("                cmd.Who = Who.None;");
+                    EmitSpokenTargetFix(sb, v.WhoMask);
                 }
                 else if (mm.hasTarget)
                 {
                     sb.AppendLine("            cmd.Who = (Who)who;");
+                    EmitSpokenTargetFix(sb, v.WhoMask);
                 }
                 else
                 {
@@ -1308,6 +1313,13 @@ namespace Bond.Gen
             (Who.Me, "me"), (Who.MyTarget, "my_target"), (Who.Aimed, "aimed"),
             (Who.LastAttacker, "last_attacker"), (Who.Selection, "selection"), (Who.Set, "set"),
         };
+
+        static void EmitSpokenTargetFix(StringBuilder sb, uint verbWhoMask)
+        {
+            if ((verbWhoMask & (1u << (int)Who.Named)) == 0) return;
+            sb.Append("            LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0x")
+              .Append(verbWhoMask.ToString("X")).AppendLine("u);");
+        }
 
         /// <summary>The target doc the model reads, for example "me, my_target, or a unit's name".</summary>
         static string TargetKeywordsDoc(uint whoMask)

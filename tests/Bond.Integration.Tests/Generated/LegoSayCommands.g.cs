@@ -171,6 +171,9 @@ namespace Bond.Integration.Tests.Generated
         public int LastChain;
         public AdmitResult LastResult;
         public BondCommand LastCommand;
+        public byte* Sentence;
+        public int SentenceLength;
+        public TargetFix LastFix;
 
         public AdmitResult Admit(BondCommand cmd)
         {
@@ -188,6 +191,7 @@ namespace Bond.Integration.Tests.Generated
                 cmd.NameHash = Hash64.Name(target.Span);
             else if (cmd.Who == Who.Named)
                 cmd.Who = Who.None;
+            LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0xCEu);
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
             cmd.Frames = frames;
@@ -204,6 +208,7 @@ namespace Bond.Integration.Tests.Generated
                 cmd.NameHash = Hash64.Name(target.Span);
             else if (cmd.Who == Who.Named)
                 cmd.Who = Who.None;
+            LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0xC6u);
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
             cmd.Frames = frames;
@@ -220,6 +225,7 @@ namespace Bond.Integration.Tests.Generated
                 cmd.NameHash = Hash64.Name(target.Span);
             else if (cmd.Who == Who.Named)
                 cmd.Who = Who.None;
+            LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0x46u);
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
             cmd.Frames = frames;
@@ -250,6 +256,7 @@ namespace Bond.Integration.Tests.Generated
                 cmd.NameHash = Hash64.Name(target.Span);
             else if (cmd.Who == Who.Named)
                 cmd.Who = Who.None;
+            LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0x44u);
             cmd.Frames = frames;
             cmd.Presence |= Has.Frames;
             Admit(cmd);

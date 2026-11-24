@@ -88,8 +88,9 @@ namespace Bond.Unity.SvLego
             return waitingForTicket;
         }
 
-        public AdmitResult Hear(ReadOnlySpan<BondGeneratedCommand> calls, float confidence)
+        public AdmitResult Hear(string sentence, ReadOnlySpan<BondGeneratedCommand> calls, float confidence)
         {
+            LastHeard = sentence ?? "";
             LastReadBack.Clear();
             BondSvLegoSession session = Playground.Session;
             if (session == null)
@@ -97,7 +98,7 @@ namespace Bond.Unity.SvLego
                 Status = "The playground is not running";
                 return default;
             }
-            AdmitResult result = BondSvLegoSpeech.Speak(session, calls, confidence, Playground.Issuer, Playground.Target, Playground.Speaker, LastReadBack);
+            AdmitResult result = BondSvLegoSpeech.Speak(session, LastHeard, calls, confidence, Playground.Issuer, Playground.Target, Playground.Speaker, LastReadBack);
             readBackVersion++;
             Status = result.Verdict == Verdict.NeedsConfirm ? "Needs confirm: press Confirm pending (left)"
                 : result.Verdict == Verdict.Accepted ? "Done" : "Refused: " + result.Reason;
@@ -117,7 +118,7 @@ namespace Bond.Unity.SvLego
                     if (reply.Reply.HasCalls)
                     {
                         ReadOnlySpan<BondGeneratedCommand> calls = MemoryMarshal.Cast<byte, BondGeneratedCommand>(Utf8.AsSpan(ref reply.Calls, reply.Reply.Utf8Length));
-                        Hear(calls, reply.Reply.Confidence);
+                        Hear(LastHeard, calls, reply.Reply.Confidence);
                     }
                     else
                     {

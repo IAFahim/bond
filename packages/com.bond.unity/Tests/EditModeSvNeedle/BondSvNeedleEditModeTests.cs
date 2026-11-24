@@ -9,7 +9,7 @@ namespace Bond.Unity.SvNeedle.Tests
 {
     public sealed class BondSvNeedleEditModeTests
     {
-        const int Beast = 2, Tank = 7, Dummy = 0;
+        const int Beast = 2, Vampire = 4, Tank = 7, Dummy = 0;
 
         static BondGeneratedCommand Call(string tool, string argumentsJson)
         {
@@ -24,7 +24,7 @@ namespace Bond.Unity.SvNeedle.Tests
             var readBack = new List<string>();
 
             int beastHealth = s.Health(Beast);
-            AdmitResult unsure = BondSvLegoSpeech.Speak(s, new[] { Call("hit", "{\"target\":\"beast\",\"amount\":30}") }, 0.62f, BondSvLegoSession.Player, Tank, Dummy, readBack);
+            AdmitResult unsure = BondSvLegoSpeech.Speak(s, "hit the beast for 30", new[] { Call("hit", "{\"target\":\"beast\",\"amount\":30}") }, 0.62f, BondSvLegoSession.Player, Tank, Dummy, readBack);
             Assert.That(unsure.Verdict, Is.EqualTo(Verdict.NeedsConfirm), "a player's call at 0.62 sits between askAt and acceptAt for a Low-risk verb");
             Assert.That(readBack[0], Does.Contain("hit 30 on beast").And.Contain("NeedsConfirm"), readBack[0]);
             s.Step(); s.Step();
@@ -35,23 +35,32 @@ namespace Bond.Unity.SvNeedle.Tests
 
             readBack.Clear();
             int tankHealth = s.Health(Tank);
-            AdmitResult sure = BondSvLegoSpeech.Speak(s, new[] { Call("hit", "{\"target\":\"my_target\",\"amount\":10}") }, 0.93f, BondSvLegoSession.Player, Tank, Dummy, readBack);
+            AdmitResult sure = BondSvLegoSpeech.Speak(s, "hit my target for 10", new[] { Call("hit", "{\"target\":\"my_target\",\"amount\":10}") }, 0.93f, BondSvLegoSession.Player, Tank, Dummy, readBack);
             Assert.That(sure.Verdict, Is.EqualTo(Verdict.Accepted), readBack[0]);
             Assert.That(readBack[0], Does.Contain("on tank"));
             s.Step(); s.Step();
             Assert.That(s.Health(Tank), Is.LessThan(tankHealth), "my_target is the unit the HUD points at");
 
             readBack.Clear();
-            AdmitResult low = BondSvLegoSpeech.Speak(s, new[] { Call("hit", "{\"target\":\"my_target\",\"amount\":10}") }, 0.1f, BondSvLegoSession.Player, Tank, Dummy, readBack);
+            AdmitResult low = BondSvLegoSpeech.Speak(s, "hit my target for 10", new[] { Call("hit", "{\"target\":\"my_target\",\"amount\":10}") }, 0.005f, BondSvLegoSession.Player, Tank, Dummy, readBack);
             Assert.That(low.Verdict, Is.EqualTo(Verdict.Rejected));
             Assert.That(low.Reason, Is.EqualTo(Reason.LowConfidence));
 
             readBack.Clear();
-            AdmitResult nobody = BondSvLegoSpeech.Speak(s, new[] { Call("hit", "{\"target\":\"orc boss\",\"amount\":10}") }, 0.93f, BondSvLegoSession.Designer, Tank, Dummy, readBack);
+            AdmitResult nobody = BondSvLegoSpeech.Speak(s, "hit the orc boss for 10", new[] { Call("hit", "{\"target\":\"orc boss\",\"amount\":10}") }, 0.93f, BondSvLegoSession.Designer, Tank, Dummy, readBack);
             Assert.That(nobody.Verdict, Is.EqualTo(Verdict.Rejected), "a name no unit has is refused, never guessed");
             Assert.That(readBack[0], Does.Contain("a name no unit has"), readBack[0]);
 
-            AdmitResult none = BondSvLegoSpeech.Speak(s, new BondGeneratedCommand[0], 0.9f, BondSvLegoSession.Player, Tank, Dummy, readBack);
+            readBack.Clear();
+            int vampireHealth = s.Health(Vampire), tankBefore = s.Health(Tank);
+            AdmitResult corrected = BondSvLegoSpeech.Speak(s, "hit the vampire for 20", new[] { Call("hit", "{\"target\":\"my_target\",\"amount\":20}") }, 0.5f, BondSvLegoSession.Designer, Tank, Dummy, readBack);
+            Assert.That(corrected.Verdict, Is.EqualTo(Verdict.Accepted), readBack[0]);
+            Assert.That(readBack[0], Does.Contain("on vampire").And.Contain("the sentence names the unit"), "Needle's my_target is corrected to the unit the words name: " + readBack[0]);
+            s.Step(); s.Step();
+            Assert.That(s.Health(Vampire), Is.LessThan(vampireHealth), "the vampire was hit");
+            Assert.That(s.Health(Tank), Is.EqualTo(tankBefore), "not the HUD's target");
+
+            AdmitResult none = BondSvLegoSpeech.Speak(s, "what time is it", new BondGeneratedCommand[0], 0.9f, BondSvLegoSession.Player, Tank, Dummy, readBack);
             Assert.That(none.Verdict, Is.EqualTo(Verdict.Rejected));
         }
 

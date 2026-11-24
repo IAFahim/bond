@@ -114,14 +114,14 @@ namespace Bond.Integration.Tests
             using var a = new Arena();
             int start = a.Loop.Read(a.Boss, (int)Intrinsic.Health);
 
-            // 1. Low confidence (0.20, under AskAt 3000 for the Low-risk "hit"): refused, nothing journaled.
-            var low = Recorded(0.20f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
+            // 1. Low confidence (0.005, under AskAt 100 for the Low-risk "hit"): refused, nothing journaled.
+            var low = Recorded(0.005f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
             var r = a.Speak(ref low);
             Assert.Equal(Verdict.Rejected, r.Verdict);
             Assert.Equal(Reason.LowConfidence, r.Reason);
             Assert.Equal(0, a.Bond.Input.CountAt(0));
 
-            // 2. Medium confidence (0.62, between AskAt 3000 and AcceptAt 7500): read back, waits for Confirm.
+            // 2. Medium confidence (0.62, between AskAt 100 and AcceptAt 7500): read back, waits for Confirm.
             var mid = Recorded(0.62f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
             r = a.Speak(ref mid);
             Assert.Equal(Verdict.NeedsConfirm, r.Verdict);
@@ -222,13 +222,14 @@ namespace Bond.Integration.Tests
         }
 
         /// <summary>
-        /// Needle 3 calibration set for the Low-risk ask threshold (issue #8), each sentence in a fresh session.
-        /// Asked = confidence at or over AskAt[Low] (read back to the player), else refused. The pack's 3000 asks for
-        /// six of the seven right calls and refuses three of the four wrong ones. The two misses are pinned on purpose:
-        /// "attack my target" is right but under 3000, and "boost my power" names the wrong target at 0.72, which no
-        /// threshold can refuse without refusing the right ones. Head confidence ranks the verb choice, not the
-        /// arguments, so the read-back (AcceptAt 7500, which no Needle 3 call reaches) is what catches a wrong target.
-        /// If the model, the schema or the thresholds change, this fails and the set is measured again.
+        /// <summary>
+        /// Needle 3 calibration set for the Low-risk ask threshold (issues #8, #12), each sentence in a fresh session.
+        /// Asked = confidence at or over AskAt[Low] (read back to the player), else refused. #12 measured right and wrong
+        /// calls overlapping from under 100 to over 5000 bp on two sentence sets, so no threshold separates them: the
+        /// pack asks for everything from 100 bp up and lets the read-back and Confirm catch a wrong verb or target. Every
+        /// call of this set is therefore asked, the three wrong ones included; nothing out of domain makes a call, and no
+        /// Needle 3 call reaches AcceptAt 7500. If the model, the schema or the thresholds change, this fails and the set
+        /// is measured again.
         /// </summary>
         [Fact]
         public void Needle3CalibrationSetLandsOnTheMeasuredSideOfTheAskThreshold()
@@ -244,10 +245,10 @@ namespace Bond.Integration.Tests
                 ("hit me for 5", "hit {\"target\":\"me\",\"damage\":5}", true),
                 ("heal me for 40", "heal {\"who\":\"me\",\"amount\":40}", true),
                 ("hit the selected units for 25", "hit {\"target\":\"selection\",\"damage\":25}", true),
-                ("attack my target for 15", "hit {\"target\":\"my_target\",\"damage\":15}", false),               // right, under AskAt
-                ("hit whoever I'm aiming at for 20", "hit {\"target\":\"20\"}", false),                               // wrong
-                ("hit the last one who attacked me for 30", "hit {\"target\":\"my_target\",\"damage\":30}", false), // wrong
-                ("strike the goblin for 50", "hit {\"target\":\"my_target\",\"damage\":50}", false),                // wrong
+                ("attack my target for 15", "hit {\"target\":\"my_target\",\"damage\":15}", true),                // right
+                ("hit whoever I'm aiming at for 20", "hit {\"target\":\"20\"}", true),                                // wrong, read back
+                ("hit the last one who attacked me for 30", "hit {\"target\":\"my_target\",\"damage\":30}", true),  // wrong, read back
+                ("strike the goblin for 50", "hit {\"target\":\"my_target\",\"damage\":50}", true),                 // wrong, read back
                 ("boost my power by 15 for 200 frames", "boost_power {\"who\":\"my_target\",\"amount\":15,\"frames\":200}", true), // wrong, read back
                 ("what time is it", "", false),
                 ("tell me a joke", "", false),

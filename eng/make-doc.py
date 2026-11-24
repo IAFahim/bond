@@ -16,6 +16,7 @@ sections = [
         ("src/Bond.Core/RuleText.cs", "A rule as exact text, both ways: the read-back and the typed door."),
         ("src/Bond.Core/ChunkMask.cs", "Sets of entities, one word per sv chunk."),
         ("src/Bond.Core/NameTable.cs", "Spoken names to slots."),
+        ("src/Bond.Core/SpokenTargets.cs", "A unit the sentence names, used when the model said only my_target."),
         ("src/Bond.Core/Primitives.cs", "Memory, bits, hashes, fixed point."),
         ("src/Bond.Core/HostPorts.cs", "Host-op port ranges (OpKind 64..255) and BondWire frame packets."),
         ("src/Bond.Core/Bond.Core.csproj", "The project file."),

@@ -10,11 +10,11 @@ The second part (section 3b, and the second table of section 4) is the road of a
 **Status, plainly**
 
 - It compiles for `netstandard2.1` and `net10.0`, C# 9, warnings as errors, no dependencies.
-- 48 tests, 4,501,675 checks, all green (2026-11-22), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
+- 51 tests, 4,543,681 checks, all green (2026-11-25), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
 - `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
-- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (17 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
-- **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). With sv's Unity packages installed, the package also drives the **real sv world**: Bond applies before sv's `SvStepSystem` and observes after it, and a designer playground on the Lego pack (*Bond > Build Sv Lego Playground*) lets a designer say commands, type rules as exact text or words, arm the pack's rules, confirm, and rewind (see the package README). tl, gi and sa are not yet wired inside Unity (issue #1), and Windows and macOS players have not been built.
+- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (18 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit.
+- **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a20 on Linux. Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). With sv's Unity packages installed, the package also drives the **real sv world**: Bond applies before sv's `SvStepSystem` and observes after it, and a designer playground on the Lego pack lets a designer say commands, type rules as exact text or words, arm the pack's rules, confirm, and rewind. **To try it, open `unity/BondPlayground` in Unity 7000.0.0a20**: it fetches sv from GitHub at the commit in `eng/siblings.lock`, and its `Assets/BondSvPlayground/Designer Guide.md` says what to change where (the cast, speed, history, colours live in two settings assets). tl, gi and sa are not yet wired inside Unity (issue #14), and Windows and macOS players have not been built. The open work for designers is tracked in issue #18.
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
 - **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 17 of 18 (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
 - **Rules as pack rows, and in words.** `src/Bond.Gen/BondRuleRows.cs` reads a pack's `rules.bond.json`: each row says what the exact text says, as JSON fields, and is built through the same `RuleDraft` as Needle's rule tools, so a row, its text and its tool calls give the same `RuleForm.Hash` and arm the same reactor (`RuleRowsTests`, and `RuleScenarioRunnerTests` plays the rows' generated cases in sv). `BondRuleRows.Write` turns an armed rule back into a row. `src/Bond.Author/RuleWords.cs` is the friendlier wording a player reads next to the exact text ("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames."); it parses through the exact text, so the two cannot mean different things.
@@ -31,6 +31,7 @@ The second part (section 3b, and the second table of section 4) is the road of a
 | `src/Bond.Core/Rules.cs` | 814 | a rule said clause by clause (`RuleDraft`), the canonical form, the hop and chain tests for loops |
 | `src/Bond.Core/RuleText.cs` | 708 | a rule as exact text, both ways: the read-back and the typed door |
 | `src/Bond.Core/ChunkMask.cs` | 362 | sets of entities as one 64-bit word per sv chunk; a counted mask pool |
+| `src/Bond.Core/SpokenTargets.cs` | 122 | a unit the sentence names, used when the model said only `my_target` (#12) |
 | `src/Bond.Core/NameTable.cs` | 129 | spoken names to slots; says "ambiguous" instead of guessing |
 | `src/Bond.Core/Primitives.cs` | 241 | memory, bits, hashes, and the one place floats become integers |
 | `src/Bond.Author/Conditions.cs` | 372 | static checks on rule conditions (authoring time, managed) |
@@ -50,7 +51,7 @@ bash eng/bond-verify.sh bench
 ```
 
 ```bash
-bash eng/bond-verify.sh integration   # also the 17 tests against real sv, tl, grid-influence, sa-motion, needle-cs
+bash eng/bond-verify.sh integration   # also the 18 tests against real sv, tl, grid-influence, sa-motion, needle-cs
 ```
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
@@ -189,7 +190,7 @@ The sessions are checked to be busy (thousands of accepted commands, hundreds of
 ```text
 $ bash eng/bond-verify.sh
 portable code paths (BOND_PORTABLE)
-bond-verify: all green (48 tests, 4,501,675 checks)
+bond-verify: all green (51 tests, 4,543,681 checks)
 built for netstandard2.1 and net10.0
 layer alone, against its slow form
   ok    journal                                                  630,999 checks     82 ms
@@ -254,7 +255,7 @@ rules: from clauses to a live, checked rule
   ok    host ports and wire codec                                     84 checks      0 ms
   ok    chunkmask tail and scalar differential                     2,956 checks      1 ms
 
-bond-verify: all green (48 tests, 4,501,675 checks)
+bond-verify: all green (51 tests, 4,543,681 checks)
 ```
 
 ## 6. Deliberate bugs
@@ -5681,6 +5682,135 @@ namespace Bond
 }
 ```
 
+## `src/Bond.Core/SpokenTargets.cs`
+
+A unit the sentence names, used when the model said only my_target. (122 lines)
+
+```csharp
+using System;
+
+namespace Bond
+{
+    public enum TargetFix : byte
+    {
+        Kept = 0,
+        NamedInSentence = 1,
+    }
+
+    public static class SpokenTargets
+    {
+        public const int MaxNameWords = 4;
+        public const int MaxSentenceWords = 64;
+        public const int MaxNameBytes = 128;
+        const int MaxMatches = 8;
+
+        public static TargetFix Fix(ReadOnlySpan<byte> sentence, ref BondCommand command, NameTable names, uint allowedWho)
+        {
+            if (command.Who != Who.MyTarget) return TargetFix.Kept;
+            if ((allowedWho & (1u << (int)Who.Named)) == 0) return TargetFix.Kept;
+            if (!names.IsCreated || names.Count == 0) return TargetFix.Kept;
+
+            Span<int> wordStart = stackalloc int[MaxSentenceWords];
+            Span<int> wordEnd = stackalloc int[MaxSentenceWords];
+            int wordCount = SplitWords(sentence, wordStart, wordEnd);
+            for (int w = 0; w < wordCount; w++)
+                if (IsTargetWord(sentence.Slice(wordStart[w], wordEnd[w] - wordStart[w]))) return TargetFix.Kept;
+
+            Span<int> matchFirst = stackalloc int[MaxMatches];
+            Span<int> matchLast = stackalloc int[MaxMatches];
+            Span<ulong> matchHash = stackalloc ulong[MaxMatches];
+            Span<byte> joinedWords = stackalloc byte[MaxNameBytes];
+            int matchCount = 0;
+            for (int length = Math.Min(MaxNameWords, wordCount); length >= 1; length--)
+            {
+                for (int first = 0; first + length <= wordCount; first++)
+                {
+                    int last = first + length - 1;
+                    if (InsideAnEarlierMatch(first, last, matchFirst, matchLast, matchCount)) continue;
+                    int joinedLength = JoinWords(sentence, wordStart, wordEnd, first, last, joinedWords);
+                    if (joinedLength <= 0) continue;
+                    ulong nameHash = Hash64.Name(joinedWords.Slice(0, joinedLength));
+                    if (names.Lookup(nameHash, out _) == NameHit.Missing) continue;
+                    if (matchCount == MaxMatches) return TargetFix.Kept;
+                    matchFirst[matchCount] = first;
+                    matchLast[matchCount] = last;
+                    matchHash[matchCount] = nameHash;
+                    matchCount++;
+                }
+            }
+            if (matchCount == 0) return TargetFix.Kept;
+            for (int m = 1; m < matchCount; m++)
+                if (matchHash[m] != matchHash[0]) return TargetFix.Kept;
+
+            command.Who = Who.Named;
+            command.NameHash = matchHash[0];
+            return TargetFix.NamedInSentence;
+        }
+
+        public static int SplitWords(ReadOnlySpan<byte> sentence, Span<int> wordStart, Span<int> wordEnd)
+        {
+            int count = 0, i = 0;
+            while (i < sentence.Length && count < wordStart.Length)
+            {
+                while (i < sentence.Length && sentence[i] <= 0x20) i++;
+                int start = i;
+                while (i < sentence.Length && sentence[i] > 0x20) i++;
+                int end = i;
+                while (start < end && IsEdgePunctuation(sentence[start])) start++;
+                while (end > start && IsEdgePunctuation(sentence[end - 1])) end--;
+                if (end > start)
+                {
+                    wordStart[count] = start;
+                    wordEnd[count] = end;
+                    count++;
+                }
+            }
+            return count;
+        }
+
+        public static bool IsEdgePunctuation(byte c) =>
+            c < 0x80 && !(c >= (byte)'a' && c <= (byte)'z') && !(c >= (byte)'A' && c <= (byte)'Z') && !(c >= (byte)'0' && c <= (byte)'9') && c != (byte)'_' && c != (byte)'-';
+
+        static bool IsTargetWord(ReadOnlySpan<byte> word) =>
+            EqualsIgnoringAsciiCase(word, "target") || EqualsIgnoringAsciiCase(word, "targets") || EqualsIgnoringAsciiCase(word, "my_target");
+
+        static bool EqualsIgnoringAsciiCase(ReadOnlySpan<byte> word, string lowerAscii)
+        {
+            if (word.Length != lowerAscii.Length) return false;
+            for (int i = 0; i < word.Length; i++)
+            {
+                byte c = word[i];
+                if (c >= (byte)'A' && c <= (byte)'Z') c = (byte)(c + 32);
+                if (c != (byte)lowerAscii[i]) return false;
+            }
+            return true;
+        }
+
+        static bool InsideAnEarlierMatch(int first, int last, Span<int> matchFirst, Span<int> matchLast, int matchCount)
+        {
+            for (int m = 0; m < matchCount; m++)
+                if (first >= matchFirst[m] && last <= matchLast[m]) return true;
+            return false;
+        }
+
+        static int JoinWords(ReadOnlySpan<byte> sentence, Span<int> wordStart, Span<int> wordEnd, int first, int last, Span<byte> joined)
+        {
+            int length = 0;
+            for (int w = first; w <= last; w++)
+            {
+                int wordLength = wordEnd[w] - wordStart[w];
+                int needed = wordLength + (w > first ? 1 : 0);
+                if (length + needed > joined.Length) return -1;
+                if (w > first) joined[length++] = 0x20;
+                sentence.Slice(wordStart[w], wordLength).CopyTo(joined.Slice(length));
+                length += wordLength;
+            }
+            return length;
+        }
+    }
+}
+```
+
 ## `src/Bond.Core/Primitives.cs`
 
 Memory, bits, hashes, fixed point. (241 lines)
@@ -7097,7 +7227,7 @@ namespace Bond.Author
 
 ## `src/Bond.Author/RuleWords.cs`
 
-A friendlier wording of the exact rule text, both ways, through the exact text. (470 lines)
+A friendlier wording of the exact rule text, both ways, through the exact text. (478 lines)
 
 ```csharp
 using System;
@@ -7127,12 +7257,20 @@ namespace Bond.Author
     /// </summary>
     public static class RuleWords
     {
-        static readonly HashSet<string> Keywords = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        static bool IsKeyword(string word)
         {
-            "when", "is", "pressed", "the", "event", "clip", "starts", "ends", "a", "unit", "enters", "leaves",
-            "for", "every", "holders", "of", "if", "and", "it", "in", "not", "below", "above", "at", "most", "least",
-            "exactly", "then", "frames", "to", "other", "with", "only", "once",
-        };
+            switch (word.ToUpperInvariant())
+            {
+                case "WHEN": case "IS": case "PRESSED": case "THE": case "EVENT": case "CLIP": case "STARTS": case "ENDS":
+                case "A": case "UNIT": case "ENTERS": case "LEAVES": case "FOR": case "EVERY": case "HOLDERS": case "OF":
+                case "IF": case "AND": case "IT": case "IN": case "NOT": case "BELOW": case "ABOVE": case "AT":
+                case "MOST": case "LEAST": case "EXACTLY": case "THEN": case "FRAMES": case "TO": case "OTHER": case "WITH":
+                case "ONLY": case "ONCE":
+                    return true;
+                default:
+                    return false;
+            }
+        }
 
         /// <summary>The definition in words. The definition is written as it is, like <see cref="RuleText.Write"/>.</summary>
         public static TextResult Write<TNames>(ref ReactorDef d, ref TNames names, out string words)
@@ -7320,7 +7458,7 @@ namespace Bond.Author
             {
                 name = default;
                 if (i >= t.Count || t[i].Text == "," || t[i].Text == ".") return false;
-                if (!t[i].Quoted && (IsNumber(t[i]) || Keywords.Contains(t[i].Text))) return false;
+                if (!t[i].Quoted && (IsNumber(t[i]) || IsKeyword(t[i].Text))) return false;
                 name = t[i++];
                 return true;
             }
@@ -7551,7 +7689,7 @@ namespace Bond.Author
         /// <summary>A name from the exact text, quoted again when the words would read it as a keyword.</summary>
         static string Name(Token t)
         {
-            if (t.Quoted || Keywords.Contains(t.Text)) return "\"" + t.Text + "\"";
+            if (t.Quoted || IsKeyword(t.Text)) return "\"" + t.Text + "\"";
             return t.Text;
         }
 
@@ -12254,7 +12392,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/Program.cs`
 
-The runner. (88 lines)
+The runner. (91 lines)
 
 ```csharp
 using System;
@@ -12328,6 +12466,9 @@ namespace Bond.Tests
             Run("canonical form (brute force)", RuleTests.Canonical_form_matches_brute_force);
             Run("rule text round trips", RuleTests.Rule_text_round_trips);
             Run("rule words round trip", RuleTests.Rule_words_round_trip);
+            Run("spoken targets: a name the sentence says", SpokenTargetTests.A_name_the_sentence_says_beats_a_generic_my_target);
+            Run("spoken targets against their slow form", SpokenTargetTests.Spoken_targets_match_their_slow_form);
+            Run("spoken targets allocate nothing", SpokenTargetTests.Spoken_targets_allocate_nothing);
             Run("generated cases agree with the matcher", RuleTests.Generated_cases_agree_with_the_matcher);
             Run("loop check (brute force)", RuleTests.Loop_check_matches_brute_force);
             Run("the cap cuts only real chains", ChainTests.The_cap_cuts_only_real_chains);

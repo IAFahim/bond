@@ -10,7 +10,7 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
     public sealed class BondSvNeedlePlayModeTests
     {
         const string WordsScenePath = "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity";
-        const int Beast = 2;
+        const int Beast = 2, Tank = 7;
 
         static IEnumerator Wait(float seconds)
         {
@@ -37,9 +37,10 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
                 if (!needle.Ready) Assert.Ignore("No Needle model in StreamingAssets: " + needle.Status);
 
                 var pg = needle.Playground;
-                pg.Target = Beast;
+                pg.Target = Tank;
                 pg.Issuer = BondSvLegoSession.Designer;
                 int health = pg.Session.Health(Beast);
+                int tankHealth = pg.Session.Health(Tank);
                 Assert.That(needle.Say("hit the beast for 30"), Is.True, needle.Status);
                 float until = Time.realtimeSinceStartup + 120f;
                 while (needle.Waiting && Time.realtimeSinceStartup < until) yield return null;
@@ -48,7 +49,8 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
                 Assert.That(needle.LastReadBack, Is.Not.Empty);
                 Assert.That(needle.LastReadBack[0], Does.Contain("hit").And.Contain("beast").And.Contain("Accepted"), needle.LastReadBack[0]);
                 yield return Wait(0.5f);
-                Assert.That(pg.Session.Health(Beast), Is.LessThan(health), "the spoken hit landed in sv");
+                Assert.That(pg.Session.Health(Beast), Is.LessThan(health), "the unit the sentence names was hit");
+                Assert.That(pg.Session.Health(Tank), Is.EqualTo(tankHealth), "not the unit the HUD points at");
                 pg.Panel.Refresh(1f);
                 Assert.That(pg.Panel.Root.Q<Label>("needle-status").text, Is.EqualTo("Done"));
             }

@@ -107,8 +107,15 @@ right:
   shortlist, each sentence on its own).
 - Needle's call goes to Bond as the issuer chosen on the left, at Needle's confidence. A Designer is trusted; a
   Player's unsure call waits for *Confirm pending*, and under the ask threshold it is refused.
-- The box shows what was heard and Bond's read-back of each call: `Player said (Needle: Hit, 6200 bp): hit 30 on
+- The box shows what was heard and Bond's read-back of each call: `Player said (Needle: Hit, 1085 bp): hit 30 on
   beast -> NeedsConfirm`. A name no unit has is refused, never guessed. Unit names are the cast's names.
+- Needle 3 often answers a named unit with `my_target`. When the sentence never says "target" and names exactly one
+  unit of the cast (whole words, any case), Bond takes that unit instead (`SpokenTargets` in Bond.Core) and the
+  read-back says so. Measured on two sentence sets with the real model, this took right verb-and-target calls from
+  7 to 12 of 16 and from 6 to 11 of 16, and turned no right call wrong (#12).
+- Needle's confidence does not tell right calls from wrong ones (both range from under 100 to over 5000 bp), so the
+  Lego pack asks for a Player's Low-risk calls from 100 bp up (`askAt[Low]`) instead of refusing under 3000: the
+  read-back and *Confirm pending* are the check.
 - Needle's model file and thread count are in `Assets/BondSvPlaygroundWords/BondSvLegoNeedle.asset`. Two threads by
   default: needle-cs#47 (a worker livelock seen at 4 threads) is still open.
 

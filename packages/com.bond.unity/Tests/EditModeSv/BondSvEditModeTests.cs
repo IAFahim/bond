@@ -157,13 +157,13 @@ namespace Bond.Unity.Sv.Tests
             const int tank = 7;
             int health = s.Health(tank);
             AdmitResult asked = s.Say("hit", tank, 40, 0, BondSvLegoSession.Player, 5000);
-            Assert.That(asked.Verdict, Is.EqualTo(Verdict.NeedsConfirm), "5000 bp is between askAt 3000 and acceptAt 7500 for a Low-risk verb");
+            Assert.That(asked.Verdict, Is.EqualTo(Verdict.NeedsConfirm), "5000 bp is between askAt 100 and acceptAt 7500 for a Low-risk verb");
             s.Step(); s.Step();
             Assert.That(s.Health(tank), Is.EqualTo(health), "nothing happens before the confirm");
             Assert.That(s.Confirm(BondSvLegoSession.Player).Verdict, Is.EqualTo(Verdict.Accepted));
             s.Step(); s.Step();
             Assert.That(s.Health(tank), Is.LessThan(health));
-            Assert.That(s.Say("hit", tank, 40, 0, BondSvLegoSession.Player, 1000).Verdict, Is.EqualTo(Verdict.Rejected), "under askAt: refused");
+            Assert.That(s.Say("hit", tank, 40, 0, BondSvLegoSession.Player, 50).Verdict, Is.EqualTo(Verdict.Rejected), "under askAt (100 bp): refused");
         }
     
         [Test]

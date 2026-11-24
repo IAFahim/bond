@@ -58,10 +58,11 @@ Commands can also be typed as a sentence, the way a player would say them ("hit 
 2. In Unity: *Bond > Build Sv Lego Playground*.
 3. Open `Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity` and press Play. The words box is at the top right.
 
-The sentence is spoken by the issuer chosen on the left. Pick *Designer* to try what Needle understands; pick
-*Player* to see what a real player gets: Needle's confidence is low today (around 1000 to 2500 of 10000), so a
-Player's words are mostly refused (bond issue #12). Each answer shows what Needle picked and what Bond did with it.
-Unit names are the names in the cast. Model file and threads: `Assets/BondSvPlaygroundWords/BondSvLegoNeedle`.
+The sentence is spoken by the issuer chosen on the left. *Designer* is trusted: what Needle picks happens at once.
+*Player* is what a real player gets: Needle is rarely sure (its confidence is often under 3000 of 10000), so a
+Player's command waits for *Confirm pending* with a read-back of what Bond understood. Each answer shows what Needle
+picked and what Bond did with it. Unit names are the names in the cast; when Needle answers "my_target" but your
+sentence names one unit, that unit is used and the read-back says so. Model file and threads: `Assets/BondSvPlaygroundWords/BondSvLegoNeedle`.
 `bash eng/needle-unity.sh remove` takes Needle out again; do not commit `Packages/manifest.json` while it is in.
 
 ## When something looks wrong
