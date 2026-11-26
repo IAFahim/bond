@@ -1,0 +1,45 @@
+{
+  "name": "Bond.Unity.Timeline.Tests.EditMode",
+  "rootNamespace": "Bond.Unity.Timeline.Tests.EditMode",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Core",
+    "Bond.Author",
+    "Bond.Unity",
+    "Bond.Unity.Timeline",
+    "Bond.Unity.Timeline.Editor",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Tracks",
+    "Tl.Unity.Editor",
+    "Tl.Unity.Tracks.Editor",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_TL_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}

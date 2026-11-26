@@ -1,0 +1,34 @@
+{
+  "name": "Bond.Unity.Sv.Sa",
+  "rootNamespace": "Bond.Unity.Sv.Sa",
+  "references": [
+    "Bond.Core",
+    "Bond.Unity.Sv"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "SA.Animation.dll",
+    "SA.Motion.dll"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_SA_MOTION"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.sa.motion.unity",
+      "expression": "",
+      "define": "BOND_SA_MOTION"
+    }
+  ],
+  "noEngineReferences": false
+}

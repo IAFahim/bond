@@ -1,0 +1,284 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Bond;
+using Bond.Unity.Timeline.Editor;
+using NUnit.Framework;
+using Tl;
+using Tl.Generated;
+using Tl.Unity;
+using Tl.Unity.Editor;
+using Unity.Collections;
+using Unity.Entities;
+using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.Timeline;
+
+namespace Bond.Unity.Timeline.Tests.EditMode
+{
+    public sealed unsafe class BondTimelineEditModeTests
+    {
+        private readonly List<UnityEngine.Object> _made = new List<UnityEngine.Object>();
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (int i = _made.Count - 1; i >= 0; i--)
+            {
+                if (_made[i] != null)
+                    UnityEngine.Object.DestroyImmediate(_made[i]);
+            }
+            _made.Clear();
+        }
+
+        private static byte[] BuildTestLibrary(int count, uint duration)
+        {
+            byte[] loopTlb = BondTlWorld.BuildMinimalTlb(duration, loop: true);
+            byte[] channelTlb = BondTlWorld.BuildMinimalTlb(duration, loop: false);
+            var parts = new LibraryPart[count];
+            for (int i = 0; i < count; i++)
+            {
+                parts[i] = new LibraryPart
+                {
+                    Name = "Clip" + i.ToString("D3"),
+                    Tlb = i == 0 ? loopTlb : channelTlb,
+                };
+            }
+            return LibraryAssembler.Assemble(parts, 60u, LibrarySettings.Default);
+        }
+
+        private static BondOp TlOp(byte port, ushort tl, int amount = 0)
+        {
+            var op = default(BondOp);
+            op.Kind = (OpKind)port;
+            op.A = tl;
+            op.Amount = amount;
+            return op;
+        }
+
+        [Test]
+        public void BondTlHostHandlesEveryVerbAndEmitsClipEdgesAndRewindsExactly()
+        {
+            byte[] lib = BuildTestLibrary(72, 40);
+            using var tlWorld = new BondTlWorld(new[] { 1, 2 }, snapshotWindow: 64, customLibraryBytes: lib);
+            var edges = new List<Edge>();
+
+            var start1 = TlOp(BondPorts.TlStart, 1);
+            var start66 = TlOp(BondPorts.TlStart, 66);
+            var start70 = TlOp(BondPorts.TlStart, 70);
+            tlWorld.Handle(ref start1, 1);
+            tlWorld.Handle(ref start66, 1);
+            tlWorld.Handle(ref start70, 2);
+
+            tlWorld.CaptureSnapshot(0);
+            tlWorld.Step(edges);
+            CollectionAssert.Contains(edges, new Edge(EdgeKind.ClipStart, 1, 1));
+            CollectionAssert.Contains(edges, new Edge(EdgeKind.ClipStart, 66, 1));
+            CollectionAssert.Contains(edges, new Edge(EdgeKind.ClipStart, 70, 2));
+            Assert.That(tlWorld.TickOf(1, 1), Is.EqualTo(1));
+            Assert.That(tlWorld.TickOf(1, 66), Is.EqualTo(1));
+
+            // Frame 1: pause clip 66, change speed on 70
+            tlWorld.CaptureSnapshot(1);
+            edges.Clear();
+            var pause66 = TlOp(BondPorts.TlPause, 66);
+            var speed70 = TlOp(BondPorts.TlSetSpeed, 70, 32);
+            tlWorld.Handle(ref pause66, 1);
+            tlWorld.Handle(ref speed70, 2);
+            tlWorld.Step(edges);
+            Assert.That(tlWorld.TickOf(1, 66), Is.EqualTo(1), "paused timeline holds tick");
+            Assert.That(tlWorld.TickOf(2, 70), Is.EqualTo(3), "2x speed advances 2 ticks");
+
+            // Frame 2..4: capture snapshots, seek, resume, reverse, stop
+            var tickAtFrame2BeforeRewind = tlWorld.TickOf(2, 70);
+            var summaryAtFrame4 = string.Empty;
+            for (uint f = 2; f < 5; f++)
+            {
+                tlWorld.CaptureSnapshot(f);
+                edges.Clear();
+                if (f == 2)
+                {
+                    var resume66 = TlOp(BondPorts.TlResume, 66);
+                    var seek70 = TlOp(BondPorts.TlSeek, 70, 20);
+                    tlWorld.Handle(ref resume66, 1);
+                    tlWorld.Handle(ref seek70, 2);
+                }
+                else if (f == 3)
+                {
+                    var rev70 = TlOp(BondPorts.TlReverse, 70, 1);
+                    tlWorld.Handle(ref rev70, 2);
+                }
+                else if (f == 4)
+                {
+                    var stop66 = TlOp(BondPorts.TlStop, 66);
+                    tlWorld.Handle(ref stop66, 1);
+                }
+                tlWorld.Step(edges);
+            }
+            summaryAtFrame4 = tlWorld.PlayingSummary(1) + "|" + tlWorld.PlayingSummary(2);
+            CollectionAssert.Contains(edges, new Edge(EdgeKind.ClipEnd, 66, 1));
+
+            // Rewind to frame 2 and replay frames 2..4 identically
+            Assert.That(tlWorld.RestoreSnapshot(2), Is.True);
+            Assert.That(tlWorld.TickOf(2, 70), Is.EqualTo(tickAtFrame2BeforeRewind));
+
+            for (uint f = 2; f < 5; f++)
+            {
+                edges.Clear();
+                if (f == 2)
+                {
+                    var resume66 = TlOp(BondPorts.TlResume, 66);
+                    var seek70 = TlOp(BondPorts.TlSeek, 70, 20);
+                    tlWorld.Handle(ref resume66, 1);
+                    tlWorld.Handle(ref seek70, 2);
+                }
+                else if (f == 3)
+                {
+                    var rev70 = TlOp(BondPorts.TlReverse, 70, 1);
+                    tlWorld.Handle(ref rev70, 2);
+                }
+                else if (f == 4)
+                {
+                    var stop66 = TlOp(BondPorts.TlStop, 66);
+                    tlWorld.Handle(ref stop66, 1);
+                }
+                tlWorld.Step(edges);
+            }
+            Assert.That(tlWorld.PlayingSummary(1) + "|" + tlWorld.PlayingSummary(2), Is.EqualTo(summaryAtFrame4));
+            CollectionAssert.Contains(edges, new Edge(EdgeKind.ClipEnd, 66, 1));
+
+            // Reset clears all playbacks on slot 1
+            var reset1 = TlOp(BondPorts.TlReset, 0);
+            tlWorld.Handle(ref reset1, 1);
+            tlWorld.Step(edges);
+            Assert.That(tlWorld.PlayingCount(1), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit()
+        {
+            TlGeneratedBootstrap.InstallAll();
+
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            timeline.name = "BondCueTest";
+            timeline.editorSettings.frameRate = 60.0;
+            _made.Add(timeline);
+
+            var track = timeline.CreateTrack<TlTrack>(null, "Bond Commands");
+            track.Template = new Bond_Unity_Timeline_BondCommandClip_TlData();
+            BondShowcaseTimelineBuilder.AddCommandClip(track, 0.05, 0.05, "Shield Hero", BondArenaIds.VerbShield, Who.Me, 80, 120);
+            BondShowcaseTimelineBuilder.AddPresetClip(track, 0.15, 0.20, "Arm Reactive Thorns", presetIndex: 1);
+
+            var go = new GameObject("BondCueDirector");
+            _made.Add(go);
+            var director = go.AddComponent<PlayableDirector>();
+            director.playableAsset = timeline;
+            director.playOnAwake = true;
+
+            using var world = new World("bond-tl-cue-test");
+            using var blobs = new BlobAssetStore(128);
+            var hybrid = typeof(Baker<>).Assembly;
+            var utility = hybrid.GetType("Unity.Entities.BakingUtility", true);
+            var flags = Enum.Parse(utility.GetNestedType("BakingFlags", BindingFlags.Public | BindingFlags.NonPublic), "AssignName");
+            var settings = Activator.CreateInstance(hybrid.GetType("Unity.Entities.BakingSettings", true), flags, blobs);
+            utility.GetMethod("BakeGameObjects", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, new object[] { world, new[] { go }, settings });
+
+            var config = BondPlaygroundConfig.CreateRuntimeDefault();
+            var presets = BondPresetLibrary.CreateRuntimeDefault();
+            _made.Add(config);
+            _made.Add(presets);
+            BondArenaRuntime* rt = BondArenaRuntime.Create(config.ToUnmanagedParams());
+
+            var em = world.EntityManager;
+            Entity wsEntity = em.CreateEntity(typeof(BondWorldState), typeof(BondStepRequest));
+            em.SetComponentData(wsEntity, new BondWorldState
+            {
+                Runtime = rt,
+                AutoStep = 1,
+                LastProbeResult = BondBurstProbe.Unseen,
+                LastFrame = 0,
+                LastStateHash = rt->LastStateHash,
+                OwnedBySystem = 1,
+            });
+            em.SetComponentData(wsEntity, new BondStepRequest());
+            BondLockstepController.PopulatePresetBuffer(em, wsEntity, rt, presets);
+
+            var tlLib = world.CreateSystem<TlLibrarySystem>();
+            var tlReg = world.CreateSystem<TlTimelineRegisterSystem>();
+            var tlAwake = world.CreateSystem<TlPlayOnAwakeSystem>();
+            var tlTick = world.CreateSystem<TimelineKindTickSystem>();
+            var jobsType = Type.GetType("Tl.Generated.TlAuto_Bond_Unity_Timeline_Jobs, Bond.Unity.Timeline", true);
+            var tlJobs = world.CreateSystem(typeof(TlKindSystem<>).MakeGenericType(jobsType));
+            var cueSys = world.CreateSystem<BondCueSystem>();
+            var bondPre = world.CreateSystem<BondPreStepSystem>();
+            var bondPost = world.CreateSystem<BondPostStepSystem>();
+
+            void StepTimeline(bool forward)
+            {
+                tlLib.Update(world.Unmanaged);
+                tlReg.Update(world.Unmanaged);
+                tlAwake.Update(world.Unmanaged);
+                using (var sq = em.CreateEntityQuery(ComponentType.ReadWrite<TimelineStep>()))
+                {
+                    if (!sq.IsEmptyIgnoreFilter)
+                        sq.SetSingleton(new TimelineStep { Forward = forward });
+                }
+
+                tlTick.Update(world.Unmanaged);
+                tlJobs.Update(world.Unmanaged);
+                cueSys.Update(world.Unmanaged);
+                em.CompleteAllTrackedJobs();
+            }
+
+            void StepArena()
+            {
+                bondPre.Update(world.Unmanaged);
+                bondPost.Update(world.Unmanaged);
+                em.CompleteAllTrackedJobs();
+            }
+
+            // Forward to tick 15: clips at tick 3 (Shield +80) and tick 9 (Arm Reactive Thorns) fire
+            for (int i = 0; i < 15; i++)
+            {
+                StepTimeline(forward: true);
+                StepArena();
+            }
+
+            Assert.That(rt->Units[0].Shield, Is.EqualTo(80), "timeline Shield Boost cue applied once");
+            Assert.That(rt->Loop.Ledger.LiveCount, Is.EqualTo(2), "Shield grant + Reactive Thorns reactor grant");
+            Assert.That(rt->Loop.Reactors.ArmedCount, Is.EqualTo(1), "Reactive Thorns rule armed by timeline cue");
+
+            uint frameAt15 = rt->CurrentFrame;
+            ulong hashAt15 = rt->LastStateHash;
+            Assert.That(frameAt15, Is.EqualTo(15u));
+
+            // Scrub backward 12 ticks (14 -> 2): crosses tick 9 (rewinds to f9) and tick 3 (rewinds to f3), staying alive at tick 2
+            for (int i = 0; i < 12; i++)
+                StepTimeline(forward: false);
+
+            Assert.That(rt->CurrentFrame, Is.LessThanOrEqualTo(4u), "backward cue rewound arena back to first clip start frame");
+            Assert.That(rt->Units[0].Shield, Is.EqualTo(0), "rewinding past clip 1 undid Shield");
+            Assert.That(rt->Loop.Reactors.ArmedCount, Is.EqualTo(0), "rewinding past clip 2 disarmed rule");
+
+            // Play forward again from tick 2 / frame 3 back to frame 15: tick 3 aligns with frame 3 and tick 9 with frame 9
+            while (rt->CurrentFrame < frameAt15)
+            {
+                StepTimeline(forward: true);
+                StepArena();
+            }
+
+            Assert.That(rt->Units[0].Shield, Is.EqualTo(80), "forward scrub after rewind must not double-apply Shield (still 80, not 160)");
+            Assert.That(rt->Loop.Ledger.LiveCount, Is.EqualTo(2), "forward scrub after rewind must keep exact grant count without duplicate admit");
+            Assert.That(rt->Loop.Reactors.ArmedCount, Is.EqualTo(1));
+            Assert.That(rt->LastStateHash, Is.EqualTo(hashAt15), "StateHash matches original frame 15 after backward + forward scrub");
+        }
+
+        [Test]
+        public void BondCommandClipRegistersMenuStub()
+        {
+            var wanted = TlMenuStubFiles.Wanted();
+            Assert.That(wanted.ContainsKey("Bond_Unity_Timeline_BondCommandClip_TlMenu.cs"), Is.True);
+            StringAssert.Contains("Bond/Command", wanted["Bond_Unity_Timeline_BondCommandClip_TlMenu.cs"]);
+        }
+    }
+}

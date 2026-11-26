@@ -5,7 +5,6 @@
     "Bond.Core",
     "Bond.Author",
     "Bond.Unity",
-    "Bond.Unity.Timeline",
     "Unity.Entities",
     "Unity.Burst",
     "Unity.Collections",

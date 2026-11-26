@@ -3,9 +3,13 @@
   "rootNamespace": "Bond.Unity.Timeline",
   "references": [
     "Bond.Core",
-    "Bond.Author",
     "Bond.Unity",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Tracks",
     "Unity.Entities",
+    "Unity.Burst",
+    "Unity.Collections",
     "Unity.Timeline"
   ],
   "includePlatforms": [],
@@ -14,7 +18,15 @@
   "overrideReferences": false,
   "precompiledReferences": [],
   "autoReferenced": true,
-  "defineConstraints": [],
-  "versionDefines": [],
+  "defineConstraints": [
+    "BOND_TL_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    }
+  ],
   "noEngineReferences": false
 }

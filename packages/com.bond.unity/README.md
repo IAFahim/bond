@@ -84,7 +84,7 @@ ring while it has a shield. The white disc marks the target.
 |---|---|
 | Top bar | frame, sv digest, rule fires; Pause/Run, one Step, speed (1 to 60 frames per second by default), *Rewind 30 & replay* (proves the replay gives the same world), *Back 30* (go back and stay; running on replays what was said), *Reset* (starts again from frame 0 with the settings as they are now) |
 | Units (left) | every unit's Health/MaxHealth, Shield, Power and its events (LowHealth, Stunned, Dead), read from sv every frame. Click a unit to make it the target. *Speaker* is who says the command. |
-| Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. `play_tl`, `place_aura` and `play_motion` are accepted but do nothing here: this scene has no tl, gi or sa bridge yet (#14). |
+| Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. When `com.tl.unity`, `com.gi.entities`, and `com.sa.motion.unity` are installed, `play_tl`, `place_aura`, and `play_motion` drive their optional isolated host bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with exact snapshot and restore on rewind. |
 | Inputs (left) | *Press HitButton* / *Press JumpButton* on the target: an input edge, which rules can trigger on. |
 | Rules (right) | type a rule as exact text (`WHEN input HitButton THEN boost_power 35 for 180 frames`) or in words (`When HitButton is pressed, then boost_power 35 for 180 frames.`). *Check* shows the exact text you would confirm, the words, and whether it can loop with the rules already armed. *Arm rule* arms it. |
 | Pack rules (right) | the rules in `packs/lego/rules.bond.json`, each with *Arm*. The trace says whether the armed rule has its row's hash. |
@@ -221,8 +221,10 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/BondPrestepSystem.cs`, `BondPoststepSystem.cs`, `BondComponents.cs` | ECS path. The systems run only when the controller requests a step, so the arena never advances twice in one frame. |
 | `Runtime/BondAuthorHelper.cs` | Managed authoring calls: analyse a rule, arm it, list live grants. |
 | `Runtime/UI/` | HUD (`BondPanel.uxml`, `.uss`, `BondPanelController`). |
-| `Runtime/Timeline/` | A Timeline track and clip that send Bond commands. |
+| `Runtime/Timeline/` | Optional `BOND_TL_UNITY`-gated `tl.unity` track/clip (`BondCommandClip`), Burst `BondCueSystem`, and `BondTlHost : IHostOpHandler` with exact snapshot/restore. |
+| `Runtime/SvTl/`, `SvGi/`, `SvSa/` | Optional isolated host-library bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with no cross-library coupling. |
 | `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
+| `Editor/Timeline/` | Optional `BOND_TL_UNITY`-gated showcase timeline asset builder (`BondShowcaseTimelineBuilder`). |
 | `Tests/` | EditMode and PlayMode tests (see below). |
 
 ## Tests
@@ -247,6 +249,19 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 | `ASentenceTypedInTheHudReachesSvThroughTheRealModel` | Needle and its model installed: "hit the beast for 30" typed into the words scene goes through Needle 3 and Bond and lowers the beast's health. Skipped without the words scene or the model. |
 | `SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly` | The scripted sv run a player makes (`BondSvPlayerSmoke`) gives the same `BOND_SV_SMOKE` line twice, and its rewind and replay land on the same sv digest and Bond state. |
 | `SvPlaygroundScreenshot` | Not a check. With `BOND_SCREENSHOT=<file>.ppm` and an editor run without `-nographics`, writes a picture of the running playground. |
+
+With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity.v4`, `com.tl.unity`, `com.gi.entities`, and `com.sa.motion.unity` installed (`Tests/EditModeSvBridges`):
+
+| Test | What it proves |
+|---|---|
+| `BondTlHostHandlesEveryVerbAndEmitsClipEdgesAndRewindsExactly` | `BondTlHost` drives `tl.unity` entities across every `BondPorts.Tl*` verb, emits `ClipStart`/`ClipEnd` edges, and snapshot-rewinds bit-exactly. |
+| `ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit` | Baked `[TlClip("Bond/Command")]` tracks admit via Burst `BondCueSystem` as `IssuerTimeline`, rewind on backward scrub, and replay without double-submitting. |
+| `BondCommandClipRegistersMenuStub` | `BondCommandClip` registers its Timeline `+` menu stub through `TlMenuStubFiles.Wanted()`. |
+| `SessionAutoAttachesTlGiAndSaBridges` | `BondSvLegoSession` attaches `BondSvTlBridge`, `BondSvGiBridge`, and `BondSvSaBridge` via reflection without cross-library references. |
+| `PlayTlDrivesTlUnityEntitiesRaisesClipEdgesAndRewindsExactly` | `play_tl` drives `tl.unity` entities, raises `ClipStart` edges into `sv`, rewinds prior to execution, and replays to the same hash and tick. |
+| `PlaceAuraDrivesGiEntitiesRaisesAreaEnterAndRewindsExactly` | `place_aura` drives `com.gi.entities`, raises `AreaEnter` into `sv`, and restores/replays its Gi world snapshot identically. |
+| `PlayMotionDrivesSaAnimationAndRewindsExactly` | `play_motion` drives `com.sa.motion.unity` `Playback`, rewinds cleanly, and replays to the exact normalized time. |
+| `MultiLibraryEcsRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` | Driven through `SvStepSystem`, `BondSvApplySystem`, and `BondSvObserveSystem`, `sv`, `tl.unity`, `Gi`, `SA.Animation`, and `Bond` rewind and replay bit-exactly. |
 
 
 bond's project `unity/BondPlayground` already lists the package in `"testables"`. In another project, add the package to `"testables"` in its `manifest.json`. Then use *Window > General > Test Runner*, or run them from the command line:

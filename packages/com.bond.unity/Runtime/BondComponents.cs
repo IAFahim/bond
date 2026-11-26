@@ -23,4 +23,16 @@ namespace Bond.Unity
         public int PendingRewind;
         public uint RewindTargetFrame;
     }
+
+    public struct BondPresetRow : IBufferElementData
+    {
+        public PresetActionKind Kind;
+        public Who TargetWho;
+        public ushort Verb;
+        public int Amount;
+        public int Frames;
+        public int ReactorId;
+        public int SecondaryReactorId;
+        public int RewindDeltaFrames;
+    }
 }

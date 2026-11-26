@@ -175,8 +175,65 @@ namespace Bond.Unity
                 PendingRewind = 0,
                 RewindTargetFrame = 0
             });
+            PopulatePresetBuffer(em, _singletonEntity, _rt, Presets);
 
             _simGroup = world.GetExistingSystemManaged<SimulationSystemGroup>();
+        }
+
+        public static void PopulatePresetBuffer(EntityManager em, Entity singleton, BondArenaRuntime* rt, BondPresetLibrary library)
+        {
+            if (!em.HasBuffer<BondPresetRow>(singleton))
+                em.AddBuffer<BondPresetRow>(singleton);
+
+            DynamicBuffer<BondPresetRow> rows = em.GetBuffer<BondPresetRow>(singleton);
+            rows.Clear();
+            if (library == null || library.Presets == null) return;
+
+            var entries = library.Presets;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                BondPresetEntry entry = entries[i];
+                var row = new BondPresetRow
+                {
+                    Kind = entry.Kind,
+                    TargetWho = (Who)entry.TargetWho,
+                    Verb = entry.VerbId,
+                    Amount = entry.Amount,
+                    Frames = entry.Frames,
+                    ReactorId = -1,
+                    SecondaryReactorId = -1,
+                    RewindDeltaFrames = entry.RewindDeltaFrames
+                };
+
+                if (rt != null && rt->Initialized != 0 &&
+                    (entry.Kind == PresetActionKind.Rule || entry.Kind == PresetActionKind.LoopTrap))
+                {
+                    row.Verb = BondArenaIds.VerbArmReactor;
+                    row.TargetWho = Who.Me;
+
+                    if (!string.IsNullOrWhiteSpace(entry.SecondaryRuleText))
+                    {
+                        var sec = BondAuthorHelper.AnalyzeRule(rt, entry.SecondaryRuleText);
+                        if (sec.Ok)
+                        {
+                            ReactorDef secDef = sec.Definition;
+                            row.SecondaryReactorId = rt->Loop.DefineReactor(ref secDef);
+                        }
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(entry.RuleText))
+                    {
+                        var main = BondAuthorHelper.AnalyzeRule(rt, entry.RuleText);
+                        if (main.Ok)
+                        {
+                            ReactorDef mainDef = main.Definition;
+                            row.ReactorId = rt->Loop.DefineReactor(ref mainDef);
+                        }
+                    }
+                }
+
+                rows.Add(row);
+            }
         }
 
         public uint SecondsToFrame(double seconds)

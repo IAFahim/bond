@@ -16,6 +16,8 @@ namespace Bond.Unity.SvLego
         public int Slot;
         public Template Template;
         public string Name;
+        public int PlaceX;
+        public int PlaceY;
     }
 
     /// <summary>
@@ -61,13 +63,48 @@ namespace Bond.Unity.SvLego
 
             for (int v = 0; v < Tables.Tables.VerbCount; v++) Verbs.Add(NameOf(NameKind.Verb, (uint)v));
             armVerb = (ushort)Verbs.IndexOf("arm_reactor");
-            foreach (BondSvLegoCastMember member in settings.Cast)
+            int castCount = Math.Max(1, settings.Cast.Count);
+            int[] unitSlots = new int[settings.Cast.Count];
+            float[] unitX = new float[settings.Cast.Count];
+            float[] unitY = new float[settings.Cast.Count];
+            for (int i = 0; i < settings.Cast.Count; i++)
             {
+                BondSvLegoCastMember member = settings.Cast[i];
                 int slot = World.Spawn((int)member.Template);
-                Units.Add(new LegoUnit { Slot = slot, Template = member.Template, Name = member.ShownName });
+                double angle = i * Math.PI * 2.0 / castCount;
+                int px = (int)Math.Round(32.0 + Math.Cos(angle) * 8.0);
+                int py = (int)Math.Round(32.0 + Math.Sin(angle) * 8.0);
+                unitSlots[i] = slot;
+                unitX[i] = px;
+                unitY[i] = py;
+                Units.Add(new LegoUnit { Slot = slot, Template = member.Template, Name = member.ShownName, PlaceX = px, PlaceY = py });
                 Bond.Names.Add(Hash64.Name(Encoding.UTF8.GetBytes(member.ShownName)), (uint)slot);
             }
+            AttachOptionalBridges(unitSlots, unitX, unitY, history);
             Driver.Note("Lego pack: " + Units.Count + " units, " + Verbs.Count + " verbs, " + BondGeneratedRules.Count + " pack rules, " + history + " frames of history");
+        }
+
+        void AttachOptionalBridges(int[] unitSlots, float[] unitX, float[] unitY, int history)
+        {
+            var names = new List<string>(3);
+            TryAttach(names, "Bond.Unity.Sv.Tl.BondSvTlBridge, Bond.Unity.Sv.Tl", new object[] { unitSlots, history });
+            TryAttach(names, "Bond.Unity.Sv.Gi.BondSvGiBridge, Bond.Unity.Sv.Gi", new object[] { unitSlots, unitX, unitY, history });
+            TryAttach(names, "Bond.Unity.Sv.Sa.BondSvSaBridge, Bond.Unity.Sv.Sa", new object[] { unitSlots, history });
+            if (names.Count > 0)
+                Driver.Note("host bridges: " + string.Join(", ", names));
+        }
+
+        void TryAttach(List<string> attached, string assemblyQualifiedType, object[] args)
+        {
+            Type t = Type.GetType(assemblyQualifiedType);
+            if (t == null) return;
+            var factory = t.GetMethod("Create");
+            if (factory == null) return;
+            if (factory.Invoke(null, args) is IBondHostBridge bridge)
+            {
+                Driver.AddBridge(bridge);
+                attached.Add(bridge.Name);
+            }
         }
 
         public readonly BondSvLegoWorldSettings Settings;
@@ -143,10 +180,37 @@ namespace Bond.Unity.SvLego
             ctx.Speaker = (uint)Units[Clamp(speaker)].Slot;
             ctx.Target = (uint)Units[Clamp(target)].Slot;
             ctx.Aimed = ctx.Target;
+            if ((row->Flags & VerbFlags.WithPlace) != 0)
+            {
+                LegoUnit targetUnit = Units[Clamp(target)];
+                ctx.PlaceX = targetUnit.PlaceX;
+                ctx.PlaceY = targetUnit.PlaceY;
+            }
             r = Driver.Admit(ref cmd, ref ctx, issuer, confidenceBp);
             string on = cmd.Who == Who.MyTarget ? " on " + Units[Clamp(target)].Name : cmd.Who == Who.Me ? " on " + Units[Clamp(speaker)].Name : "";
             Driver.Note(IssuerNames[Math.Min(issuer, (ushort)3)] + " says " + verbName + (amount != 0 ? " " + amount : "") + (frames != 0 ? " for " + frames + " frames" : "")
                         + on + " at " + confidenceBp + " bp -> " + r.Verdict + (r.Verdict == Verdict.Accepted ? "" : " (" + r.Reason + ")"));
+            return r;
+        }
+
+        public AdmitResult SayAt(string verbName, int target, int placeX, int placeY, ushort issuer, int confidenceBp, int speaker = 0)
+        {
+            AdmitResult r = default;
+            if (!TryVerb(verbName, out ushort verb)) { r.Verdict = Verdict.Rejected; r.Reason = Reason.UnknownVerb; return r; }
+            if (Units.Count == 0) { r.Verdict = Verdict.Rejected; r.Reason = Reason.NoTarget; return r; }
+            VerbRow* row = Tables.Tables.Verbs + verb;
+            var cmd = new BondCommand { Verb = verb };
+            if ((row->WhoMask & (1 << (int)Who.MyTarget)) != 0) cmd.Who = Who.MyTarget;
+            else if ((row->WhoMask & (1 << (int)Who.Me)) != 0) cmd.Who = Who.Me;
+            else cmd.Who = Who.None;
+            var ctx = BondContext.Empty(Driver.Frame);
+            ctx.Speaker = (uint)Units[Clamp(speaker)].Slot;
+            ctx.Target = (uint)Units[Clamp(target)].Slot;
+            ctx.Aimed = ctx.Target;
+            ctx.PlaceX = placeX;
+            ctx.PlaceY = placeY;
+            r = Driver.Admit(ref cmd, ref ctx, issuer, confidenceBp);
+            Driver.Note(IssuerNames[Math.Min(issuer, (ushort)3)] + " says " + verbName + " at (" + placeX + "," + placeY + ") -> " + r.Verdict);
             return r;
         }
 

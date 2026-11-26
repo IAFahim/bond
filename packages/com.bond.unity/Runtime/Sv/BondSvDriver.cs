@@ -17,6 +17,16 @@ namespace Bond.Unity.Sv
         void AfterStep();
     }
 
+    /// <summary>Optional Unity host bridge (tl, gi, sa) attached to a <c>BondSvDriver</c> without cross-library coupling.</summary>
+    public interface IBondHostBridge : IDisposable
+    {
+        string Name { get; }
+        void Handle(ref BondOp op, uint target);
+        void CaptureSnapshot(uint frame);
+        void Step(uint frame, float deltaTime, List<Edge> outEdges);
+        bool RestoreSnapshot(uint frame);
+    }
+
     /// <summary>One line of the driver's trace: what happened, on which frame.</summary>
     public struct BondSvTraceLine
     {
@@ -58,6 +68,9 @@ namespace Bond.Unity.Sv
         // Inputs are part of history like commands: the inputs observed on each frame, so a rewind replays them.
         readonly Dictionary<uint, Edge[]> inputHistory = new Dictionary<uint, Edge[]>();
         readonly List<BondSvTraceLine> trace = new List<BondSvTraceLine>(256);
+        readonly List<IBondHostBridge> bridges = new List<IBondHostBridge>(3);
+        readonly List<Edge> bridgeEdges = new List<Edge>(64);
+        public float FixedDeltaTime = 1f / 60f;
         float accumulator;
         bool stepping;
         long frameBeforeStep;
@@ -78,6 +91,33 @@ namespace Bond.Unity.Sv
         public uint Frame => Bond.NextFrame;
 
         public IReadOnlyList<BondSvTraceLine> Trace => trace;
+
+        public IReadOnlyList<IBondHostBridge> Bridges => bridges;
+
+        public void AddBridge(IBondHostBridge bridge)
+        {
+            if (bridge != null) bridges.Add(bridge);
+        }
+
+        public T FindBridge<T>() where T : class, IBondHostBridge
+        {
+            for (int i = 0; i < bridges.Count; i++)
+                if (bridges[i] is T match) return match;
+            return null;
+        }
+
+        struct BridgeForwardHost : IHostOpHandler
+        {
+            public THost Inner;
+            public List<IBondHostBridge> Bridges;
+
+            public void Handle(ref BondOp op, uint target)
+            {
+                Inner.Handle(ref op, target);
+                for (int i = 0; i < Bridges.Count; i++)
+                    Bridges[i].Handle(ref op, target);
+            }
+        }
 
         public void Note(string text)
         {
@@ -151,9 +191,20 @@ namespace Bond.Unity.Sv
         {
             uint frame = Bond.NextFrame;
             appliedFrame = frame;                // Apply moves NextFrame on; Observe takes the frame that was applied
-            var sink = new SvBondSink<TKernels, THost>(World.Loop, Host);
-            LastApply = Bond.Apply(frame, ref sink);
-            Host = sink.Host;
+            for (int i = 0; i < bridges.Count; i++) bridges[i].CaptureSnapshot(frame);
+            if (bridges.Count == 0)
+            {
+                var sink = new SvBondSink<TKernels, THost>(World.Loop, Host);
+                LastApply = Bond.Apply(frame, ref sink);
+                Host = sink.Host;
+            }
+            else
+            {
+                var fwd = new BridgeForwardHost { Inner = Host, Bridges = bridges };
+                var sink = new SvBondSink<TKernels, BridgeForwardHost>(World.Loop, fwd);
+                LastApply = Bond.Apply(frame, ref sink);
+                Host = sink.Host.Inner;
+            }
             frameBeforeStep = World.Frame;
             if (LastApply != FrameResult.Ok) Note("Apply frame " + frame + ": " + LastApply);
         }
@@ -178,6 +229,14 @@ namespace Bond.Unity.Sv
                 pendingInputs.CopyTo(all, earlier?.Length ?? 0);
                 inputHistory[frame] = all;
                 pendingInputs.Clear();
+            }
+            if (bridges.Count > 0)
+            {
+                bridgeEdges.Clear();
+                for (int i = 0; i < bridges.Count; i++)
+                    bridges[i].Step(frame, FixedDeltaTime, bridgeEdges);
+                for (int i = 0; i < bridgeEdges.Count && count < maxEdges; i++)
+                    edges[count++] = bridgeEdges[i];
             }
             if ((frame & 63) == 0) ForgetInputsBefore(OldestRewindable);
             if (count > 1) Edges.Sort(edges, count, scratch);
@@ -234,6 +293,14 @@ namespace Bond.Unity.Sv
             if (!World.Loop.Rewind(epoch)) { Note("going back to " + targetFrame + " refused by sv"); return false; }
             uint svFrame = (uint)World.Loop.World.Frame;
             if (!Bond.Rewind(svFrame)) { Note("going back to " + svFrame + " refused by Bond"); return false; }
+            for (int i = 0; i < bridges.Count; i++)
+            {
+                if (!bridges[i].RestoreSnapshot(svFrame))
+                {
+                    Note("going back to " + svFrame + " refused by " + bridges[i].Name);
+                    return false;
+                }
+            }
             accumulator = 0f;
             at = svFrame;
             return true;
@@ -253,6 +320,8 @@ namespace Bond.Unity.Sv
         {
             if (disposed) return;
             disposed = true;
+            for (int i = 0; i < bridges.Count; i++) bridges[i].Dispose();
+            bridges.Clear();
             Mem.Free(edges);
             Mem.Free(scratch);
         }

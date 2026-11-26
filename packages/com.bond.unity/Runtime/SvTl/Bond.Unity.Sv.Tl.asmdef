@@ -1,0 +1,36 @@
+{
+  "name": "Bond.Unity.Sv.Tl",
+  "rootNamespace": "Bond.Unity.Sv.Tl",
+  "references": [
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Bond.Unity.Timeline",
+    "Tl.Core",
+    "Tl.Unity",
+    "Unity.Entities",
+    "Unity.Collections"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_TL_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}

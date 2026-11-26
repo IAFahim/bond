@@ -1,0 +1,34 @@
+{
+  "name": "Bond.Unity.Timeline.Editor",
+  "rootNamespace": "Bond.Unity.Timeline.Editor",
+  "references": [
+    "Bond.Core",
+    "Bond.Unity",
+    "Bond.Unity.Timeline",
+    "Bond.Unity.Editor",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Tracks",
+    "Tl.Unity.Tracks.Editor",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_TL_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}

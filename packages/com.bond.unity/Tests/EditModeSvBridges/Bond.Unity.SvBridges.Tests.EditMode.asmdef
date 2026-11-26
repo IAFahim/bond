@@ -1,0 +1,66 @@
+{
+  "name": "Bond.Unity.SvBridges.Tests.EditMode",
+  "rootNamespace": "Bond.Unity.SvBridges.Tests.EditMode",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Core",
+    "Bond.Author",
+    "Bond.Unity.Sv",
+    "Bond.Unity.SvLego",
+    "Bond.Unity.Timeline",
+    "Bond.Unity.Sv.Tl",
+    "Bond.Unity.Sv.Gi",
+    "Bond.Unity.Sv.Sa",
+    "Sv.Engine.Core",
+    "Sv.Engine.Host",
+    "Sv.Unity.V4",
+    "Tl.Core",
+    "Tl.Unity",
+    "Gi.Entities",
+    "Unity.Entities",
+    "Unity.Collections"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "SA.Animation.dll",
+    "SA.Motion.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_SV_UNITY",
+    "BOND_TL_UNITY",
+    "BOND_GI_ENTITIES",
+    "BOND_SA_MOTION"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    },
+    {
+      "name": "com.sa.motion.unity",
+      "expression": "",
+      "define": "BOND_SA_MOTION"
+    }
+  ],
+  "noEngineReferences": false
+}

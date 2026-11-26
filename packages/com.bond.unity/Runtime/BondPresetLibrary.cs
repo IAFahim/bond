@@ -116,6 +116,19 @@ namespace Bond.Unity
             });
         }
 
+        public int PresetIndexOf(string id)
+        {
+            if (presets != null)
+            {
+                for (int i = 0; i < presets.Count; i++)
+                {
+                    if (string.Equals(presets[i].Id, id, StringComparison.Ordinal))
+                        return i;
+                }
+            }
+            return -1;
+        }
+
         public bool TryFindById(string id, out BondPresetEntry entry)
         {
             if (presets != null)

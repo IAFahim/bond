@@ -1,38 +1,73 @@
-using System;
-using UnityEngine;
-using UnityEngine.Playables;
-using UnityEngine.Timeline;
+using Bond;
+using Tl;
+using Tl.Unity;
+using Unity.Collections;
+
+[assembly: TlMenuEntries]
 
 namespace Bond.Unity.Timeline
 {
-    [Serializable]
-    public sealed class BondCommandClip : PlayableAsset, ITimelineClipAsset
+    public enum BondCueAction : byte
     {
-        public PresetActionKind ActionKind = PresetActionKind.Command;
-        public string PresetId = string.Empty;
-        public ushort Verb = BondArenaIds.VerbDamagePulse;
-        public Who TargetWho = Who.Set;
-        public int Amount = 35;
-        public int DurationFrames = 60;
-        public ushort ConfidenceBp = 10000;
-        public string RuleText = string.Empty;
+        Command = 0,
+        Preset = 1,
+    }
 
-        public ClipCaps clipCaps => ClipCaps.Blending;
+    [TlClip("Bond/Command")]
+    public struct BondCommandClip
+    {
+        public BondCueAction Action;
+        public ushort Preset;
+        public ushort Verb;
+        public Who Who;
+        public int Amount;
+        public int Frames;
 
-        public override Playable CreatePlayable(PlayableGraph graph, GameObject owner)
+        public static bool Same(in BondCommandClip a, in BondCommandClip b)
         {
-            var playable = ScriptPlayable<BondCommandBehaviour>.Create(graph);
-            BondCommandBehaviour b = playable.GetBehaviour();
-            b.ActionKind = ActionKind;
-            b.PresetId = PresetId;
-            b.Verb = Verb;
-            b.TargetWho = TargetWho;
-            b.Amount = Amount;
-            b.DurationFrames = DurationFrames;
-            b.ConfidenceBp = ConfidenceBp;
-            b.RuleText = RuleText;
-            b.ClipFired = false;
-            return playable;
+            return a.Action == b.Action
+                   && a.Preset == b.Preset
+                   && a.Verb == b.Verb
+                   && a.Who == b.Who
+                   && a.Amount == b.Amount
+                   && a.Frames == b.Frames;
+        }
+    }
+
+    public struct BondCuePulse
+    {
+        public BondCommandClip Cue;
+        public ushort Tick;
+        public sbyte Direction;
+    }
+
+    [TlState]
+    public partial struct BondCueInbox
+    {
+        public FixedList512Bytes<BondCuePulse> Pulses;
+    }
+
+    [TlKind(Accepts = KindEntries.Pulses, Mode = KindMode.Each)]
+    public struct BondCueKind
+    {
+        public static void Apply(in BondCuePulse pulse, ref BondCueInbox inbox)
+        {
+            if (inbox.Pulses.Length < inbox.Pulses.Capacity)
+                inbox.Pulses.Add(pulse);
+        }
+    }
+
+    public struct BondCommandTrack : ITlTrack<BondCommandClip>
+    {
+        [Pulse(typeof(BondCueKind), On = ClipEvent.Start)]
+        public static BondCuePulse Cue(in TlFrame<BondCommandClip> frame)
+        {
+            return new BondCuePulse
+            {
+                Cue = frame.Clip,
+                Tick = frame.Tick,
+                Direction = (sbyte)frame.Direction,
+            };
         }
     }
 }

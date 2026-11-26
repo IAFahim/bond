@@ -1,0 +1,37 @@
+{
+  "name": "Bond.Unity.Sv.Gi",
+  "rootNamespace": "Bond.Unity.Sv.Gi",
+  "references": [
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Gi.Entities",
+    "Unity.Entities",
+    "Unity.Collections",
+    "Unity.Burst"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Gi.dll"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_GI_ENTITIES"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    }
+  ],
+  "noEngineReferences": false
+}

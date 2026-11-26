@@ -1,5 +1,4 @@
 using System.IO;
-using Bond.Unity.Timeline;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -108,13 +107,6 @@ namespace Bond.Unity.Editor
             controller.UseEcsSimulation = true;
             panel.Controller = controller;
 
-            // Bind timeline track to controller
-            foreach (var output in timeline.outputs)
-            {
-                if (output.sourceObject is BondCommandTrack)
-                    director.SetGenericBinding(output.sourceObject, controller);
-            }
-
             AssetDatabase.SaveAssets();
             EditorSceneManager.SaveScene(scene, ScenePath);
             UpdateBuildSettingsScene(ScenePath);
@@ -177,41 +169,20 @@ namespace Bond.Unity.Editor
 
         private static TimelineAsset CreateOrUpdateShowcaseTimeline()
         {
-            var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
-            if (timeline != null) return timeline;
+            var builder = System.Type.GetType("Bond.Unity.Timeline.Editor.BondShowcaseTimelineBuilder, Bond.Unity.Timeline.Editor");
+            if (builder != null)
+            {
+                var built = builder.GetMethod("CreateOrUpdate")?.Invoke(null, new object[] { TimelinePath }) as TimelineAsset;
+                if (built != null) return built;
+            }
 
-            timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            var existing = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
+            if (existing != null) return existing;
+
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
             AssetDatabase.CreateAsset(timeline, TimelinePath);
-
-            var track = timeline.CreateTrack<BondCommandTrack>(null, "Bond Showcase Commands");
-
-            AddClip(track, 0.2, 0.8, "Shield Boost", PresetActionKind.Command, "fireball_barrage", BondArenaIds.VerbShield, Who.Me, 80, 120);
-            AddClip(track, 1.2, 1.0, "Arm Reactive Thorns", PresetActionKind.Rule, "reactive_thorns", 0, Who.Me, 0, 0,
-                "WHEN input Hit THEN Thorns 35 for 180 frames");
-            AddClip(track, 2.5, 0.8, "Fireball Barrage", PresetActionKind.Command, "fireball_barrage", BondArenaIds.VerbDamagePulse, Who.Set, 45, 0);
-            AddClip(track, 4.0, 1.5, "Slow-Mo Surge", PresetActionKind.Command, "slowmo_timeline", BondArenaIds.VerbSlowMo, Who.Me, 250, 120);
-
             EditorUtility.SetDirty(timeline);
             return timeline;
-        }
-
-        private static void AddClip(BondCommandTrack track, double start, double duration, string displayName,
-            PresetActionKind kind, string presetId, ushort verb, Who who, int amount, int frames, string ruleText = "")
-        {
-            TimelineClip clip = track.CreateClip<BondCommandClip>();
-            clip.displayName = displayName;
-            clip.start = start;
-            clip.duration = duration;
-            var asset = (BondCommandClip)clip.asset;
-            asset.ActionKind = kind;
-            asset.PresetId = presetId;
-            asset.Verb = verb;
-            asset.TargetWho = who;
-            asset.Amount = amount;
-            asset.DurationFrames = frames;
-            asset.ConfidenceBp = 10000;
-            asset.RuleText = ruleText;
-            EditorUtility.SetDirty(asset);
         }
 
         public static void EnsureFolder(string parent, string folderName)
