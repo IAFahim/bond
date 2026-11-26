@@ -16,6 +16,16 @@ namespace Bond.Integration.Tests
 {
     public unsafe class MultiLibLockstepArenaTests
     {
+        static string TlRun(PlaybackTable players, int entity)
+        {
+            PlaybackView view = players.View;
+            Tl.Playback* run = view.RunOf(entity);
+            var text = view.CountOf(entity) + "x";
+            for (int s = 0; s < view.CountOf(entity); s++)
+                text += " " + run[s].Timeline + "@" + run[s].Tick + "/" + (int)run[s].Flags + "/" + run[s].Rate + "/" + run[s].Phase;
+            return text;
+        }
+
         [Fact]
         public void MultiLibrarySessionRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond()
         {
@@ -121,11 +131,14 @@ namespace Bond.Integration.Tests
                 Assert.Equal(Verdict.Accepted, bond.Admit(ref cHit, ref ctx, 0, 10000, 2).Verdict);
 
                 int powerBefore = loop.Read(slot0, (int)Stat.Power);
+                string midTl = null;
                 while (bond.NextFrame < 15)
                 {
                     if (bond.NextFrame == 5) session.InjectInputEdge(0, (uint)slot0);
                     session.Tick();
+                    if (bond.NextFrame == 8) midTl = TlRun(players, slot0);
                 }
+                Assert.StartsWith("1x", midTl);
                 Assert.Equal(powerBefore + 7, loop.Read(slot0, (int)Stat.Power));   // the press fired its rule (the +12 boost ran out at frame 10)
 
                 // Verify all systems responded
@@ -147,14 +160,19 @@ namespace Bond.Integration.Tests
                 Assert.Equal(0, Gi.World.QueryAt(giWorld, giGrid, giLayer, 16f, 16f));
 
                 // Replay identically to frame 15
+                string replayedMidTl = null;
                 while (bond.NextFrame < 15)
+                {
                     session.Tick();
+                    if (bond.NextFrame == 8) replayedMidTl = TlRun(players, slot0);
+                }
 
                 Assert.Equal(expectedBondHash, bond.StateHash());
                 Assert.Equal(expectedSvDigest, loop.LastDigest);
                 Assert.Equal(expectedGi, Gi.World.QueryAt(giWorld, giGrid, giLayer, 16f, 16f));
                 Assert.Equal(expectedSaTime, saState.NormalizedTime(slot0, 0));
                 Assert.Equal(expectedTlCount, players.View.CountOf(slot0));
+                Assert.Equal(midTl, replayedMidTl);
             }
             finally
             {

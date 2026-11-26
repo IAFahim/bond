@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using Bond;
+using Sv.Bond;
+using Tl;
+using Xunit;
+
+namespace Bond.Integration.Tests
+{
+    public unsafe class TlBridgeTests
+    {
+        static byte[] Library(int timelines, uint duration, bool loop)
+        {
+            byte[] tlb = TestArenaHelper.BuildMinimalTlb(duration, loop);
+            var parts = new LibraryPart[timelines];
+            for (int i = 0; i < timelines; i++)
+                parts[i] = new LibraryPart { Name = "Clip" + i.ToString("D3"), Tlb = tlb };
+            return LibraryAssembler.Assemble(parts, 60u, LibrarySettings.Default);
+        }
+
+        static string Edges(List<Edge> edges)
+        {
+            var sorted = new List<Edge>(edges);
+            sorted.Sort((x, y) => x.SortKey.CompareTo(y.SortKey));
+            var text = new List<string>();
+            foreach (Edge edge in sorted)
+                text.Add(edge.Slot + ":" + edge.Kind + ":" + edge.Id);
+            return string.Join(" ", text);
+        }
+
+        static string Playbacks(TlBridgeState tl)
+        {
+            PlaybackView view = tl.Players.View;
+            var text = new List<string>();
+            for (int e = 0; e < tl.TrackedEntities; e++)
+            {
+                Playback* run = view.RunOf(e);
+                for (int s = 0; s < view.CountOf(e); s++)
+                    text.Add(e + "/" + run[s].Timeline + "@" + run[s].Tick + "f" + (int)run[s].Flags + "r" + run[s].Rate + "p" + run[s].Phase + "c" + run[s].Channel);
+            }
+            return string.Join(" ", text);
+        }
+
+        [Fact]
+        public void EveryTimelineIdRaisesItsStartAndEndEdgesNotOnlyTheFirst64()
+        {
+            using var world = new TimelineWorld(Library(70, 4, loop: false));
+            using var players = new PlaybackTable(8, 4);
+            var tl = new TlBridgeState(world, players, trackedEntities: 8);
+            var edges = new List<Edge>();
+
+            players.Start(1, 3);
+            players.Start(1, 66);
+            players.Start(2, 70);
+            tl.Advance(edges);
+            Assert.Equal("1:ClipStart:3 1:ClipStart:66 2:ClipStart:70", Edges(edges));
+
+            var ends = new List<Edge>();
+            for (int frame = 0; frame < 8; frame++)
+            {
+                edges.Clear();
+                tl.Advance(edges);
+                ends.AddRange(edges);
+            }
+            Assert.Equal("1:ClipEnd:3 1:ClipEnd:66 2:ClipEnd:70", Edges(ends));
+        }
+
+        [Fact]
+        public void TimelinesThatFeedKindsTickThroughTheKindStoreAndRewindIsRefusedNotInexact()
+        {
+            using var world = new TimelineWorld(Library(4, 6, loop: false));
+            using var players = new PlaybackTable(8, 4);
+            using var kinds = new KindStore(world, players);
+            var tl = new TlBridgeState(world, players, trackedEntities: 8);
+            var edges = new List<Edge>();
+
+            tl.CaptureSnapshot(0);
+            players.Start(5, 2);
+            tl.Advance(edges);
+            Assert.Equal("5:ClipStart:2", Edges(edges));
+
+            Assert.False(tl.CanRewind);
+            Assert.False(tl.RestoreSnapshot(0));
+        }
+
+        [Fact]
+        public void RewindThenReplayGivesTheSameEdgesAndPlaybacksEveryFrame()
+        {
+            using var world = new TimelineWorld(Library(80, 9, loop: false));
+            using var players = new PlaybackTable(8, 4);
+            var tl = new TlBridgeState(world, players, trackedEntities: 8, snapshotWindow: 64);
+
+            void Requests(uint frame)
+            {
+                if (frame == 1) { players.Start(0, 2); players.Start(0, 65); players.Start(3, 79); }
+                if (frame == 3) players.Pause(0, 65);
+                if (frame == 4) players.SetSpeed(3, 79, 24);
+                if (frame == 7) { players.Resume(0, 65); players.Seek(0, 2, 1); }
+                if (frame == 9) players.Reverse(3, 79, true);
+                if (frame == 12) players.Start(6, 70);
+            }
+
+            var firstEdges = new string[24];
+            var firstPlaybacks = new string[24];
+            var edges = new List<Edge>();
+            for (uint frame = 0; frame < 24; frame++)
+            {
+                tl.CaptureSnapshot(frame);
+                Requests(frame);
+                edges.Clear();
+                tl.Advance(edges);
+                firstEdges[frame] = Edges(edges);
+                firstPlaybacks[frame] = Playbacks(tl);
+            }
+            Assert.Contains("ClipStart:65", firstEdges[1]);
+            Assert.Contains("ClipEnd:79", string.Join(" ", firstEdges));
+
+            Assert.True(tl.CanRewind);
+            Assert.True(tl.RestoreSnapshot(5));
+            for (uint frame = 5; frame < 24; frame++)
+            {
+                tl.CaptureSnapshot(frame);
+                Requests(frame);
+                edges.Clear();
+                tl.Advance(edges);
+                Assert.Equal(firstEdges[frame], Edges(edges));
+                Assert.Equal(firstPlaybacks[frame], Playbacks(tl));
+            }
+        }
+    }
+}
