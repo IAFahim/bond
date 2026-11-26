@@ -9,11 +9,18 @@ concurrency:
   cancel-in-progress: true
 jobs:
   unity:
-    name: Unity compile and EditMode tests
+    name: Unity compile, EditMode and PlayMode tests
     runs-on: [self-hosted, unity]
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - name: Runner
-        run: uname -a; ls -d "$HOME"/Unity/Hub/Editor/7* 2>/dev/null || true
+      - name: Unity steps (newest installed Unity 7 editor, probe copy of unity/BondPlayground)
+        env:
+          BOND_UNITY_OUT: ${{ github.workspace }}/artifacts/bond-unity
+        run: bash eng/unity-ci.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bond-unity-logs
+          path: artifacts/bond-unity
