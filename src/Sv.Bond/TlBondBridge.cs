@@ -51,6 +51,8 @@ namespace Sv.Bond
 
         public void CaptureSnapshot(uint frame)
         {
+            if (!CanRewind)
+                return;
             Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
             snap.Frame = frame;
             snap.Valid = true;
@@ -107,7 +109,7 @@ namespace Sv.Bond
 
         public void Advance(List<Edge> outEdges)
         {
-            PlaybackView view = Players.View;
+            PlaybackView view = Players.SystemView;
             for (int e = 0; e < TrackedEntities; e++)
                 playingBeforeCount[e] = PlayingOf(view, e, playingBefore, e * maxSlotsPerEntity);
 
@@ -121,7 +123,7 @@ namespace Sv.Bond
 
             if (outEdges == null)
                 return;
-            view = Players.View;
+            view = Players.SystemView;
             for (int e = 0; e < TrackedEntities; e++)
             {
                 int was = playingBeforeCount[e];

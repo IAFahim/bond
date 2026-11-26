@@ -84,6 +84,47 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void ReadingEdgesKeepsTlsHorizonOnAndGivesTheSameEdgesAsATableWithout()
+        {
+            var parts = new LibraryPart[12];
+            for (int i = 0; i < parts.Length; i++)
+                parts[i] = new LibraryPart { Name = "Clip" + i.ToString("D3"), Tlb = TestArenaHelper.BuildMinimalTlb((uint)(3 + i * 5), loop: i % 4 == 0) };
+            byte[] library = LibraryAssembler.Assemble(parts, 60u, LibrarySettings.Default);
+            using var world = new TimelineWorld(library);
+            using var lazy = new PlaybackTable(16, 4, 255);
+            using var lazyKinds = new KindStore(world, lazy);
+            using var eager = new PlaybackTable(16, 4, 0);
+            using var eagerKinds = new KindStore(world, eager);
+            var tlLazy = new TlBridgeState(world, lazy, trackedEntities: 16);
+            var tlEager = new TlBridgeState(world, eager, trackedEntities: 16);
+            var lazyEdges = new List<Edge>();
+            var eagerEdges = new List<Edge>();
+            var seen = 0;
+            uint seed = 12345;
+            for (uint frame = 0; frame < 400; frame++)
+            {
+                seed = seed * 1664525u + 1013904223u;
+                if ((seed >> 29) < 3)
+                {
+                    int entity = (int)((seed >> 8) % 16);
+                    ushort timeline = (ushort)(1 + (seed >> 16) % 12);
+                    if ((seed & 1) == 0) { lazy.Start(entity, timeline); eager.Start(entity, timeline); }
+                    else { lazy.Stop(entity, timeline); eager.Stop(entity, timeline); }
+                }
+                tlLazy.CaptureSnapshot(frame);
+                tlEager.CaptureSnapshot(frame);
+                lazyEdges.Clear();
+                eagerEdges.Clear();
+                tlLazy.Advance(lazyEdges);
+                tlEager.Advance(eagerEdges);
+                Assert.Equal(Edges(eagerEdges), Edges(lazyEdges));
+                seen += lazyEdges.Count;
+            }
+            Assert.True(seen > 20, "only " + seen + " edges");
+            Assert.NotEqual(0, lazy.HorizonLimit);
+        }
+
+        [Fact]
         public void RewindThenReplayGivesTheSameEdgesAndPlaybacksEveryFrame()
         {
             using var world = new TimelineWorld(Library(80, 9, loop: false));
