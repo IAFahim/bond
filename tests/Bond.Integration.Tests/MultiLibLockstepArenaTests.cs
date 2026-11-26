@@ -49,7 +49,7 @@ namespace Bond.Integration.Tests
 
             try
             {
-                var tlState = new TlBridgeState(tlWorld, players, trackedEntities: 64);
+                using var tlState = new TlBridgeState(tlWorld, players, trackedEntities: 64);
                 var giState = new GiBridgeState(giWorld, giGrid, giLayer, giStamp, areaId: 0, threshold: 10, defaultGain: 25, trackedEntities: 64);
                 var saState = new SaBridgeState(new[] { 1.0f, 0.5f }, trackedEntities: 64);
 
