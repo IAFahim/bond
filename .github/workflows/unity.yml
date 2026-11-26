@@ -1,0 +1,19 @@
+name: bond Unity
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: bond-unity-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  unity:
+    name: Unity compile and EditMode tests
+    runs-on: [self-hosted, unity]
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Runner
+        run: uname -a; ls -d "$HOME"/Unity/Hub/Editor/7* 2>/dev/null || true
