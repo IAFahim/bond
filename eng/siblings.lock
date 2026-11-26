@@ -4,7 +4,7 @@
 # Re-pin after a green run against newer commits: bash eng/bond-verify.sh pin
 # name             remote                                        commit
 sv               https://github.com/IAFahim/sv.git             eff683362fd93dcc86060091c3c493ac66c67d65
-tl               https://github.com/IAFahim/tl.git             d87d1998985e2abdb68dbcfc6b3f7a270c7e0a5d
+tl               https://github.com/IAFahim/tl.git             06a1c71008d3b5396baafbf0a43678978cbe9374
 grid-influence   https://github.com/IAFahim/grid-influence     60014c15fd3766b9dfd725d405e19b7fb5f9ed3b
 sa-motion        https://github.com/IAFahim/sa-motion.git      e56b12fe81fb7166c2c8a0984025220e3c07bb48
 needle-cs        https://github.com/iafahim/needle-cs          8e3f83c0433bdc6133c8f2af81220f106f7ea0d0

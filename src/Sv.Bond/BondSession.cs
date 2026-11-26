@@ -119,6 +119,8 @@ namespace Sv.Bond
                 return false;
             if (targetFrame == Bond.NextFrame)
                 return true;
+            if (Tl != null && !Tl.CanRewind)
+                return false;
 
             uint svEpoch = Loop.World.EpochAtOrBefore(targetFrame);
             if (!Loop.Rewind(svEpoch))

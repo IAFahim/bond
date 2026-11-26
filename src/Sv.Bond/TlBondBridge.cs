@@ -12,9 +12,11 @@ namespace Sv.Bond
         public readonly int TrackedEntities;
         public readonly int SnapshotWindow;
 
-        readonly ulong[] prevActiveMasks;
         readonly Snapshot[] snapshots;
         readonly int maxSlotsPerEntity;
+        readonly ushort[] playingBefore;
+        readonly int[] playingBeforeCount;
+        readonly ushort[] playingAfter;
 
         sealed class Snapshot
         {
@@ -22,13 +24,11 @@ namespace Sv.Bond
             public bool Valid;
             public readonly int[] Counts;
             public readonly Playback[] Playbacks;
-            public readonly ulong[] PrevActiveMasks;
 
             public Snapshot(int entities, int slotsPerEntity)
             {
                 Counts = new int[entities];
                 Playbacks = new Playback[entities * slotsPerEntity];
-                PrevActiveMasks = new ulong[entities];
             }
         }
 
@@ -39,11 +39,15 @@ namespace Sv.Bond
             TrackedEntities = Math.Min(trackedEntities, players.EntityCapacity);
             SnapshotWindow = Math.Max(8, snapshotWindow);
             maxSlotsPerEntity = PlaybackTable.MaxSlots;
-            prevActiveMasks = new ulong[TrackedEntities];
+            playingBefore = new ushort[TrackedEntities * maxSlotsPerEntity];
+            playingBeforeCount = new int[TrackedEntities];
+            playingAfter = new ushort[maxSlotsPerEntity];
             snapshots = new Snapshot[SnapshotWindow];
             for (int i = 0; i < SnapshotWindow; i++)
                 snapshots[i] = new Snapshot(TrackedEntities, maxSlotsPerEntity);
         }
+
+        public bool CanRewind => Players.Kinds == null;
 
         public void CaptureSnapshot(uint frame)
         {
@@ -53,7 +57,6 @@ namespace Sv.Bond
             PlaybackView view = Players.View;
             for (int e = 0; e < TrackedEntities; e++)
             {
-                snap.PrevActiveMasks[e] = prevActiveMasks[e];
                 int count = Math.Min(view.CountOf(e), maxSlotsPerEntity);
                 snap.Counts[e] = count;
                 int baseIdx = e * maxSlotsPerEntity;
@@ -65,15 +68,14 @@ namespace Sv.Bond
 
         public bool RestoreSnapshot(uint frame)
         {
+            if (!CanRewind)
+                return false;
             Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
             if (!snap.Valid || snap.Frame != frame)
                 return false;
 
             for (int e = 0; e < TrackedEntities; e++)
-            {
-                prevActiveMasks[e] = snap.PrevActiveMasks[e];
                 Players.Reset(e);
-            }
             World.ApplyRequests(Players);
 
             for (int e = 0; e < TrackedEntities; e++)
@@ -105,37 +107,60 @@ namespace Sv.Bond
 
         public void Advance(List<Edge> outEdges)
         {
-            World.ApplyRequests(Players);
-            World.Advance(Players, forward: true);
-
             PlaybackView view = Players.View;
             for (int e = 0; e < TrackedEntities; e++)
-            {
-                ulong curr = 0UL;
-                int count = view.CountOf(e);
-                Playback* run = view.RunOf(e);
-                for (int s = 0; s < count; s++)
-                {
-                    Playback p = run[s];
-                    if (p.Timeline != 0 && p.Timeline <= 64 && (p.Flags & (PlaybackFlags.Stopping | PlaybackFlags.Ended)) == 0)
-                        curr |= 1UL << (p.Timeline - 1);
-                }
+                playingBeforeCount[e] = PlayingOf(view, e, playingBefore, e * maxSlotsPerEntity);
 
-                ulong prev = prevActiveMasks[e];
-                ulong diff = curr ^ prev;
-                if (diff != 0UL)
+            if (Players.Kinds != null)
+                World.Tick(Players, forward: true);
+            else
+            {
+                World.ApplyRequests(Players);
+                World.Advance(Players, forward: true);
+            }
+
+            if (outEdges == null)
+                return;
+            view = Players.View;
+            for (int e = 0; e < TrackedEntities; e++)
+            {
+                int was = playingBeforeCount[e];
+                int now = PlayingOf(view, e, playingAfter, 0);
+                int b = e * maxSlotsPerEntity, bEnd = b + was, a = 0;
+                while (b < bEnd || a < now)
                 {
-                    for (int bit = 0; bit < 64; bit++)
-                    {
-                        ulong mask = 1UL << bit;
-                        if ((diff & mask) == 0) continue;
-                        ushort tl = (ushort)(bit + 1);
-                        EdgeKind kind = (curr & mask) != 0 ? EdgeKind.ClipStart : EdgeKind.ClipEnd;
-                        outEdges?.Add(new Edge(kind, tl, (uint)e));
-                    }
-                    prevActiveMasks[e] = curr;
+                    ushort before = b < bEnd ? playingBefore[b] : ushort.MaxValue;
+                    ushort after = a < now ? playingAfter[a] : ushort.MaxValue;
+                    if (b < bEnd && a < now && before == after) { b++; a++; }
+                    else if (a >= now || (b < bEnd && before < after)) { outEdges.Add(new Edge(EdgeKind.ClipEnd, before, (uint)e)); b++; }
+                    else { outEdges.Add(new Edge(EdgeKind.ClipStart, after, (uint)e)); a++; }
                 }
             }
+        }
+
+        static int PlayingOf(PlaybackView view, int entity, ushort[] into, int at)
+        {
+            int count = view.CountOf(entity);
+            Playback* run = view.RunOf(entity);
+            int n = 0;
+            for (int s = 0; s < count; s++)
+            {
+                Playback p = run[s];
+                if (p.Timeline == 0 || (p.Flags & (PlaybackFlags.Stopping | PlaybackFlags.Ended)) != 0)
+                    continue;
+                int i = n++;
+                while (i > 0 && into[at + i - 1] > p.Timeline)
+                {
+                    into[at + i] = into[at + i - 1];
+                    i--;
+                }
+                into[at + i] = p.Timeline;
+            }
+            int unique = 0;
+            for (int i = 0; i < n; i++)
+                if (unique == 0 || into[at + unique - 1] != into[at + i])
+                    into[at + unique++] = into[at + i];
+            return unique;
         }
     }
 
