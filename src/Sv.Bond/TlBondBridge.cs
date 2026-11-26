@@ -5,7 +5,7 @@ using Tl;
 
 namespace Sv.Bond
 {
-    public sealed unsafe class TlBridgeState
+    public sealed unsafe class TlBridgeState : IDisposable
     {
         public readonly TimelineWorld World;
         public readonly PlaybackTable Players;
@@ -17,19 +17,13 @@ namespace Sv.Bond
         readonly ushort[] playingBefore;
         readonly int[] playingBeforeCount;
         readonly ushort[] playingAfter;
+        bool disposed;
 
-        sealed class Snapshot
+        struct Snapshot
         {
             public uint Frame;
             public bool Valid;
-            public readonly int[] Counts;
-            public readonly Playback[] Playbacks;
-
-            public Snapshot(int entities, int slotsPerEntity)
-            {
-                Counts = new int[entities];
-                Playbacks = new Playback[entities * slotsPerEntity];
-            }
+            public PlaybackImage Image;
         }
 
         public TlBridgeState(TimelineWorld world, PlaybackTable players, int trackedEntities = 64, int snapshotWindow = 256)
@@ -43,68 +37,39 @@ namespace Sv.Bond
             playingBeforeCount = new int[TrackedEntities];
             playingAfter = new ushort[maxSlotsPerEntity];
             snapshots = new Snapshot[SnapshotWindow];
-            for (int i = 0; i < SnapshotWindow; i++)
-                snapshots[i] = new Snapshot(TrackedEntities, maxSlotsPerEntity);
         }
 
-        public bool CanRewind => Players.Kinds == null;
+        public bool CanRewind => !disposed;
 
         public void CaptureSnapshot(uint frame)
         {
-            if (!CanRewind)
-                return;
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            ref Snapshot snap = ref snapshots[frame % (uint)SnapshotWindow];
+            snap.Image ??= new PlaybackImage();
+            Players.Save(snap.Image);
             snap.Frame = frame;
             snap.Valid = true;
-            PlaybackView view = Players.View;
-            for (int e = 0; e < TrackedEntities; e++)
-            {
-                int count = Math.Min(view.CountOf(e), maxSlotsPerEntity);
-                snap.Counts[e] = count;
-                int baseIdx = e * maxSlotsPerEntity;
-                Playback* run = view.RunOf(e);
-                for (int s = 0; s < count; s++)
-                    snap.Playbacks[baseIdx + s] = run[s];
-            }
         }
 
         public bool RestoreSnapshot(uint frame)
         {
             if (!CanRewind)
                 return false;
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            ref Snapshot snap = ref snapshots[frame % (uint)SnapshotWindow];
             if (!snap.Valid || snap.Frame != frame)
                 return false;
-
-            for (int e = 0; e < TrackedEntities; e++)
-                Players.Reset(e);
-            World.ApplyRequests(Players);
-
-            for (int e = 0; e < TrackedEntities; e++)
-            {
-                int count = snap.Counts[e];
-                int baseIdx = e * maxSlotsPerEntity;
-                for (int s = 0; s < count; s++)
-                {
-                    Playback p = snap.Playbacks[baseIdx + s];
-                    if (p.Timeline != 0)
-                        Players.Start(e, p.Timeline, p.Tick);
-                }
-            }
-            World.ApplyRequests(Players);
-
-            PlaybackView view = Players.View;
-            for (int e = 0; e < TrackedEntities; e++)
-            {
-                int count = snap.Counts[e];
-                int liveCount = view.CountOf(e);
-                int copyCount = Math.Min(count, liveCount);
-                int baseIdx = e * maxSlotsPerEntity;
-                Playback* run = view.RunOf(e);
-                for (int s = 0; s < copyCount; s++)
-                    run[s] = snap.Playbacks[baseIdx + s];
-            }
+            Players.Restore(snap.Image);
             return true;
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            for (int i = 0; i < snapshots.Length; i++)
+            {
+                snapshots[i].Image?.Dispose();
+                snapshots[i] = default;
+            }
         }
 
         public void Advance(List<Edge> outEdges)

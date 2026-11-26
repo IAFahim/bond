@@ -46,7 +46,7 @@ namespace Bond.Integration.Tests
         {
             using var world = new TimelineWorld(Library(70, 4, loop: false));
             using var players = new PlaybackTable(8, 4);
-            var tl = new TlBridgeState(world, players, trackedEntities: 8);
+            using var tl = new TlBridgeState(world, players, trackedEntities: 8);
             var edges = new List<Edge>();
 
             players.Start(1, 3);
@@ -66,21 +66,52 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
-        public void TimelinesThatFeedKindsTickThroughTheKindStoreAndRewindIsRefusedNotInexact()
+        public void TimelinesThatFeedKindsRewindExactlyThroughThePlaybackImage()
         {
-            using var world = new TimelineWorld(Library(4, 6, loop: false));
+            using var world = new TimelineWorld(Library(12, 7, loop: false));
             using var players = new PlaybackTable(8, 4);
             using var kinds = new KindStore(world, players);
-            var tl = new TlBridgeState(world, players, trackedEntities: 8);
+            using var tl = new TlBridgeState(world, players, trackedEntities: 8, snapshotWindow: 32);
+
+            void Requests(uint frame)
+            {
+                if (frame == 1) { players.Start(5, 2); players.Start(1, 9); }
+                if (frame == 3) players.Pause(1, 9);
+                if (frame == 6) { players.Resume(1, 9); players.Start(5, 11); }
+                if (frame == 8) players.Reverse(5, 11, true);
+                if (frame == 10) players.Stop(5, 2);
+            }
+
+            var firstEdges = new string[20];
+            var firstPlaybacks = new string[20];
             var edges = new List<Edge>();
+            for (uint frame = 0; frame < 20; frame++)
+            {
+                tl.CaptureSnapshot(frame);
+                Requests(frame);
+                edges.Clear();
+                tl.Advance(edges);
+                firstEdges[frame] = Edges(edges);
+                firstPlaybacks[frame] = Playbacks(tl);
+            }
+            Assert.Equal("1:ClipStart:9 5:ClipStart:2", firstEdges[1]);
+            Assert.Contains("ClipEnd:9", string.Join(" ", firstEdges));
 
-            tl.CaptureSnapshot(0);
-            players.Start(5, 2);
-            tl.Advance(edges);
-            Assert.Equal("5:ClipStart:2", Edges(edges));
+            Assert.True(tl.CanRewind);
+            Assert.True(tl.RestoreSnapshot(4));
+            for (uint frame = 4; frame < 20; frame++)
+            {
+                tl.CaptureSnapshot(frame);
+                Requests(frame);
+                edges.Clear();
+                tl.Advance(edges);
+                Assert.Equal(firstEdges[frame], Edges(edges));
+                Assert.Equal(firstPlaybacks[frame], Playbacks(tl));
+            }
 
+            Assert.False(tl.RestoreSnapshot(40));
+            tl.Dispose();
             Assert.False(tl.CanRewind);
-            Assert.False(tl.RestoreSnapshot(0));
         }
 
         [Fact]
@@ -95,8 +126,8 @@ namespace Bond.Integration.Tests
             using var lazyKinds = new KindStore(world, lazy);
             using var eager = new PlaybackTable(16, 4, 0);
             using var eagerKinds = new KindStore(world, eager);
-            var tlLazy = new TlBridgeState(world, lazy, trackedEntities: 16);
-            var tlEager = new TlBridgeState(world, eager, trackedEntities: 16);
+            using var tlLazy = new TlBridgeState(world, lazy, trackedEntities: 16);
+            using var tlEager = new TlBridgeState(world, eager, trackedEntities: 16);
             var lazyEdges = new List<Edge>();
             var eagerEdges = new List<Edge>();
             var seen = 0;
@@ -129,7 +160,7 @@ namespace Bond.Integration.Tests
         {
             using var world = new TimelineWorld(Library(80, 9, loop: false));
             using var players = new PlaybackTable(8, 4);
-            var tl = new TlBridgeState(world, players, trackedEntities: 8, snapshotWindow: 64);
+            using var tl = new TlBridgeState(world, players, trackedEntities: 8, snapshotWindow: 64);
 
             void Requests(uint frame)
             {
