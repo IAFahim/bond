@@ -143,7 +143,7 @@ namespace Bond
                 {
                     Vector256<ulong> acc = (Vector256.Load(m + i) | Vector256.Load(m + i + 4))
                         | (Vector256.Load(m + i + 8) | Vector256.Load(m + i + 12));
-                    if (acc != Vector256<ulong>.Zero) return true;
+                    if (!Vector256.EqualsAll(acc, Vector256<ulong>.Zero)) return true;
                 }
             }
 #endif
