@@ -1,0 +1,44 @@
+{
+  "name": "Bond.Unity.InfluencePlayground.Tests.EditMode",
+  "rootNamespace": "Bond.Influence.Playground.Tests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Unity.InfluencePlayground",
+    "Bond.Unity.InfluencePlayground.Editor",
+    "Gi.Entities",
+    "Gi.Entities.Authoring",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Transforms"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_TL_INFLUENCE",
+    "BOND_GI_ENTITIES"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.tl.pack.influence",
+      "expression": "",
+      "define": "BOND_TL_INFLUENCE"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    }
+  ],
+  "noEngineReferences": false
+}

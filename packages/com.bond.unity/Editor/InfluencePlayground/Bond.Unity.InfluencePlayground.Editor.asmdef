@@ -1,0 +1,38 @@
+{
+  "name": "Bond.Unity.InfluencePlayground.Editor",
+  "rootNamespace": "Bond.Influence.Playground.Editor",
+  "references": [
+    "Bond.Unity.InfluencePlayground",
+    "Gi.Entities",
+    "Gi.Entities.Authoring",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Mathematics",
+    "Unity.Transforms"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_TL_INFLUENCE",
+    "BOND_GI_ENTITIES"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.tl.pack.influence",
+      "expression": "",
+      "define": "BOND_TL_INFLUENCE"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    }
+  ],
+  "noEngineReferences": false
+}

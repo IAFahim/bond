@@ -1,0 +1,60 @@
+{
+  "name": "Bond.Unity.InfluencePlayground.Builder",
+  "rootNamespace": "Bond.Influence.Playground.Editor",
+  "references": [
+    "Bond.Unity.Tl.Gi",
+    "Bond.Unity.InfluencePlayground",
+    "Gi.Entities",
+    "Gi.Entities.Authoring",
+    "Gi.Entities.Editor",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Editor",
+    "Tl.Unity.Tracks",
+    "Tl.Unity.Tracks.Editor",
+    "Tl.Pack.Influence",
+    "Tl.Pack.Motion",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Scenes",
+    "Unity.Timeline",
+    "Unity.Timeline.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_TL_INFLUENCE",
+    "BOND_GI_ENTITIES",
+    "BOND_TL_MOTION",
+    "BOND_TL_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.tl.pack.influence",
+      "expression": "",
+      "define": "BOND_TL_INFLUENCE"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    },
+    {
+      "name": "com.tl.pack.motion",
+      "expression": "",
+      "define": "BOND_TL_MOTION"
+    },
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}

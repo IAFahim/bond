@@ -130,6 +130,48 @@ by needle-cs's `tools/pack-unity.sh` and is not in git. Do not commit the manife
 `packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
 bond repo; a rule row that does not build stops it with the row and the reason.
 
+## The Influence playground: Tl drives Gi (for designers)
+
+A Leader walks a square on a Tl timeline. The same timeline sets how strongly it pulls (an Aura clip) and where it
+leaves marks (Mark clips). Gi turns the pull, the marks and the followers' footprints into a field, and 600
+followers walk up it: they gather round the Leader while it pulls, and go to its fading marks after. bond's
+`BondInfluenceToGiSystem` is the only glue: Tl and Gi never see each other.
+
+**Open it.** Open `unity/BondPlayground` (Unity 7000.0.0a22, git installed), then
+`Assets/BondInfluencePlayground/Influence Playground.unity`, and press Play. *Gi > Field Window* shows the field.
+What to change where is in that folder's `Designer Guide.md`.
+
+**In another project.** Add these to `Packages/manifest.json` next to `com.bond.unity`, at the commits in
+`unity/BondPlayground/Packages/manifest.json`:
+
+```json
+"com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#<gi commit>",
+"com.tl.unity": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#<tl.unity commit>",
+"com.tl.pack.influence": "https://github.com/IAFahim/tl.git?path=/packs/Influence#<tl commit>",
+"com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>",
+"com.unity.render-pipelines.universal": "17.7.0"
+```
+
+Then choose *Bond > Build Influence Playground*. It writes `Assets/BondInfluencePlayground`: the two scenes, and
+once, the assets in `World` (the Gi profile, its two stamps, the ground material), `Leader` (the prefab, its
+timeline, its material) and `Crowd` (the crowd settings, the follower prefab, its material). A rebuild keeps those
+assets, so your edits stay; delete one to get its defaults back. URP is needed: Entities Graphics draws nothing
+under the Built-in pipeline.
+
+**Settings.** Everything a designer changes is an asset or a clip, never code:
+
+| Asset | Holds |
+|---|---|
+| `Crowd/Crowd` (`BondCrowdSettings`) | the follower prefab, how many spawn, the spawn radius and seed, walking speed, wander and speed spread |
+| `Leader/Leader Timeline` | the Move clips (path), the Aura clip (pull gain and envelope), the Mark clips (when, how strong, how long) |
+| `World/Influence Profile` | the Gi grid, the layers Pull, Crowding and Steer (= Pull - Crowding), and the binding that writes the Steer slope into each follower |
+| `World/Leader Pull`, `World/Footprint` | how far and how strongly the Leader pulls; how much room a follower takes |
+
+Gi's gain runs from -16 to 16, and bond clamps a timeline gain to it. For a stronger pull, raise the Value of
+`World/Leader Pull`. The *Crowd* Inspector names settings that cannot work (no follower prefab, no gradient sensor,
+no binding that writes it). A spawner or follower with a missing reference logs an error that names what to assign
+and bakes nothing.
+
 ## What you see
 
 **Arena.** 24 units. The capsule is the hero (team 0, blue) and the spheres are enemies (team 1, pink). The colour shows the unit's current state: red flash = hit, green flash = healed, cyan = shielded, orange = thorns.
@@ -223,9 +265,11 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/UI/` | HUD (`BondPanel.uxml`, `.uss`, `BondPanelController`). |
 | `Runtime/Timeline/` | Optional `BOND_TL_UNITY`-gated `tl.unity` track/clip (`BondCommandClip`), Burst `BondCueSystem`, and `BondTlHost : IHostOpHandler` with exact snapshot/restore. |
 | `Runtime/SvTl/`, `SvGi/`, `SvSa/` | Optional isolated host-library bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with no cross-library coupling. |
-| `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets `Emission.AuraGain` as its emitter gain whenever the aura changes (Gi clamps it to its gain range), and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. Tl owns the gain of such an emitter. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
+| `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets `Emission.AuraGain` as its emitter gain whenever the aura changes (clamped to Gi's ±16), and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. Tl owns the gain of such an emitter. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
 | `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
 | `Editor/Timeline/` | Optional `BOND_TL_UNITY`-gated showcase timeline asset builder (`BondShowcaseTimelineBuilder`). |
+| `Runtime/InfluencePlayground/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) crowd for the Influence playground: `BondCrowdSettings`, the follower and spawner authoring, `BondCrowdSpawnSystem` and `BondFollowSystem` (walks up the sensed Gi slope). |
+| `Editor/InfluencePlayground/` | Their bakers and the *Crowd* Inspector; `Builder/` holds *Bond > Build Influence Playground* (also needs `com.tl.unity` and `com.tl.pack.motion`). |
 | `Tests/` | EditMode and PlayMode tests (see below). |
 
 ## Tests
@@ -270,7 +314,26 @@ With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlG
 |---|---|
 | `TheAuraDrivesTheEmitterGainAndMarksReachGisPulseQueueAtTheEntity` | In an ECS world: an aura gain reaches `GiEmitter.Gain` and leaves an entity without `Emission` alone; a mark becomes one fading Gi pulse at the entity's x and z with its layer, stamp, gain and ticks; an unchanged column sends nothing. |
 | `AMarkLeftOnTheTimelineIsSentToGiOnceAndARewindSendsNothing` | A mark is sent once, a rewind to fewer marks sends nothing, and two marks in one tick become one pulse with the summed gain and the mean ticks. |
-| `ATimelineGainOutsideSbyteIsClampedNotWrapped` | A gain past the `sbyte` range is clamped, never wrapped. |
+| `ATimelineGainPastGisSixteenIsClampedToItNotWrapped` | A timeline gain past Gi's ±16 is clamped to it, never wrapped, so the emitter's gain is the one Gi applies. |
+
+The Influence playground's wiring (`Tests/EditModeInfluence`, same packages):
+
+| Test | What it proves |
+|---|---|
+| `TheSpawnerBakesTheCrowdSettingsAndTheFollowerItsSpeedAndWander` | Count, Spawn Radius, Seed and Speed Spread reach the spawner; Speed and Wander reach the follower, with a non-zero random seed. |
+| `ASpawnerWithoutCrowdSettingsSaysWhatToAssignAndBakesNothing` | A spawner with no Crowd logs an error naming it and bakes no spawner. |
+| `ACrowdWithoutAFollowerPrefabSaysWhatToAssignAndBakesNothing` | Crowd settings with no Follower Prefab log an error naming them and bake no spawner. |
+| `AFollowerWithoutAGradientSensorSaysWhatToAddAndBakesNothing` | A follower without a gradient Gi Sensor logs an error and bakes no follower. |
+| `TheCrowdInspectorNamesAProfileWithoutTheGradientBindingAndIsQuietWithIt` | The *Crowd* Inspector flags a profile with no binding that writes the sensed slope, is quiet once there is one, and notes Speed 0. |
+
+In Play mode, on the built playground (`Tests/PlayModeInfluence`, also `com.tl.unity`):
+
+| Test | What it proves |
+|---|---|
+| `TheLeaderTimelineWalksPullsTheCrowdInAndLeavesMarksInGi` | Count followers spawn; the Aura clip's envelope drives the Leader's Gi gain to the clip's Gain and back to 0; the Move clips walk the square; marks reach Gi; under the Leader the field is clip Gain × Leader Pull Value before any mark, and a mark stays after the pull ends; the crowd's median distance to the Leader falls below 0.6 of where it started. |
+| `ACrowdSpeedOfZeroLeavesEveryFollowerWhereItSpawned` | Crowd Speed 0: no follower moves. |
+| `TheCrowdCountIsHowManyFollowersSpawn` | Crowd Count 100: 100 followers. |
+| `AnAuraGainOfZeroNeverRaisesTheLeadersPull` | An Aura clip Gain of 0: the Leader's Gi gain stays 0. |
 
 
 bond's project `unity/BondPlayground` already lists the package in `"testables"`. In another project, add the package to `"testables"` in its `manifest.json`. Then use *Window > General > Test Runner*, or run them from the command line:
