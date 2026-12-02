@@ -205,16 +205,16 @@ menu file per clip into `Assets/Tl Generated/Editor` and recompiles once.
 1. In the **Project** window, right-click and pick **Create > Gi > Profile**.
 2. In its Inspector, set **Axes** to **Xz**. Under **Grids**, click **+** and set **Power** 7,
    **Origin** (-64, -64), **Size** 128. That is a 128 m square with 128 cells a side.
-3. Click **Add Persistent**, then **Add Transient**, then **Add Sum**, in that order. They are called
-   **Persistent 1**, **Transient 1** and **Sum 1**. (The playground names them Pull, Crowding and Steer.
-   With Gi 49ae18d or newer, open a layer and type a new name in **Name**.)
-4. Open **Sum 1** and set:
+3. Click **Add Persistent**, then **Add Transient**, then **Add Sum**, in that order. They start as
+   **Persistent 1**, **Transient 1** and **Sum 1**. Open each one and type a new **Name**: **Pull**,
+   **Crowding** and **Steer**, as in the playground. The steps below use those names.
+4. Open **Steer** and set:
 
 | Field | Value | Why |
 |---|---|---|
-| **First** | Persistent 1 | the Leader's pull |
+| **First** | Pull | the Leader's pull |
 | **First Weight** | 1 | |
-| **Second** | Transient 1 | the followers' footprints |
+| **Second** | Crowding | the followers' footprints |
 | **Second Weight** | -1 | footprints push the others away; more negative keeps them further apart |
 
 **c. Two stamps: the shapes that go into the field.**
@@ -229,20 +229,16 @@ menu file per clip into `Assets/Tl Generated/Editor` and recompiles once.
 
 3. Drag both into the profile's **Stamps** list. A stamp that is not on the list cannot be used.
 
-The **Gi > Stamp** menu needs Gi 61cd611 or newer. With an older Gi, select a stamp in
-`Assets/BondInfluencePlayground/World` and press **Ctrl+D** to copy it.
-
-**d. The binding: what the followers read.** In the profile's **Bindings** list, click **+** and set:
+**d. The binding: what the followers read.** Nothing to do yet. The follower's **Gi Sensor Authoring**
+(step i) shows a red box until the profile has a row that writes the slope it reads, and its
+**Fix bindings** button adds the row. Without it, the followers read a slope of 0 and stand still. The
+row it adds is:
 
 | Field | Value |
 |---|---|
 | **Kind** | Gradient |
-| **Layer** | Sum 1 |
+| **Layer** | Steer |
 | **Gradient** | `Gi.Entities.GiSensorGradient`, then `Gradient` |
-
-Without this row, the followers read a slope of 0 and stand still. With Gi 49ae18d or newer you can skip
-this step: the follower's **Gi Sensor Authoring** (step i) shows a red box until the row exists, and its
-**Fix bindings** button adds it.
 
 **e. The scenes.**
 
@@ -281,7 +277,7 @@ this step: the follower's **Gi Sensor Authoring** (step i) shows a red box until
 | Field | Value | Why |
 |---|---|---|
 | **Profile** | your profile | |
-| **Layer** | Persistent 1 | |
+| **Layer** | Pull | |
 | **Stamp** | Leader Pull | |
 | **Gain** | 0 | the Aura clip sets it while the game runs |
 | **Moves** | on | it walks |
@@ -300,13 +296,15 @@ Radius 30, Speed 8, Wander 0.35, Speed Spread 0.3, Seed 1). You set its prefab i
 
 | Component | Field | Value |
 |---|---|---|
-| **Gi Sensor Authoring** | Profile, Layer | your profile, **Sum 1** |
+| **Gi Sensor Authoring** | Profile, Layer | your profile, **Steer** |
 | | Gradient, Moves | on, on |
-| **Gi Splat Authoring** | Profile, Layer, Stamp | your profile, **Transient 1**, **Footprint** |
+| **Gi Splat Authoring** | Profile, Layer, Stamp | your profile, **Crowding**, **Footprint** |
 | | Gain | 1 |
 | | Moves | on |
 | **Bond Follower Authoring** | Crowd | your Crowd Settings |
 
+   The Gi Sensor shows a red box: the profile has no row that writes the slope. Click **Fix bindings**
+   on it, and the box goes away (step d).
 3. Drag **Follower** from the **Hierarchy** into the **Project** window to make a prefab. Then delete it from
    the Hierarchy.
 4. Select the Crowd Settings and set **Follower Prefab** to the prefab. The Inspector shows no warnings when
@@ -320,9 +318,9 @@ Radius 30, Speed 8, Wander 0.35, Speed Spread 0.3, Seed 1). You set its prefab i
 
 #### 4. Nothing moves? Check these
 
-- **The followers stand still.** The profile has no Gradient binding on the followers' layer (step d). The
-  Crowd Settings Inspector says so.
-- **The followers spread out instead of gathering.** Crowding beats the pull: make **Sum 1 > Second Weight**
+- **The followers stand still.** The profile has no binding that writes the slope (step d). The follower's
+  Gi Sensor shows a red box, and **Fix bindings** adds the row.
+- **The followers spread out instead of gathering.** Crowding beats the pull: make **Steer > Second Weight**
   less negative, or lower the footprint's **Gain**.
 - **The Leader does not move.** The Playable Director has no Playable, **Play On Awake** is off, or the Leader
   is not in the SubScene.
