@@ -6,7 +6,7 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 
 ## Requirements
 
-- Unity `7000.0`. Verified on **7000.0.0a20, Linux**: the Editor for both playgrounds, and CoreCLR and IL2CPP players for the arena playground (see the open issues for the rest).
+- Unity `7000.0`. Verified on **7000.0.0a22, Linux** (2026-12-02): EditMode and PlayMode tests in `unity/BondPlayground`. The CoreCLR and IL2CPP players for the arena playground were last run on 2026-11-25 (see "Player build" below and the open issues for the rest).
 - The package pulls in Entities `7.0.0`, Burst `2.0.0`, Collections `7.0.0` and Timeline `7.0.0`.
 
 ## Try it
@@ -35,7 +35,7 @@ simulation, with the Lego pack: the units, values and events a game would have. 
 `SvStepSystem`; Bond applies the frame's commands and rule effects before it and watches sv's events after it.
 This is the place to try rules.
 
-**Open it.** bond's own Unity project has everything set up: open `unity/BondPlayground` (Unity 7000.0.0a20,
+**Open it.** bond's own Unity project has everything set up: open `unity/BondPlayground` (Unity 7000.0.0a22,
 git installed), then `Assets/BondSvPlayground/BondSvPlayground.unity`, and press Play. What to change where is in
 that project's `Assets/BondSvPlayground/Designer Guide.md`.
 

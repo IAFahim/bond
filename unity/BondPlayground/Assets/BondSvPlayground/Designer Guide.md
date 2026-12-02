@@ -4,7 +4,7 @@ Try commands and rules on the real Lego simulation (sv) and watch the units reac
 
 ## Open it
 
-1. Install Unity 7000.0.0a20 and git (Unity fetches sv from GitHub the first time).
+1. Install Unity 7000.0.0a22 and git (Unity fetches sv from GitHub the first time).
 2. Unity Hub: *Add project from disk*, pick `bond/unity/BondPlayground`. The first open takes a few minutes.
 3. Open `Assets/BondSvPlayground/BondSvPlayground.unity` and press Play.
 

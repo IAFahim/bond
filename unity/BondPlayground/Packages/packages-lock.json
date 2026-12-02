@@ -12,6 +12,24 @@
         "com.unity.test-framework": "1.9.0"
       }
     },
+    "com.gi.entities": {
+      "version": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#639b43eab39f4fbe3a06226950fd328e8c7b2f9c",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.burst": "2.0.0",
+        "com.unity.collections": "6.7.0",
+        "com.unity.entities": "6.7.0"
+      },
+      "hash": "639b43eab39f4fbe3a06226950fd328e8c7b2f9c"
+    },
+    "com.sa.motion.unity": {
+      "version": "https://github.com/IAFahim/sa-motion.git?path=/packages/com.sa.motion.unity#e56b12fe81fb7166c2c8a0984025220e3c07bb48",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "e56b12fe81fb7166c2c8a0984025220e3c07bb48"
+    },
     "com.sv.engine": {
       "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#eff683362fd93dcc86060091c3c493ac66c67d65",
       "depth": 0,
@@ -30,6 +48,32 @@
         "com.unity.collections": "7.0.0"
       },
       "hash": "eff683362fd93dcc86060091c3c493ac66c67d65"
+    },
+    "com.tl.pack.influence": {
+      "version": "https://github.com/IAFahim/tl.git?path=/packs/Influence#e01c37d797009d012be80b756fcda916e0a4a0fd",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "e01c37d797009d012be80b756fcda916e0a4a0fd"
+    },
+    "com.tl.pack.motion": {
+      "version": "https://github.com/IAFahim/tl.git?path=/packs/Motion#e01c37d797009d012be80b756fcda916e0a4a0fd",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "e01c37d797009d012be80b756fcda916e0a4a0fd"
+    },
+    "com.tl.unity": {
+      "version": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#6a9afe94371ba71da6de38202bc904f98abe778e",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {
+        "com.unity.entities": "6.7.0",
+        "com.unity.entities.graphics": "7.0.0",
+        "com.unity.nuget.mono-cecil": "1.11.6",
+        "com.unity.timeline": "6.7.0"
+      },
+      "hash": "6a9afe94371ba71da6de38202bc904f98abe778e"
     },
     "com.unity.burst": {
       "version": "2.0.0",
@@ -54,10 +98,19 @@
         "com.unity.test-framework.performance": "3.2.0",
         "com.unity.modules.assetbundle": "1.0.0",
         "com.unity.modules.physics": "1.0.0",
-        "com.unity.modules.uielements": "1.0.0",
         "com.unity.modules.unityanalytics": "1.0.0",
         "com.unity.modules.unitywebrequest": "1.0.0",
         "com.unity.modules.hierarchy": "1.0.0"
+      }
+    },
+    "com.unity.entities.graphics": {
+      "version": "7.0.0",
+      "depth": 1,
+      "source": "builtin",
+      "dependencies": {
+        "com.unity.entities": "7.0.0",
+        "com.unity.modules.particlesystem": "1.0.0",
+        "com.unity.render-pipelines.core": "14.0.10"
       }
     },
     "com.unity.ext.nunit": {
@@ -73,7 +126,7 @@
       "dependencies": {}
     },
     "com.unity.ide.rider": {
-      "version": "3.1.0",
+      "version": "3.1.1",
       "depth": 0,
       "source": "registry",
       "dependencies": {},
@@ -96,7 +149,7 @@
     },
     "com.unity.nuget.mono-cecil": {
       "version": "1.11.6",
-      "depth": 2,
+      "depth": 1,
       "source": "registry",
       "dependencies": {},
       "url": "https://packages.unity.com"
