@@ -12,6 +12,9 @@ followers walk up that field: they gather round the Leader while it pulls, and g
    **Crowding** (the followers' footprints) or **Steer** (what the followers climb). *Gi > Toggle Scene Overlay
    Heatmap* draws it in the Scene view.
 
+*Bond > Play Influence Playground* does steps 2 and 3 for you: it opens the scene and the Field Window and
+presses Play.
+
 If the scene is missing, choose *Bond > Build Influence Playground*. It rebuilds the two scenes and keeps every
 asset in `World`, `Leader` and `Crowd`, so your edits stay. Delete an asset to get its default back.
 
@@ -39,7 +42,9 @@ Gi's gain runs from -16 to 16. An Aura or Mark clip Gain beyond that acts as 16 
 raise the Value of `World/Leader Pull` instead.
 
 The **Crowd** Inspector warns about settings that cannot work: no follower prefab, a prefab without Bond Follower
-Authoring or without a gradient Gi Sensor, a profile with no binding that writes that gradient, Count 0 or Speed 0.
+Authoring or without a gradient Gi Sensor, Count 0 or Speed 0. It also repeats any problem the follower's Gi Sensor
+has, such as a profile with no binding that writes its gradient: select the prefab and click **Fix bindings** on
+its Gi Sensor.
 A missing reference on a spawner or follower is an error in the Console that names what to assign; that object then
 bakes nothing.
 

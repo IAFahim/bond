@@ -2,6 +2,7 @@
   "name": "Bond.Unity.InfluencePlayground.Builder",
   "rootNamespace": "Bond.Influence.Playground.Editor",
   "references": [
+    "Bond.Unity.Editor",
     "Bond.Unity.Tl.Gi",
     "Bond.Unity.InfluencePlayground",
     "Gi.Entities",

@@ -153,6 +153,8 @@ Gi. It runs by itself when both packages are installed: there is nothing to add.
 3. Press **Play** (top middle). The orange Leader walks a square, and the blue followers crowd round it.
 4. To see the field, choose **Gi > Field Window** from the menu bar and pick the layer **Steer**.
 
+Or choose **Bond > Play Influence Playground**: it opens the scene and the Field Window and presses Play.
+
 If the scene is missing, choose **Bond > Build Influence Playground**. It makes the scene again and keeps
 your edited assets.
 
@@ -427,8 +429,8 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets `Emission.AuraGain` as its emitter gain whenever the aura changes (clamped to Gi's ±16), and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. Tl owns the gain of such an emitter. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
 | `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
 | `Editor/Timeline/` | Optional `BOND_TL_UNITY`-gated showcase timeline asset builder (`BondShowcaseTimelineBuilder`). |
-| `Runtime/InfluencePlayground/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) crowd for the Influence playground: `BondCrowdSettings`, the follower and spawner authoring, `BondCrowdSpawnSystem` and `BondFollowSystem` (walks up the sensed Gi slope). |
-| `Editor/InfluencePlayground/` | Their bakers and the *Crowd* Inspector; `Builder/` holds *Bond > Build Influence Playground* (also needs `com.tl.unity` and `com.tl.pack.motion`). |
+| `Runtime/InfluencePlayground/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) crowd for the Influence playground: `BondCrowdSettings`, the follower and spawner authoring, `BondCrowdSpawnSystem`, `BondFollowSystem` (walks up the sensed Gi slope) and `BondInfluencePlayerSmoke` (`-bondInfluenceSmokeSeconds`). |
+| `Editor/InfluencePlayground/` | Their bakers and the *Crowd* Inspector; `Builder/` holds *Bond > Build Influence Playground*, *Bond > Play Influence Playground* and `BondInfluencePlayerBuild` (also needs `com.tl.unity` and `com.tl.pack.motion`). |
 | `Tests/` | EditMode and PlayMode tests (see below). |
 
 ## Tests
@@ -526,19 +528,34 @@ Unity -batchmode -nographics -quit -projectPath <project> -executeMethod Bond.Un
 /abs/out/BondPlayground.x86_64 -batchmode -nographics -bondSmokeFrames 600 -logFile /abs/run.log
 ```
 
-Run with `-bondSmokeFrames N`, the player plays the same script as `SmokeRunMatchesTheScriptedHash`, prints one `BOND_SMOKE frame=N hash=... burst=ON|FALLBACK` line and quits. Verified 2026-11-22 on Unity 7000.0.0a20, Linux x86_64: the Editor, the CoreCLR player and the IL2CPP player all printed `frame=600 hash=0xDFB72E66057FB942 burst=ON`. Windows and macOS players have not been built.
+Run with `-bondSmokeFrames N`, the player plays the same script as `SmokeRunMatchesTheScriptedHash`, prints one `BOND_SMOKE frame=N hash=... burst=ON|FALLBACK` line and quits. Verified 2026-12-03 on Unity 7000.0.0a22, Linux x86_64: the Editor, the CoreCLR player and the IL2CPP player all printed `frame=600 hash=0x794111515E3590C7 burst=ON ecs=1`. Windows and macOS players have not been built.
 
 The sv playground builds the same way with `Bond.Unity.SvLego.Editor.BondSvPlayerBuild.BuildLinux`. Run it with
 `-bondSvSmokeFrames N` (at least 60): the player arms two pack rules, says three commands (one a Player's, confirmed),
 presses an input, rewinds 30 frames and replays, steps to frame N, prints one line and quits (exit 2 if the replay
 differed). The PlayMode test `SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly` prints the same line in the Editor.
-Verified 2026-11-25 on Unity 7000.0.0a20, Linux x86_64, with the default settings assets:
+Verified 2026-12-03 on Unity 7000.0.0a22, Linux x86_64, with the default settings assets:
 
 | Run | Output |
 |---|---|
-| Editor | `BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 burst=ON` |
+| Editor | `BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 burst=ON clr=10.0.10` |
 | CoreCLR player | the same line |
 | IL2CPP player (`GameAssembly.so`) | the same line |
+
+The Influence playground builds with `Bond.Influence.Playground.Editor.BondInfluencePlayerBuild.BuildLinux`. Run it
+with `-bondInfluenceSmokeSeconds S`: the player plays S game seconds at 4x speed once the Leader and the followers
+have streamed in, prints one line and quits (exit 2 if the crowd did not gather or Burst fell back). It checks the
+same thing as the PlayMode test: the followers' median distance to the Leader while it pulls at full gain is under
+0.6 of what it was when the pull started. Verified 2026-12-03 on Unity 7000.0.0a22, Linux x86_64, Gi 46fde3f:
+
+| Run | Output |
+|---|---|
+| CoreCLR player | `BOND_INFLUENCE_SMOKE followers=600 gain_max=16 median_start=40.4 median_pulling=9.0 gathered=yes burst=ON clr=10.0.10` |
+| IL2CPP player | the same, with `median_start=40.8` (the first frame that sees the pull lands at a slightly different time) |
+
+Build players under your home folder, not `/tmp`: an IL2CPP build with its `_BackUpThisFolder_ButDontShipItWithYourGame`
+folder is about 2.6 GB, and where `/tmp` is a RAM disk the copy fails with `Disk quota exceeded`. The half-copied
+player then starts and prints only `Failed to load il2cpp` or `Failed to load mono`.
 
 A build sets the scripting backend for the build and sets the previous one back afterwards. A build also makes Unity
 re-save the URP template's settings assets and add `ProjectSettings/Packages`; in bond's project, revert those
