@@ -1,0 +1,128 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-7647549332163004740
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cebfeaaeb80d4723b0a60dfd297790f, type: 3}
+  m_Name: Crowding
+  m_EditorClassIdentifier: Gi.Entities.Authoring::Gi.Entities.Authoring.GiLayerAsset
+  Owner: {fileID: 11400000}
+  Kind: 1
+  Precision: 0
+  PhaseBits: 8
+  TurnBits: 16
+  First: {fileID: 0}
+  Second: {fileID: 0}
+  FirstWeight: 1
+  SecondWeight: 1
+  Shift: 0
+  MaskLow: 0
+  MaskHigh: 1
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a58d95727fc2e186fba15d0a95140cbe, type: 3}
+  m_Name: Influence Profile
+  m_EditorClassIdentifier: Gi.Entities.Authoring::Gi.Entities.Authoring.GiProfile
+  Axes: 0
+  Origin: {x: 0, y: 0}
+  Grids:
+  - Power: 7
+    Origin: {x: -64, y: -64}
+    Size: 128
+  Layers:
+  - {fileID: 9097717077164519582}
+  - {fileID: -7647549332163004740}
+  - {fileID: 3579486646101228881}
+  Stamps:
+  - {fileID: 11400000, guid: 0cd4d0c3296637a69b9ffa9ab9f37314, type: 2}
+  - {fileID: 11400000, guid: 2c285fbb262d11cdfb5c11ef3935e107, type: 2}
+  Bindings:
+  - Kind: 1
+    Layer: {fileID: 3579486646101228881}
+    ExcludeSelf: 0
+    Period: 0
+    Since: 0
+    Reach: 0
+    Threshold: 0
+    Value:
+      Type: 
+      Field: 
+    Gradient:
+      Type: Gi.Entities.GiSensorGradient, Gi.Entities, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null
+      Field: Gradient
+    Total:
+      Type: 
+      Field: 
+    Position:
+      Type: 
+      Field: 
+    Coverage:
+      Type: 
+      Field: 
+    ReachField:
+      Type: 
+      Field: 
+    ThresholdField:
+      Type: 
+      Field: 
+--- !u!114 &3579486646101228881
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cebfeaaeb80d4723b0a60dfd297790f, type: 3}
+  m_Name: Steer
+  m_EditorClassIdentifier: Gi.Entities.Authoring::Gi.Entities.Authoring.GiLayerAsset
+  Owner: {fileID: 11400000}
+  Kind: 2
+  Precision: 0
+  PhaseBits: 8
+  TurnBits: 16
+  First: {fileID: 9097717077164519582}
+  Second: {fileID: -7647549332163004740}
+  FirstWeight: 1
+  SecondWeight: -1
+  Shift: 0
+  MaskLow: 0
+  MaskHigh: 1
+--- !u!114 &9097717077164519582
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3cebfeaaeb80d4723b0a60dfd297790f, type: 3}
+  m_Name: Pull
+  m_EditorClassIdentifier: Gi.Entities.Authoring::Gi.Entities.Authoring.GiLayerAsset
+  Owner: {fileID: 11400000}
+  Kind: 0
+  Precision: 0
+  PhaseBits: 8
+  TurnBits: 16
+  First: {fileID: 0}
+  Second: {fileID: 0}
+  FirstWeight: 1
+  SecondWeight: 1
+  Shift: 0
+  MaskLow: 0
+  MaskHigh: 1
