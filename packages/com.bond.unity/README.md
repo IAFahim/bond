@@ -130,47 +130,205 @@ by needle-cs's `tools/pack-unity.sh` and is not in git. Do not commit the manife
 `packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
 bond repo; a rule row that does not build stops it with the row and the reason.
 
-## The Influence playground: Tl drives Gi (for designers)
+## The Influence playground: a Tl timeline leads a Gi crowd
 
-A Leader walks a square on a Tl timeline. The same timeline sets how strongly it pulls (an Aura clip) and where it
-leaves marks (Mark clips). Gi turns the pull, the marks and the followers' footprints into a field, and 600
-followers walk up it: they gather round the Leader while it pulls, and go to its fading marks after. bond's
-`BondInfluenceToGiSystem` is the only glue: Tl and Gi never see each other.
+A Leader walks a square. 600 followers crowd round it while it pulls, then go to the marks it left behind.
+Three things drive it:
 
-**Open it.** Open `unity/BondPlayground` (Unity 7000.0.0a22, git installed), then
-`Assets/BondInfluencePlayground/Influence Playground.unity`, and press Play. *Gi > Field Window* shows the field.
-What to change where is in that folder's `Designer Guide.md`.
+- **A Tl timeline moves the Leader and sets its pull.** Move clips walk it, an Aura clip says how hard it
+  pulls, and Mark clips leave marks that fade.
+- **Gi holds the field.** The pull, the marks and the followers' footprints are layers on one grid.
+- **The followers walk up the field.** Each one reads the slope under it and steps that way.
 
-**In another project.** Add these to `Packages/manifest.json` next to `com.bond.unity`, at the commits in
-`unity/BondPlayground/Packages/manifest.json`:
+Tl and Gi never see each other. bond's `BondInfluenceToGiSystem` copies the pull and the marks from Tl into
+Gi. It runs by itself when both packages are installed: there is nothing to add.
+
+### Designers: start here (no code)
+
+#### 1. See it run
+
+1. In Unity Hub, click **Add project from disk** and pick `bond/unity/BondPlayground`. It needs Unity
+   7000.0.0a22 and Git.
+2. In the **Project** window (bottom), open `Assets/BondInfluencePlayground/Influence Playground.unity`.
+3. Press **Play** (top middle). The orange Leader walks a square, and the blue followers crowd round it.
+4. To see the field, choose **Gi > Field Window** from the menu bar and pick the layer **Steer**.
+
+If the scene is missing, choose **Bond > Build Influence Playground**. It makes the scene again and keeps
+your edited assets.
+
+#### 2. Change it
+
+Tick the **Influence Playground Objects** checkbox in the **Hierarchy** (the list of objects, top left),
+select **Leader**, and open **Window > Sequencing > Timeline**. Each row is a **track** and each block is a
+**clip**. Click a clip and its fields show in the **Inspector** (right side):
+
+| Clip (track) | Field | What it means | In the playground |
+|---|---|---|---|
+| **Move** (Walk the square) | **From**, **To** | where the Leader is when the clip starts and ends, in metres | the corners of a square 51.2 m wide |
+| | **Ease** | how it gets from From to To over the clip | a straight line |
+| **Aura** (Pull the crowd) | **Gain** | how hard it pulls at the top of the envelope, -16 to 16 | 16 |
+| | **Envelope** | how the pull rises and falls over the clip, 0 to 1 | up in the first tenth, down in the last tenth |
+| **Mark** (Leave marks) | **Gain** | how strong a mark is when it is left | 16 |
+| | **Ticks** | how long it takes to fade, 60 per second | 600 (10 s) |
+
+Drag a clip to move it in time, or drag its right edge to make it longer.
+
+Try it: select `Assets/BondInfluencePlayground/Crowd/Crowd`, set **Speed** to 0 and press Play. Nobody moves.
+Set it back to 8.
+
+Every other setting (the crowd size, how far the pull reaches, how far apart followers keep, colours) is in
+that folder's [`Designer Guide.md`](../../unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md).
+
+#### 3. Build it yourself, from an empty scene
+
+These are the steps **Bond > Build Influence Playground** runs in code (`BondInfluencePlaygroundBuilder`).
+Its PlayMode test checks the result. Use the numbers in the tables: they are the ones that make the crowd
+gather.
+
+**a. The project.** Start from Unity 7000.0.0a22 with the **Universal 3D (URP)** template: without URP
+nothing draws. Add these lines to `dependencies` in `Packages/manifest.json`, with the commits that
+`unity/BondPlayground/Packages/manifest.json` uses:
 
 ```json
+"com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
 "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#<gi commit>",
 "com.tl.unity": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#<tl.unity commit>",
 "com.tl.pack.influence": "https://github.com/IAFahim/tl.git?path=/packs/Influence#<tl commit>",
-"com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>",
-"com.unity.render-pipelines.universal": "17.7.0"
+"com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>"
 ```
 
-Then choose *Bond > Build Influence Playground*. It writes `Assets/BondInfluencePlayground`: the two scenes, and
-once, the assets in `World` (the Gi profile, its two stamps, the ground material), `Leader` (the prefab, its
-timeline, its material) and `Crowd` (the crowd settings, the follower prefab, its material). A rebuild keeps those
-assets, so your edits stay; delete one to get its defaults back. URP is needed: Entities Graphics draws nothing
-under the Built-in pipeline.
+You need every line: a Git package cannot pull in another Git package. On the first load, Tl writes one
+menu file per clip into `Assets/Tl Generated/Editor` and recompiles once.
 
-**Settings.** Everything a designer changes is an asset or a clip, never code:
+**b. The Gi profile: the space everything shares.**
 
-| Asset | Holds |
+1. In the **Project** window, right-click and pick **Create > Gi > Profile**.
+2. In its Inspector, set **Axes** to **Xz**. Under **Grids**, click **+** and set **Power** 7,
+   **Origin** (-64, -64), **Size** 128. That is a 128 m square with 128 cells a side.
+3. Click **Add Persistent**, then **Add Transient**, then **Add Sum**, in that order. They are called
+   **Persistent 1**, **Transient 1** and **Sum 1**. (The playground names them Pull, Crowding and Steer.)
+4. Open **Sum 1** and set:
+
+| Field | Value | Why |
+|---|---|---|
+| **First** | Persistent 1 | the Leader's pull |
+| **First Weight** | 1 | |
+| **Second** | Transient 1 | the followers' footprints |
+| **Second Weight** | -1 | footprints push the others away; more negative keeps them further apart |
+
+**c. Two stamps: the shapes that go into the field.**
+
+1. Right-click in the **Project** window and pick **Create > Gi > Stamp**. Do it twice.
+2. Set them up:
+
+| Stamp | Shape | Size (metres) | Value |
+|---|---|---|---|
+| **Leader Pull** | Cone | Radius 40 | 100 |
+| **Footprint** | Box | Width 3, Height 3 | 40 |
+
+3. Drag both into the profile's **Stamps** list. A stamp that is not on the list cannot be used.
+
+The **Gi > Stamp** menu needs Gi 61cd611 or newer. With an older Gi, select a stamp in
+`Assets/BondInfluencePlayground/World` and press **Ctrl+D** to copy it.
+
+**d. The binding: what the followers read.** In the profile's **Bindings** list, click **+** and set:
+
+| Field | Value |
 |---|---|
-| `Crowd/Crowd` (`BondCrowdSettings`) | the follower prefab, how many spawn, the spawn radius and seed, walking speed, wander and speed spread |
-| `Leader/Leader Timeline` | the Move clips (path), the Aura clip (pull gain and envelope), the Mark clips (when, how strong, how long) |
-| `World/Influence Profile` | the Gi grid, the layers Pull, Crowding and Steer (= Pull - Crowding), and the binding that writes the Steer slope into each follower |
-| `World/Leader Pull`, `World/Footprint` | how far and how strongly the Leader pulls; how much room a follower takes |
+| **Kind** | Gradient |
+| **Layer** | Sum 1 |
+| **Gradient** | `Gi.Entities.GiSensorGradient`, then `Gradient` |
 
-Gi's gain runs from -16 to 16, and bond clamps a timeline gain to it. For a stronger pull, raise the Value of
-`World/Leader Pull`. The *Crowd* Inspector names settings that cannot work (no follower prefab, no gradient sensor,
-no binding that writes it). A spawner or follower with a missing reference logs an error that names what to assign
-and bakes nothing.
+Without this row, the followers read a slope of 0 and stand still.
+
+**e. The scenes.**
+
+1. Choose **File > New Scene** and save it.
+2. In the **Hierarchy**, right-click on empty space and pick **New Sub Scene > Empty Scene...**. Save it.
+   Everything in steps f to i that says "in the SubScene" goes inside it.
+3. In the SubScene, right-click > **Create Empty**, name it **Gi Profile**, click **Add Component** and add
+   **Gi Profile Authoring**. Set **Profile** to your profile.
+
+**f. The Leader's timeline.**
+
+1. In the **Project** window, right-click and pick **Create > Tl > Timeline**. Name it **Leader Timeline**.
+2. With it selected, set **Tl > When it ends** to **Loop** in the Inspector.
+3. Double-click it. The **Timeline** window opens.
+4. Click **+** (top left of the track list) and pick **Motion/Move**. Right-click the new track and pick
+   **Add Tl Clip**. Do that four times. Set each clip's **Start** and **Duration** in the Inspector:
+
+| Clip | Start (s) | Duration (s) | From | To |
+|---|---|---|---|---|
+| Side 1 | 0 | 12 | (-25.6, 1.5, -25.6) | (25.6, 1.5, -25.6) |
+| Side 2 | 12 | 12 | (25.6, 1.5, -25.6) | (25.6, 1.5, 25.6) |
+| Side 3 | 24 | 12 | (25.6, 1.5, 25.6) | (-25.6, 1.5, 25.6) |
+| Side 4 | 36 | 12 | (-25.6, 1.5, 25.6) | (-25.6, 1.5, -25.6) |
+
+   On each one, click **Ease** and draw a straight line from (0, 0) to (1, 1).
+5. Click **+** and pick **Influence/Aura**. Add one clip: **Start** 0, **Duration** 36, **Gain** 16, and an
+   **Envelope** with keys at (0, 0), (0.1, 1), (0.9, 1) and (1, 0).
+6. Click **+** and pick **Influence/Mark**. Add four clips, at **Start** 6, 18, 30 and 42, each
+   **Duration** 0.17, **Gain** 16 and **Ticks** 600.
+
+**g. The Leader.** In the SubScene:
+
+1. Right-click > **3D Object > Capsule**. Name it **Leader** and set its **Scale** to 1.5.
+2. **Add Component > Gi Emitter Authoring**:
+
+| Field | Value | Why |
+|---|---|---|
+| **Profile** | your profile | |
+| **Layer** | Persistent 1 | |
+| **Stamp** | Leader Pull | |
+| **Gain** | 0 | the Aura clip sets it while the game runs |
+| **Moves** | on | it walks |
+
+3. **Add Component > Playable Director**. Set **Playable** to **Leader Timeline** and tick **Play On Awake**.
+
+**h. The crowd settings.** In the **Project** window, right-click and pick
+**Create > Bond > Influence Playground > Crowd Settings**. Leave its numbers as they are (Count 600, Spawn
+Radius 30, Speed 8, Wander 0.35, Speed Spread 0.3, Seed 1). You set its prefab in step i.
+
+**i. The follower.**
+
+1. In the main scene (not the SubScene), right-click > **3D Object > Capsule**. Name it **Follower**, set its
+   **Position** y to 0.8 and its **Scale** to 0.8.
+2. Add these components:
+
+| Component | Field | Value |
+|---|---|---|
+| **Gi Sensor Authoring** | Profile, Layer | your profile, **Sum 1** |
+| | Gradient, Moves | on, on |
+| **Gi Splat Authoring** | Profile, Layer, Stamp | your profile, **Transient 1**, **Footprint** |
+| | Gain | 1 |
+| | Moves | on |
+| **Bond Follower Authoring** | Crowd | your Crowd Settings |
+
+3. Drag **Follower** from the **Hierarchy** into the **Project** window to make a prefab. Then delete it from
+   the Hierarchy.
+4. Select the Crowd Settings and set **Follower Prefab** to the prefab. The Inspector shows no warnings when
+   everything is right.
+5. In the SubScene, right-click > **Create Empty**, name it **Crowd**, put it at (0, 0, 0) and add
+   **Bond Crowd Spawner Authoring** with **Crowd** set to your Crowd Settings. When it is selected, a disc
+   shows where followers start.
+
+**j. The camera, then Play.** Select **Main Camera** and set **Position** (0, 128, 0), **Rotation**
+(90, 0, 0), **Projection** Orthographic, **Size** 64 and **Far** 256. Press **Play**.
+
+#### 4. Nothing moves? Check these
+
+- **The followers stand still.** The profile has no Gradient binding on the followers' layer (step d). The
+  Crowd Settings Inspector says so.
+- **The followers spread out instead of gathering.** Crowding beats the pull: make **Sum 1 > Second Weight**
+  less negative, or lower the footprint's **Gain**.
+- **The Leader does not move.** The Playable Director has no Playable, **Play On Awake** is off, or the Leader
+  is not in the SubScene.
+- **The Leader moves but pulls nothing.** Its Gi Emitter is on the wrong layer, or the Aura clip's Gain is 0.
+- **A Gain above 16 does nothing more.** Gi stops at 16. Raise the **Value** of the Leader Pull stamp instead.
+- **The Console says "has no Crowd" or "no Follower Prefab".** Assign what it names. That object bakes nothing
+  until you do.
+- **Nothing draws at all.** The project has no URP pipeline (step a).
+- **Dragging the playhead does not move the Leader.** Tick the SubScene's checkbox in the Hierarchy to open it.
 
 ## What you see
 
