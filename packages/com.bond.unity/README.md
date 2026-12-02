@@ -206,7 +206,8 @@ menu file per clip into `Assets/Tl Generated/Editor` and recompiles once.
 2. In its Inspector, set **Axes** to **Xz**. Under **Grids**, click **+** and set **Power** 7,
    **Origin** (-64, -64), **Size** 128. That is a 128 m square with 128 cells a side.
 3. Click **Add Persistent**, then **Add Transient**, then **Add Sum**, in that order. They are called
-   **Persistent 1**, **Transient 1** and **Sum 1**. (The playground names them Pull, Crowding and Steer.)
+   **Persistent 1**, **Transient 1** and **Sum 1**. (The playground names them Pull, Crowding and Steer.
+   With Gi 49ae18d or newer, open a layer and type a new name in **Name**.)
 4. Open **Sum 1** and set:
 
 | Field | Value | Why |
@@ -239,7 +240,9 @@ The **Gi > Stamp** menu needs Gi 61cd611 or newer. With an older Gi, select a st
 | **Layer** | Sum 1 |
 | **Gradient** | `Gi.Entities.GiSensorGradient`, then `Gradient` |
 
-Without this row, the followers read a slope of 0 and stand still.
+Without this row, the followers read a slope of 0 and stand still. With Gi 49ae18d or newer you can skip
+this step: the follower's **Gi Sensor Authoring** (step i) shows a red box until the row exists, and its
+**Fix bindings** button adds it.
 
 **e. The scenes.**
 
