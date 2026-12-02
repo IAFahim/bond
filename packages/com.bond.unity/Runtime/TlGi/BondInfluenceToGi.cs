@@ -18,9 +18,11 @@ namespace Bond.Influence
 
     public static class BondInfluenceRules
     {
+        public const int GiGainLimit = 16;
+
         public static sbyte GiGainFromTimeline(int timelineGain)
         {
-            return (sbyte)math.clamp(timelineGain, sbyte.MinValue, sbyte.MaxValue);
+            return (sbyte)math.clamp(timelineGain, -GiGainLimit, GiGainLimit);
         }
 
         public static bool TryMarkToSend(in Emission emission, ref BondMarksSentToGi sent, out sbyte gain, out ushort ticks)

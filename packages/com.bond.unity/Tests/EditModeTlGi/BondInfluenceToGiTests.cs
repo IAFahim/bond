@@ -29,10 +29,12 @@ namespace Bond.Influence.Tests
         }
 
         [Test]
-        public void ATimelineGainOutsideSbyteIsClampedNotWrapped()
+        public void ATimelineGainPastGisSixteenIsClampedToItNotWrapped()
         {
-            Assert.AreEqual(sbyte.MaxValue, BondInfluenceRules.GiGainFromTimeline(1000));
-            Assert.AreEqual(sbyte.MinValue, BondInfluenceRules.GiGainFromTimeline(-1000));
+            Assert.AreEqual(16, BondInfluenceRules.GiGainLimit);
+            Assert.AreEqual(16, BondInfluenceRules.GiGainFromTimeline(17));
+            Assert.AreEqual(16, BondInfluenceRules.GiGainFromTimeline(1000));
+            Assert.AreEqual(-16, BondInfluenceRules.GiGainFromTimeline(-1000));
             Assert.AreEqual(-7, BondInfluenceRules.GiGainFromTimeline(-7));
         }
 
