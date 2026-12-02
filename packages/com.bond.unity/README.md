@@ -223,6 +223,7 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/UI/` | HUD (`BondPanel.uxml`, `.uss`, `BondPanelController`). |
 | `Runtime/Timeline/` | Optional `BOND_TL_UNITY`-gated `tl.unity` track/clip (`BondCommandClip`), Burst `BondCueSystem`, and `BondTlHost : IHostOpHandler` with exact snapshot/restore. |
 | `Runtime/SvTl/`, `SvGi/`, `SvSa/` | Optional isolated host-library bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with no cross-library coupling. |
+| `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets `Emission.AuraGain` as its emitter gain whenever the aura changes (Gi clamps it to its gain range), and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. Tl owns the gain of such an emitter. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
 | `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
 | `Editor/Timeline/` | Optional `BOND_TL_UNITY`-gated showcase timeline asset builder (`BondShowcaseTimelineBuilder`). |
 | `Tests/` | EditMode and PlayMode tests (see below). |
@@ -262,6 +263,14 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `PlaceAuraDrivesGiEntitiesRaisesAreaEnterAndRewindsExactly` | `place_aura` drives `com.gi.entities`, raises `AreaEnter` into `sv`, and restores/replays its Gi world snapshot identically. |
 | `PlayMotionDrivesSaAnimationAndRewindsExactly` | `play_motion` drives `com.sa.motion.unity` `Playback`, rewinds cleanly, and replays to the exact normalized time. |
 | `MultiLibraryEcsRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` | Driven through `SvStepSystem`, `BondSvApplySystem`, and `BondSvObserveSystem`, `sv`, `tl.unity`, `Gi`, `SA.Animation`, and `Bond` rewind and replay bit-exactly. |
+
+With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlGi`):
+
+| Test | What it proves |
+|---|---|
+| `TheAuraDrivesTheEmitterGainAndMarksReachGisPulseQueueAtTheEntity` | In an ECS world: an aura gain reaches `GiEmitter.Gain` and leaves an entity without `Emission` alone; a mark becomes one fading Gi pulse at the entity's x and z with its layer, stamp, gain and ticks; an unchanged column sends nothing. |
+| `AMarkLeftOnTheTimelineIsSentToGiOnceAndARewindSendsNothing` | A mark is sent once, a rewind to fewer marks sends nothing, and two marks in one tick become one pulse with the summed gain and the mean ticks. |
+| `ATimelineGainOutsideSbyteIsClampedNotWrapped` | A gain past the `sbyte` range is clamped, never wrapped. |
 
 
 bond's project `unity/BondPlayground` already lists the package in `"testables"`. In another project, add the package to `"testables"` in its `manifest.json`. Then use *Window > General > Test Runner*, or run them from the command line:

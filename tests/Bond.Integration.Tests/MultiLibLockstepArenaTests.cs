@@ -151,6 +151,7 @@ namespace Bond.Integration.Tests
                 ulong expectedBondHash = bond.StateHash();
                 ulong expectedSvDigest = loop.LastDigest;
                 short expectedGi = giVal;
+                ulong expectedGiLayer = Gi.World.LayerHash(giWorld, giGrid, giLayer);
                 float expectedSaTime = saState.NormalizedTime(slot0, 0);
                 int expectedTlCount = players.View.CountOf(slot0);
 
@@ -170,6 +171,7 @@ namespace Bond.Integration.Tests
                 Assert.Equal(expectedBondHash, bond.StateHash());
                 Assert.Equal(expectedSvDigest, loop.LastDigest);
                 Assert.Equal(expectedGi, Gi.World.QueryAt(giWorld, giGrid, giLayer, 16f, 16f));
+                Assert.Equal(expectedGiLayer, Gi.World.LayerHash(giWorld, giGrid, giLayer));
                 Assert.Equal(expectedSaTime, saState.NormalizedTime(slot0, 0));
                 Assert.Equal(expectedTlCount, players.View.CountOf(slot0));
                 Assert.Equal(midTl, replayedMidTl);

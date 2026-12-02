@@ -1,0 +1,36 @@
+{
+  "name": "Bond.Unity.Tl.Gi",
+  "rootNamespace": "Bond.Influence",
+  "references": [
+    "Tl.Pack.Influence",
+    "Gi.Entities",
+    "Unity.Entities",
+    "Unity.Collections",
+    "Unity.Burst",
+    "Unity.Mathematics",
+    "Unity.Transforms"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_TL_INFLUENCE",
+    "BOND_GI_ENTITIES"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.tl.pack.influence",
+      "expression": "",
+      "define": "BOND_TL_INFLUENCE"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    }
+  ],
+  "noEngineReferences": false
+}
