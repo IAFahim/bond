@@ -31,7 +31,9 @@ namespace Bond.Influence.Tests
         [Test]
         public void ATimelineGainPastGisSixteenIsClampedToItNotWrapped()
         {
-            Assert.AreEqual(16, BondInfluenceRules.GiGainLimit);
+            var gisLimit = System.Type.GetType("Gi.ValidationRules, Gi", true)
+                .GetField("MaxGain", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetRawConstantValue();
+            Assert.AreEqual(gisLimit, BondInfluenceRules.GiGainLimit, "bond's limit is the gain Gi applies");
             Assert.AreEqual(16, BondInfluenceRules.GiGainFromTimeline(17));
             Assert.AreEqual(16, BondInfluenceRules.GiGainFromTimeline(1000));
             Assert.AreEqual(-16, BondInfluenceRules.GiGainFromTimeline(-1000));
