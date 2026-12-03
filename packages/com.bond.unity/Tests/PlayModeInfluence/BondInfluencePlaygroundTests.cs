@@ -42,8 +42,6 @@ namespace Bond.Influence.Playground.Tests
 
         static IEnumerator PlayThePlayground(float realSeconds, Action<Run> everyFrame, Action<Run> once = null)
         {
-            if (!System.IO.File.Exists(ScenePath))
-                Assert.Ignore("The Influence playground is not built in this project (Bond > Build Influence Playground).");
             var world = EcsWorld.DefaultGameObjectInjectionWorld;
             var entities = world.EntityManager;
             var leaders = entities.CreateEntityQuery(ComponentType.ReadOnly<Emission>(), ComponentType.ReadOnly<GiEmitter>(), ComponentType.ReadOnly<LocalTransform>());
@@ -89,6 +87,12 @@ namespace Bond.Influence.Playground.Tests
             return distances.Length == 0 ? float.NaN : distances[distances.Length / 2];
         }
 
+        static void SkipUnlessThePlaygroundIsBuilt()
+        {
+            if (!System.IO.File.Exists(ScenePath))
+                Assert.Ignore("The Influence playground is not built in this project (Bond > Build Influence Playground).");
+        }
+
         static BondCrowdSettings Crowd()
         {
             return AssetDatabase.LoadAssetAtPath<BondCrowdSettings>(CrowdPath);
@@ -113,6 +117,7 @@ namespace Bond.Influence.Playground.Tests
         [UnityTest]
         public IEnumerator TheLeaderTimelineWalksPullsTheCrowdInAndLeavesMarksInGi()
         {
+            SkipUnlessThePlaygroundIsBuilt();
             var crowd = Crowd();
             var fullPull = math.min(PullClip().Gain, BondInfluenceRules.GiGainLimit);
             var pullAtTheLeader = fullPull * AssetDatabase.LoadAssetAtPath<GiStampAsset>(LeaderPullPath).Value;
@@ -186,6 +191,7 @@ namespace Bond.Influence.Playground.Tests
         [UnityTest]
         public IEnumerator ACrowdSpeedOfZeroLeavesEveryFollowerWhereItSpawned()
         {
+            SkipUnlessThePlaygroundIsBuilt();
             var crowd = Crowd();
             var speedBefore = crowd.Speed;
             crowd.Speed = 0f;
@@ -216,6 +222,7 @@ namespace Bond.Influence.Playground.Tests
         [UnityTest]
         public IEnumerator TheCrowdCountIsHowManyFollowersSpawn()
         {
+            SkipUnlessThePlaygroundIsBuilt();
             var crowd = Crowd();
             var countBefore = crowd.Count;
             crowd.Count = 100;
@@ -236,6 +243,7 @@ namespace Bond.Influence.Playground.Tests
         [UnityTest]
         public IEnumerator AnAuraGainOfZeroNeverRaisesTheLeadersPull()
         {
+            SkipUnlessThePlaygroundIsBuilt();
             var pull = PullClip();
             var gainBefore = pull.Gain;
             pull.Gain = 0;
