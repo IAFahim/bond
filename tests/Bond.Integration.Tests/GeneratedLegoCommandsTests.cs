@@ -89,6 +89,14 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void AWindowsCheckoutHasTheSameConfigHash()
+        {
+            string speak = TestArenaHelper.BuildLegoSpeakJson();
+            Assert.DoesNotContain("\r\n", speak);
+            Assert.Equal(BondPackConfig.Parse(speak).ConfigHash, BondPackConfig.Parse(speak.Replace("\n", "\r\n")).ConfigHash);
+        }
+
+        [Fact]
         public void TheEmitterWritesTheSameCodeInEveryCulture()
         {
             var (plan, _) = TestArenaHelper.LoadLegoPack();

@@ -137,9 +137,9 @@ namespace Bond.Gen
             cfg.IssuerClassMap[3] = 3 | 0x80;
             cfg.IssuerClassMap[BondIds.ReactorIssuer] = 7 | 0x80;
 
-            ulong hash = HashUtf8(speakJson ?? string.Empty, Hash64.Offset);
+            ulong hash = HashUtf8((speakJson ?? string.Empty).Replace("\r\n", "\n"), Hash64.Offset);
             if (!string.IsNullOrEmpty(wordsJson))
-                hash = HashUtf8(wordsJson, hash);
+                hash = HashUtf8(wordsJson.Replace("\r\n", "\n"), hash);
             cfg.ConfigHash = hash;
 
             using (JsonDocument doc = JsonDocument.Parse(speakJson))
