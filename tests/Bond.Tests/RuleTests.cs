@@ -244,6 +244,39 @@ namespace Bond.Tests
                 bad.Clear(); bad.When(EdgeKind.EventEnter, 0); bad.Then(Rig.VXyz); bad.HoldAs(Hold.Once);
                 T.Equal(RuleReason.None, bad.Build(ref tables, out none), "once");
                 T.Equal("WHEN event LowHealth starts THEN Xyz ONCE", Text(ref none.On), "once, read back");
+
+                bad.Clear(); bad.When(EdgeKind.EventEnter, MiniSv.EvLowHealth); bad.For(ClassKind.Holds, 2); bad.Then(Rig.VInvisible); bad.HoldAs(Hold.While);
+                T.Equal(RuleReason.None, bad.Build(ref tables, out none), "while, for holders");
+                T.Equal(ClassKind.Holds, none.On.Class, "only a holder is granted");
+                T.Equal(ClassKind.Any, none.Off.Class, "the take-back reaches a unit that has let go since");
+                T.Equal(0u, none.Off.ClassArg, "with no class argument");
+
+            }
+
+            // A grant that lasts 60 frames when said still lasts as long as the "while" holds.
+            using (Rig rig = new Rig(128, BondConfig.Default))
+            {
+                rig.FillCauses();
+                BondTables tables = rig.Tables;
+                tables.Verbs[Rig.VInvisible].DefaultFrames = 60;
+                RuleDraft draft = default;
+                draft.When(EdgeKind.EventEnter, MiniSv.EvLowHealth);
+                draft.Then(Rig.VInvisible);
+                draft.HoldAs(Hold.While);
+                RuleSet set;
+                T.Equal(RuleReason.None, draft.Build(ref tables, out set), "build a while rule on a verb with a default duration");
+                T.Equal(ReactorFlags.Held, set.On.Flags, "its grant is held");
+                ArmRule(rig, ref set.On);
+                ArmRule(rig, ref set.Off);
+                rig.Frame();
+                rig.SayTo(Rig.Script, Rig.VHit, 20, amount: 75);
+                rig.Frames(2);
+                T.Equal(1, rig.Lane(20, MiniSv.Invisible), "invisible while low");
+                rig.Frames(90);
+                T.Equal(1, rig.Lane(20, MiniSv.Invisible), "past the verb's 60 frames, for as long as it stays low");
+                rig.SayTo(Rig.Script, Rig.VHeal, 20, amount: 30);
+                rig.Frames(2);
+                T.Equal(0, rig.Lane(20, MiniSv.Invisible), "visible again when it ends");
             }
         }
 

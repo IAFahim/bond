@@ -41,6 +41,14 @@ namespace Bond.Gen
     {
         public static CompiledBondOutput Emit(PackPlan plan, BondPackConfig cfg)
         {
+            CultureInfo culture = CultureInfo.CurrentCulture;
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            try { return EmitInvariant(plan, cfg); }
+            finally { CultureInfo.CurrentCulture = culture; }
+        }
+
+        static CompiledBondOutput EmitInvariant(PackPlan plan, BondPackConfig cfg)
+        {
             if (plan == null) throw new ArgumentNullException(nameof(plan));
             if (cfg == null) throw new ArgumentNullException(nameof(cfg));
 

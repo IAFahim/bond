@@ -232,7 +232,9 @@ namespace Bond
             {
                 EdgeKind end = RuleForm.EndOf(on.Edge);
                 if (end == EdgeKind.None) return RuleReason.HoldNeedsAnEnd;
-                off.Edge = end; off.EdgeId = on.EdgeId; off.Class = on.Class; off.ClassArg = on.ClassArg;
+                on.Flags |= ReactorFlags.Held;
+                off.Edge = end; off.EdgeId = on.EdgeId;
+                if (on.Class != ClassKind.Holds) { off.Class = on.Class; off.ClassArg = on.ClassArg; }
                 Effect* offFx = &off.E0;
                 for (int i = 0; i < on.EffectCount; i++)
                 {
@@ -706,7 +708,7 @@ namespace Bond
         public static RuleReason Canonical(ref ReactorDef d)
         {
             if (!Reactors.IsWellFormed(ref d)) return RuleReason.Malformed;
-            d.Flags &= ReactorFlags.Once;
+            d.Flags &= ReactorFlags.Once | ReactorFlags.Held;
             if (d.Class == ClassKind.Any) d.ClassArg = 0;
 
             Cond* input = stackalloc Cond[4];

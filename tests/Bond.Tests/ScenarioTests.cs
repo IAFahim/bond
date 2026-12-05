@@ -889,6 +889,16 @@ namespace Bond.Tests
                 T.Check(!rig.Bond.UndefineReactor(spareId), "not while a rewind could arm it again");
                 rig.Frames(rig.Bond.Config.KeepBack + 2);
                 T.Check(rig.Bond.UndefineReactor(spareId), "freed once it is out of the rewind window");
+                spareId = rig.Bond.DefineReactor(ref spare);
+                T.Equal(Verdict.NeedsConfirm, rig.Say(Rig.Dev, Rig.Cmd(Rig.VArm, Who.None, arg0: (uint)spareId), rig.Ctx(), 3000).Verdict, "an unsure arm waits for confirm");
+                T.Check(!rig.Bond.UndefineReactor(spareId), "not while an arm of it waits for confirm");
+                rig.Bond.CancelPending(Rig.Dev);
+                T.Check(rig.Bond.UndefineReactor(spareId), "freed once the confirm is cancelled");
+                spareId = rig.Bond.DefineReactor(ref spare);
+                BondCommand armLater = Rig.Cmd(Rig.VArm, Who.None, arg0: (uint)spareId);
+                BondContext later = rig.Ctx();
+                T.Equal(Verdict.Accepted, rig.Bond.Admit(ref armLater, ref later, Rig.Dev, 10000, rig.World.Frame + 5).Verdict, "an arm for a later frame");
+                T.Check(!rig.Bond.UndefineReactor(spareId), "not while an arm of it waits in the journal");
 
                 // A reactor may only use verbs its issuer class is allowed: default deny holds for reactors too.
                 ReactorDef nuke = Reactor(EdgeKind.Input, 4, new Effect(Rig.VNuke, amount: 1000));

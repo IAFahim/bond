@@ -324,7 +324,21 @@ namespace Bond
                 Grant* g = ledger.At(e);
                 if (g->Id != 0 && g->Kind == GrantKind.Reactor && g->Amount == id) return false;
             }
+            for (int slot = 0; slot < s->Config.PendingConfirms; slot++)
+            {
+                if (s->Pending[slot].Used == 0) continue;
+                BondOp* ops = s->PendingOps + (long)slot * BondIds.MaxOpsPerCommand;
+                for (int i = 0; i < s->Pending[slot].Count; i++) if (Arms(ops + i, id)) return false;
+            }
+            for (uint frame = s->Input.BaseFrame; s->Input.InWindow(frame); frame++)
+                for (int node = s->Input.First(frame); node >= 0; node = s->Input.Next(node))
+                    if (Arms(s->Input.Op(node), id)) return false;
             return s->Reactors.Undefine(id);
+        }
+
+        static bool Arms(BondOp* op, int id)
+        {
+            return op->Kind == OpKind.GrantOpen && op->A == (ushort)GrantKind.Reactor && op->B == id;
         }
 
         // ---------------------------------------------------------------------------------
@@ -1302,7 +1316,7 @@ namespace Bond
                         ReactorDef* def = reactors.Def(ha->Def);
                         Effect* effects = &def->E0;
                         for (int ei = 0; ei < def->EffectCount; ei++)
-                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target);
+                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target, (def->Flags & ReactorFlags.Held) != 0);
                         if (once)
                         {
                             BondOp close = default;
@@ -1336,7 +1350,7 @@ namespace Bond
                         s->Stats.Fires++;
                         Effect* effects = &def->E0;
                         for (int ei = 0; ei < def->EffectCount; ei++)
-                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target);
+                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target, (def->Flags & ReactorFlags.Held) != 0);
                         if (once)
                         {
                             BondOp close = default;
@@ -1362,7 +1376,7 @@ namespace Bond
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [SkipLocalsInit]
 #endif
-        void Fire(Effect* fx, uint self, uint other, byte depth, uint targetFrame)
+        void Fire(Effect* fx, uint self, uint other, byte depth, uint targetFrame, bool held)
         {
             if (!ReactorVerbOk(fx->Verb)) { s->Stats.DerivedRejected++; return; }
             VerbRow* row = s->Tables.Verbs + fx->Verb;
@@ -1374,7 +1388,7 @@ namespace Bond
             if (n > row->MaxTargets) { s->Stats.DerivedRejected++; return; }
 
             int amount, frames;
-            if (Limits(row, fx->Amount != 0, fx->Amount, fx->Frames != 0, fx->Frames, out amount, out frames) != Reason.None)
+            if (Limits(row, fx->Amount != 0, fx->Amount, held || fx->Frames != 0, fx->Frames, out amount, out frames) != Reason.None)
             {
                 s->Stats.DerivedRejected++;
                 return;

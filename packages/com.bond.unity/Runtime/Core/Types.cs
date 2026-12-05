@@ -482,6 +482,7 @@ namespace Bond
     {
         None = 0,
         Once = 1,   // the reactor closes itself after its first fire
+        Held = 2,   // its grants have no duration of their own: the other reactor of a "while" rule takes them back
     }
 
     /// <summary>One when / if / then, as data. One edge, a class, up to 4 conditions, up to 4 effects. No loops.</summary>

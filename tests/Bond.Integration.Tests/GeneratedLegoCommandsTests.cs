@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Bond;
@@ -35,6 +36,32 @@ namespace Bond.Integration.Tests
             if (Environment.GetEnvironmentVariable("BOND_REGEN") == "1")
                 File.WriteAllText(GoldenPath(), emitted);
             Assert.Equal(emitted, File.ReadAllText(GoldenPath()).Replace("\r\n", "\n"));
+        }
+
+        [Fact]
+        public void TheEmitterWritesTheSameCodeInEveryCulture()
+        {
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(), TestArenaHelper.BuildLegoWordsJson());
+            CultureInfo before = CultureInfo.CurrentCulture;
+            CompiledBondOutput invariant, swedish;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+                invariant = BondEmitter.Emit(plan, cfg);
+                CultureInfo.CurrentCulture = new CultureInfo("sv-SE");
+                Assert.NotEqual("-50", (-50).ToString());
+                swedish = BondEmitter.Emit(plan, cfg);
+                Assert.Equal("sv-SE", CultureInfo.CurrentCulture.Name);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = before;
+            }
+            Assert.Equal(invariant.SayCommandsCode, swedish.SayCommandsCode);
+            Assert.Equal(invariant.GeneratedBondTablesCode, swedish.GeneratedBondTablesCode);
+            Assert.Equal(invariant.GeneratedRuleNamesCode, swedish.GeneratedRuleNamesCode);
+            Assert.Equal(invariant.BondHash, swedish.BondHash);
         }
 
         /// <summary>The generated sink, driven through Needle's generated bind and dispatch (issue #9). The four Lego verbs

@@ -18,6 +18,15 @@ namespace Bond.Gen
         public static string Emit<TNames>(string ns, List<BondRuleRows.Loaded> rows, ref TNames names, out List<string> errors)
             where TNames : struct, IRuleNames
         {
+            CultureInfo culture = CultureInfo.CurrentCulture;
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            try { return EmitInvariant(ns, rows, ref names, out errors); }
+            finally { CultureInfo.CurrentCulture = culture; }
+        }
+
+        static string EmitInvariant<TNames>(string ns, List<BondRuleRows.Loaded> rows, ref TNames names, out List<string> errors)
+            where TNames : struct, IRuleNames
+        {
             errors = new List<string>();
             var texts = new List<string>();
             var offTexts = new List<string>();
