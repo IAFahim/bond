@@ -5,6 +5,8 @@ using Bond;
 using Bond.Unity.Sv;
 using SA.Animation;
 
+[assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
+
 namespace Bond.Unity.Sv.Sa
 {
     public sealed class BondSaHostState
@@ -203,6 +205,7 @@ namespace Bond.Unity.Sv.Sa
         }
     }
 
+    [UnityEngine.Scripting.Preserve]
     public sealed class BondSvSaBridge : IBondHostBridge
     {
         public readonly BondSaHostState State;
@@ -213,6 +216,8 @@ namespace Bond.Unity.Sv.Sa
         }
 
         public string Name => "com.sa.motion.unity";
+
+        [UnityEngine.Scripting.Preserve]
 
         public static IBondHostBridge Create(int[] unitSlots, int historyFrames)
         {

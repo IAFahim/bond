@@ -4,8 +4,11 @@ using Bond;
 using Bond.Unity.Sv;
 using Bond.Unity.Timeline;
 
+[assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
+
 namespace Bond.Unity.Sv.Tl
 {
+    [UnityEngine.Scripting.Preserve]
     public sealed class BondSvTlBridge : IBondHostBridge
     {
         public readonly BondTlWorld World;
@@ -16,6 +19,8 @@ namespace Bond.Unity.Sv.Tl
         }
 
         public string Name => "tl.unity";
+
+        [UnityEngine.Scripting.Preserve]
 
         public static IBondHostBridge Create(int[] unitSlots, int historyFrames)
         {

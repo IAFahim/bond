@@ -5,6 +5,8 @@ using Bond;
 using Bond.Unity.Sv;
 using Gi;
 
+[assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
+
 namespace Bond.Unity.Sv.Gi
 {
     public sealed class BondGiHostState : IDisposable
@@ -329,6 +331,7 @@ namespace Bond.Unity.Sv.Gi
         }
     }
 
+    [UnityEngine.Scripting.Preserve]
     public sealed class BondSvGiBridge : IBondHostBridge
     {
         public readonly BondGiHostState State;
@@ -339,6 +342,8 @@ namespace Bond.Unity.Sv.Gi
         }
 
         public string Name => "com.gi.entities";
+
+        [UnityEngine.Scripting.Preserve]
 
         public static IBondHostBridge Create(int[] unitSlots, float[] unitX, float[] unitY, int historyFrames)
         {
