@@ -117,8 +117,8 @@ namespace Bond.Integration.Tests
                     new[] { PresetsPath, CoveragePath }, fresh);
                 output.WriteLine(BondBake.Report(result));
                 Assert.Equal(5, result.BakedCount);
-                Assert.Contains(result.Rules[7].Warnings, w => w.Contains("it reads LowHealth, which sv updates after the trigger") && w.Contains("IAFahim/sv#143"));
-                Assert.DoesNotContain(result.Rules[9].Warnings, w => w.Contains("sv#143"));
+                foreach (BondBake.Baked rule in result.Rules)
+                    Assert.DoesNotContain(rule.Warnings, w => w.Contains("updates after the trigger"));
                 foreach (string file in Directory.GetFiles(fresh, "*.sv.json"))
                 {
                     string committed = Path.Combine(BakedFolder, "pack", Path.GetFileName(file));

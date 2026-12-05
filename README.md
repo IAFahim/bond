@@ -32,7 +32,7 @@ The second part (section 3b, and the second table of section 4) is the road of a
 
   `BakeTests` plays one 160-frame recorded session (hits, stuns, a death, ticks, and a unit made low and stunned on the same frame) twice: once with the five baked rules as reactors on sv's Lego kernels, once with the rows compiled into their own kernels. The sv digest is equal on every frame: 28 reactor fires, none cut, and each rule alone changes sv. Two mutations make the digests differ: a ratio moved from 1/20 to 1/19 (at frame 51), and a dropped `not` (at frame 21).
 
-  sv's reference interpreter is the exception (IAFahim/sv#143). It reads a level condition on an event that sv updates after the trigger as that event's old level, on a frame where both change. The bake notes such rules.
+  sv's reference interpreter agrees too since sv 13f1462 (IAFahim/sv#143): an edge reads every event's new level, even one that sv updates after the trigger on the same frame.
 
 ## 1. What is in the folder
 

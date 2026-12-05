@@ -70,7 +70,6 @@ namespace Bond.Gen
                 baked.Refused = Row(RowPrefix + rule.Name, baked.Id, ref def, schema, cfg, ref tables, out baked.Row);
                 if (!baked.Ok) continue;
                 Warn(baked, ref def, svRulesJson, cfg, ref tables);
-                WarnLaterLevels(baked, ref def, svRulesJson, schema);
                 defs.Add(def);
                 owners.Add(baked);
             }
@@ -403,26 +402,6 @@ namespace Bond.Gen
             if (readers.Count > 0)
                 baked.Warnings.Add("the row's record comes from the unit (Triggered), the reactor's from Bond (Direct"
                     + (sourceDiffers ? ", no source" : "") + "); sv rules that can tell them apart: " + string.Join(", ", readers));
-        }
-
-        static void WarnLaterLevels(Baked baked, ref ReactorDef def, string svRulesJson, PackSchema schema)
-        {
-            var order = new List<string>();
-            using (JsonDocument doc = JsonDocument.Parse(svRulesJson))
-                foreach (JsonElement rule in doc.RootElement.GetProperty("rows").EnumerateArray())
-                    if (rule.TryGetProperty("layer", out JsonElement layer) && layer.GetString() == "event" && rule.TryGetProperty("event", out JsonElement raised))
-                        order.Add(raised.GetString());
-            int trigger = order.IndexOf(NameOf(schema.Events, def.EdgeId));
-            fixed (Cond* c = &def.C0)
-            {
-                for (int i = 0; i < def.CondCount; i++)
-                {
-                    if (c[i].Form != CondForm.Level) continue;
-                    string read = NameOf(schema.Events, c[i].A);
-                    if (order.IndexOf(read) > trigger)
-                        baked.Warnings.Add("it reads " + read + ", which sv updates after the trigger; on a frame where both change, sv's reference interpreter still sees the old level (IAFahim/sv#143), while compiled kernels and the reactor see the new one");
-                }
-            }
         }
 
         static void Strings(JsonElement e, List<string> into)
