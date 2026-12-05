@@ -93,6 +93,8 @@ namespace Bond.Unity.Sv
 
         public IReadOnlyList<BondSvTraceLine> Trace => trace;
 
+        public long NotesWritten { get; private set; }
+
         public IReadOnlyList<IBondHostBridge> Bridges => bridges;
 
         public void AddBridge(IBondHostBridge bridge)
@@ -124,6 +126,7 @@ namespace Bond.Unity.Sv
         {
             if (trace.Count == trace.Capacity) trace.RemoveAt(0);
             trace.Add(new BondSvTraceLine { Frame = Bond.NextFrame, Text = text });
+            NotesWritten++;
         }
 
         /// <summary>An input edge (a button press, say) for the frame that runs next. It reaches Observe after sv steps.</summary>

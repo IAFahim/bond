@@ -29,6 +29,7 @@ namespace Bond.Unity
         private World _boundWorld;
         private Entity _singletonEntity;
         private BondArenaStepGroup _stepGroup;
+        private Material _unitMaterial;
 
         private Transform[] _visualUnits;
         private Renderer[] _visualRenderers;
@@ -62,6 +63,8 @@ namespace Bond.Unity
         private void OnDestroy()
         {
             DisposeRuntime();
+            if (_unitMaterial != null) Destroy(_unitMaterial);
+            _unitMaterial = null;
         }
 
         public void InitializeIfNeeded()
@@ -558,7 +561,8 @@ namespace Bond.Unity
                 Renderer r = go.GetComponent<Renderer>();
                 if (r != null && litShader != null)
                 {
-                    r.sharedMaterial = new Material(litShader);
+                    if (_unitMaterial == null) _unitMaterial = new Material(litShader);
+                    r.sharedMaterial = _unitMaterial;
                 }
                 _visualUnits[i] = go.transform;
                 _visualRenderers[i] = r;

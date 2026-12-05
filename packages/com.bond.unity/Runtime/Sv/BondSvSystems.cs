@@ -50,8 +50,12 @@ namespace Bond.Unity.Sv
 
         public void OnUpdate(ref SystemState state)
         {
-            IBondSvDriver driver = BondSvEntities.DriverOf(drivers.GetSingleton<BondSvHandle>());
-            bool svStepsThisUpdate = driver != null && driver.BeforeStep(SystemAPI.Time.DeltaTime);
+            bool svStepsThisUpdate = false;
+            foreach (var handle in SystemAPI.Query<RefRO<BondSvHandle>>())
+            {
+                IBondSvDriver driver = BondSvEntities.DriverOf(handle.ValueRO);
+                if (driver != null && driver.BeforeStep(SystemAPI.Time.DeltaTime)) svStepsThisUpdate = true;
+            }
             SetSvStepEnabled(ref state, svStepsThisUpdate);
         }
 
@@ -93,7 +97,8 @@ namespace Bond.Unity.Sv
 
         public void OnUpdate(ref SystemState state)
         {
-            BondSvEntities.DriverOf(drivers.GetSingleton<BondSvHandle>())?.AfterStep();
+            foreach (var handle in SystemAPI.Query<RefRO<BondSvHandle>>())
+                BondSvEntities.DriverOf(handle.ValueRO)?.AfterStep();
         }
     }
 }

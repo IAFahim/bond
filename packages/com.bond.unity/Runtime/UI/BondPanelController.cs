@@ -56,6 +56,12 @@ namespace Bond.Unity
             Refresh();
         }
 
+        private void OnDisable()
+        {
+            _isBoundUi = false;
+            _root = null;
+        }
+
         public void Bind(BondLockstepController controller)
         {
             Controller = controller;

@@ -30,7 +30,7 @@ namespace Bond.Unity.SvLego
         BondSvRuleCheck lastCheck;
         VisualElement rightColumn;
         string armedKey = "";
-        int traceSeen = -1;
+        long traceSeen = -1;
         float sinceRefresh;
 
         public BondSvLegoPanel(BondSvLegoPlayground playground)
@@ -309,9 +309,9 @@ namespace Bond.Unity.SvLego
             }
 
             IReadOnlyList<BondSvTraceLine> trace = d.Trace;
-            if (trace.Count != traceSeen || (trace.Count > 0 && traceList.childCount == 0))
+            if (d.NotesWritten != traceSeen || (trace.Count > 0 && traceList.childCount == 0))
             {
-                traceSeen = trace.Count;
+                traceSeen = d.NotesWritten;
                 traceList.Clear();
                 for (int i = trace.Count - 1; i >= 0 && i >= trace.Count - 40; i--)
                     traceList.Add(Text("[" + trace[i].Frame + "] " + trace[i].Text, "bond-trace-label"));
