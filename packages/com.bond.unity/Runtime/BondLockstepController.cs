@@ -28,7 +28,7 @@ namespace Bond.Unity
         private BondPresetLibrary _runtimeOwnedPresets;
         private World _boundWorld;
         private Entity _singletonEntity;
-        private SimulationSystemGroup _simGroup;
+        private BondArenaStepGroup _stepGroup;
 
         private Transform[] _visualUnits;
         private Renderer[] _visualRenderers;
@@ -115,7 +115,7 @@ namespace Bond.Unity
             }
             _boundWorld = null;
             _singletonEntity = Entity.Null;
-            _simGroup = null;
+            _stepGroup = null;
 
             if (_rt != null)
             {
@@ -160,9 +160,6 @@ namespace Bond.Unity
             em.SetComponentData(_singletonEntity, new BondWorldState
             {
                 Runtime = _rt,
-                // The controller is the only stepper: Bond's systems also sit in the player loop's
-                // SimulationSystemGroup, so a resting AutoStep of 1 would step the arena once per rendered
-                // frame on top of the controller's fixed-dt steps (and Pause would not pause).
                 AutoStep = 0,
                 LastProbeResult = _rt->LastApplyProbeResult,
                 LastFrame = _rt->CurrentFrame,
@@ -177,7 +174,6 @@ namespace Bond.Unity
             });
             PopulatePresetBuffer(em, _singletonEntity, _rt, Presets);
 
-            _simGroup = world.GetExistingSystemManaged<SimulationSystemGroup>();
         }
 
         public static void PopulatePresetBuffer(EntityManager em, Entity singleton, BondArenaRuntime* rt, BondPresetLibrary library)
@@ -292,10 +288,10 @@ namespace Bond.Unity
                     ws.AutoStep = 1;
                     em.SetComponentData(_singletonEntity, ws);
 
-                    _simGroup?.Update();
+                    _stepGroup?.Update();
 
                     ws = em.GetComponentData<BondWorldState>(_singletonEntity);
-                    ws.AutoStep = 0; // back to rest: only this explicit group update may step (see BindToEcsWorld)
+                    ws.AutoStep = 0;
                     ws.LastStepNs = (ulong)ElapsedNs(t0);
                     em.SetComponentData(_singletonEntity, ws);
                     return;
@@ -316,13 +312,13 @@ namespace Bond.Unity
         private void EnsureEcsSystemsRegistered()
         {
             if (_boundWorld == null || !_boundWorld.IsCreated) return;
-            if (_simGroup == null) _simGroup = _boundWorld.GetExistingSystemManaged<SimulationSystemGroup>();
-            if (_simGroup == null) _simGroup = _boundWorld.CreateSystemManaged<SimulationSystemGroup>();
-            var pre = _boundWorld.GetOrCreateSystem<BondPreStepSystem>();
-            var post = _boundWorld.GetOrCreateSystem<BondPostStepSystem>();
-            _simGroup.AddSystemToUpdateList(pre);
-            _simGroup.AddSystemToUpdateList(post);
-            _simGroup.SortSystems();
+            if (_stepGroup != null) return;
+            _stepGroup = _boundWorld.GetExistingSystemManaged<BondArenaStepGroup>();
+            if (_stepGroup != null) return;
+            _stepGroup = _boundWorld.CreateSystemManaged<BondArenaStepGroup>();
+            _stepGroup.AddSystemToUpdateList(_boundWorld.GetOrCreateSystem<BondPreStepSystem>());
+            _stepGroup.AddSystemToUpdateList(_boundWorld.GetOrCreateSystem<BondPostStepSystem>());
+            _stepGroup.SortSystems();
         }
 
         public AdmitResult SubmitCommand(ushort verb, Who targetWho, int amount, int frames, ushort confidenceBp)

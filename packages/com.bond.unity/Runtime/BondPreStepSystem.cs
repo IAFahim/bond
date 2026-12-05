@@ -5,7 +5,13 @@ using Unity.Jobs;
 
 namespace Bond.Unity
 {
-    [UpdateInGroup(typeof(SimulationSystemGroup), OrderFirst = true)]
+    [DisableAutoCreation]
+    public partial class BondArenaStepGroup : ComponentSystemGroup
+    {
+    }
+
+    [DisableAutoCreation]
+    [UpdateInGroup(typeof(BondArenaStepGroup), OrderFirst = true)]
     public partial struct BondPreStepSystem : ISystem
     {
         private NativeArray<int> _probeBuffer;

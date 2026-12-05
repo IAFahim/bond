@@ -3,7 +3,8 @@ using Unity.Jobs;
 
 namespace Bond.Unity
 {
-    [UpdateInGroup(typeof(SimulationSystemGroup))]
+    [DisableAutoCreation]
+    [UpdateInGroup(typeof(BondArenaStepGroup))]
     [UpdateAfter(typeof(BondPreStepSystem))]
     public partial struct BondPostStepSystem : ISystem
     {
