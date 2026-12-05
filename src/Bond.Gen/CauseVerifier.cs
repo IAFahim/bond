@@ -29,7 +29,9 @@ namespace Bond.Gen
         public int ProbesRun;
         public int EdgesObserved;
         public readonly List<VerifiedEdge> MissingCauses = new List<VerifiedEdge>();
-        public bool IsComplete { get { return MissingCauses.Count == 0; } }
+        public int ProbesSkipped;
+        public int TemplatesLeftOut;
+        public bool IsComplete { get { return MissingCauses.Count == 0 && ProbesSkipped == 0 && TemplatesLeftOut == 0; } }
     }
 
     public unsafe sealed class CauseVerifier
@@ -44,7 +46,8 @@ namespace Bond.Gen
             IReadOnlyList<EmittedCause> declaredCauses,
             int[] templateIds = null,
             HostProbeAction<TKernels> hostOpProbe = null,
-            HostEdgeCollector hostEdgeCollector = null)
+            HostEdgeCollector hostEdgeCollector = null,
+            int stepsPerProbe = 8)
             where TKernels : struct, IPackKernels
         {
             var report = new CauseVerifyReport();
@@ -67,10 +70,13 @@ namespace Bond.Gen
             }
             else
             {
-                int count = Math.Min(templateCount, 8);
-                testTemplates = new int[count];
-                for (int i = 0; i < count; i++) testTemplates[i] = i;
+                testTemplates = new int[templateCount];
+                for (int i = 0; i < templateCount; i++) testTemplates[i] = i;
             }
+            if (stepsPerProbe < 1) stepsPerProbe = 1;
+            var seen = new HashSet<int>(testTemplates);
+            for (int i = 0; i < templateCount; i++)
+                if (!seen.Contains(i)) report.TemplatesLeftOut++;
 
             var options = new HostOptions { Workers = 1 };
             using (var loop = new FrameLoop<TKernels>(pack, options))
@@ -163,6 +169,11 @@ namespace Bond.Gen
                             for (int aIdx = 0; aIdx < probeAmounts.Length; aIdx++)
                             {
                                 int amount = probeAmounts[aIdx];
+                                if ((row.Recipe == Recipe.HostOp || row.Recipe == Recipe.HostGrant) && hostOpProbe == null)
+                                {
+                                    report.ProbesSkipped++;
+                                    continue;
+                                }
                                 report.ProbesRun++;
 
                                 loop.Rewind(baseEpoch);
@@ -172,8 +183,11 @@ namespace Bond.Gen
                                 if (row.Recipe == Recipe.Send)
                                 {
                                     loop.Send(targetSlot, sourceSlot, row.RecordKind, row.Channel, amount, 1, Origin.Direct);
-                                    loop.Step();
-                                    CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, false, null);
+                                    for (int step = 0; step < stepsPerProbe; step++)
+                                    {
+                                        loop.Step();
+                                        CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, false, null);
+                                    }
                                 }
                                 else if (row.Recipe == Recipe.StatGrant)
                                 {
@@ -181,25 +195,37 @@ namespace Bond.Gen
                                     StatLayer layer = (StatLayer)row.Layer;
                                     StatOp add = StatOp.Add(targetSlot, row.A, shape, amount, unchecked((int)grantSource), layer: layer);
                                     loop.Modify(in add);
-                                    loop.Step();
-                                    CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, false, null);
+                                    for (int step = 0; step < stepsPerProbe; step++)
+                                    {
+                                        loop.Step();
+                                        CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, false, null);
+                                    }
 
                                     StatOp rem = StatOp.RemoveSource(targetSlot, unchecked((int)grantSource));
                                     loop.Modify(in rem);
-                                    loop.Step();
-                                    CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, true, null);
+                                    for (int step = 0; step < stepsPerProbe; step++)
+                                    {
+                                        loop.Step();
+                                        CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, true, null);
+                                    }
                                 }
                                 else if (row.Recipe == Recipe.FlagGrant)
                                 {
                                     loop.Send(targetSlot, sourceSlot, row.RecordKind, row.Channel, amount == 0 ? 1 : amount, 1, Origin.Direct);
-                                    loop.Step();
-                                    CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, false, null);
+                                    for (int step = 0; step < stepsPerProbe; step++)
+                                    {
+                                        loop.Step();
+                                        CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, false, null);
+                                    }
 
                                     if (row.ChannelOff != 0)
                                     {
                                         loop.Send(targetSlot, sourceSlot, row.RecordKind, row.ChannelOff, 1, 1, Origin.Direct);
-                                        loop.Step();
-                                        CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, true, null);
+                                        for (int step = 0; step < stepsPerProbe; step++)
+                                        {
+                                            loop.Step();
+                                            CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, true, null);
+                                        }
                                     }
                                 }
                                 else if (row.Recipe == Recipe.HostOp || row.Recipe == Recipe.HostGrant)
@@ -208,17 +234,25 @@ namespace Bond.Gen
                                     {
                                         hostEdges.Clear();
                                         hostOpProbe(loop, ref row, vIdx, targetSlot, true);
-                                        loop.Step();
-                                        hostEdgeCollector?.Invoke(hostEdges);
-                                        CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, false, hostEdges);
+                                        for (int step = 0; step < stepsPerProbe; step++)
+                                        {
+                                            loop.Step();
+                                            hostEdgeCollector?.Invoke(hostEdges);
+                                            CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, false, hostEdges);
+                                            hostEdges.Clear();
+                                        }
 
                                         if (row.Recipe == Recipe.HostGrant)
                                         {
                                             hostEdges.Clear();
                                             hostOpProbe(loop, ref row, vIdx, targetSlot, false);
-                                            loop.Step();
-                                            hostEdgeCollector?.Invoke(hostEdges);
-                                            CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, true, hostEdges);
+                                            for (int step = 0; step < stepsPerProbe; step++)
+                                            {
+                                                loop.Step();
+                                                hostEdgeCollector?.Invoke(hostEdges);
+                                                CollectObserved(loop, pTables, declaredSet, missingSet, report, vIdx, in row, true, hostEdges);
+                                                hostEdges.Clear();
+                                            }
                                         }
                                     }
                                 }

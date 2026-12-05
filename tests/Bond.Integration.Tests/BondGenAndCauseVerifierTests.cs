@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Bond;
 using Bond.Gen;
+using Sv.Host;
 using Sv.Kernels.Lego;
 using Xunit;
 
@@ -57,7 +58,18 @@ namespace Bond.Integration.Tests
                 Assert.True(report.ProbesRun > 0);
                 Assert.True(report.EdgesObserved > 0);
                 string missingDesc = string.Join(", ", report.MissingCauses.ConvertAll(m => $"v{m.Verb}:{m.Kind}:{m.EdgeId}@{(m.AtClose ? 1 : 0)}"));
-                Assert.True(report.IsComplete, $"Expected zero missing causes, got: [{missingDesc}]");
+                Assert.True(report.MissingCauses.Count == 0, $"Expected zero missing causes, got: [{missingDesc}]");
+                Assert.True(report.ProbesSkipped > 0, "the Lego pack has host verbs and no host probe was given");
+                Assert.False(report.IsComplete, "a run that skipped host verbs is not complete");
+
+                CauseVerifyReport probed = CauseVerifier.Verify<HostKernels>(
+                    pack,
+                    ref liveFull.Tables,
+                    liveFull.Output.AllCauses,
+                    hostOpProbe: (FrameLoop<HostKernels> l, ref VerbRow r, int v, int slot, bool on) => { });
+                Assert.Equal(0, probed.ProbesSkipped);
+                Assert.Equal(0, probed.TemplatesLeftOut);
+                Assert.True(probed.IsComplete, "every template, every verb: " + string.Join(", ", probed.MissingCauses.ConvertAll(m => $"v{m.Verb}:{m.Kind}:{m.EdgeId}@{(m.AtClose ? 1 : 0)}")));
             }
 
             // 2. Intentionally omitting LowHealth/Dead from hit (autoExtractSvCauses = false) is caught by CauseVerifier
