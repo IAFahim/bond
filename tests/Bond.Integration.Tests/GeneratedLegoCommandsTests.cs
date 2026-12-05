@@ -39,6 +39,22 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void PackIdsMustFitAndBeOneToOne()
+        {
+            string speak = TestArenaHelper.BuildLegoSpeakJson();
+            const string jump = "{ \"name\": \"JumpButton\", \"id\": 1 }";
+            Assert.Contains(jump, speak);
+            var tooBig = Assert.Throws<InvalidOperationException>(() => BondPackConfig.Parse(speak.Replace(jump, "{ \"name\": \"JumpButton\", \"id\": 70000 }")));
+            Assert.Contains("70000", tooBig.Message);
+            var shared = Assert.Throws<InvalidOperationException>(() => BondPackConfig.Parse(speak.Replace(jump, "{ \"name\": \"JumpButton\", \"id\": 0 }")));
+            Assert.Contains("share id 0", shared.Message);
+            const string words = "{ \"inputs\": [ { \"name\": \"JumpButton\", \"id\": 5 } ] }";
+            var renamed = Assert.Throws<InvalidOperationException>(() => BondPackConfig.Parse(speak, words));
+            Assert.Contains("named twice", renamed.Message);
+            BondPackConfig.Parse(speak, "{ \"inputs\": [ { \"name\": \"JumpButton\", \"id\": 1 } ] }");
+        }
+
+        [Fact]
         public void TheEmitterWritesTheSameCodeInEveryCulture()
         {
             var (plan, _) = TestArenaHelper.LoadLegoPack();

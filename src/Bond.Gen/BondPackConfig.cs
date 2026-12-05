@@ -273,14 +273,17 @@ namespace Bond.Gen
             {
                 string name = item.GetProperty("name").GetString();
                 uint id = item.GetProperty("id").GetUInt32();
+                if (id > ushort.MaxValue)
+                    throw new InvalidOperationException(prop + ": '" + name + "' has id " + id + "; ids go up to " + ushort.MaxValue);
                 bool exists = false;
                 for (int i = 0; i < list.Count; i++)
                 {
-                    if (string.Equals(list[i].Name, name, StringComparison.Ordinal))
-                    {
-                        exists = true;
-                        break;
-                    }
+                    bool sameName = string.Equals(list[i].Name, name, StringComparison.Ordinal);
+                    if (sameName && list[i].Id != id)
+                        throw new InvalidOperationException(prop + ": '" + name + "' is named twice, with ids " + list[i].Id + " and " + id);
+                    if (!sameName && list[i].Id == id)
+                        throw new InvalidOperationException(prop + ": '" + list[i].Name + "' and '" + name + "' share id " + id);
+                    exists |= sameName;
                 }
                 if (!exists)
                     list.Add(new NamedIdSpec(name, id));
