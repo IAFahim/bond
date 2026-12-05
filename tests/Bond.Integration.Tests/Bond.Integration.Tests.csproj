@@ -26,6 +26,7 @@
     <ProjectReference Include="../../../sv/src/Sv.Host/Sv.Host.csproj" />
     <ProjectReference Include="../../../sv/src/Sv.Rules/Sv.Rules.csproj" />
     <ProjectReference Include="../../../sv/tests/Sv.Kernels.Lego/Sv.Kernels.Lego.csproj" />
+    <ProjectReference Include="../Sv.Kernels.LegoBaked/Sv.Kernels.LegoBaked.csproj" />
     <ProjectReference Include="../../../tl/src/Tl.Core/Tl.Core.csproj" />
     <ProjectReference Include="../../../grid-influence/src/Gi/Gi.csproj" />
     <ProjectReference Include="../../../sa-motion/src/SA.Animation/SA.Animation.csproj" />

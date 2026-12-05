@@ -22,6 +22,10 @@
       "if": [ { "lane": "Health", "cmp": "<", "ratio": [1, 5], "of": "MaxHealth" },
               { "lane": "Shield", "cmp": ">", "value": 5 },
               { "not_in": "Stunned" } ],
-      "then": [ { "verb": "boost_power", "amount": 12, "frames": 8 } ] }
+      "then": [ { "verb": "boost_power", "amount": 12, "frames": 8 } ] },
+    { "name": "second_wind",
+      "when": { "event": "LowHealth", "edge": "starts" },
+      "if": [ { "lane": "Health", "cmp": ">", "percent": 5, "of": "MaxHealth" } ],
+      "then": [ { "verb": "heal", "amount": 20 } ] }
   ]
 }

@@ -4,7 +4,7 @@ namespace Bond.Lego
     /// <summary>The pack's rule rows: exact text to arm, words to show, and the hash the armed rule must have.</summary>
     public static class BondGeneratedRules
     {
-        public const int Count = 6;
+        public const int Count = 7;
         public static readonly string[] Names =
         {
             "reactive_thorns",
@@ -13,6 +13,7 @@ namespace Bond.Lego
             "loop_trap_second",
             "readme_example",
             "low_hp_not_stunned",
+            "second_wind",
         };
         public static readonly string[] Texts =
         {
@@ -22,10 +23,12 @@ namespace Bond.Lego
             "WHEN event Stunned starts THEN boost_power 25",
             "WHEN input HitButton IF Health < 50% of MaxHealth THEN boost_power 80 for 60 frames",
             "WHEN input HitButton IF Shield > 5 AND Health < 20% of MaxHealth AND not in Stunned THEN boost_power 12 for 8 frames",
+            "WHEN event LowHealth starts IF Health > 5% of MaxHealth THEN heal 20",
         };
         /// <summary>The second reactor of a "while" row (it takes the grant back when the trigger ends); null otherwise.</summary>
         public static readonly string[] OffTexts =
         {
+            null,
             null,
             null,
             null,
@@ -41,8 +44,9 @@ namespace Bond.Lego
             "When the Stunned event starts, then boost_power 25.",
             "When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames.",
             "When HitButton is pressed, if Shield is above 5 and Health is below 20% of MaxHealth and it is not in Stunned, then boost_power 12 for 8 frames.",
+            "When the LowHealth event starts, if Health is above 5% of MaxHealth, then heal 20.",
         };
         /// <summary>RuleSet.Hash of each row: both reactors for a "while" row.</summary>
-        public static readonly ulong[] Hashes = { 0xD910E3A190E514CAUL, 0x84DF6264748E3B82UL, 0x05EDF585F77D74EBUL, 0x1CEF28C35E7E6735UL, 0x2C2C36E686B6EBD7UL, 0xB14173DD92526936UL };
+        public static readonly ulong[] Hashes = { 0xD910E3A190E514CAUL, 0x84DF6264748E3B82UL, 0x05EDF585F77D74EBUL, 0x1CEF28C35E7E6735UL, 0x2C2C36E686B6EBD7UL, 0xB14173DD92526936UL, 0x5656CAFE5B62DD06UL };
     }
 }

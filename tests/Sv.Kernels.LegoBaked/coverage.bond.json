@@ -1,0 +1,22 @@
+{
+  "rules": [
+    { "name": "cover_stunned_while_low",
+      "when": { "event": "Stunned", "edge": "starts" },
+      "if": [ { "in": "LowHealth" } ],
+      "then": [ { "verb": "heal", "amount": 7 } ] },
+    { "name": "cover_stun_ends",
+      "when": { "event": "Stunned", "edge": "ends" },
+      "if": [ { "lane": "Shield", "cmp": "=", "value": 0 },
+              { "lane": "Health", "cmp": ">=", "ratio": [1, 4], "of": "MaxHealth" } ],
+      "then": [ { "verb": "heal", "amount": 3 } ] },
+    { "name": "cover_phoenix_ash",
+      "when": { "event": "Dead", "edge": "starts" },
+      "for": { "holders": "ReviveCharges" },
+      "if": [ { "not_in": "Stunned" } ],
+      "then": [ { "verb": "fire_hit", "amount": 4 }, { "verb": "heal", "amount": 6 } ] },
+    { "name": "cover_low_and_unshielded",
+      "when": { "event": "LowHealth", "edge": "starts" },
+      "if": [ { "lane": "Shield", "cmp": "<", "value": 1 }, { "lane": "Health", "cmp": "<=", "value": 20 } ],
+      "then": [ { "verb": "hit", "amount": 2 } ] }
+  ]
+}

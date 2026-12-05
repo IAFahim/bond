@@ -16,6 +16,21 @@ The second part (section 3b, and the second table of section 4) is the road of a
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
 - **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 14 of 18 with needle-cs 7fb1928 (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Target and `who` arguments carry `[Arg(Inferred = true)]`, so Needle's argument repair leaves them to bond's spoken-target correction. Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
 - **Rules as pack rows, and in words.** `src/Bond.Gen/BondRuleRows.cs` reads a pack's `rules.bond.json`: each row says what the exact text says, as JSON fields, and is built through the same `RuleDraft` as Needle's rule tools, so a row, its text and its tool calls give the same `RuleForm.Hash` and arm the same reactor (`RuleRowsTests`, and `RuleScenarioRunnerTests` plays the rows' generated cases in sv). `BondRuleRows.Write` turns an armed rule back into a row. `src/Bond.Author/RuleWords.cs` is the friendlier wording a player reads next to the exact text ("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames."); it parses through the exact text, so the two cannot mean different things.
+- **Rules baked into sv rows (tier 3, #13).** `src/Bond.Gen/BondBake.cs` turns a reactor rule into an sv edge row, so sv runs it compiled with no Bond in the loop:
+  - an event edge becomes `layer: edge`;
+  - the conditions become sv `when` expressions with the same integer math ("Health > 5% of MaxHealth" becomes `Health * 20 > 1 * MaxHealth`);
+  - a Send verb aimed at the unit becomes an `emit`.
+
+  Rules an sv row cannot say are refused, with the reason in words:
+  - input, clip and area triggers (sv rows have no edge for them);
+  - grants such as `boost_power` and `stun` (a row only sends records, so the pack would need a card or a channel);
+  - `once`, `while`, `for` a unit or a template, and effects on the other unit.
+
+  Each baked rule carries notes. One names the sv rules that can tell the row's record (from the unit, Triggered) from the reactor's (from Bond, Direct). Another says when Bond's loop check cannot prove that its depth cap never cuts the rule.
+
+  `bash eng/bake-lego.sh` (Bond.Gen `--bake`) writes a copy of sv's Lego pack with the rows added, to `tests/Sv.Kernels.LegoBaked/pack`; the Bond never edits the sv pack itself. Of the Lego presets, `second_wind` bakes; the six `boost_power` and input rules are refused.
+
+  `BakeTests` plays one 160-frame recorded session (hits, stuns, a death, ticks) twice: once with the five baked rules as reactors on sv's Lego kernels, once with the rows compiled into their own kernels. The sv digest is equal on every frame: 24 reactor fires, none cut, and each rule alone changes sv. A ratio moved from 1/20 to 1/19 makes the digests differ at frame 51.
 
 ## 1. What is in the folder
 

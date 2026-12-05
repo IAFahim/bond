@@ -45,6 +45,7 @@ namespace Bond.Integration.Tests
             "WHEN event Stunned starts THEN boost_power 25",                                             // Loop Trap, second rule
             "WHEN input HitButton IF Health < 50% of MaxHealth THEN boost_power 80 for 60 frames",        // README example
             "WHEN input HitButton IF Health < 20% of MaxHealth AND Shield > 5 AND not in Stunned THEN boost_power 12 for 8 frames",
+            "WHEN event LowHealth starts IF Health > 5% of MaxHealth THEN heal 20",                       // Second Wind (bakes to an sv row)
         };
 
         [Fact]
@@ -64,9 +65,9 @@ namespace Bond.Integration.Tests
                 RunCases(text, ref def, plan, pack, live, ref total, ref fires);
             }
             output.WriteLine(total + " cases, " + fires + " fire");
-            // The generator is deterministic: the seven rules give 16 cases, 11 that fire and 5 that do not.
-            Assert.Equal(16, total);
-            Assert.Equal(11, fires);
+            // The generator is deterministic: the seven rules give 19 cases, 13 that fire and 6 that do not.
+            Assert.Equal(19, total);
+            Assert.Equal(13, fires);
         }
 
         /// <summary>
@@ -95,8 +96,8 @@ namespace Bond.Integration.Tests
                 RunCases("row " + rows[i].Name, ref def, plan, pack, live, ref total, ref fires);
             }
             output.WriteLine(total + " cases, " + fires + " fire");
-            Assert.Equal(16, total);
-            Assert.Equal(11, fires);
+            Assert.Equal(19, total);
+            Assert.Equal(13, fires);
         }
 
         void RunCases(string label, ref ReactorDef def, Sv.Rules.PackPlan plan, HostPack pack, global::Bond.Gen.LiveBondTables live, ref int total, ref int fires)
@@ -157,7 +158,6 @@ namespace Bond.Integration.Tests
                 var sink = new Sv.Bond.SvBondSink<HostKernels, NoHostOpHandler>(loop, default);
                 bond.Apply(1, ref sink);
                 loop.Step();
-                int power = loop.Read(unit, (int)Stat.Power);
                 var sb = new StringBuilder();
                 for (ushort lane = 0; lane < 64; lane++)
                 {
@@ -173,16 +173,18 @@ namespace Bond.Integration.Tests
                     sb.Append("event").Append(ev).Append('=').Append(s.Values[v] != 0 ? "on " : "off ");
                 }
                 state = sb.ToString().TrimEnd();
+                bool heals = def.E0.Verb == (ushort)live.VerbIndex("heal");
+                int measured = heals ? (int)Intrinsic.Health : (int)Stat.Power;
+                int before = loop.Read(unit, measured);
                 long firesBefore = bond.Stats.Fires;
                 edges[0] = new Edge(def.Edge, def.EdgeId, (uint)unit);
                 Assert.Equal(FrameResult.Ok, bond.Observe(1, edges, 1, ref reader));
                 bool fired = bond.Stats.Fires > firesBefore;
 
-                // The effect has to land in sv: a fire raises Power by the rule's amount, no fire leaves it.
                 for (uint f = 2; f < 5; f++) Frame(bond, loop, f, edges, 0, ref reader);
-                int after = loop.Read(unit, (int)Stat.Power);
-                Assert.True(fired ? after == power + def.E0.Amount : after == power,
-                    "Power " + power + " -> " + after + " but the reactor " + (fired ? "fired" : "did not fire"));
+                int after = loop.Read(unit, measured);
+                int expected = Landed(heals, before, fired ? def.E0.Amount : 0, loop.Read(unit, (int)Stat.MaxHealth));
+                Assert.True(after == expected, (heals ? "Health " : "Power ") + before + " -> " + after + " (expected " + expected + ") but the reactor " + (fired ? "fired" : "did not fire"));
                 return fired;
             }
             finally
@@ -227,7 +229,6 @@ namespace Bond.Integration.Tests
 
                 // Frame 1: the interpreter steps, then the case's values go into the reference state, then the trigger.
                 RefStep(bond, interpreter, 1, ref reader);
-                int power = reader.State.Stat((int)unit, (int)Stat.Power);
                 var schema = plan.Schema;
                 var entity = reader.State.Slots[unit];
                 for (ushort lane = 0; lane < 64; lane++)
@@ -247,6 +248,9 @@ namespace Bond.Integration.Tests
                     Assert.True(at >= 0, "event " + evi + " is not in the reference schema");
                     entity.Events[at] = s.Values[v] != 0;
                 }
+                bool heals = def.E0.Verb == (ushort)live.VerbIndex("heal");
+                ushort measured = heals ? (ushort)Intrinsic.Health : (ushort)Stat.Power;
+                int before = reader.Read(unit, measured);
                 long firesBefore = bond.Stats.Fires;
                 edges[0] = new Edge(def.Edge, def.EdgeId, unit);
                 Assert.Equal(FrameResult.Ok, bond.Observe(1, edges, 1, ref reader));
@@ -257,15 +261,21 @@ namespace Bond.Integration.Tests
                     RefStep(bond, interpreter, f, ref reader);
                     Assert.Equal(FrameResult.Ok, bond.Observe(f, edges, 0, ref reader));
                 }
-                int after = reader.State.Stat((int)unit, (int)Stat.Power);
-                Assert.True(fired ? after == power + def.E0.Amount : after == power,
-                    "reference Power " + power + " -> " + after + " but the reactor " + (fired ? "fired" : "did not fire"));
+                int after = reader.Read(unit, measured);
+                int expected = Landed(heals, before, fired ? def.E0.Amount : 0, reader.Read(unit, (ushort)Stat.MaxHealth));
+                Assert.True(after == expected, "reference " + (heals ? "Health " : "Power ") + before + " -> " + after + " (expected " + expected + ") but the reactor " + (fired ? "fired" : "did not fire"));
                 return fired;
             }
             finally
             {
                 bond.Dispose();
             }
+        }
+
+        static int Landed(bool heals, int before, int amount, int maxHealth)
+        {
+            if (!heals) return before + amount;
+            return Math.Max(0, Math.Min(before + amount, maxHealth));
         }
 
         /// <summary>Bond's ops for the frame become the interpreter's stat ops, then the interpreter steps.</summary>
@@ -303,7 +313,7 @@ namespace Bond.Integration.Tests
 
             public void Op(ref BondOp op)
             {
-                long source = Sv.Bond.SvBondSource.FromGrant(op.Grant);
+                long source = op.Kind == OpKind.Send ? 0 : Sv.Bond.SvBondSource.FromGrant(op.Grant);
                 switch (op.Kind)
                 {
                     case OpKind.StatAdd:
@@ -311,6 +321,9 @@ namespace Bond.Integration.Tests
                         break;
                     case OpKind.StatRemoveSource:
                         Inputs.StatOps.Add(new Ref.RefStatOp(Ref.StatOpKind.Remove, (int)op.Target, AnyStat, source, Sv.ShapeKind.Added, 0));
+                        break;
+                    case OpKind.Send:
+                        Inputs.Send((int)op.Target, op.Source == BondIds.NoSlot ? Ref.RefRecord.NoSource : (int)op.Source, op.RecordKind, op.RecordChannel, op.Amount, op.B == 0 ? 1 : op.B);
                         break;
                     default:
                         throw new InvalidOperationException("the reference runner only plays stat grants, got " + op.Kind);

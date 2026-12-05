@@ -18,6 +18,8 @@ namespace Bond.Gen
             string rulesPath = null;
             string unitySvDir = null;
             string svNamespace = null;
+            string bakeDir = null;
+            var bakeRules = new System.Collections.Generic.List<string>();
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -32,9 +34,10 @@ namespace Bond.Gen
                 else if (a == "--words") wordsPath = args[++i];
                 else if (a == "--out") outDir = args[++i];
                 else if (a == "--namespace") nsOverride = args[++i];
-                else if (a == "--rules") rulesPath = args[++i];
+                else if (a == "--rules") { rulesPath = args[++i]; bakeRules.Add(rulesPath); }
                 else if (a == "--unity-sv") unitySvDir = args[++i];
                 else if (a == "--sv-namespace") svNamespace = args[++i];
+                else if (a == "--bake") bakeDir = args[++i];
                 else
                 {
                     Console.Error.WriteLine("Bond.Gen: unknown flag " + a);
@@ -42,9 +45,13 @@ namespace Bond.Gen
                 }
             }
 
+            if (bakeDir != null && outDir == null)
+                return Bake(packDir, speakPath, wordsPath, bakeRules, bakeDir);
+
             if (string.IsNullOrEmpty(packDir) || string.IsNullOrEmpty(speakPath) || string.IsNullOrEmpty(outDir))
             {
                 Console.Error.WriteLine("Usage: Bond.Gen --pack <sv-pack-dir> --speak <speak.bond.json> [--words <words.bond.json>] [--rules <rules.bond.json>] --out <out-dir> [--namespace <ns>] [--unity-sv <dir> --sv-namespace <ns>]");
+                Console.Error.WriteLine("       Bond.Gen --pack <sv-pack-dir> --speak <speak.bond.json> [--words <words.bond.json>] --rules <rules.bond.json> [--rules <more.bond.json>] --bake <baked-pack-dir>");
                 return 2;
             }
             if (!Directory.Exists(packDir)) return Missing("--pack", packDir);
@@ -120,6 +127,37 @@ namespace Bond.Gen
         static void Write(string path, string text)
         {
             File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text.Replace("\r\n", "\n")));
+        }
+
+        static int Bake(string packDir, string speakPath, string wordsPath, System.Collections.Generic.List<string> rulesPaths, string bakeDir)
+        {
+            if (string.IsNullOrEmpty(packDir) || string.IsNullOrEmpty(speakPath) || rulesPaths.Count == 0)
+            {
+                Console.Error.WriteLine("Usage: Bond.Gen --pack <sv-pack-dir> --speak <speak.bond.json> [--words <words.bond.json>] --rules <rules.bond.json> [--rules <more.bond.json>] --bake <baked-pack-dir>");
+                return 2;
+            }
+            if (!Directory.Exists(packDir)) return Missing("--pack", packDir);
+            if (!File.Exists(speakPath)) return Missing("--speak", speakPath);
+            if (wordsPath != null && !File.Exists(wordsPath)) return Missing("--words", wordsPath);
+            foreach (string rulesPath in rulesPaths)
+                if (!File.Exists(rulesPath)) return Missing("--rules", rulesPath);
+            if (Path.GetFullPath(packDir).TrimEnd(Path.DirectorySeparatorChar) == Path.GetFullPath(bakeDir).TrimEnd(Path.DirectorySeparatorChar))
+            {
+                Console.Error.WriteLine("Bond.Gen: --bake must be another folder; the Bond never edits the sv pack itself");
+                return 2;
+            }
+            try
+            {
+                BondBake.Result result = BondBake.BakeFolder(packDir, speakPath, wordsPath, rulesPaths, bakeDir);
+                Console.Write(BondBake.Report(result));
+                Console.WriteLine("bake: wrote " + bakeDir);
+                return 0;
+            }
+            catch (InvalidOperationException e)
+            {
+                Console.Error.WriteLine("bake: " + e.Message);
+                return 1;
+            }
         }
 
         static int Missing(string flag, string path)

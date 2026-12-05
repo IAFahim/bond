@@ -334,6 +334,8 @@ sv can run any pack with no generated code, through the reference interpreter, a
 
 `bond bake` turns the reactors of a session into pack rows. The test is the sv way: the reactor is the slow form, the rows are the fast form, and they must give the same digest on every frame of the recorded session. So the loop is: say it in play mode, try it, keep it, bake it, ship it compiled.
 
+**Built (#13, 2026-12-05).** `BondBake` (Bond.Gen `--bake`, `eng/bake-lego.sh`) writes event-edge reactors whose effects are Send verbs on the unit as sv edge rows, and refuses the rest with a reason. `BakeTests` shows the reactor and the rows giving the same sv digest on every frame of a 160-frame recorded session.
+
 ### 7.5 The trigger kit
 
 Tier 2 is only as strong as the edges the pack exposes. `bond init` proposes a small set of rows every pack should have: events for hit taken, hit dealt, kill, heal, each status on and off, and thresholds on the main bars; and the kinds `Order`, `Input` and `Space`. It proposes; the designer accepts. The Bond never edits a pack silently.

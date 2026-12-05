@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RootNamespace>Bond.Kernels.LegoBaked</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <SvPackFolder>$(MSBuildProjectDirectory)/pack</SvPackFolder>
+    <SvPackNamespace>Bond.Kernels.LegoBaked</SvPackNamespace>
+    <SvPackOutput>$(MSBuildProjectDirectory)/obj/SvPack/</SvPackOutput>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../sv/src/Sv.Host/Sv.Host.csproj" />
+    <ProjectReference Include="../../../sv/src/Sv.Pack/Sv.Pack.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <Import Project="../../../sv/build/Sv.Pack.targets" />
+  <Target Name="BakedPackStaysOutOfTheOutput" AfterTargets="SvPackSources">
+    <ItemGroup>
+      <None Remove="$(SvPackOutput)pack.svb" />
+    </ItemGroup>
+  </Target>
+</Project>
