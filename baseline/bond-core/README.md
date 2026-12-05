@@ -1,5 +1,7 @@
 # Bond.Core: the hard part of the Needle + sv bond
 
+> A frozen early copy, kept for history. Nothing builds it and it has drifted from `src/`, which is the live code: fix `src/`, never this copy.
+
 This is the core of the plan in `NEEDLE-SV-BOND-PLAN.md`, written out as real code and tested. It is the part I judged an AI agent would most likely get subtly wrong: the deterministic middle between "a typed command" and "what sv is asked to do", with rewind, replay, expiry, reactors and limits.
 
 The second part (section 3b, and the second table of section 4) is the road of a spoken rule: clauses become a checked rule, the rule is read back as exact text, test cases are made from it, and a loop check says ahead of time whether rules can feed each other.
