@@ -36,4 +36,4 @@ Bond is structured as a zero-allocation, deterministic control & rule-authoring 
 
 ## 4. `IAFahim/GC` Collection Config (`.gc.json`)
 
-Repository root `.gc.json` is preconfigured for `gc` (`src/`, `packages/com.bond.unity/`, `docs/`, `eng/`, `tests/`, excluding `baseline/`, `baseline-bin/`, `bin/`, `obj/`, and binaries). Run `gc` in `/home/os/GitHub/bond` to snapshot the repository cleanly.
+Repository root `.gc.json` is preconfigured for `gc` (`src/`, `packages/com.bond.unity/`, `docs/`, `eng/`, `tests/`, excluding `baseline/`, `baseline-bin/`, `bin/`, `obj/`, and binaries). Run `gc` in the repository root to snapshot the repository cleanly.

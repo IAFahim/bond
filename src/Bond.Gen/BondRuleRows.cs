@@ -16,11 +16,11 @@ namespace Bond.Gen
     /// <code>
     /// { "rules": [
     ///   { "name": "low_hp_shield",
-    ///     "when": { "event": "LowHealth", "edge": "starts" },        // or { "input": N } | { "clip": N, "edge": "starts|ends" } | { "area": N, "edge": "entered|left" }
+    ///     "when": { "event": "LowHealth", "edge": "starts" },        // or { "input": "Name" } | { "clip": "Name", "edge": "starts|ends" } | { "area": "Name", "edge": "entered|left" }
     ///     "for":  { "holders": "FireSword" },                        // optional: { "unit": 3 } | { "template": N } | { "holders": N }
     ///     "if":   [ { "lane": "Health", "cmp": "&lt;", "percent": 20, "of": "MaxHealth" },
     ///               { "lane": "Shield", "cmp": "=", "value": 0 },     // or "ratio": [3, 7] with "of"
-    ///               { "not_in": "Stunned" } ],                         // or { "in": N }
+    ///               { "not_in": "Stunned" } ],                         // or { "in": "Name" }
     ///     "then": [ { "verb": "boost_power", "amount": 80, "frames": 45, "to": "other", "with": 2 } ],
     ///     "hold": "once" }                                            // optional: "once" | "while" | a number of frames
     /// ] }
@@ -62,7 +62,15 @@ namespace Bond.Gen
                 {
                     var loaded = new Loaded { Index = index++ };
                     if (row.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String) loaded.Name = n.GetString();
-                    loaded.Reason = Build(row, ref names, ref tables, out loaded.Rule, out loaded.Error);
+                    try
+                    {
+                        loaded.Reason = Build(row, ref names, ref tables, out loaded.Rule, out loaded.Error);
+                    }
+                    catch (Exception e) when (e is InvalidOperationException || e is FormatException || e is ArgumentException || e is KeyNotFoundException)
+                    {
+                        loaded.Rule = default;
+                        loaded.Error = "row " + loaded.Index + " is not well formed: " + e.Message;
+                    }
                     list.Add(loaded);
                 }
             }

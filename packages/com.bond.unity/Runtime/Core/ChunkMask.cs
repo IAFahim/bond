@@ -311,7 +311,7 @@ namespace Bond
 
         public static MaskStore Create(int masks, int chunkCount)
         {
-            if (masks < 0 || chunkCount < 0) throw new ArgumentOutOfRangeException(nameof(masks));
+            if (masks < 0 || masks > ushort.MaxValue || chunkCount < 0) throw new ArgumentOutOfRangeException(nameof(masks), "mask ids are ushort and 0xFFFF means no mask, so at most 65535 masks");
             Header* p = (Header*)Mem.Alloc(sizeof(Header));
             p->Masks = masks;
             p->ChunkCount = chunkCount;

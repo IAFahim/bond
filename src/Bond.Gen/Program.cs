@@ -69,9 +69,9 @@ namespace Bond.Gen
             CompiledBondOutput emitted = BondEmitter.Emit(compiled.Plan, cfg);
             Directory.CreateDirectory(outDir);
 
-            File.WriteAllText(Path.Combine(outDir, "SayCommands.g.cs"), emitted.SayCommandsCode, Encoding.UTF8);
-            File.WriteAllText(Path.Combine(outDir, "GeneratedBondTables.g.cs"), emitted.GeneratedBondTablesCode, Encoding.UTF8);
-            File.WriteAllText(Path.Combine(outDir, "GeneratedRuleNames.g.cs"), emitted.GeneratedRuleNamesCode, Encoding.UTF8);
+            Write(Path.Combine(outDir, "SayCommands.g.cs"), emitted.SayCommandsCode);
+            Write(Path.Combine(outDir, "GeneratedBondTables.g.cs"), emitted.GeneratedBondTablesCode);
+            Write(Path.Combine(outDir, "GeneratedRuleNames.g.cs"), emitted.GeneratedRuleNamesCode);
             var written = new System.Collections.Generic.List<string> { "SayCommands.g.cs", "GeneratedBondTables.g.cs", "GeneratedRuleNames.g.cs" };
 
             int files = 3;
@@ -89,7 +89,7 @@ namespace Bond.Gen
                         foreach (string e in errors) Console.Error.WriteLine(e);
                         return 1;
                     }
-                    File.WriteAllText(Path.Combine(outDir, "GeneratedRules.g.cs"), code, Encoding.UTF8);
+                    Write(Path.Combine(outDir, "GeneratedRules.g.cs"), code);
                     written.Add("GeneratedRules.g.cs");
                     files++;
                 }
@@ -101,7 +101,7 @@ namespace Bond.Gen
                 var svWritten = new System.Collections.Generic.List<string>();
                 foreach (var file in HostEmitter.Unity(compiled.Plan, string.IsNullOrEmpty(svNamespace) ? cfg.Namespace + ".Sv" : svNamespace))
                 {
-                    File.WriteAllBytes(Path.Combine(unitySvDir, file.Key), new UTF8Encoding(false).GetBytes(file.Value.Replace("\r\n", "\n")));
+                    Write(Path.Combine(unitySvDir, file.Key), file.Value);
                     svWritten.Add(file.Key);
                 }
                 RemoveStale(unitySvDir, "*.cs", svWritten);
@@ -115,6 +115,11 @@ namespace Bond.Gen
                 ", BondHash=0x" + emitted.BondHash.ToString("X16") +
                 ", Causes=" + emitted.AllCauses.Count + ")");
             return 0;
+        }
+
+        static void Write(string path, string text)
+        {
+            File.WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text.Replace("\r\n", "\n")));
         }
 
         static int Missing(string flag, string path)

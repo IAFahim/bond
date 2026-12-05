@@ -73,6 +73,22 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void ABadlyFormedRuleRowFailsAloneAndTheOthersLoad()
+        {
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            var names = new global::Bond.Gen.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            const string good = "{ \"name\": \"good\", \"when\": { \"input\": \"HitButton\" }, \"then\": [ { \"verb\": \"heal\", \"amount\": 5 } ] }";
+            const string bad = "{ \"name\": \"bad\", \"when\": { \"input\": \"HitButton\" }, \"for\": 3, \"then\": [ { \"verb\": \"heal\", \"amount\": 5 } ] }";
+            var rows = BondRuleRows.Load("{ \"rules\": [ " + good + ", " + bad + ", " + good + " ] }", ref names, ref live.Tables);
+            Assert.Equal(3, rows.Count);
+            Assert.True(rows[0].Error == null && rows[0].Reason == RuleReason.None, rows[0].Error);
+            Assert.NotNull(rows[1].Error);
+            Assert.True(rows[2].Error == null && rows[2].Reason == RuleReason.None, rows[2].Error);
+        }
+
+        [Fact]
         public void TheEmitterWritesTheSameCodeInEveryCulture()
         {
             var (plan, _) = TestArenaHelper.LoadLegoPack();
