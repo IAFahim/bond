@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "com.bond.unity": "file:../../../packages/com.bond.unity",
-    "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#46fde3f3bdc0477284e8d3138a23fce3ae3afad3",
+    "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#3ba5bb3896c3c08e487d193014a7de79dfeaaf89",
     "com.sa.motion.unity": "https://github.com/IAFahim/sa-motion.git?path=/packages/com.sa.motion.unity#e56b12fe81fb7166c2c8a0984025220e3c07bb48",
     "com.sv.engine": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#eff683362fd93dcc86060091c3c493ac66c67d65",
     "com.sv.unity.v4": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#eff683362fd93dcc86060091c3c493ac66c67d65",

@@ -13,7 +13,7 @@
       }
     },
     "com.gi.entities": {
-      "version": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#46fde3f3bdc0477284e8d3138a23fce3ae3afad3",
+      "version": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#3ba5bb3896c3c08e487d193014a7de79dfeaaf89",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -21,7 +21,7 @@
         "com.unity.collections": "6.7.0",
         "com.unity.entities": "6.7.0"
       },
-      "hash": "46fde3f3bdc0477284e8d3138a23fce3ae3afad3"
+      "hash": "3ba5bb3896c3c08e487d193014a7de79dfeaaf89"
     },
     "com.sa.motion.unity": {
       "version": "https://github.com/IAFahim/sa-motion.git?path=/packages/com.sa.motion.unity#e56b12fe81fb7166c2c8a0984025220e3c07bb48",

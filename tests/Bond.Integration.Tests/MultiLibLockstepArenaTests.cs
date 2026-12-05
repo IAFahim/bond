@@ -45,7 +45,7 @@ namespace Bond.Integration.Tests
             byte giWorld = Gi.World.New();
             byte giGrid = Gi.Grid.New(giWorld, 6, 0f, 0f, 64f);
             byte giLayer = Gi.Layer.New(giWorld);
-            byte giStamp = Gi.Stamp.Box(3, 3, 25);
+            byte giStamp = Gi.Stamp.Box(giWorld, 3, 3, 25);
 
             try
             {

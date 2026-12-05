@@ -79,7 +79,7 @@ namespace Bond.Unity.Sv.Gi
             WorldId = global::Gi.World.New();
             GridId = global::Gi.Grid.New(WorldId, gridPower, 0f, 0f, gridSize);
             LayerId = global::Gi.Layer.New(WorldId);
-            StampId = global::Gi.Stamp.Box((ushort)stampWidth, (ushort)stampHeight, stampValue);
+            StampId = global::Gi.Stamp.Box(WorldId, (ushort)stampWidth, (ushort)stampHeight, stampValue);
             global::Gi.World.Process(WorldId);
 
             AreaId = areaId;

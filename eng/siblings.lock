@@ -5,6 +5,6 @@
 # name             remote                                        commit
 sv               https://github.com/IAFahim/sv.git             5027319258c94ec9dddaed39d5e4a91dff0d48c7
 tl               https://github.com/IAFahim/tl.git             6604e4aa9dd0757d6bf5ce355f0b703af0815834
-grid-influence   https://github.com/IAFahim/grid-influence     50bfab929dac8967f4000ad9190c40da2a81cb9d
+grid-influence   https://github.com/IAFahim/grid-influence     3ba5bb3896c3c08e487d193014a7de79dfeaaf89
 sa-motion        https://github.com/IAFahim/sa-motion.git      bec4076c53d9eac886ffeae739ccf26dd80c309c
 needle-cs        https://github.com/iafahim/needle-cs          7fb19288ff0db862c90bbcd60d727d55ab21c200
