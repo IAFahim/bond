@@ -103,6 +103,12 @@ namespace Bond.Unity.Timeline
             }
         }
 
+        public bool Has(uint frame)
+        {
+            int idx = (int)(frame % (uint)_window);
+            return !_disposed && _valid[idx] && _frames[idx] == frame && _snaps[idx].IsCreated;
+        }
+
         public bool Restore(EntityManager manager, uint frame)
         {
             if (_disposed) return false;
@@ -228,6 +234,8 @@ namespace Bond.Unity.Timeline
             if (_disposed) return;
             History.Capture(EcsWorld.EntityManager, frame);
         }
+
+        public bool CanRestore(uint frame) => !_disposed && History.Has(frame);
 
         public bool RestoreSnapshot(uint frame)
         {

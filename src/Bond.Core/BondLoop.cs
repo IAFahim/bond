@@ -130,7 +130,7 @@ namespace Bond
             p->Tables = tables;
             p->Mode = Mode.Auto;
             p->Input = Journal.Create(config.JournalOps, config.Window, config.KeepBack, config.MaxOpsPerFrame);
-            p->Derived = Journal.Create(config.DerivedOps, config.Window, config.KeepBack, config.MaxDerivedPerFrame);
+            p->Derived = Journal.Create(config.DerivedOps, config.Window, Math.Min(config.KeepBack + config.DepthFrames - 1, config.Window - 2), config.MaxDerivedPerFrame);
             p->Ledger = Ledger.Create(config.Grants, 1024);
             p->Reactors = Reactors.Create(config.ReactorDefs, config.ReactorArms);
             p->Masks = MaskStore.Create(config.Masks, config.ChunkCount);
@@ -878,6 +878,7 @@ namespace Bond
             }
             PendingSlot* q = s->Pending + slot;
             if (q->Used == 0) s->PendingCount++;
+            else ReleasePendingMasks(slot);
             q->Used = 1;
             q->Issuer = issuer;
             q->Verb = r.Verb;
@@ -893,6 +894,13 @@ namespace Bond
             Mem.Copy(s->PendingOps + at, buffer.Ops, (long)buffer.Count * sizeof(BondOp));
             Mem.Copy(s->PendingWeights + at, buffer.Weights, (long)buffer.Count * 4);
             Mem.Copy(s->PendingRel + at, buffer.Rel, (long)buffer.Count * 4);
+            for (int i = 0; i < buffer.Count; i++) if (buffer.Ops[i].IsMasked) s->Masks.AddRef(buffer.Ops[i].Mask);
+        }
+
+        void ReleasePendingMasks(int slot)
+        {
+            BondOp* ops = s->PendingOps + (long)slot * BondIds.MaxOpsPerCommand;
+            for (int i = 0; i < s->Pending[slot].Count; i++) if (ops[i].IsMasked) s->Masks.Release(ops[i].Mask);
         }
 
         int FindPending(ushort issuer)
@@ -913,7 +921,7 @@ namespace Bond
         {
             if (s->PendingCount == 0) return;
             int i = FindPending(issuer);
-            if (i >= 0) { s->Pending[i].Used = 0; s->PendingCount--; }
+            if (i >= 0) { ReleasePendingMasks(i); s->Pending[i].Used = 0; s->PendingCount--; }
         }
 
         /// <summary>
@@ -937,10 +945,11 @@ namespace Bond
             r.Targets = p->Targets;
             r.Target0 = p->Target0;
             r.Ops = p->Count;
-            if (now > p->Expires) return Reject(ref r, Reason.NothingToConfirm);
-            if (p->Grants > s->Ledger.FreeCount - s->Config.GrantReserve) return Reject(ref r, Reason.LedgerFull);
+            if (now > p->Expires) { ReleasePendingMasks(i); return Reject(ref r, Reason.NothingToConfirm); }
+            if (p->Grants > s->Ledger.FreeCount - s->Config.GrantReserve) { ReleasePendingMasks(i); return Reject(ref r, Reason.LedgerFull); }
             long at = (long)i * BondIds.MaxOpsPerCommand;
             Insert(s->PendingOps + at, s->PendingWeights + at, s->PendingRel + at, p->Count, now, ref r);
+            ReleasePendingMasks(i);
             if (p->More != 0 && r.Verdict == Verdict.Accepted) r.Reason = Reason.More;
             return r;
         }
@@ -1512,6 +1521,8 @@ namespace Bond
             if (s->Started == 0 || frame > s->Next) return false;
             if (frame == s->Next) return true;
             if (frame < s->First || frame < s->Input.BaseFrame) return false;
+            uint oldestMark = frame > s->First + s->Config.DepthFrames - 1u ? frame - (s->Config.DepthFrames - 1u) : s->First;
+            if (oldestMark < s->Derived.BaseFrame) return false;
 
             ReleaseGrantMasks grantMasks;
             grantMasks.Masks = s->Masks;

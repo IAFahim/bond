@@ -579,6 +579,62 @@ namespace Bond.Tests
             }
         }
 
+        public static void A_pending_confirm_keeps_the_units_it_read_back()
+        {
+            T.Begin("a pending confirm keeps its units");
+            BondConfig config = BondConfig.Default;
+            config.Masks = 2;
+            config.ChunkCount = 4;
+            config.KeepBack = 8;
+            config.ConfirmFrames = 20;
+            using (Rig rig = new Rig(256, config))
+            {
+                rig.Frame();
+                MaskStore masks = rig.Bond.Masks;
+                ushort chunkOne = masks.Acquire();
+                ChunkMask.SetChunks(masks.Words(chunkOne), 1, 1);
+                BondContext ctx = rig.Ctx();
+                ctx.SetMask = chunkOne;
+                AdmitResult asked = rig.Say(Rig.Dev, Rig.Cmd(Rig.VHit, Who.Set, 10), ctx, 3000);
+                T.Equal(Verdict.NeedsConfirm, asked.Verdict, "unsure: ask");
+                masks.Release(chunkOne);
+                T.Check(masks.IsLive(chunkOne), "the waiting confirm holds the unit set");
+                ushort chunkTwo = masks.Acquire();
+                T.Check(chunkTwo != chunkOne, "a new set cannot take the id of the one waiting");
+                ChunkMask.SetChunks(masks.Words(chunkTwo), 2, 1);
+                T.Equal(Verdict.Accepted, rig.Bond.Confirm(Rig.Dev, rig.World.Frame).Verdict, "confirmed");
+                masks.Release(chunkTwo);
+                rig.Frame();
+                T.Equal(90, rig.Health(64), "the unit read back was hit");
+                T.Equal(100, rig.Health(128), "a unit of the later set was not");
+                rig.Frames(config.KeepBack + 2);
+                T.Equal(0, masks.LiveMasks, "every set is freed when nothing can need it");
+
+                ushort waiting = masks.Acquire();
+                ChunkMask.SetChunks(masks.Words(waiting), 1, 1);
+                ctx = rig.Ctx();
+                ctx.SetMask = waiting;
+                T.Equal(Verdict.NeedsConfirm, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHit, Who.Set, 10), ctx, 3000).Verdict, "ask again");
+                masks.Release(waiting);
+                rig.Bond.CancelPending(Rig.Dev);
+                T.Equal(0, masks.LiveMasks, "a cancelled confirm lets its set go");
+            }
+        }
+
+        public static void Depth_marks_reach_the_oldest_frame_a_rewind_accepts()
+        {
+            T.Begin("depth marks reach the oldest rewind frame");
+            BondConfig config = BondConfig.Default;
+            using (Rig rig = new Rig(64, config))
+            {
+                rig.Frames(config.KeepBack + 40);
+                BondLoop bond = rig.Bond;
+                T.Check(bond.Derived.BaseFrame + config.DepthFrames - 1 <= bond.Input.BaseFrame, "the derived journal keeps DepthFrames - 1 frames more than the input journal");
+                T.Check(bond.Rewind(bond.Input.BaseFrame), "a rewind to the oldest input frame is accepted");
+            }
+        }
+
+
         /// <summary>
         /// The depth marks are read from the derived journal through a cache. When history changes (a command
         /// is taken back and the frames run again) the cache must not keep marks from the old history.

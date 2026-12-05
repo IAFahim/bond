@@ -113,13 +113,15 @@ namespace Sv.Bond
             Bond.Observe(frame, edgeBuffer, count, ref reader);
         }
 
-        public bool Rewind(uint targetFrame)
+        public bool Rewind(uint targetFrame) => RewindAndReplay(targetFrame, targetFrame);
+
+        bool RewindAndReplay(uint targetFrame, uint replayTo)
         {
             if (targetFrame > Bond.NextFrame)
                 return false;
             if (targetFrame == Bond.NextFrame)
                 return true;
-            if (Tl != null && !Tl.CanRewind)
+            if (!EveryPartReaches(targetFrame))
                 return false;
 
             uint svEpoch = Loop.World.EpochAtOrBefore(targetFrame);
@@ -127,23 +129,33 @@ namespace Sv.Bond
                 return false;
 
             uint svFrame = (uint)Loop.World.Frame;
-            if (!Bond.Rewind(svFrame))
-                return false;
+            if (!Bond.Rewind(svFrame)
+                || Tl != null && !Tl.RestoreSnapshot(svFrame)
+                || Gi != null && !Gi.RestoreSnapshot(svFrame)
+                || Sa != null && !Sa.RestoreSnapshot(svFrame))
+                throw new InvalidOperationException("Rewind to frame " + targetFrame + " passed its checks but a part could not reach sv's frame " + svFrame + "; the session is now partly rewound.");
 
-            if (Tl != null && !Tl.RestoreSnapshot(svFrame))
-                return false;
-            if (Gi != null && !Gi.RestoreSnapshot(svFrame))
-                return false;
-            if (Sa != null && !Sa.RestoreSnapshot(svFrame))
-                return false;
-
-            var waiting = pendingInputEdges.ToArray();   // pressed for the next new frame, not for the replayed ones
+            var waiting = pendingInputEdges.ToArray();
             pendingInputEdges.Clear();
-            while (Bond.NextFrame < targetFrame)
+            while (Bond.NextFrame < replayTo)
                 Tick();
             pendingInputEdges.AddRange(waiting);
 
             return true;
+        }
+
+        bool EveryPartReaches(uint targetFrame)
+        {
+            uint framesPerEpoch = (uint)Math.Max(1, Loop.World.FramesPerEpoch);
+            uint earliest = targetFrame >= framesPerEpoch - 1 ? targetFrame - (framesPerEpoch - 1) : 0;
+            uint depth = Bond.NextFrame - earliest;
+            if (Tl != null && (!Tl.CanRewind || depth > Tl.SnapshotWindow))
+                return false;
+            if (Gi != null && depth > Gi.SnapshotWindow)
+                return false;
+            if (Sa != null && depth > Sa.SnapshotWindow)
+                return false;
+            return earliest >= Bond.Input.BaseFrame;
         }
 
         public int ExportFramePacket(uint frame, Span<byte> dst, out int opCount)
@@ -188,13 +200,8 @@ namespace Sv.Bond
                     }
                 }
 
-                if (needRewind && pktFrame < resumeTo)
-                {
-                    if (!Rewind(pktFrame))
-                        return false;
-                    while (Bond.NextFrame < resumeTo)
-                        Tick();
-                }
+                if (needRewind && pktFrame < resumeTo && !RewindAndReplay(pktFrame, resumeTo))
+                    return false;
             }
             return true;
         }

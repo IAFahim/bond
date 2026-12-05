@@ -25,6 +25,7 @@ namespace Bond.Unity.Sv
         void CaptureSnapshot(uint frame);
         void Step(uint frame, float deltaTime, List<Edge> outEdges);
         bool RestoreSnapshot(uint frame);
+        bool CanRestore(uint frame) => true;
     }
 
     /// <summary>One line of the driver's trace: what happened, on which frame.</summary>
@@ -288,19 +289,26 @@ namespace Bond.Unity.Sv
         {
             at = Bond.NextFrame;
             if (targetFrame >= at) return true;
-            if (targetFrame < OldestRewindable) targetFrame = OldestRewindable;
+            uint framesPerEpoch = (uint)Math.Max(1, World.Loop.World.FramesPerEpoch);
+            if (targetFrame < OldestRewindable + framesPerEpoch - 1) targetFrame = OldestRewindable + framesPerEpoch - 1;
+            if (targetFrame >= at) return true;
+            uint earliest = targetFrame - (framesPerEpoch - 1);
+            if (earliest < Bond.Input.BaseFrame) { Note("going back to " + targetFrame + " refused by Bond"); return false; }
+            for (int i = 0; i < bridges.Count; i++)
+                for (uint frame = earliest; frame <= targetFrame; frame++)
+                    if (!bridges[i].CanRestore(frame))
+                    {
+                        Note("going back to " + targetFrame + " refused by " + bridges[i].Name);
+                        return false;
+                    }
             uint epoch = World.Loop.World.EpochAtOrBefore(targetFrame);
             if (!World.Loop.Rewind(epoch)) { Note("going back to " + targetFrame + " refused by sv"); return false; }
             uint svFrame = (uint)World.Loop.World.Frame;
-            if (!Bond.Rewind(svFrame)) { Note("going back to " + svFrame + " refused by Bond"); return false; }
+            if (!Bond.Rewind(svFrame))
+                throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but Bond refused it; sv is already back there.");
             for (int i = 0; i < bridges.Count; i++)
-            {
                 if (!bridges[i].RestoreSnapshot(svFrame))
-                {
-                    Note("going back to " + svFrame + " refused by " + bridges[i].Name);
-                    return false;
-                }
-            }
+                    throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + bridges[i].Name + " could not restore it; sv and Bond are already back there.");
             accumulator = 0f;
             at = svFrame;
             return true;

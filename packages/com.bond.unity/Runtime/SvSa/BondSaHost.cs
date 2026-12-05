@@ -87,11 +87,17 @@ namespace Bond.Unity.Sv.Sa
             Array.Copy(_prevPlayingMasks, snap.PrevPlayingMasks, _prevPlayingMasks.Length);
         }
 
-        public bool RestoreSnapshot(uint frame)
+        public bool CanRestore(uint frame)
         {
             Snapshot snap = _snapshots[frame % (uint)SnapshotWindow];
-            if (!snap.Valid || snap.Frame != frame)
+            return snap.Valid && snap.Frame == frame;
+        }
+
+        public bool RestoreSnapshot(uint frame)
+        {
+            if (!CanRestore(frame))
                 return false;
+            Snapshot snap = _snapshots[frame % (uint)SnapshotWindow];
 
             Array.Copy(snap.States, _states, _states.Length);
             Array.Copy(snap.Counts, _counts, _counts.Length);
@@ -232,6 +238,8 @@ namespace Bond.Unity.Sv.Sa
         public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Step(deltaTime, outEdges);
 
         public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
+
+        public bool CanRestore(uint frame) => State.CanRestore(frame);
 
         public void Dispose()
         {

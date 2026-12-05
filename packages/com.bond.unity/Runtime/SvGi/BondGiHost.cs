@@ -216,21 +216,26 @@ namespace Bond.Unity.Sv.Gi
             Array.Copy(_inArea, snap.InArea, TrackedEntities);
         }
 
-        public bool RestoreSnapshot(uint frame)
+        public bool CanRestore(uint frame)
         {
             if (_disposed) return false;
             Snapshot snap = _snapshots[frame % (uint)SnapshotWindow];
-            if (!snap.Valid || snap.Frame != frame || snap.GiByteCount <= 0)
-                return false;
+            return snap.Valid && snap.Frame == frame && snap.GiByteCount > 0;
+        }
 
-            global::Gi.World.Free(WorldId);
+        public bool RestoreSnapshot(uint frame)
+        {
+            if (!CanRestore(frame))
+                return false;
+            Snapshot snap = _snapshots[frame % (uint)SnapshotWindow];
             byte freshWorld = global::Gi.World.New();
             if (!global::Gi.World.TryRestore(freshWorld, new ReadOnlySpan<byte>(snap.GiBytes, 0, snap.GiByteCount)))
             {
-                WorldId = freshWorld;
+                global::Gi.World.Free(freshWorld);
                 return false;
             }
 
+            global::Gi.World.Free(WorldId);
             WorldId = freshWorld;
             Array.Copy(snap.Sources, _sources, MaxSources);
             Array.Copy(snap.EntityX, _entityX, TrackedEntities);
@@ -375,6 +380,8 @@ namespace Bond.Unity.Sv.Gi
         public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Step(outEdges);
 
         public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
+
+        public bool CanRestore(uint frame) => State.CanRestore(frame);
 
         public void Dispose() => State.Dispose();
     }

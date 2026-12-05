@@ -35,6 +35,8 @@ namespace Bond.Unity.Sv.Tl
 
         public bool RestoreSnapshot(uint frame) => World.RestoreSnapshot(frame);
 
+        public bool CanRestore(uint frame) => World.CanRestore(frame);
+
         public void Dispose() => World.Dispose();
     }
 }
