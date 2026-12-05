@@ -100,6 +100,81 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void APacketThatDoesNotFitAddsNothing()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            BondConfig small = LockstepConfig();
+            small.JournalOps = 2;
+            var sender = BondLoop.Create(LockstepConfig(), live.Tables);
+            var receiver = BondLoop.Create(small, live.Tables);
+            try
+            {
+                using var senderLoop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var receiverLoop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var senderSession = new BondSession<HostKernels, NoHostOpHandler>(sender, senderLoop, default, packHash: live.Output.PackHash);
+                using var receiverSession = new BondSession<HostKernels, NoHostOpHandler>(receiver, receiverLoop, default, packHash: live.Output.PackHash);
+                int hero = 0, foe = 0;
+                foreach (var loop in new[] { senderLoop, receiverLoop })
+                {
+                    hero = loop.Spawn(0);
+                    foe = loop.Spawn(0);
+                }
+                while (sender.NextFrame < 2)
+                    senderSession.Tick();
+                for (int i = 0; i < 3; i++)
+                {
+                    var ctx = BondContext.Empty(2);
+                    ctx.Speaker = (uint)hero;
+                    ctx.Target = (uint)foe;
+                    var hit = new BondCommand { Verb = (ushort)live.VerbIndex("hit"), Who = Who.MyTarget, Presence = Has.Amount, Amount = 10 };
+                    Assert.Equal(Verdict.Accepted, sender.Admit(ref hit, ref ctx, 1, 10000, 2).Verdict);
+                }
+                byte[] packet = new byte[4096];
+                int length = senderSession.ExportFramePacket(2, packet, out _);
+                while (receiver.NextFrame < 6)
+                    receiverSession.Tick();
+                ulong before = receiverLoop.LastDigest;
+
+                Assert.False(receiverSession.ImportFramePacket(packet.AsSpan(0, length), out _), "three ops do not fit a journal of two");
+                Assert.Equal(0, receiver.Input.Used);
+                Assert.Equal(before, receiverLoop.LastDigest);
+            }
+            finally
+            {
+                sender.Dispose();
+                receiver.Dispose();
+            }
+        }
+
+        [Fact]
+        public void EveryEdgeOfAFrameReachesTheRules()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            var bond = BondLoop.Create(LockstepConfig(), live.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var session = new BondSession<HostKernels, NoHostOpHandler>(bond, loop, default, maxEdges: 64, packHash: live.Output.PackHash);
+                int hero = loop.Spawn(0);
+                ArmPressBoostsPower(bond, live, (uint)hero);
+                session.Tick();
+                long firesBefore = bond.Stats.Fires;
+                for (uint unit = 0; unit < 100; unit++)
+                    session.InjectInputEdge(0, unit);
+                session.Tick();
+                Assert.Equal(100, bond.Stats.Fires - firesBefore);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        [Fact]
         public void ARewindDeeperThanAnySnapshotChangesNothing()
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();

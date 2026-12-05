@@ -43,6 +43,7 @@ namespace Bond.Tests
             Run("depth cap cuts a reaction chain", ScenarioTests.A_reaction_chain_is_cut_at_the_depth_cap);
             Run("depth marks follow a changed history", ScenarioTests.Depth_marks_follow_a_changed_history);
             Run("depth marks reach the oldest rewind frame", ScenarioTests.Depth_marks_reach_the_oldest_frame_a_rewind_accepts);
+            Run("a rule effect takes the verb's default shape", ScenarioTests.A_rule_effect_takes_the_verbs_default_shape);
             Run("a pending confirm keeps its units", ScenarioTests.A_pending_confirm_keeps_the_units_it_read_back);
             Run("the replay log sees every op once", ScenarioTests.The_log_sees_every_command_op_once);
             Run("a full frame moves the whole command", ScenarioTests.A_full_frame_moves_the_whole_command);

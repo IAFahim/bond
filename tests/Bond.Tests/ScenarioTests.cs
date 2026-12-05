@@ -579,6 +579,33 @@ namespace Bond.Tests
             }
         }
 
+        public static void A_rule_effect_takes_the_verbs_default_shape()
+        {
+            T.Begin("a rule effect takes the verb's default shape");
+            using (Rig rig = new Rig(128, BondConfig.Default))
+            {
+                rig.Frame();
+                ReactorDef boost = Reactor(EdgeKind.Input, 5, new Effect(Rig.VSpeed, amount: 10, frames: 30));
+                Arm(rig, ref boost, issuer: Rig.Dev);
+                rig.Frame();
+                rig.InputEdges.Add(new Edge(EdgeKind.Input, 5, 4));
+                rig.Frames(2);
+                int shape = -1, adds = 0;
+                Journal derived = rig.Bond.Derived;
+                for (uint f = derived.BaseFrame; derived.InWindow(f); f++)
+                    for (int node = derived.First(f); node >= 0; node = derived.Next(node))
+                        if (derived.Op(node)->Kind == OpKind.StatAdd) { shape = derived.Op(node)->B & 0xFF; adds++; }
+                T.Equal(1, adds, "the press fired the boost");
+                T.Equal((int)MiniSv.Additive, shape, "with the verb's default shape, as the same command said aloud");
+
+                BondTables tables = rig.Tables;
+                Effect capped = new Effect(Rig.VSpeed, amount: 10, frames: 30, arg0: MiniSv.Cap);
+                T.Equal(Reason.BadShape, BondLoop.CheckEffect(ref tables, ref capped), "a shape the verb does not allow is refused when the rule is built");
+                Effect multi = new Effect(Rig.VSpeed, amount: 10, frames: 30, arg0: MiniSv.Multi);
+                T.Equal(Reason.None, BondLoop.CheckEffect(ref tables, ref multi), "an allowed shape is kept");
+            }
+        }
+
         public static void A_pending_confirm_keeps_the_units_it_read_back()
         {
             T.Begin("a pending confirm keeps its units");

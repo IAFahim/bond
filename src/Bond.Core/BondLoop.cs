@@ -273,6 +273,11 @@ namespace Bond
             int cls = tables.IssuerClass[BondIds.ReactorIssuer] & 15;
             if (!ReactorMayUse(row->Recipe) || ((row->IssuerClasses >> cls) & 1) == 0) return Reason.IssuerNotAllowed;
             if (fx.To > EffectTo.Other) return Reason.BadShape;
+            if (row->Recipe == Recipe.StatGrant)
+            {
+                uint shape = fx.Arg0 != 0 ? fx.Arg0 : row->DefaultShape;
+                if (shape > 7 || ((row->ShapeMask >> (int)shape) & 1) == 0) return Reason.BadShape;
+            }
             int amount, frames;
             return Limits(row, fx.Amount != 0, fx.Amount, fx.Frames != 0, fx.Frames, out amount, out frames);
         }
@@ -1405,7 +1410,8 @@ namespace Bond
             uint firstGrant;
             int grants;
             bool more;
-            Reason why = Build(row, fx->Verb, BondIds.ReactorIssuer, source, amount, frames, true, fx->Arg0, 0,
+            bool hasArg0 = fx->Arg0 != 0 || row->Recipe == Recipe.ArmReactor;
+            Reason why = Build(row, fx->Verb, BondIds.ReactorIssuer, source, amount, frames, hasArg0, fx->Arg0, 0,
                                targets, n, BondIds.NoMask, 0, null, depth, ref buffer, out firstGrant, out grants, out more);
             if (why != Reason.None || buffer.Count == 0)
             {

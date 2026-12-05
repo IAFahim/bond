@@ -62,9 +62,9 @@ namespace Bond.Unity.Sv
         /// <summary>Edges of the last observed frame (sv events and injected inputs), for display.</summary>
         public readonly List<Edge> LastEdges = new List<Edge>(64);
 
-        readonly Edge* edges;
-        readonly Edge* scratch;
-        readonly int maxEdges;
+        Edge* edges;
+        Edge* scratch;
+        int edgeCapacity;
         readonly List<Edge> pendingInputs = new List<Edge>(16);
         // Inputs are part of history like commands: the inputs observed on each frame, so a rewind replays them.
         readonly Dictionary<uint, Edge[]> inputHistory = new Dictionary<uint, Edge[]>();
@@ -83,9 +83,9 @@ namespace Bond.Unity.Sv
             Bond = bond;
             World = world ?? throw new ArgumentNullException(nameof(world));
             Host = host;
-            this.maxEdges = Math.Max(64, maxEdges);
-            edges = (Edge*)Mem.Alloc((long)this.maxEdges * sizeof(Edge));
-            scratch = (Edge*)Mem.Alloc((long)this.maxEdges * sizeof(Edge));
+            edgeCapacity = Math.Max(64, maxEdges);
+            edges = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
+            scratch = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
         }
 
         /// <summary>The frame Bond applies next. sv's frame counter runs in step with it.</summary>
@@ -210,6 +210,19 @@ namespace Bond.Unity.Sv
             if (LastApply != FrameResult.Ok) Note("Apply frame " + frame + ": " + LastApply);
         }
 
+        void Room(int needed)
+        {
+            if (needed <= edgeCapacity) return;
+            int capacity = Math.Max(needed, edgeCapacity * 2);
+            Edge* grown = (Edge*)Mem.Alloc((long)capacity * sizeof(Edge));
+            Mem.Copy(grown, edges, (long)edgeCapacity * sizeof(Edge));
+            Mem.Free(edges);
+            Mem.Free(scratch);
+            edges = grown;
+            scratch = (Edge*)Mem.Alloc((long)capacity * sizeof(Edge));
+            edgeCapacity = capacity;
+        }
+
         void ObserveLast()
         {
             FrameLoop<TKernels> loop = World.Loop;
@@ -217,14 +230,19 @@ namespace Bond.Unity.Sv
             LastEdges.Clear();
             int count = 0;
             HostEvent* evs = loop.Events;
-            for (int i = 0; i < loop.EventCount && count < maxEdges; i++)
+            Room(loop.EventCount);
+            for (int i = 0; i < loop.EventCount; i++)
                 edges[count++] = new Edge(evs[i].Entered ? EdgeKind.EventEnter : EdgeKind.EventLeave, (ushort)evs[i].Event, (uint)evs[i].Slot);
             inputHistory.TryGetValue(frame, out Edge[] earlier);
             if (earlier != null)
-                for (int i = 0; i < earlier.Length && count < maxEdges; i++) edges[count++] = earlier[i];
+            {
+                Room(count + earlier.Length);
+                for (int i = 0; i < earlier.Length; i++) edges[count++] = earlier[i];
+            }
             if (pendingInputs.Count > 0)
             {
-                for (int i = 0; i < pendingInputs.Count && count < maxEdges; i++) edges[count++] = pendingInputs[i];
+                Room(count + pendingInputs.Count);
+                for (int i = 0; i < pendingInputs.Count; i++) edges[count++] = pendingInputs[i];
                 var all = new Edge[(earlier?.Length ?? 0) + pendingInputs.Count];
                 earlier?.CopyTo(all, 0);
                 pendingInputs.CopyTo(all, earlier?.Length ?? 0);
@@ -236,7 +254,8 @@ namespace Bond.Unity.Sv
                 bridgeEdges.Clear();
                 for (int i = 0; i < bridges.Count; i++)
                     bridges[i].Step(frame, FixedDeltaTime, bridgeEdges);
-                for (int i = 0; i < bridgeEdges.Count && count < maxEdges; i++)
+                Room(count + bridgeEdges.Count);
+                for (int i = 0; i < bridgeEdges.Count; i++)
                     edges[count++] = bridgeEdges[i];
             }
             if ((frame & 63) == 0) ForgetInputsBefore(OldestRewindable);

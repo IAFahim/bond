@@ -18,10 +18,10 @@ namespace Sv.Bond
         public readonly float FixedDeltaTime;
         public readonly ulong PackHash;
 
-        readonly Edge* edgeBuffer;
-        readonly Edge* edgeScratch;
+        Edge* edgeBuffer;
+        Edge* edgeScratch;
         readonly BondOp* remoteOpBuffer;
-        readonly int maxEdges;
+        int edgeCapacity;
         readonly int maxRemoteOps;
         readonly List<Edge> tempEdges;
         readonly List<Edge> pendingInputEdges;
@@ -49,10 +49,10 @@ namespace Sv.Bond
             Sa = sa;
             FixedDeltaTime = fixedDeltaTime;
             PackHash = packHash;
-            this.maxEdges = Math.Max(64, maxEdges);
+            edgeCapacity = Math.Max(64, maxEdges);
             this.maxRemoteOps = Math.Max(64, maxRemoteOps);
-            edgeBuffer = (Edge*)Mem.Alloc((long)this.maxEdges * sizeof(Edge));
-            edgeScratch = (Edge*)Mem.Alloc((long)this.maxEdges * sizeof(Edge));
+            edgeBuffer = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
+            edgeScratch = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
             remoteOpBuffer = (BondOp*)Mem.Alloc((long)this.maxRemoteOps * sizeof(BondOp));
             tempEdges = new List<Edge>(128);
             pendingInputEdges = new List<Edge>(32);
@@ -102,7 +102,15 @@ namespace Sv.Bond
             Gi?.Step(tempEdges);
             Sa?.Step(FixedDeltaTime, tempEdges);
 
-            int count = Math.Min(tempEdges.Count, maxEdges);
+            int count = tempEdges.Count;
+            if (count > edgeCapacity)
+            {
+                Mem.Free(edgeBuffer);
+                Mem.Free(edgeScratch);
+                edgeCapacity = Math.Max(count, edgeCapacity * 2);
+                edgeBuffer = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
+                edgeScratch = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
+            }
             for (int i = 0; i < count; i++)
                 edgeBuffer[i] = tempEdges[i];
 
@@ -170,11 +178,16 @@ namespace Sv.Bond
                 return false;
 
             uint resumeTo = Bond.NextFrame;
+            if (count > Bond.Input.Capacity - Bond.Input.Used)
+                return false;
+            for (int i = 0; i < count; i++)
+                if (remoteOpBuffer[i].IsMasked && !Bond.Masks.IsLive(remoteOpBuffer[i].Mask))
+                    return false;
             if (count > 0)
             {
-                bool needRewind = false;
+                bool needRewind = false, added = true;
                 int start = 0;
-                while (start < count)
+                while (added && start < count)
                 {
                     ushort issuer = remoteOpBuffer[start].Issuer;
                     uint seq = remoteOpBuffer[start].Seq;
@@ -192,7 +205,10 @@ namespace Sv.Bond
                         int chunk = Math.Min(cmdOps, BondIds.MaxOpsPerCommand);
                         JournalAdd add = Bond.AddRemote(remoteOpBuffer + start, chunk);
                         if (add == JournalAdd.Invalid || add == JournalAdd.Full)
-                            return false;
+                        {
+                            added = false;
+                            break;
+                        }
                         if (add == JournalAdd.OkLate)
                             needRewind = true;
                         start += chunk;
@@ -202,6 +218,7 @@ namespace Sv.Bond
 
                 if (needRewind && pktFrame < resumeTo && !RewindAndReplay(pktFrame, resumeTo))
                     return false;
+                return added;
             }
             return true;
         }
