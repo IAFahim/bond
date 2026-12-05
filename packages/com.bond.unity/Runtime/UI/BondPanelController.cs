@@ -237,7 +237,7 @@ namespace Bond.Unity
             if (_sldRewind != null)
             {
                 _ignoreRewindSliderCallback = true;
-                int minFrame = Math.Max(0, (int)rt->CurrentFrame - BondArenaRuntime.RingHistoryCapacity + 4);
+                int minFrame = (int)rt->OldestRewindFrame;
                 int maxFrame = Math.Max(minFrame, (int)rt->CurrentFrame);
                 _sldRewind.lowValue = minFrame;
                 _sldRewind.highValue = maxFrame;

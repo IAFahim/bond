@@ -533,8 +533,7 @@ namespace Bond.Unity
     [StructLayout(LayoutKind.Sequential)]
     public unsafe struct BondArenaRuntime
     {
-        public const int RingHistoryCapacity = 512;
-        public const int RingHistoryMask = RingHistoryCapacity - 1;
+        public const int DefaultHistoryFrames = 512;
         public const int TraceCapacity = 256;
         public const int NameCharsCapacity = 2048;
 
@@ -562,6 +561,7 @@ namespace Bond.Unity
         public int EdgeScratchCount;
         public int NameCount;
         public int NameCharBytes;
+        public int HistoryFrames;
 
         public uint CurrentFrame;
         public int TimeScaleBp;
@@ -589,16 +589,18 @@ namespace Bond.Unity
             rt->EdgeScratchCap = 4096;
 
             BondConfig cfg = BondConfig.Default;
-            cfg.Window = RingHistoryCapacity;
-            cfg.KeepBack = 256;
+            int history = p.RingHistoryFrames >= 64 && p.RingHistoryFrames <= 4096 && (p.RingHistoryFrames & (p.RingHistoryFrames - 1)) == 0 ? p.RingHistoryFrames : DefaultHistoryFrames;
+            rt->HistoryFrames = history;
+            cfg.Window = history;
+            cfg.KeepBack = history / 2;
             cfg.MaxDefer = 16;
             cfg.JournalOps = 16384;
             cfg.DerivedOps = 16384;
             cfg.MaxOpsPerFrame = 4096;
             cfg.MaxDerivedPerFrame = 4096;
             cfg.Grants = p.LedgerCapacity >= 64 ? p.LedgerCapacity : 1024;
-            cfg.ReactorDefs = 128;
-            cfg.ReactorArms = 256;
+            cfg.ReactorDefs = p.ReactorCapacity >= 16 ? p.ReactorCapacity : 128;
+            cfg.ReactorArms = cfg.ReactorDefs * 2;
             cfg.Masks = 256;
             cfg.ChunkCount = (rt->UnitCount + 63) / 64;
             if (cfg.ChunkCount < 1) cfg.ChunkCount = 1;
@@ -613,8 +615,8 @@ namespace Bond.Unity
             rt->IssuerClasses = (byte*)Mem.Alloc(BondIds.IssuerSlots);
             rt->CausedEdges = (uint*)Mem.Alloc(64L * sizeof(uint));
             rt->Units = (BondUnitState*)Mem.Alloc((long)rt->UnitCount * sizeof(BondUnitState));
-            rt->Snapshots = (BondUnitState*)Mem.Alloc((long)RingHistoryCapacity * rt->UnitCount * sizeof(BondUnitState));
-            rt->SnapshotMetas = (BondSnapshotMeta*)Mem.Alloc((long)RingHistoryCapacity * sizeof(BondSnapshotMeta));
+            rt->Snapshots = (BondUnitState*)Mem.Alloc((long)history * rt->UnitCount * sizeof(BondUnitState));
+            rt->SnapshotMetas = (BondSnapshotMeta*)Mem.Alloc((long)history * sizeof(BondSnapshotMeta));
             rt->TraceEntries = (BondTraceEntry*)Mem.Alloc((long)TraceCapacity * sizeof(BondTraceEntry));
             rt->EdgeScratch = (Edge*)Mem.Alloc((long)rt->EdgeScratchCap * sizeof(Edge));
             rt->EdgeSortScratch = (Edge*)Mem.Alloc((long)rt->EdgeScratchCap * sizeof(Edge));
@@ -889,11 +891,14 @@ namespace Bond.Unity
             }
         }
 
+        public uint OldestRewindFrame => CurrentFrame > (uint)Config.KeepBack ? CurrentFrame - (uint)Config.KeepBack : 0u;
+
         public bool RewindTo(uint targetFrame)
         {
             fixed (BondArenaRuntime* self = &this)
             {
-                int slot = (int)(targetFrame & RingHistoryMask);
+                if (targetFrame < OldestRewindFrame) return false;
+                int slot = (int)(targetFrame & (uint)(HistoryFrames - 1));
                 BondSnapshotMeta* meta = SnapshotMetas + slot;
                 if (meta->Valid == 0 || meta->Frame != targetFrame) return false;
                 if (!Loop.Rewind(targetFrame)) return false;
@@ -909,7 +914,7 @@ namespace Bond.Unity
 
         public static void SaveSnapshot(BondArenaRuntime* rt, uint frame)
         {
-            int slot = (int)(frame & RingHistoryMask);
+            int slot = (int)(frame & (uint)(rt->HistoryFrames - 1));
             Mem.Copy(rt->Snapshots + (long)slot * rt->UnitCount, rt->Units, (long)rt->UnitCount * sizeof(BondUnitState));
             BondSnapshotMeta* meta = rt->SnapshotMetas + slot;
             meta->Frame = frame;
