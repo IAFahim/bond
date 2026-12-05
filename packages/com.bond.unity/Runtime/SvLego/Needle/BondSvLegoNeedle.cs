@@ -312,7 +312,14 @@ namespace Bond.Unity.SvLego
         {
             if (talking) Microphone.End(null);
             talking = false;
-            transcription?.Wait();
+            try
+            {
+                transcription?.Wait();
+            }
+            catch (AggregateException failed)
+            {
+                Debug.LogException(failed, this);
+            }
             transcription = null;
             whistle?.Dispose();
             whistle = null;

@@ -45,43 +45,51 @@ namespace Bond.Unity.SvLego
         public BondSvLegoSession(BondSvLegoWorldSettings settings)
         {
             if (settings == null) throw new ArgumentNullException(nameof(settings), "a BondSvLegoWorldSettings asset");
-            Settings = settings;
-            int capacity = settings.EntityCapacity;
-            int history = Math.Max(BondSvLegoWorldSettings.MinHistoryFrames, Math.Min(BondSvLegoWorldSettings.MaxHistoryFrames, settings.HistoryFrames));
-            Tables = new BondGeneratedTables();
-            Names = default;
-            BondConfig cfg = BondConfig.Default;
-            cfg.KeepBack = history;
-            cfg.InputDelay = 0;
-            cfg.Window = WindowFor(history, cfg.InputDelay, cfg.MaxDefer);
-            cfg.ChunkCount = capacity / BondSvLegoWorldSettings.SlotsPerSvChunk;
-            Bond = BondLoop.Create(cfg, Tables.Tables);
-            World = PackWorld.Create(new HostOptions { EntityCapacity = capacity, FramesPerEpoch = 1, RingEpochs = 2 * history });
-            Driver = new BondSvDriver<HostKernels, NoHostOpHandler>(Bond, World);
-            Driver.StepsPerSecond = settings.StepsPerSecond;
-            Driver.Paused = settings.StartPaused;
-
-            for (int v = 0; v < Tables.Tables.VerbCount; v++) Verbs.Add(NameOf(NameKind.Verb, (uint)v));
-            armVerb = (ushort)Verbs.IndexOf("arm_reactor");
-            int castCount = Math.Max(1, settings.Cast.Count);
-            int[] unitSlots = new int[settings.Cast.Count];
-            float[] unitX = new float[settings.Cast.Count];
-            float[] unitY = new float[settings.Cast.Count];
-            for (int i = 0; i < settings.Cast.Count; i++)
+            try
             {
-                BondSvLegoCastMember member = settings.Cast[i];
-                int slot = World.Spawn((int)member.Template);
-                double angle = i * Math.PI * 2.0 / castCount;
-                int px = (int)Math.Round(32.0 + Math.Cos(angle) * 8.0);
-                int py = (int)Math.Round(32.0 + Math.Sin(angle) * 8.0);
-                unitSlots[i] = slot;
-                unitX[i] = px;
-                unitY[i] = py;
-                Units.Add(new LegoUnit { Slot = slot, Template = member.Template, Name = member.ShownName, PlaceX = px, PlaceY = py });
-                Bond.Names.Add(Hash64.Name(Encoding.UTF8.GetBytes(member.ShownName)), (uint)slot);
+                Settings = settings;
+                int capacity = settings.EntityCapacity;
+                int history = Math.Max(BondSvLegoWorldSettings.MinHistoryFrames, Math.Min(BondSvLegoWorldSettings.MaxHistoryFrames, settings.HistoryFrames));
+                Tables = new BondGeneratedTables();
+                Names = default;
+                BondConfig cfg = BondConfig.Default;
+                cfg.KeepBack = history;
+                cfg.InputDelay = 0;
+                cfg.Window = WindowFor(history, cfg.InputDelay, cfg.MaxDefer);
+                cfg.ChunkCount = capacity / BondSvLegoWorldSettings.SlotsPerSvChunk;
+                Bond = BondLoop.Create(cfg, Tables.Tables);
+                World = PackWorld.Create(new HostOptions { EntityCapacity = capacity, FramesPerEpoch = 1, RingEpochs = 2 * history });
+                Driver = new BondSvDriver<HostKernels, NoHostOpHandler>(Bond, World);
+                Driver.StepsPerSecond = settings.StepsPerSecond;
+                Driver.Paused = settings.StartPaused;
+
+                for (int v = 0; v < Tables.Tables.VerbCount; v++) Verbs.Add(NameOf(NameKind.Verb, (uint)v));
+                armVerb = (ushort)Verbs.IndexOf("arm_reactor");
+                int castCount = Math.Max(1, settings.Cast.Count);
+                int[] unitSlots = new int[settings.Cast.Count];
+                float[] unitX = new float[settings.Cast.Count];
+                float[] unitY = new float[settings.Cast.Count];
+                for (int i = 0; i < settings.Cast.Count; i++)
+                {
+                    BondSvLegoCastMember member = settings.Cast[i];
+                    int slot = World.Spawn((int)member.Template);
+                    double angle = i * Math.PI * 2.0 / castCount;
+                    int px = (int)Math.Round(32.0 + Math.Cos(angle) * 8.0);
+                    int py = (int)Math.Round(32.0 + Math.Sin(angle) * 8.0);
+                    unitSlots[i] = slot;
+                    unitX[i] = px;
+                    unitY[i] = py;
+                    Units.Add(new LegoUnit { Slot = slot, Template = member.Template, Name = member.ShownName, PlaceX = px, PlaceY = py });
+                    Bond.Names.Add(Hash64.Name(Encoding.UTF8.GetBytes(member.ShownName)), (uint)slot);
+                }
+                AttachOptionalBridges(unitSlots, unitX, unitY, history);
+                Driver.Note("Lego pack: " + Units.Count + " units, " + Verbs.Count + " verbs, " + BondGeneratedRules.Count + " pack rules, " + history + " frames of history");
             }
-            AttachOptionalBridges(unitSlots, unitX, unitY, history);
-            Driver.Note("Lego pack: " + Units.Count + " units, " + Verbs.Count + " verbs, " + BondGeneratedRules.Count + " pack rules, " + history + " frames of history");
+            catch
+            {
+                Dispose();
+                throw;
+            }
         }
 
         void AttachOptionalBridges(int[] unitSlots, float[] unitX, float[] unitY, int history)
@@ -356,10 +364,10 @@ namespace Bond.Unity.SvLego
         {
             if (disposed) return;
             disposed = true;
-            Driver.Dispose();
-            World.Dispose();
+            Driver?.Dispose();
+            World?.Dispose();
             Bond.Dispose();
-            Tables.Dispose();
+            Tables?.Dispose();
         }
     }
 }

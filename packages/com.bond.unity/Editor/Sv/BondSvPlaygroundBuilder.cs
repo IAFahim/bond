@@ -24,6 +24,8 @@ namespace Bond.Unity.SvLego.Editor
         [MenuItem("Bond/Build Sv Lego Playground")]
         public static void BuildBatch()
         {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondPlayground");
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondSvPlayground");
             BondPlaygroundBuilder.EnsureFolder(OutputFolder, "Settings");

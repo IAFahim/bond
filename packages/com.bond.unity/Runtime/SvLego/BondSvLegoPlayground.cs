@@ -58,9 +58,22 @@ namespace Bond.Unity.SvLego
 
         World WorldToRunIn => boundWorld != null && boundWorld.IsCreated ? boundWorld : World.DefaultGameObjectInjectionWorld;
 
+        [SerializeField, HideInInspector] bool started;
+
         void Start()
         {
+            started = true;
             Begin();
+        }
+
+        void OnEnable()
+        {
+            if (started) Begin();
+        }
+
+        void OnDisable()
+        {
+            End();
         }
 
         public void Begin()

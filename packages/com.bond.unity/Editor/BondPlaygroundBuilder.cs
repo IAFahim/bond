@@ -23,6 +23,8 @@ namespace Bond.Unity.Editor
         [MenuItem("Bond/Build Playground Scene")]
         public static void BuildBatch()
         {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
+                return;
             EnsureFolder("Assets", "BondPlayground");
 
             LoadOrCreateConfig();

@@ -16,9 +16,9 @@ namespace Bond.Unity.Timeline.Editor
             var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(timelinePath);
             if (timeline != null && !hasLegacySubAssets)
             {
-                foreach (var rootTrack in timeline.GetRootTracks())
+                foreach (var outputTrack in timeline.GetOutputTracks())
                 {
-                    if (rootTrack is TlTrack tlTrack && tlTrack.Template is Bond_Unity_Timeline_BondCommandClip_TlData)
+                    if (outputTrack is TlTrack tlTrack && tlTrack.Template is Bond_Unity_Timeline_BondCommandClip_TlData)
                         return timeline;
                 }
             }

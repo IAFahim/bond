@@ -43,7 +43,7 @@ namespace Bond.Unity.Editor
                 }
                 if (GUILayout.Button("Build Playground Scene & Assets"))
                 {
-                    BondPlaygroundBuilder.BuildBatch();
+                    EditorApplication.delayCall += BondPlaygroundBuilder.BuildBatch;
                 }
             }
 
