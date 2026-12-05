@@ -310,7 +310,7 @@ namespace Bond.Lego
                                 case 40: Command.RuleIfValue.OfStat = global::Bond.Lego.SayLane.Fury; break;
                                 case 41: Command.RuleIfValue.OfStat = global::Bond.Lego.SayLane.CritRoll; break;
                             }
-                            Command.Presence |= 0x16u;
+                            Command.Presence |= 0x10u;
                             break;
                         }
                     }
@@ -526,7 +526,7 @@ namespace Bond.Lego
                                 case "trigger":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleWhen.Trigger = SayTriggerFrom(member.Value.Text);
+                                        command.RuleWhen.Trigger = Bond_Lego_SayTriggerFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -553,14 +553,14 @@ namespace Bond.Lego
                                 case "stat":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleIfValue.Stat = SayLaneFrom(member.Value.Text);
+                                        command.RuleIfValue.Stat = Bond_Lego_SayLaneFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
                                 case "op":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleIfValue.Op = SayCmpFrom(member.Value.Text);
+                                        command.RuleIfValue.Op = Bond_Lego_SayCmpFrom(member.Value.Text);
                                         command.Presence |= 0x2u;
                                     }
                                     break;
@@ -574,15 +574,16 @@ namespace Bond.Lego
                                 case "unit":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleIfValue.Unit = SayUnitFrom(member.Value.Text);
+                                        command.RuleIfValue.Unit = Bond_Lego_SayUnitFrom(member.Value.Text);
                                         command.Presence |= 0x8u;
                                     }
                                     break;
+                                case "of_stat":
                                 case "ofStat":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleIfValue.OfStat = SayLaneFrom(member.Value.Text);
-                                        command.Presence |= 0x16u;
+                                        command.RuleIfValue.OfStat = Bond_Lego_SayLaneFrom(member.Value.Text);
+                                        command.Presence |= 0x10u;
                                     }
                                     break;
                             }
@@ -601,7 +602,7 @@ namespace Bond.Lego
                                 case "ev":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleIfHas.Ev = SayEventFrom(member.Value.Text);
+                                        command.RuleIfHas.Ev = Bond_Lego_SayEventFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -628,7 +629,7 @@ namespace Bond.Lego
                                 case "verb":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleThen.Verb = SayVerbFrom(member.Value.Text);
+                                        command.RuleThen.Verb = Bond_Lego_SayVerbFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -646,6 +647,7 @@ namespace Bond.Lego
                                         command.Presence |= 0x4u;
                                     }
                                     break;
+                                case "on_self":
                                 case "onSelf":
                                     if (member.Value.Kind == global::Needle.JsonKind.Bool)
                                     {
@@ -669,7 +671,7 @@ namespace Bond.Lego
                                 case "cls":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleFor.Cls = SayClassFrom(member.Value.Text);
+                                        command.RuleFor.Cls = Bond_Lego_SayClassFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -696,7 +698,7 @@ namespace Bond.Lego
                                 case "hold":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RuleHold.Hold = SayHoldFrom(member.Value.Text);
+                                        command.RuleHold.Hold = Bond_Lego_SayHoldFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -735,7 +737,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayTrigger SayTriggerFrom(string text)
+        static global::Bond.Lego.SayTrigger Bond_Lego_SayTriggerFrom(string text)
         {
             switch (text)
             {
@@ -751,7 +753,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayLane SayLaneFrom(string text)
+        static global::Bond.Lego.SayLane Bond_Lego_SayLaneFrom(string text)
         {
             switch (text)
             {
@@ -801,7 +803,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayCmp SayCmpFrom(string text)
+        static global::Bond.Lego.SayCmp Bond_Lego_SayCmpFrom(string text)
         {
             switch (text)
             {
@@ -815,7 +817,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayUnit SayUnitFrom(string text)
+        static global::Bond.Lego.SayUnit Bond_Lego_SayUnitFrom(string text)
         {
             switch (text)
             {
@@ -825,7 +827,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayEvent SayEventFrom(string text)
+        static global::Bond.Lego.SayEvent Bond_Lego_SayEventFrom(string text)
         {
             switch (text)
             {
@@ -836,7 +838,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayVerb SayVerbFrom(string text)
+        static global::Bond.Lego.SayVerb Bond_Lego_SayVerbFrom(string text)
         {
             switch (text)
             {
@@ -856,7 +858,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayClass SayClassFrom(string text)
+        static global::Bond.Lego.SayClass Bond_Lego_SayClassFrom(string text)
         {
             switch (text)
             {
@@ -868,7 +870,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayHold SayHoldFrom(string text)
+        static global::Bond.Lego.SayHold Bond_Lego_SayHoldFrom(string text)
         {
             switch (text)
             {

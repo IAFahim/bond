@@ -483,7 +483,7 @@ namespace Bond.Lego
                             if (!_numberOverflow && System.Buffers.Text.Utf8Parser.TryParse(_number.Span, out int number6_4, out int used6_4) && used6_4 == _number.Length)
                             {
                                 Command.PlaceAura.Y = number6_4;
-                                Command.Presence |= 0x16u;
+                                Command.Presence |= 0x10u;
                             }
                             break;
                         }
@@ -787,7 +787,7 @@ namespace Bond.Lego
                                 case "who":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.BoostPower.Who = SayWhoFrom(member.Value.Text);
+                                        command.BoostPower.Who = Bond_Lego_SayWhoFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -808,7 +808,7 @@ namespace Bond.Lego
                                 case "shape":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.BoostPower.Shape = SayShapeFrom(member.Value.Text);
+                                        command.BoostPower.Shape = Bond_Lego_SayShapeFrom(member.Value.Text);
                                         command.Presence |= 0x8u;
                                     }
                                     break;
@@ -855,7 +855,7 @@ namespace Bond.Lego
                                 case "who":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.PlayTl.Who = SayWhoFrom(member.Value.Text);
+                                        command.PlayTl.Who = Bond_Lego_SayWhoFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -889,7 +889,7 @@ namespace Bond.Lego
                                 case "who":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.PlaceAura.Who = SayWhoFrom(member.Value.Text);
+                                        command.PlaceAura.Who = Bond_Lego_SayWhoFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -918,7 +918,7 @@ namespace Bond.Lego
                                     if (member.Value.Kind == global::Needle.JsonKind.Number && int.TryParse(member.Value.Text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n4))
                                     {
                                         command.PlaceAura.Y = n4;
-                                        command.Presence |= 0x16u;
+                                        command.Presence |= 0x10u;
                                     }
                                     break;
                             }
@@ -937,7 +937,7 @@ namespace Bond.Lego
                                 case "who":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.PlayMotion.Who = SayWhoFrom(member.Value.Text);
+                                        command.PlayMotion.Who = Bond_Lego_SayWhoFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -971,7 +971,7 @@ namespace Bond.Lego
                                 case "who":
                                     if (member.Value.Kind == global::Needle.JsonKind.String)
                                     {
-                                        command.RevokePower.Who = SayWhoFrom(member.Value.Text);
+                                        command.RevokePower.Who = Bond_Lego_SayWhoFrom(member.Value.Text);
                                         command.Presence |= 0x1u;
                                     }
                                     break;
@@ -1030,7 +1030,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayWho SayWhoFrom(string text)
+        static global::Bond.Lego.SayWho Bond_Lego_SayWhoFrom(string text)
         {
             switch (text)
             {
@@ -1045,7 +1045,7 @@ namespace Bond.Lego
             }
         }
 
-        static global::Bond.Lego.SayShape SayShapeFrom(string text)
+        static global::Bond.Lego.SayShape Bond_Lego_SayShapeFrom(string text)
         {
             switch (text)
             {

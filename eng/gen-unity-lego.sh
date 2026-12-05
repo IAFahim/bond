@@ -44,8 +44,18 @@ cat > "$work/NeedleSnapshot.csproj" <<XML
 XML
 dotnet build "$work/NeedleSnapshot.csproj" -c Release -v quiet --nologo > "$work/build.log" 2>&1 || { cat "$work/build.log"; exit 1; }
 found=0
-while IFS= read -r f; do cp "$f" "$needle_out/$(basename "$f")"; found=$((found + 1)); done < <(find "$work/generated" -name '*Tools.g.cs')
+kept=" SayCommands.g.cs "
+while IFS= read -r f; do
+  name=$(basename "$f" .g.cs)
+  name=${name##*.}.g.cs
+  cp "$f" "$needle_out/$name"
+  kept="$kept$name "
+  found=$((found + 1))
+done < <(find "$work/generated" -name '*Tools.g.cs')
 [ "$found" -gt 0 ] || { echo "gen-unity-lego: Needle's generator wrote nothing" >&2; exit 1; }
+for f in "$needle_out"/*.g.cs; do
+  case "$kept" in *" $(basename "$f") "*) ;; *) rm -f "$f" "$f.meta" ;; esac
+done
 
 for f in "$out"/Bond/*.g.cs "$out"/Sv/* "$needle_out"/*.g.cs; do tmp=$(mktemp); tr -d '\r' < "$f" | sed '1s/^\xEF\xBB\xBF//' > "$tmp" && mv "$tmp" "$f"; done
 echo "gen-unity-lego: $(ls "$out/Bond" | grep -c '\.g\.cs$') Bond files, $(ls "$out/Sv" | grep -vc '\.meta$') sv files, $(ls "$needle_out" | grep -c '\.g\.cs$') Needle files"
