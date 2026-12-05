@@ -1,0 +1,1136 @@
+[UnityConnectServicesConfig] Local config successfully read: "/usr/share/unity3d/config/services-config.json"
+[UnityConnectServicesConfig] Service configuration:
+    "servicesConfigBaseUrl": "",
+    "disableServicesWindow": false,
+    "disableUserLogin": false,
+    "entitlementCacheTimeoutInSeconds": 60,
+    "clientConnectTimeoutSec": 60,
+    "clientHandshakeTimeoutSec": 30,
+    "clientResolveEntitlementsTimeoutSec": 30,
+    "clientUpdateLicenseTimeoutSec": 30,
+    "licensingServiceBaseUrl": "",
+    "enableProxyAutoconfig": "false"
+
+Unity Editor version:    7000.0.0a22 (dbac4d68c4de)
+Branch:                  trunk
+Build type:              Release
+Batch mode:              YES
+System name:             Linux
+Distro version:          #1 SMP PREEMPT_DYNAMIC Mon, 02 Nov 2026 10:32:17 +0000
+Kernel version:          7.2.15-1-omarchy
+Architecture:            x86_64
+Window Protocol:         Wayland (XWayland)
+Available memory:        31191 MB
+Date:                    2026-12-05T07:12:05Z
+VBCSCompilerPreWarmer: watching VBCSCompiler (PID 98246)
+VBCSCompilerPreWarmer: pre-warm launched (dotnet PID 98248)
+VBCSCompiler prewarm took 35.92 ms
+Initialize udev device monitor.
+[Licensing::Module] Trying to connect to existing licensing client channel...
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-os" at "2026-12-05T07:12:05.596306Z"
+[SignatureVerifier] Application signature verification not supported on this platform.
+
+COMMAND LINE ARGUMENTS:
+/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Unity
+-batchmode
+-nographics
+-projectPath
+/home/os/.cache/bond-unity-probe-7000.0.0a22
+-runTests
+-testPlatform
+PlayMode
+-testResults
+/home/os/GitHub/bond/artifacts/bond-unity/PlayMode.xml
+-logFile
+/home/os/GitHub/bond/artifacts/bond-unity/PlayMode.log
+Successfully changed project path to: /home/os/.cache/bond-unity-probe-7000.0.0a22
+/home/os/.cache/bond-unity-probe-7000.0.0a22
+[UnityMemory] Configuration Parameters - Can be set up in boot.config
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-gi-baking-worker=262144"
+    "memorysetup-temp-allocator-size-nav-mesh-worker=65536"
+    "memorysetup-temp-allocator-size-audio-worker=65536"
+    "memorysetup-temp-allocator-size-cloud-worker=32768"
+    "memorysetup-temp-allocator-size-preload-manager=33554432"
+    "memorysetup-remapper-allocator-initial-capacity=32768"
+    "memorysetup-temp-allocator-size-gfx=262144"
+    "memorysetup-entities-archetype-allocator-budget=16777216"
+    "memorysetup-entities-query-allocator-budget=16777216"
+    "memorysetup-allocator-temp-initial-block-size-main=262144"
+    "memorysetup-allocator-temp-initial-block-size-worker=262144"
+    "memorysetup-temp-allocator-size-background-worker=32768"
+    "memorysetup-temp-allocator-size-job-worker=262144"
+    "memorysetup-bucket-allocator-granularity=16"
+    "memorysetup-bucket-allocator-bucket-count=8"
+    "memorysetup-bucket-allocator-block-size=33554432"
+    "memorysetup-bucket-allocator-block-count=8"
+    "memorysetup-main-allocator-block-size=16777216"
+    "memorysetup-thread-allocator-block-size=16777216"
+    "memorysetup-main-allocator-mimalloc-enabled=1"
+    "memorysetup-gfx-main-allocator-block-size=16777216"
+    "memorysetup-gfx-thread-allocator-block-size=16777216"
+    "memorysetup-cache-allocator-block-size=4194304"
+    "memorysetup-typetree-allocator-block-size=2097152"
+    "memorysetup-profiler-bucket-allocator-granularity=16"
+    "memorysetup-profiler-bucket-allocator-bucket-count=8"
+    "memorysetup-profiler-bucket-allocator-block-size=33554432"
+    "memorysetup-profiler-bucket-allocator-block-count=8"
+    "memorysetup-profiler-allocator-block-size=16777216"
+    "memorysetup-profiler-editor-allocator-block-size=1048576"
+    "memorysetup-temp-allocator-size-main=16777216"
+    "memorysetup-job-temp-allocator-block-size=2097152"
+    "memorysetup-job-temp-allocator-block-size-background=1048576"
+    "memorysetup-job-temp-allocator-reduction-small-platforms=262144"
+Logging is directed to a specific file, skipping project log.
+Player connection [140256730209088]  Target information:
+
+Player connection [140256730209088]  * "[IP] 192.168.68.113 [Port] 55504 [ProcessId] 98230 [Flags] 130 [Guid] 3374955081 [EditorId] 3374955081 [Version] 1048832 [Id] LinuxEditor(16,192.168.68.113) [Debug] 1 [PackageName] LinuxEditor [ProjectName] Editor" 
+
+Player connection [140256730209088]  * "[IP] 100.107.231.68 [Port] 55504 [ProcessId] 98230 [Flags] 130 [Guid] 3374955081 [EditorId] 3374955081 [Version] 1048832 [Id] LinuxEditor(16,192.168.68.113) [Debug] 1 [PackageName] LinuxEditor [ProjectName] Editor" 
+
+Player connection [140256730209088]  * "[IP] 172.17.0.1 [Port] 55504 [ProcessId] 98230 [Flags] 130 [Guid] 3374955081 [EditorId] 3374955081 [Version] 1048832 [Id] LinuxEditor(16,192.168.68.113) [Debug] 1 [PackageName] LinuxEditor [ProjectName] Editor" 
+
+Player connection [140256730209088] Host joined multi-casting on [225.0.0.222:54997]...
+Player connection [140256730209088] Host joined alternative multi-casting on [225.0.0.222:34997]...
+[Licensing::Client] Error: HandshakeResponse reported an error:
+	ResponseCode: 505
+	ResponseStatus: Unsupported protocol version '1.19.0'.
+[Licensing::Module] Error: Failed to handshake to channel: "LicenseClient-os"
+[Licensing::IpcConnector] LicenseClient-os channel disconnected successfully.
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-os-1.19.0" at "2026-12-05T07:12:05.605039Z"
+[SignatureVerifier] Application signature verification not supported on this platform.
+[Licensing::Client] Handshaking with LicensingClient:
+  Version:                 1.19.0+4cc3dda
+  Session Id:              1f298e6814314ac2a97b1b3e15a1d5bd
+  Correlation Id:          8c0e3a6980ff32d405e72c6a4fddfc53
+  External correlation Id: 4159322708093140727
+  Machine Id:              GdSqijYbWpiqolT4aQ4aDNxQfnk=
+[Licensing::Module] Successfully connected to LicensingClient on channel: "LicenseClient-os-1.19.0" (connect: 0.00s, validation: 0.00s, handshake: 0.00s)
+[Licensing::IpcConnector] Successfully connected to: "LicenseClient-os-1.19.0-notifications" at "2026-12-05T07:12:05.608372Z"
+[Licensing::Module] Error: Access token is unavailable; failed to update
+[Licensing::Client] Successfully resolved entitlement details
+[Licensing::Module] License group:
+  Id: 5469322-UnityPersXXXX
+  Product: Unity Personal
+  Type: Assigned
+  Expiration: Unlimited
+Input System module state changed to: Initialized.
+[Licensing::Client] Successfully updated license, isAsync: True, time: 0.00
+[Licensing::Module] Licensing Background thread has ended after 0.02s
+[Physics::Module] Initialized fallback backend.
+[Physics::Module] Id: 0xdecafbad
+[Warning] Acquired exclusive lock but discovered existing shared memory pool, destroying and reinitialising
+Initialising UDS system complete:
+  - System type: Client
+  - Resource namespace: 6eddad9ceb61ff146438baef07d90b0f
+  - Shared memory size: 336592896
+  - Command buffer id: 1052632
+  - Command buffer size: 8192
+  - Hashmap size: 4194304
+  - Service connected: false
+[Package Manager] Connected to IPC stream "Upm-98230" after 0.2 seconds.
+[Licensing::Client] Successfully resolved entitlement details
+Library Redirect Path: Library/
+Launching Unity Data Store - /home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Tools/Unity.DataStore 
+Unity Data Store artifact dir = Library/DataStore, working dir = /home/os/.cache/bond-unity-probe-7000.0.0a22Unity Data Store running and initialised
+[Physics::Module] Selected backend (deferred post-plugins).
+[Physics::Module] Name: PhysX
+[Physics::Module] Id: 0xf2b8ea05
+[Physics::Module] SDK Version: 4.1.2
+[Physics::Module] Integration Version: 1.0.0
+[Physics::Module] Threading Mode: Multi-Threaded
+Initialize engine version: 7000.0.0a22 (dbac4d68c4de)
+[EntityIdStore] init: VM path (explicit commit), pageSize=4096, blockCount=262144, entitiesPerBlock=1024, blocksPerSlotPage=0, slots reserved=4294967296 bytes
+[Subsystems] Discovering subsystems at path /home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Resources/UnitySubsystems
+[Subsystems] Discovering subsystems at path /home/os/.cache/bond-unity-probe-7000.0.0a22/Assets
+Forcing GfxDevice: Null
+GfxDevice: creating device client; kGfxThreadingModeNonThreaded
+NullGfxDevice:
+    Version:  NULL 1.0 [1.0]
+    Renderer: Null Device
+    Vendor:   Unity Technologies
+Initialize CoreCLR
+Initialized ClrProfiler
+CodeReloadManager initialized
+Registering Unity assembly bundles:
+	/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/modules-assemblybundle.json
+	/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/PlaybackEngines/LinuxStandaloneSupport/assemblybundle.json
+ImportWorker Server TCP listen port: 0
+AcceleratorClientConnectionCallback - disconnected - :0
+Begin MonoManager ReloadAssembly
+Loaded Assemblies : TypeCache.Refresh : performing complete scan for 1-st domain.
+Loaded Assemblies : TypeCache.Refresh : scanning 182 assemblies
+Loaded Assemblies : TypeCache.Refresh : initializing pseudo-attribute cache
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.CodeDom'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Unity.AcceleratorClient'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Unity.AcceleratorClient.Bootstrap'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Unity.Cecil'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Unity.Cecil.Mdb'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Unity.Cecil.Pdb'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'acceleratorclientcore'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Unity.Private.Scripting'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Unity.Scripting.ObjectTransfer'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.LinuxStandalone.Extensions'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.UmbraModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.ShaderPreprocessorModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.ShaderCompilationModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.ShaderBuildSettingsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.PipelineModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.GraphicsStateCollectionSerializerModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.GIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.CoreBusinessMetricsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.AssetComplianceModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.XRModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.GenericRemoteModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.MediaModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.LightingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.EmbreeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.ContentLoadModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.VideoModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.VFXModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.UIElementsSamplesModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.U2DModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.TilemapModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.TextCoreTextEngineModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.TextCoreFontEngineModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.TextRenderingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.TerrainModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.SpriteShapeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.SpriteMaskModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.SketchUpModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.ShaderVariantAnalyserModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.SceneViewModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.SceneTemplateModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.SafeModeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.QuickInstallModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.PresetsUIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.Physics2DModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.NetworkProfilerModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.JobsProfilerModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.GridModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.GraphViewModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.DiagnosticsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.ClothModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.BuildProfileModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.BuildAnalysisModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.AIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.AdaptivePerformanceModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.DeviceSimulatorModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.AccessibilityModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.VectorGraphicsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.UIBuilderModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.UIToolkitAuthoringModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.AnimationWindowModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.PhysicsCore2DModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.TimelineFoundationModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.SmartStringsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.PropertiesModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.ProjectAuditorModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.PhysicsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.MathematicsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.LocalizationRuntimeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.UIElementsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.GraphToolkitModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.EntitiesModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.MultiplayerModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.HierarchyModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.QuickSearchModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.PlayModeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.EditorToolbarModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.GridAndSnapModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.UnityConnectModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.CommandStateObserverModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.BurstModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.AcceleratorClientModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.TreeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEditor.CoreModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UpbUnityAllocModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UmbraModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TetgenModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ShaderVariantAnalyticsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.RuntimeInitializeOnLoadManagerInitializerModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.PhysicsBackendPhysXModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.HotReloadModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.GraphicsStateCollectionSerializerModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.GIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.InputModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.XRModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityConsentModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.U2DRuntimeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.GameCenterModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ScreenCaptureModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.MetalFXModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.NVIDIAModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityWebRequestWWWModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityWebRequestAudioModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityWebRequestAssetBundleModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityWebRequestTextureModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.IntelXeSSModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.IdentifiersModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.CrashReportingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ClusterRendererModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ClusterInputModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.PerformanceReportingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityAnalyticsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AMDModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.WindModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.VirtualTexturingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.VideoModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.VFXModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.VehiclesModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityConnectModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TilemapModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TerrainPhysicsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TerrainModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.StreamingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.SpriteShapeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.SpriteMaskModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.RenderAs2DModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.Physics2DModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ParticleSystemModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.MarshallingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.LocalizationModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.GridModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.DirectorModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ClothModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AssetBundleModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AndroidJNIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AdaptivePerformanceModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.SubsystemsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityAnalyticsCommonModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.PhysicsCore2DModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TLSModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TimelineFoundationModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ScriptingReflectionModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.MultiplayerModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.LocalizationRuntimeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityWebRequestModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.SmartStringsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ContentLoadModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.HierarchyModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.EntitiesPropertiesModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.InsightsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UnityCurlModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.CommandStateObserverModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.DSPGraphModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AudioModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AnimationCoreModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.VectorGraphicsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ImageConversionModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UIElementsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.JSONSerializeModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AnimationModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.InputForUIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.PhysicsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.HierarchyCoreModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.IMGUIModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.UICommonModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.InputLegacyModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TextCoreTextEngineModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TextCoreFontEngineModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TextRenderingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.AccessibilityModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.PropertiesModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.CoreModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.EntitiesModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ManagedKernelModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.MathematicsModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.BurstModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.TypeRegistryModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'UnityEngine.ScriptingModule'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Unity.Scripting'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'System.Private.CoreLib'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.Private.CoreLib'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'System.Net.Sockets'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.Net.Sockets'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'ExCSS.Unity'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'ExCSS.Unity'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'System.ComponentModel.TypeConverter'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.ComponentModel.TypeConverter'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'System.Diagnostics.TraceSource'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.Diagnostics.TraceSource'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'System.Net.Primitives'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.Net.Primitives'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'System.ComponentModel.Primitives'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.ComponentModel.Primitives'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'Bee.BeeDriver2'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'Bee.BeeDriver2'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'System.Collections.NonGeneric'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.Collections.NonGeneric'
+Loaded Assemblies : TypeCache.Refresh : creating new Records for additional assembly 'System.Net.Http'
+Loaded Assemblies : TypeCache.Refresh : scanning assembly 'System.Net.Http'
+Loaded Assemblies : Dependency graph rebuilt
+Loaded Assemblies : TypeCache.Refresh : DONE! age = 0
+Loaded Assemblies : TypeCache.Refresh : partial scan of changed assemblies
+Loaded Assemblies : Detect changed : detected 182 up-to-date assemblies and 0 non-up-to-date assemblies 
+Loaded Assemblies : Detect changed : AllLoadedAssembliesAreUnchanged = true
+Loaded Assemblies : Detect changed : KnownAssembliesAreExactlyTheSame = true
+Loaded Assemblies : TypeCache.Refresh : initializing pseudo-attribute cache
+Loaded Assemblies : Dependency graph REUSED
+Loaded Assemblies : TypeCache.Refresh : DONE! age = 1
+Loaded Assemblies : TypeCache.Refresh : partial scan of changed assemblies
+Loaded Assemblies : Detect changed : detected 182 up-to-date assemblies and 0 non-up-to-date assemblies 
+Loaded Assemblies : Detect changed : AllLoadedAssembliesAreUnchanged = true
+Loaded Assemblies : Detect changed : KnownAssembliesAreExactlyTheSame = true
+Loaded Assemblies : TypeCache.Refresh : initializing pseudo-attribute cache
+Loaded Assemblies : Dependency graph REUSED
+Loaded Assemblies : TypeCache.Refresh : DONE! age = 2
+Registering precompiled unity dll's ...
+Register platform support module: /home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/PlaybackEngines/LinuxStandaloneSupport/UnityEditor.LinuxStandalone.Extensions.dll
+Registered in 0.001221 seconds.
+TypeManager.Initialize took: 35ms
+[MODES] ModeService[none].Initialize
+[MODES] ModeService[none].LoadModes
+[MODES] Loading mode Default (0) for mode-current-id-BondPlayground
+Package Manager log level set to [2]
+Native extension for LinuxStandalone target not found
+[Licensing::Client] Successfully resolved entitlement details
+ScheduleIndexationOnStartup MainProcess:False IndexOnStartup:False
+[Licensing::Client] Successfully resolved entitlement details
+Scripting: successfully reloaded assembly
+Code Reload Profiling: 5329ms
+	BeginReloadAssembly (883ms)
+	RebuildNativeTypeToScriptingClass (7ms)
+	initialDomainReloadingComplete (29ms)
+	LoadAllAssembliesAndSetupDomain (27ms)
+		LoadAssemblies (81ms)
+		RebuildTransferFunctionScriptingTraits (3ms)
+		TypeCache.Refresh (596ms)
+			TypeCache.ScanAssembly (547ms)
+		AnalyzeDomain (1ms)
+	FinalizeReload (4383ms)
+		SetupLoadedEditorAssemblies (0ms)
+			InitializePlatformSupportModulesInManaged (4ms)
+			BeforeProcessingInitializeOnLoad (59ms)
+			ProcessInitializeOnLoadAttributes (88ms)
+			ProcessInitializeOnLoadMethodAttributes (3902ms)
+	Serialization: 47ms
+		Read: 47ms, 14396137 bytes
+		Write: 0ms, 0 bytes
+[Licensing::Client] Successfully resolved entitlement details
+Application.AssetDatabase Initial Refresh Start
+[Package Manager] Restoring resolved packages state from cache
+[Licensing::Client] Successfully resolved entitlement details
+[Package Manager] Registered 74 packages:
+  Packages from [https://packages.unity.com]:
+    com.unity.ide.rider@3.1.1 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.ide.rider@9532b49736f4)
+    com.unity.ide.visualstudio@2.0.29 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.ide.visualstudio@42af3a235209)
+    com.unity.sdk.linux-x86_64@1.1.1 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.sdk.linux-x86_64@920bc08129cd)
+    com.unity.toolchain.linux-x86_64-linux@1.1.1 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.toolchain.linux-x86_64-linux@95ffda8fe8d9)
+    com.unity.sysroot.base@1.1.1 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.sysroot.base@0a249da1e1ab)
+    com.unity.nuget.mono-cecil@1.11.6 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.nuget.mono-cecil@ecb9724e46ff)
+    com.unity.searcher@4.9.5 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.searcher@a463122f2c00)
+    com.unity.scriptablebuildpipeline@4.0.3 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.scriptablebuildpipeline@8387807a49fb)
+  Built-in packages:
+    com.unity.inputsystem@7.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.inputsystem@b2c5235d3b65)
+    com.unity.render-pipelines.universal@17.7.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.render-pipelines.universal@991e1168e684)
+    com.unity.modules.accessibility@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.accessibility)
+    com.unity.modules.adaptiveperformance@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.adaptiveperformance)
+    com.unity.modules.ai@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.ai)
+    com.unity.modules.androidjni@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.androidjni)
+    com.unity.modules.animation@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.animation)
+    com.unity.modules.animationcore@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.animationcore)
+    com.unity.modules.assetbundle@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.assetbundle)
+    com.unity.modules.audio@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.audio)
+    com.unity.modules.cloth@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.cloth)
+    com.unity.modules.director@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.director)
+    com.unity.modules.imageconversion@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.imageconversion)
+    com.unity.modules.imgui@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.imgui)
+    com.unity.modules.jsonserialize@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.jsonserialize)
+    com.unity.modules.localizationruntime@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.localizationruntime)
+    com.unity.modules.particlesystem@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.particlesystem)
+    com.unity.modules.physics@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.physics)
+    com.unity.modules.physics2d@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.physics2d)
+    com.unity.modules.physicscore2d@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.physicscore2d)
+    com.unity.modules.screencapture@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.screencapture)
+    com.unity.modules.smartstrings@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.smartstrings)
+    com.unity.modules.spritemask@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.spritemask)
+    com.unity.modules.terrain@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.terrain)
+    com.unity.modules.terrainphysics@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.terrainphysics)
+    com.unity.modules.tetgen@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.tetgen)
+    com.unity.modules.tilemap@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.tilemap)
+    com.unity.modules.timelinefoundation@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.timelinefoundation)
+    com.unity.modules.ui@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.ui)
+    com.unity.modules.uielements@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.uielements)
+    com.unity.modules.umbra@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.umbra)
+    com.unity.modules.unityanalytics@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.unityanalytics)
+    com.unity.modules.unitywebrequest@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.unitywebrequest)
+    com.unity.modules.unitywebrequestassetbundle@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.unitywebrequestassetbundle)
+    com.unity.modules.unitywebrequestaudio@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.unitywebrequestaudio)
+    com.unity.modules.unitywebrequesttexture@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.unitywebrequesttexture)
+    com.unity.modules.unitywebrequestwww@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.unitywebrequestwww)
+    com.unity.modules.vectorgraphics@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.vectorgraphics)
+    com.unity.modules.vehicles@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.vehicles)
+    com.unity.modules.video@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.video)
+    com.unity.modules.wind@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.wind)
+    com.unity.modules.xr@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.xr)
+    com.unity.modules.subsystems@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.subsystems)
+    com.unity.modules.hierarchycore@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.hierarchycore)
+    com.unity.render-pipelines.core@17.7.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.render-pipelines.core@ec92cae2c138)
+    com.unity.shadergraph@17.7.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.shadergraph@8e730f2ed378)
+    com.unity.render-pipelines.universal-config@17.7.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.render-pipelines.universal-config@b8074c4d6c48)
+    com.unity.entities@7.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.entities@b0288f5781c6)
+    com.unity.entities.graphics@7.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.entities.graphics@39047414d813)
+    com.unity.timeline@7.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.timeline@01ad8e80c3b3)
+    com.unity.burst@2.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.burst@c3ed5b778d56)
+    com.unity.collections@7.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.collections@17da8af265b0)
+    com.unity.test-framework@1.9.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.test-framework@02f25c5d8817)
+    com.unity.graph-authoring@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.graph-authoring@6106c7e3b170)
+    com.unity.profiling.core@1.0.3 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.profiling.core@971e5e8f6ea9)
+    com.unity.test-framework.performance@7.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.test-framework.performance@c083fea6e61f)
+    com.unity.modules.hierarchy@1.0.0 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.modules.hierarchy)
+    com.unity.ext.nunit@2.1.2 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.unity.ext.nunit@d225f2ff438c)
+  Local packages:
+    com.bond.unity@file:/home/os/GitHub/bond/packages/com.bond.unity (location: /home/os/GitHub/bond/packages/com.bond.unity)
+  Git packages:
+    com.gi.entities@https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#46fde3f3bdc0477284e8d3138a23fce3ae3afad3 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.gi.entities@c4c78b81df97)
+    com.sa.motion.unity@https://github.com/IAFahim/sa-motion.git?path=/packages/com.sa.motion.unity#e56b12fe81fb7166c2c8a0984025220e3c07bb48 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.sa.motion.unity@b6f4963b69f2)
+    com.sv.engine@https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#eff683362fd93dcc86060091c3c493ac66c67d65 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.sv.engine@a52ba359bacd)
+    com.sv.unity.v4@https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#eff683362fd93dcc86060091c3c493ac66c67d65 (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.sv.unity.v4@c8380fd5ee60)
+    com.tl.pack.influence@https://github.com/IAFahim/tl.git?path=/packs/Influence#e01c37d797009d012be80b756fcda916e0a4a0fd (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.tl.pack.influence@85ccb7031493)
+    com.tl.pack.motion@https://github.com/IAFahim/tl.git?path=/packs/Motion#e01c37d797009d012be80b756fcda916e0a4a0fd (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.tl.pack.motion@e6a8e2efde3e)
+    com.tl.unity@https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#6a9afe94371ba71da6de38202bc904f98abe778e (location: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/PackageCache/com.tl.unity@b3e6ca003e75)
+[Subsystems] No new subsystems found in resolved package list.
+[Package Manager] Done registering packages in 0.01 seconds
+Assembly reference Packages/com.unity.entities/Unity.Scenes.Editor/Internals/Properties/Unity.Properties.Internals.asmref has no target assembly definition
+Starting: /home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Tools/BuildPipeline/bee_backend --ipc --defer-dag-verification --dagfile="Library/Bee/2400b0aE.dag" --continue-on-failure --profile="Library/Bee/backend1.traceevents" ScriptAssemblies
+WorkingDir: /home/os/.cache/bond-unity-probe-7000.0.0a22
+DisplayProgressbar: Compiling Scripts
+ExitCode: 3 Duration: 0s900ms
+[           0s] Csc Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.dll (+2 others) [CacheMiss 711d2ccdf736ce4c5ad563617be245c200000000000000000000000000000006]
+[1363/1403  0s] Csc Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.dll (+2 others)
+##### CommandLine
+"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/dotnet" exec "/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/sdk/10.0.303/Roslyn/bincore/csc.dll" /nostdlib /noconfig /shared "@Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.rsp" "@Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.rsp2"
+##### Contents of Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.rsp
+-target:library
+-out:"Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.dll"
+-refout:"Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.ref.dll"
+-define:UNITY_7000_0_0
+-define:UNITY_7000_0
+-define:UNITY_7000
+-define:UNITY_5_3_OR_NEWER
+-define:UNITY_5_4_OR_NEWER
+-define:UNITY_5_5_OR_NEWER
+-define:UNITY_5_6_OR_NEWER
+-define:UNITY_2017_1_OR_NEWER
+-define:UNITY_2017_2_OR_NEWER
+-define:UNITY_2017_3_OR_NEWER
+-define:UNITY_2017_4_OR_NEWER
+-define:UNITY_2018_1_OR_NEWER
+-define:UNITY_2018_2_OR_NEWER
+-define:UNITY_2018_3_OR_NEWER
+-define:UNITY_2018_4_OR_NEWER
+-define:UNITY_2019_1_OR_NEWER
+-define:UNITY_2019_2_OR_NEWER
+-define:UNITY_2019_3_OR_NEWER
+-define:UNITY_2019_4_OR_NEWER
+-define:UNITY_2020_1_OR_NEWER
+-define:UNITY_2020_2_OR_NEWER
+-define:UNITY_2020_3_OR_NEWER
+-define:UNITY_2021_1_OR_NEWER
+-define:UNITY_2021_2_OR_NEWER
+-define:UNITY_2021_3_OR_NEWER
+-define:UNITY_2022_1_OR_NEWER
+-define:UNITY_2022_2_OR_NEWER
+-define:UNITY_2022_3_OR_NEWER
+-define:UNITY_2023_1_OR_NEWER
+-define:UNITY_2023_2_OR_NEWER
+-define:UNITY_2023_3_OR_NEWER
+-define:UNITY_6000_0_OR_NEWER
+-define:UNITY_6000_1_OR_NEWER
+-define:UNITY_6000_2_OR_NEWER
+-define:UNITY_6000_3_OR_NEWER
+-define:UNITY_6000_4_OR_NEWER
+-define:UNITY_6000_5_OR_NEWER
+-define:UNITY_6000_6_OR_NEWER
+-define:UNITY_6000_7_OR_NEWER
+-define:UNITY_7000_0_OR_NEWER
+-define:UNITY_INCLUDE_TESTS
+-define:ENABLE_AUDIO
+-define:ENABLE_AUDIO_SCRIPTABLE_PIPELINE
+-define:ENABLE_BURST
+-define:ENABLE_CACHING
+-define:ENABLE_CLOTH
+-define:ENABLE_MICROPHONE
+-define:ENABLE_MULTIPLE_DISPLAYS
+-define:ENABLE_PHYSICS
+-define:ENABLE_TEXTURE_STREAMING
+-define:ENABLE_VIRTUALTEXTURING
+-define:ENABLE_LZMA
+-define:ENABLE_UNITYEVENTS
+-define:ENABLE_VR
+-define:ENABLE_WEBCAM
+-define:ENABLE_UNITYWEBREQUEST
+-define:ENABLE_WWW
+-define:ENABLE_CLOUD_SERVICES
+-define:ENABLE_CLOUD_SERVICES_ADS
+-define:ENABLE_CLOUD_SERVICES_USE_WEBREQUEST
+-define:ENABLE_UNITY_CONSENT
+-define:ENABLE_UNITY_CLOUD_IDENTIFIERS
+-define:ENABLE_CLOUD_SERVICES_CRASH_REPORTING
+-define:ENABLE_CLOUD_SERVICES_PURCHASING
+-define:ENABLE_CLOUD_SERVICES_ANALYTICS
+-define:ENABLE_CLOUD_SERVICES_BUILD
+-define:ENABLE_EDITOR_GAME_SERVICES
+-define:ENABLE_UNITY_GAME_SERVICES_ANALYTICS_SUPPORT
+-define:ENABLE_CLOUD_LICENSE
+-define:ENABLE_EDITOR_HUB_LICENSE
+-define:ENABLE_WEBSOCKET_CLIENT
+-define:ENABLE_GENERATE_NATIVE_PLUGINS_FOR_ASSEMBLIES_API
+-define:ENABLE_DIRECTOR_AUDIO
+-define:ENABLE_DIRECTOR_TEXTURE
+-define:ENABLE_MANAGED_JOBS
+-define:ENABLE_MANAGED_TRANSFORM_JOBS
+-define:ENABLE_MANAGED_ANIMATION_JOBS
+-define:ENABLE_MANAGED_AUDIO_JOBS
+-define:ENABLE_MANAGED_UNITYTLS
+-define:INCLUDE_DYNAMIC_GI
+-define:ENABLE_SCRIPTING_GC_WBARRIERS
+-define:RENDER_SOFTWARE_CURSOR
+-define:ENABLE_MARSHALLING_TESTS
+-define:ENABLE_VIDEO
+-define:ENABLE_NAVIGATION_OFFMESHLINK_TO_NAVMESHLINK
+-define:ENABLE_ACCELERATOR_CLIENT_DEBUGGING
+-define:ENABLE_SMARTSTRINGS
+-define:ENABLE_LOCALIZATION_RUNTIME
+-define:TEXTCORE_1_0_OR_NEWER
+-define:EDITOR_ONLY_NAVMESH_BUILDER_DEPRECATED
+-define:INCLUDE_UNIFIED_RAYTRACING_COMPUTE_BACKEND
+-define:INCLUDE_UNIFIED_RAYTRACING_HARDWARE_BACKEND
+-define:PLATFORM_STANDALONE_LINUX
+-define:PLATFORM_STANDALONE
+-define:UNITY_STANDALONE_LINUX
+-define:UNITY_STANDALONE
+-define:UNITY_STANDALONE_LINUX_API
+-define:SURFACE_CACHE_SUPPORTED
+-define:ENABLE_NETWORK
+-define:ENABLE_CRUNCH_TEXTURE_COMPRESSION
+-define:ENABLE_CLUSTER_SYNC
+-define:ENABLE_CLUSTERINPUT
+-define:ENABLE_SPATIALTRACKING
+-define:ENABLE_MODULAR_UNITYENGINE_ASSEMBLIES
+-define:PLATFORM_SUPPORTS_SPLIT_GRAPHICS_JOBS
+-define:PLATFORM_USES_EXPLICIT_MEMORY_MANAGER_INITIALIZER
+-define:PLATFORM_SUPPORTS_DISPLAYINFO_API
+-define:ENABLE_CORECLR
+-define:ENABLE_CORECLR_FIXME
+-define:UNITY_DOTS_DEBUG
+-define:NET
+-define:NET10_0
+-define:NET5_0_OR_GREATER
+-define:NET6_0_OR_GREATER
+-define:NET7_0_OR_GREATER
+-define:NET8_0_OR_GREATER
+-define:NET9_0_OR_GREATER
+-define:NET10_0_OR_GREATER
+-define:ENABLE_PROFILER
+-define:UNITY_INCLUDE_INSTRUMENTATION
+-define:DEBUG
+-define:TRACE
+-define:UNITY_ASSERTIONS
+-define:UNITY_ENABLE_CHECKS
+-define:UNITY_EDITOR
+-define:UNITY_EDITOR_64
+-define:UNITY_EDITOR_LINUX
+-define:ENABLE_UNITY_COLLECTIONS_CHECKS
+-define:ENABLE_BURST_AOT
+-define:UNITY_TEAM_LICENSE
+-define:ENABLE_CUSTOM_RENDER_TEXTURE
+-define:ENABLE_DIRECTOR
+-define:ENABLE_LOCALIZATION
+-define:ENABLE_SPRITES
+-define:ENABLE_TERRAIN
+-define:ENABLE_TILEMAP
+-define:ENABLE_TIMELINE
+-define:ENABLE_INPUT_SYSTEM
+-define:TEXTCORE_FONT_ENGINE_1_5_OR_NEWER
+-define:TEXTCORE_TEXT_ENGINE_1_5_OR_NEWER
+-define:TEXTCORE_FONT_ENGINE_1_6_OR_NEWER
+-define:BOND_SV_UNITY
+-define:CSHARP_7_OR_LATER
+-define:CSHARP_7_3_OR_NEWER
+-define:UNITY_AUTOSTATICS_CLEANUP_ANALYSIS_ENABLED
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/BCLExtensions/TargetingPacks/net10.0/ref/Microsoft.Extensions.DependencyInjection.Abstractions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/BCLExtensions/TargetingPacks/net10.0/ref/Microsoft.Extensions.Logging.Abstractions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/BCLExtensions/TargetingPacks/net10.0/ref/System.Configuration.ConfigurationManager.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/BCLExtensions/TargetingPacks/net10.0/ref/System.Diagnostics.EventLog.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/BCLExtensions/TargetingPacks/net10.0/ref/System.IO.Hashing.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/BCLExtensions/TargetingPacks/net10.0/ref/System.Security.Cryptography.ProtectedData.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/Microsoft.CSharp.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/Microsoft.VisualBasic.Core.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/Microsoft.VisualBasic.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/Microsoft.Win32.Primitives.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/Microsoft.Win32.Registry.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.AppContext.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Buffers.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Collections.Concurrent.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Collections.Immutable.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Collections.NonGeneric.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Collections.Specialized.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Collections.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ComponentModel.Annotations.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ComponentModel.DataAnnotations.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ComponentModel.EventBasedAsync.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ComponentModel.Primitives.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ComponentModel.TypeConverter.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ComponentModel.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Configuration.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Console.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Core.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Data.Common.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Data.DataSetExtensions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Data.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.Contracts.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.Debug.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.DiagnosticSource.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.FileVersionInfo.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.Process.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.StackTrace.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.TextWriterTraceListener.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.Tools.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.TraceSource.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Diagnostics.Tracing.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Drawing.Primitives.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Drawing.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Dynamic.Runtime.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Formats.Asn1.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Formats.Tar.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Globalization.Calendars.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Globalization.Extensions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Globalization.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.Compression.Brotli.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.Compression.FileSystem.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.Compression.ZipFile.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.Compression.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.FileSystem.AccessControl.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.FileSystem.DriveInfo.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.FileSystem.Primitives.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.FileSystem.Watcher.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.FileSystem.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.IsolatedStorage.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.MemoryMappedFiles.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.Pipelines.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.Pipes.AccessControl.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.Pipes.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.UnmanagedMemoryStream.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.IO.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Linq.AsyncEnumerable.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Linq.Expressions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Linq.Parallel.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Linq.Queryable.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Linq.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Memory.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Http.Json.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Http.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.HttpListener.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Mail.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.NameResolution.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.NetworkInformation.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Ping.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Primitives.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Quic.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Requests.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Security.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.ServerSentEvents.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.ServicePoint.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.Sockets.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.WebClient.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.WebHeaderCollection.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.WebProxy.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.WebSockets.Client.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.WebSockets.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Net.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Numerics.Vectors.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Numerics.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ObjectModel.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.DispatchProxy.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.Emit.ILGeneration.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.Emit.Lightweight.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.Emit.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.Extensions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.Metadata.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.Primitives.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.TypeExtensions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Reflection.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Resources.Reader.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Resources.ResourceManager.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Resources.Writer.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.CompilerServices.Unsafe.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.CompilerServices.VisualC.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Extensions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Handles.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.InteropServices.JavaScript.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.InteropServices.RuntimeInformation.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.InteropServices.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Intrinsics.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Loader.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Numerics.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Serialization.Formatters.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Serialization.Json.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Serialization.Primitives.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Serialization.Xml.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.Serialization.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Runtime.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.AccessControl.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Claims.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Cryptography.Algorithms.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Cryptography.Cng.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Cryptography.Csp.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Cryptography.Encoding.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Cryptography.OpenSsl.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Cryptography.Primitives.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Cryptography.X509Certificates.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Cryptography.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Principal.Windows.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.Principal.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.SecureString.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Security.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ServiceModel.Web.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ServiceProcess.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Text.Encoding.CodePages.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Text.Encoding.Extensions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Text.Encoding.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Text.Encodings.Web.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Text.Json.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Text.RegularExpressions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.AccessControl.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.Channels.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.Overlapped.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.Tasks.Dataflow.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.Tasks.Extensions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.Tasks.Parallel.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.Tasks.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.Thread.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.ThreadPool.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.Timer.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Threading.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Transactions.Local.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Transactions.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.ValueTuple.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Web.HttpUtility.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Web.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Windows.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.Linq.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.ReaderWriter.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.Serialization.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.XDocument.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.XPath.XDocument.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.XPath.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.XmlDocument.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.XmlSerializer.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.Xml.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/System.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/WindowsBase.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/mscorlib.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/ref/net10.0/netstandard.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/Bootstrap/Unity.Scripting.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.AIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.AcceleratorClientModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.AccessibilityModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.AdaptivePerformanceModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.AnimationWindowModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.AssetComplianceModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.BuildAnalysisModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.BuildProfileModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.BurstModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.ClothModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.CommandStateObserverModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.ContentLoadModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.CoreBusinessMetricsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.CoreModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.DeviceSimulatorModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.DiagnosticsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.EditorToolbarModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.EmbreeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.EntitiesModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.GIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.GenericRemoteModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.GraphToolkitModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.GraphViewModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.GraphicsStateCollectionSerializerModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.GridAndSnapModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.GridModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.HierarchyModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.JobsProfilerModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.LightingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.LocalizationRuntimeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.MathematicsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.MediaModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.MultiplayerModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.NetworkProfilerModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.Physics2DModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.PhysicsCore2DModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.PhysicsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.PipelineModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.PlayModeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.PresetsUIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.ProjectAuditorModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.PropertiesModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.QuickInstallModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.QuickSearchModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.SafeModeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.SceneTemplateModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.SceneViewModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderBuildSettingsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderCompilationModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderPreprocessorModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.ShaderVariantAnalyserModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.SketchUpModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.SmartStringsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.SpriteMaskModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.SpriteShapeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.TerrainModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.TextCoreFontEngineModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.TextCoreTextEngineModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.TextRenderingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.TilemapModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.TimelineFoundationModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.TreeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.U2DModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.UIBuilderModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.UIElementsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.UIElementsSamplesModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.UIToolkitAuthoringModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.UmbraModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.UnityConnectModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.VFXModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.VectorGraphicsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.VideoModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.XRModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEditor.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.AIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.AccessibilityModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.AdaptivePerformanceModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.AndroidJNIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.AnimationCoreModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.AnimationModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.AssetBundleModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.AudioModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.BurstModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ClothModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ClusterInputModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ClusterRendererModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.CommandStateObserverModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ContentLoadModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.CoreModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.CrashReportingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.DSPGraphModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.DirectorModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.EntitiesModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.EntitiesPropertiesModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.GIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.GameCenterModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.GraphicsStateCollectionSerializerModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.GridModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.HierarchyCoreModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.HierarchyModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.HotReloadModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.IMGUIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.IdentifiersModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ImageConversionModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.InputForUIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.InputLegacyModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.InputModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.JSONSerializeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.LocalizationModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.LocalizationRuntimeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ManagedKernelModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.MarshallingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.MathematicsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.MultiplayerModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ParticleSystemModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.PerformanceReportingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.Physics2DModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsBackendPhysXModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsCore2DModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.PhysicsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.PropertiesModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.RenderAs2DModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.RuntimeInitializeOnLoadManagerInitializerModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ScreenCaptureModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ScriptingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ScriptingReflectionModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.ShaderVariantAnalyticsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.SmartStringsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.SpriteMaskModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.SpriteShapeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.StreamingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.SubsystemsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TLSModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TerrainModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TerrainPhysicsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TetgenModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TextCoreFontEngineModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TextCoreTextEngineModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TextRenderingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TilemapModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TimelineFoundationModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.TypeRegistryModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.U2DRuntimeModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UICommonModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UIElementsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UIModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UmbraModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityAnalyticsCommonModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityAnalyticsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityConnectModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityConsentModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityCurlModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestAssetBundleModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestAudioModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestTextureModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UnityWebRequestWWWModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.UpbUnityAllocModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.VFXModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.VectorGraphicsModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.VehiclesModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.VideoModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.VirtualTexturingModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.WindModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.XRModule.dll"
+-r:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Managed/UnityEngine/UnityEngine.dll"
+-r:"Library/PackageCache/com.gi.entities@c4c78b81df97/Plugins/Gi/coreclr/Gi.Validation.dll"
+-r:"Library/PackageCache/com.gi.entities@c4c78b81df97/Plugins/Gi/coreclr/Gi.dll"
+-r:"Library/PackageCache/com.gi.entities@c4c78b81df97/Tests/Corpus/Gi.Corpus.dll"
+-r:"Library/PackageCache/com.gi.entities@c4c78b81df97/Tests/Performance/GiBenchmarks.dll"
+-r:"Library/PackageCache/com.unity.collections@17da8af265b0/Unity.Collections.LowLevel.ILSupport/Unity.Collections.LowLevel.ILSupport.dll"
+-r:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities.CodeGen/Unity.Cecil.Awesome.dll"
+-r:"Library/PackageCache/com.unity.ext.nunit@d225f2ff438c/net472/unity-custom/nunit.framework.dll"
+-r:"Library/PackageCache/com.unity.nuget.mono-cecil@ecb9724e46ff/Mono.Cecil.dll"
+-r:"Library/Bee/artifacts/2400b0aE.dag/Bond.Author.ref.dll"
+-r:"Library/Bee/artifacts/2400b0aE.dag/Bond.Core.ref.dll"
+-r:"Library/Bee/artifacts/2400b0aE.dag/Sv.Engine.Core.ref.dll"
+-r:"Library/Bee/artifacts/2400b0aE.dag/Sv.Engine.Host.ref.dll"
+-r:"Library/Bee/artifacts/2400b0aE.dag/Sv.Unity.V4.ref.dll"
+-r:"Library/Bee/artifacts/2400b0aE.dag/Unity.Burst.ref.dll"
+-r:"Library/Bee/artifacts/2400b0aE.dag/Unity.Collections.ref.dll"
+-r:"Library/Bee/artifacts/2400b0aE.dag/Unity.Entities.ref.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/BCLExtensions/TargetingPacks/net10.0/analyzers/dotnet/roslyn4.4/cs/Microsoft.Extensions.Logging.Generators.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/analyzers/dotnet/cs/Microsoft.Interop.ComInterfaceGenerator.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/analyzers/dotnet/cs/Microsoft.Interop.JavaScript.JSImportGenerator.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/analyzers/dotnet/cs/Microsoft.Interop.LibraryImportGenerator.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/analyzers/dotnet/cs/Microsoft.Interop.SourceGeneration.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/analyzers/dotnet/cs/System.Text.Json.SourceGeneration.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/packs/Microsoft.NETCore.App.Ref/10.0.11/analyzers/dotnet/cs/System.Text.RegularExpressions.Generator.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Tools/BuildPipeline/Unity.Analyzers/Unity.Analyzers.Common.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Tools/BuildPipeline/Unity.Analyzers/Unity.Analyzers.LongLiving.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.Properties.SourceGenerator.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.SourceGenerators.dll"
+-analyzer:"/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/Tools/BuildPipeline/Unity.SourceGenerators/Unity.UIToolkit.SourceGenerator.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/Common.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/JobEntityGenerator.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/SystemGenerator.Common.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.Query.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.QueryBuilder.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/SystemGenerator.SystemAPI.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/SystemGenerator.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/Unity.Entities.Analyzer.CodeFixes.dll"
+-analyzer:"Library/PackageCache/com.unity.entities@b0288f5781c6/Unity.Entities/SourceGenerators/Unity.Entities.Analyzer.dll"
+"/home/os/GitHub/bond/packages/com.bond.unity/Runtime/Sv/BondSvDriver.cs"
+"/home/os/GitHub/bond/packages/com.bond.unity/Runtime/Sv/BondSvRules.cs"
+"/home/os/GitHub/bond/packages/com.bond.unity/Runtime/Sv/BondSvSystems.cs"
+"/home/os/GitHub/bond/packages/com.bond.unity/Runtime/Sv/Glue/SvBondSink.cs"
+"/home/os/GitHub/bond/packages/com.bond.unity/Runtime/Sv/Glue/SvBondSource.cs"
+"/home/os/GitHub/bond/packages/com.bond.unity/Runtime/Sv/Glue/SvStateReader.cs"
+-langversion:latest
+/unsafe+
+/deterministic
+/optimize+
+/debug:portable
+/nologo
+/RuntimeMetadataVersion:v4.0.30319
+/features:InterceptorsNamespaces=Unity.Burst.Interceptors
+/nowarn:0169
+/nowarn:0649
+/nowarn:0282
+/nowarn:1701
+/nowarn:1702
+-nullable:disable
+/utf8output
+/preferreduilang:en-US
+/additionalfile:"Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.UnityAdditionalFile.txt"
+##### Custom Environment Variables
+DOTNET_HOST_PATH=/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/dotnet
+DOTNET_MULTILEVEL_LOOKUP=0
+DOTNET_ROOT=/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk
+DOTNET_SYSTEM_GLOBALIZATION_USENLS=1
+##### ExitCode
+1
+##### Output
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(48,52): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(67,125): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(41,59): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(44,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(68,93): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(38,52): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(57,125): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(77,116): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(120,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(41,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(48,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(31,59): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(34,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(58,93): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(67,116): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(110,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(31,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(38,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+*** Tundra build failed (0.89 seconds), 1 items updated, 1403 evaluated
+[ApiUpdater] Total time: 615ms, Parse response file: 61ms, Collect updater configs: 100ms, Update: 454ms, Save: 0ms Files: 0 modified / 0 visited / 6 total (Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.dll).
+## Script Compilation Error for: Csc Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.dll (+2 others)
+## CmdLine: "/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/dotnet" exec "/home/os/Unity/Hub/Editor/7000.0.0a22/Editor/Data/DotNetSdk/sdk/10.0.303/Roslyn/bincore/csc.dll" /nostdlib /noconfig /shared "@Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.rsp" "@Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.rsp2"
+## Output:
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(48,52): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(67,125): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(41,59): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(44,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(68,93): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(38,52): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(57,125): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(77,116): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(120,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(41,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(48,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(31,59): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(34,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(58,93): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(67,116): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(110,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(31,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(38,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+
+Script updater for Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.dll failed to produce updates.txt file (response file: Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.rsp, MovedFromCache: /home/os/.cache/bond-unity-probe-7000.0.0a22/Library/Bee/artifacts/2400b0aE.dag/Bond.Unity.Sv.dll.mvfrm
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(48,52): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(67,125): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(41,59): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(44,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(68,93): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(38,52): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(57,125): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(77,116): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(120,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(41,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684650.g.cs(48,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(31,59): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(34,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(58,93): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(67,116): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(110,30): error CS0234: The type or namespace name 'Entities' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(31,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+Library/Bee/artifacts/2400b0aE.dag/SystemGenerator/Unity.Entities.SourceGen.SystemGenerator.SystemGenerator/Temp/GeneratedCode/Bond.Unity.Sv/BondSvSystems__System_11016684651.g.cs(38,24): error CS0234: The type or namespace name 'Collections' does not exist in the namespace 'Bond.Unity' (are you missing an assembly reference?)
+AssetDatabase: script compilation time: 1.728029s
+Total cache size 267057585
+Total cache size after purge 267057585, took 00:00:00.1001082
+Failed to extract CoreCLR stacktrace from Log message
+Scripts have compiler errors.
+VBCSCompilerPreWarmer: requested VBCSCompiler shutdown
+[ExitDontLaunchBugReporter] Exiting without the bug reporter. Application will exit with return code 1
+Serialization during DomainReload: 47.67 ms / 14058.7 KB (read 47.46 ms / 14058.7 KB, write 0.21 ms / 0.0 KB)

@@ -51,11 +51,12 @@ namespace Bond.Unity.Sv
         public void OnUpdate(ref SystemState state)
         {
             bool svStepsThisUpdate = false;
-            foreach (var handle in SystemAPI.Query<RefRO<BondSvHandle>>())
-            {
-                IBondSvDriver driver = BondSvEntities.DriverOf(handle.ValueRO);
-                if (driver != null && driver.BeforeStep(SystemAPI.Time.DeltaTime)) svStepsThisUpdate = true;
-            }
+            using (NativeArray<BondSvHandle> handles = drivers.ToComponentDataArray<BondSvHandle>(Allocator.Temp))
+                for (int i = 0; i < handles.Length; i++)
+                {
+                    IBondSvDriver driver = BondSvEntities.DriverOf(handles[i]);
+                    if (driver != null && driver.BeforeStep(SystemAPI.Time.DeltaTime)) svStepsThisUpdate = true;
+                }
             SetSvStepEnabled(ref state, svStepsThisUpdate);
         }
 
@@ -97,8 +98,9 @@ namespace Bond.Unity.Sv
 
         public void OnUpdate(ref SystemState state)
         {
-            foreach (var handle in SystemAPI.Query<RefRO<BondSvHandle>>())
-                BondSvEntities.DriverOf(handle.ValueRO)?.AfterStep();
+            using (NativeArray<BondSvHandle> handles = drivers.ToComponentDataArray<BondSvHandle>(Allocator.Temp))
+                for (int i = 0; i < handles.Length; i++)
+                    BondSvEntities.DriverOf(handles[i])?.AfterStep();
         }
     }
 }
