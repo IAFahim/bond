@@ -21,8 +21,8 @@ siblings() {
       bad=1; continue
     fi
     head="$(git -C "../$name" rev-parse HEAD)"
-    if [ -n "$(git -C "../$name" status --porcelain --untracked-files=no)" ]; then
-      echo "sibling $name: $head DIRTY (uncommitted changes) - commit or stash them first"; bad=1
+    if [ -n "$(git -C "../$name" status --porcelain)" ]; then
+      echo "sibling $name: $head DIRTY (uncommitted changes or untracked files, which get compiled too) - commit, stash or remove them first"; bad=1
     elif [ "$head" != "$pin" ] && [ "${BOND_SIBLINGS:-}" != "any" ]; then
       echo "sibling $name: $head, pinned $pin - run: git -C ../$name checkout $pin (or BOND_SIBLINGS=any, then pin)"; bad=1
     else
@@ -92,3 +92,4 @@ if [ "$mode" = "integration" ]; then
   rm -f "$log"
   echo "bond-verify: integration green against the siblings above"
 fi
+echo "bond-verify: all green"

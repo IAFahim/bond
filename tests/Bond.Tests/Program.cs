@@ -89,8 +89,8 @@ namespace Bond.Tests
 
             Console.WriteLine();
             Console.WriteLine(T.Failures == 0
-                ? "bond-verify: all green (" + ran + " tests, " + T.Checks.ToString("N0") + " checks)"
-                : "bond-verify: " + T.Failures + " FAILED checks");
+                ? "Bond.Tests: all green (" + ran + " tests, " + T.Checks.ToString("N0") + " checks)"
+                : "Bond.Tests: " + T.Failures + " FAILED checks");
             return T.Failures == 0 ? 0 : 1;
         }
     }

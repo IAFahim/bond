@@ -53,6 +53,16 @@ if [ -z "$(dotnet --list-sdks 2>/dev/null)" ] && [ -x "$HOME/.dotnet/dotnet" ]; 
   export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH
 fi
 
+pin=$(awk '$1=="needle-cs"{print $3}' "$root/eng/siblings.lock")
+if [ -n "$(git -C "$needle" status --porcelain)" ]; then
+  echo "needle-unity: $needle has uncommitted changes; commit or stash them first (the plugin build rewrites files there)" >&2
+  exit 1
+fi
+if [ "$(git -C "$needle" rev-parse HEAD)" != "$pin" ] && [ "${BOND_SIBLINGS:-}" != "any" ]; then
+  echo "needle-unity: $needle is not at the pinned $pin; run: git -C $needle checkout $pin (or BOND_SIBLINGS=any)" >&2
+  exit 1
+fi
+
 echo "needle-unity: building needle-cs's Unity plugin"
 (cd "$needle" && bash tools/pack-unity.sh > /dev/null)
 git -C "$needle" checkout -- unity/com.needle.inference/Runtime/Plugins

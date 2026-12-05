@@ -188,7 +188,7 @@ The sessions are checked to be busy (thousands of accepted commands, hundreds of
 ```text
 $ bash eng/bond-verify.sh
 portable code paths (BOND_PORTABLE)
-bond-verify: all green (51 tests, 4,543,681 checks)
+Bond.Tests: all green (51 tests, 4,543,681 checks)
 built for netstandard2.1 and net10.0
 layer alone, against its slow form
   ok    journal                                                  630,999 checks     82 ms
@@ -253,7 +253,8 @@ rules: from clauses to a live, checked rule
   ok    host ports and wire codec                                     84 checks      0 ms
   ok    chunkmask tail and scalar differential                     2,956 checks      1 ms
 
-bond-verify: all green (51 tests, 4,543,681 checks)
+Bond.Tests: all green (51 tests, 4,543,681 checks)
+bond-verify: all green
 ```
 
 ## 6. Deliberate bugs
