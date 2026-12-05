@@ -526,6 +526,17 @@ namespace Bond.Tests
             T.Check(Fixed.SecondsToFrames(10, 60, out v) && v == 600, "10 s at 60 fps");
             T.Check(Fixed.SecondsToFrames(0.01, 60, out v) && v == 1, "a short time is at least one frame");
             T.Check(!Fixed.SecondsToFrames(-1, 60, out v), "negative time is refused");
+            T.Check(Fixed.SecondsToFrames(8.3, 60, out v) && v == 498, "8.3 s at 60 fps is 498 frames, not 499");
+            T.Check(Fixed.SecondsToFrames(2.2, 25, out v) && v == 55, "2.2 s at 25 fps is 55 frames, not 56");
+            T.Check(Fixed.SecondsToFrames(8.30001, 60, out v) && v == 499, "a bit more than 498 frames is 499");
+            T.Equal(5000, Fixed.ConfidenceToBasisPoints(0.5f), "an exact half");
+            byte[] huge = new byte[64];
+            fixed (byte* h = huge)
+            {
+                *(uint*)h = BondWire.Magic;
+                *(int*)(h + 8) = int.MaxValue / 40 + 1;
+            }
+            T.Check(!BondWire.ReadFrame(huge, out _, out _, out _, new Span<BondOp>(new BondOp[4]), out _), "an op count larger than the packet is refused");
             T.Equal(40, sizeof(BondOp), "BondOp is 40 bytes");
             T.Equal(32, sizeof(BondCommand), "BondCommand is 32 bytes");
             T.Equal(12, sizeof(Edge), "Edge is 12 bytes");

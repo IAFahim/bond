@@ -579,6 +579,31 @@ namespace Bond.Tests
             }
         }
 
+        public static void A_repeated_condition_is_one_condition()
+        {
+            T.Begin("a repeated != is one condition");
+            ReactorDef once = Reactor(EdgeKind.Input, 2, new Effect(Rig.VHeal, amount: 1));
+            once.CondCount = 1; once.C0 = Cond.Value(0, Cmp.Ne, 5);
+            ReactorDef twice = once;
+            twice.CondCount = 2; twice.C1 = Cond.Value(0, Cmp.Ne, 5);
+            T.Equal(RuleReason.None, RuleForm.Canonical(ref once), "x != 5");
+            T.Equal(RuleReason.None, RuleForm.Canonical(ref twice), "x != 5 AND x != 5");
+            T.Equal(RuleForm.Hash(ref once), RuleForm.Hash(ref twice), "the same rule, the same hash");
+        }
+
+        public static void Revoke_all_names_another_issuer_only_when_trusted()
+        {
+            T.Begin("revoke all names another issuer only when trusted");
+            using (Rig rig = new Rig(64, BondConfig.Default))
+            {
+                rig.Frame();
+                T.Equal(Reason.BadArgument, rig.Say(Rig.Dev, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: Rig.Designer), rig.Ctx()).Reason, "an untrusted issuer cannot name another issuer");
+                T.Equal(Reason.BadArgument, rig.Say(Rig.Dev, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: 255), rig.Ctx()).Reason, "or every reactor");
+                T.Check(rig.Say(Rig.Dev, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: Rig.Dev), rig.Ctx()).Reason != Reason.BadArgument, "it can name itself");
+                T.Check(rig.Say(Rig.Designer, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: Rig.Dev), rig.Ctx()).Reason != Reason.BadArgument, "a trusted issuer can name another");
+            }
+        }
+
         public static void A_rule_effect_takes_the_verbs_default_shape()
         {
             T.Begin("a rule effect takes the verb's default shape");

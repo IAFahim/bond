@@ -748,7 +748,13 @@ namespace Bond
                             case Cmp.Gt: if (v + 1 > lo) lo = v + 1; break;
                             case Cmp.Ge: if (v > lo) lo = v; break;
                             case Cmp.Eq: if (v > lo) lo = v; if (v < hi) hi = v; break;
-                            default: holes[holeCount++] = v; break;
+                            default:
+                            {
+                                bool known = false;
+                                for (int h = 0; h < holeCount; h++) known |= holes[h] == v;
+                                if (!known) holes[holeCount++] = v;
+                                break;
+                            }
                         }
                     }
                     for (bool moved = true; moved;)

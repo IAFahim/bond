@@ -141,7 +141,7 @@ namespace Bond
             fixed (byte* src = packet)
             {
                 hdr = *(WireHeader*)src;
-                if (hdr.Magic != Magic || hdr.OpCount < 0) return false;
+                if (hdr.Magic != Magic || hdr.OpCount < 0 || hdr.OpCount > (packet.Length - HeaderBytes) / sizeof(BondOp)) return false;
                 int expected = ByteSize(hdr.OpCount);
                 if (packet.Length < expected || opsOut.Length < hdr.OpCount) return false;
                 frame = hdr.Frame;

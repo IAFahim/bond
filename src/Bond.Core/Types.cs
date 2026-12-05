@@ -300,7 +300,7 @@ namespace Bond
         public VerbRow* Verbs;
         public int VerbCount;
 
-        /// <summary>256 bytes. Low 4 bits: issuer class. Bit 7: trusted (skips the confidence gate).</summary>
+        /// <summary>256 bytes. Low 4 bits: issuer class. Bit 7: trusted: skips the confidence gate, the rate limit, Suggest mode and the High-risk confirm, and may revoke another issuer's grants.</summary>
         public byte* IssuerClass;
 
         /// <summary>Per risk class, in basis points of confidence: accept at or above, ask at or above.</summary>

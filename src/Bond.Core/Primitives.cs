@@ -224,7 +224,7 @@ namespace Bond
         {
             if (!(confidence > 0f)) return 0;
             if (confidence >= 1f) return 10000;
-            return (int)(confidence * 10000f + 0.5f);
+            return (int)((double)confidence * 10000.0 + 0.5);
         }
 
         /// <summary>Seconds become whole frames, rounded up. False for NaN, negative or too large.</summary>
@@ -232,8 +232,10 @@ namespace Bond
         {
             frames = 0;
             if (!(seconds >= 0) || framesPerSecond <= 0) return false;
-            double f = Math.Ceiling(seconds * framesPerSecond);
-            if (!(f <= int.MaxValue)) return false;
+            if (!(Math.Ceiling(seconds * framesPerSecond) <= int.MaxValue)) return false;
+            long micro = (long)Math.Round(seconds * 1000000.0);
+            long f = (micro * framesPerSecond + 999999) / 1000000;
+            if (f > int.MaxValue) return false;
             frames = (int)f;
             return true;
         }

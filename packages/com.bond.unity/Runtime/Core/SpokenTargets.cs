@@ -24,6 +24,7 @@ namespace Bond
             Span<int> wordStart = stackalloc int[MaxSentenceWords];
             Span<int> wordEnd = stackalloc int[MaxSentenceWords];
             int wordCount = SplitWords(sentence, wordStart, wordEnd);
+            if (wordCount == MaxSentenceWords && MoreAfter(sentence, wordEnd[wordCount - 1])) return TargetFix.Kept;
             for (int w = 0; w < wordCount; w++)
                 if (IsTargetWord(sentence.Slice(wordStart[w], wordEnd[w] - wordStart[w]))) return TargetFix.Kept;
 
@@ -56,6 +57,13 @@ namespace Bond
             command.Who = Who.Named;
             command.NameHash = matchHash[0];
             return TargetFix.NamedInSentence;
+        }
+
+        static bool MoreAfter(ReadOnlySpan<byte> sentence, int from)
+        {
+            for (int i = from; i < sentence.Length; i++)
+                if (sentence[i] > 0x20 && !IsEdgePunctuation(sentence[i])) return true;
+            return false;
         }
 
         public static int SplitWords(ReadOnlySpan<byte> sentence, Span<int> wordStart, Span<int> wordEnd)

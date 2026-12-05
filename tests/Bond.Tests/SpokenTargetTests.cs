@@ -52,6 +52,7 @@ namespace Bond.Tests
                 T.Equal(TargetFix.Kept, Fast("heal me, the beast hit me", Who.Me, table, TextTargetVerb).Fix, "only my_target is corrected: me stays me");
                 T.Equal(TargetFix.Kept, Fast("hit the beast", Who.MyTarget, table, NoNamesVerb).Fix, "a verb that takes no names is never corrected");
                 T.Equal(TargetFix.Kept, Fast("hit the goblin", Who.MyTarget, table, TextTargetVerb).Fix, "a name no unit has is not a name");
+                T.Equal(TargetFix.Kept, Fast("hit the beast " + string.Concat(System.Linq.Enumerable.Repeat("and ", 70)) + "no, my target", Who.MyTarget, table, TextTargetVerb).Fix, "a sentence longer than the words read keeps my_target");
             }
             finally { table.Dispose(); }
 

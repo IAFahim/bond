@@ -585,8 +585,8 @@ namespace Bond
                 long earned = (long)(now - *last) * s->Config.RatePer1024Frames;
                 long t = *tokens + earned;
                 *tokens = t > cap ? cap : t;
+                *last = now;
             }
-            *last = now;
             if (*tokens < 1024) return false;
             *tokens -= 1024;
             return true;
@@ -791,6 +791,8 @@ namespace Bond
 
                 case Recipe.RevokeAll:
                 {
+                    if (hasArg0 && arg0 != issuer && (arg0 > ushort.MaxValue || (row->Flags & VerbFlags.OwnOnly) != 0 || (s->Tables.IssuerClass[issuer] & 0x80) == 0))
+                        return Reason.BadArgument;
                     ushort whose = hasArg0 ? (ushort)arg0 : issuer;
                     Ledger ledger = s->Ledger;
                     int found = 0;
