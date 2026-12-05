@@ -604,6 +604,23 @@ namespace Bond.Tests
             }
         }
 
+        public static void Undo_takes_back_the_clause_said_last()
+        {
+            T.Begin("undo takes back the clause said last");
+            RuleDraft d = default;
+            d.When(EdgeKind.Input, 1);
+            d.Then(Rig.VHeal, 5);
+            d.For(ClassKind.Template, 1);
+            d.HoldAs(Hold.Once);
+            d.For(ClassKind.Template, 2);
+            T.Equal(RuleReason.None, d.UndoLast(), "undo");
+            T.Equal(ClassKind.Any, d.Def.Class, "the For said last is taken back");
+            T.Equal(Hold.Once, d.Hold, "the hold stays");
+            T.Equal(RuleReason.None, d.UndoLast(), "undo again");
+            T.Equal(Hold.Unset, d.Hold, "then the hold");
+            T.Equal(1, (int)d.Def.EffectCount, "the effect stays");
+        }
+
         public static void A_rule_effect_takes_the_verbs_default_shape()
         {
             T.Begin("a rule effect takes the verb's default shape");

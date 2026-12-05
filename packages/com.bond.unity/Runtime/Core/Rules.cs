@@ -81,6 +81,15 @@ namespace Bond
 
         void Push(byte step) { if (Steps < MaxSteps) history[Steps++] = step; }
 
+        void MoveToTop(byte step)
+        {
+            int at = Steps - 1;
+            while (at >= 0 && history[at] != step) at--;
+            if (at < 0) { Push(step); return; }
+            for (int i = at; i < Steps - 1; i++) history[i] = history[i + 1];
+            history[Steps - 1] = step;
+        }
+
         // ------------------------------------------------------------------ rule_when
 
         public RuleReason When(EdgeKind kind, ushort id)
@@ -144,7 +153,8 @@ namespace Bond
             if (cls > ClassKind.Holds) return RuleReason.BadClass;
             if (cls == ClassKind.Holds && arg > ushort.MaxValue) return RuleReason.BadClass;
             Def.Class = cls; Def.ClassArg = cls == ClassKind.Any ? 0 : arg;
-            if (HasClass == 0) { HasClass = 1; Push(StepFor); }
+            HasClass = 1;
+            MoveToTop(StepFor);
             return RuleReason.None;
         }
 
@@ -152,7 +162,7 @@ namespace Bond
         {
             if (hold == Hold.Unset || hold > Hold.Frames) return RuleReason.BadDuration;
             if (hold == Hold.Frames && frames <= 0) return RuleReason.BadDuration;
-            if (Hold == Hold.Unset) Push(StepHold);
+            MoveToTop(StepHold);
             Hold = hold; HoldFrames = hold == Hold.Frames ? frames : 0;
             return RuleReason.None;
         }
