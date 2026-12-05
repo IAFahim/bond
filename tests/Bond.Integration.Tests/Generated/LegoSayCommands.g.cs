@@ -419,7 +419,9 @@ namespace Bond.Integration.Tests.Generated
             ushort armVerb = FindArmReactorVerb();
             if (armVerb == ushort.MaxValue)
                 return new AdmitResult { Verdict = Verdict.Rejected, Reason = Reason.BadArgument };
-            int id = Bond.DefineReactor(ref def);
+            int id = Bond.FindReactor(ref def);
+            bool fresh = id < 0;
+            if (fresh) id = Bond.DefineReactor(ref def);
             if (id < 0)
                 return new AdmitResult { Verdict = Verdict.Rejected, Reason = Reason.BadArgument };
             BondCommand cmd = default;
@@ -427,7 +429,9 @@ namespace Bond.Integration.Tests.Generated
             cmd.Who = Who.None;
             cmd.Presence = Has.Arg0;
             cmd.Arg0 = (uint)id;
-            return Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);
+            AdmitResult admit = Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);
+            if (fresh && admit.Verdict == Verdict.Rejected) Bond.UndefineReactor(id);
+            return admit;
         }
 
         ushort FindArmReactorVerb()

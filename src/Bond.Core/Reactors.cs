@@ -158,6 +158,23 @@ namespace Bond
         }
 
         public bool IsDefined(int id) { return (uint)id < (uint)h->DefCapacity && h->DefArms[id] >= 0; }
+
+        /// <summary>The id of a stored definition with the same bytes, or -1.</summary>
+        public int Find(ref ReactorDef def)
+        {
+            fixed (ReactorDef* wanted = &def)
+            {
+                for (int i = 0; i < h->DefCapacity; i++)
+                {
+                    if (h->DefArms[i] < 0) continue;
+                    byte* a = (byte*)(h->Defs + i), b = (byte*)wanted;
+                    int k = 0;
+                    while (k < sizeof(ReactorDef) && a[k] == b[k]) k++;
+                    if (k == sizeof(ReactorDef)) return i;
+                }
+            }
+            return -1;
+        }
         public ReactorDef* Def(int id) { return h->Defs + id; }
 
         /// <summary>Frees a definition that nothing arms. The caller must also know no tombstone refers to it.</summary>

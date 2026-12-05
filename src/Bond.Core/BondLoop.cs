@@ -286,6 +286,13 @@ namespace Bond
         /// Stores a reactor definition. It is rejected (-1) when it is malformed, or when one of its effects
         /// is a verb that the reactor issuer class may not use. Default deny holds for reactors too.
         /// </summary>
+        /// <summary>The id of a definition with the same bytes that is stored already, or -1. Arm that id
+        /// instead of defining the same rule again, so repeated attempts do not use up the definition slots.</summary>
+        public int FindReactor(ref ReactorDef def)
+        {
+            return s->Reactors.Find(ref def);
+        }
+
         public int DefineReactor(ref ReactorDef def)
         {
             if (!Reactors.IsWellFormed(ref def)) return -1;

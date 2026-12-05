@@ -95,12 +95,14 @@ namespace Bond.Unity.Sv
             AdmitResult r = default;
             if (rule == null || !rule.Ok) { r.Verdict = Verdict.Rejected; r.Reason = Reason.BadShape; return r; }
             ReactorDef def = rule.Definition;
-            int id = driver.Bond.DefineReactor(ref def);
+            int id = driver.Bond.FindReactor(ref def);
+            bool fresh = id < 0;
+            if (fresh) id = driver.Bond.DefineReactor(ref def);
             if (id < 0) { r.Verdict = Verdict.Rejected; r.Reason = Reason.BadShape; return r; }
             var cmd = new BondCommand { Verb = armVerb, Who = Who.None, Presence = Has.Arg0, Arg0 = (uint)id };
             var ctx = BondContext.Empty(driver.Frame);
             r = driver.Admit(ref cmd, ref ctx, issuer, confidenceBp);
-            if (r.Verdict == Verdict.Rejected) driver.Bond.UndefineReactor(id);
+            if (fresh && r.Verdict == Verdict.Rejected) driver.Bond.UndefineReactor(id);
             return r;
         }
 

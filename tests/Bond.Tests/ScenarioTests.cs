@@ -926,6 +926,9 @@ namespace Bond.Tests
                 BondContext later = rig.Ctx();
                 T.Equal(Verdict.Accepted, rig.Bond.Admit(ref armLater, ref later, Rig.Dev, 10000, rig.World.Frame + 5).Verdict, "an arm for a later frame");
                 T.Check(!rig.Bond.UndefineReactor(spareId), "not while an arm of it waits in the journal");
+                T.Equal(spareId, rig.Bond.FindReactor(ref spare), "the same rule is found, not defined again");
+                ReactorDef other = Reactor(EdgeKind.Input, 9, new Effect(Rig.VHeal, amount: 2));
+                T.Equal(-1, rig.Bond.FindReactor(ref other), "a rule that differs is not");
 
                 // A reactor may only use verbs its issuer class is allowed: default deny holds for reactors too.
                 ReactorDef nuke = Reactor(EdgeKind.Input, 4, new Effect(Rig.VNuke, amount: 1000));

@@ -1285,7 +1285,9 @@ namespace Bond.Gen
                 sb.AppendLine("            ushort armVerb = FindArmReactorVerb();");
                 sb.AppendLine("            if (armVerb == ushort.MaxValue)");
                 sb.AppendLine("                return new AdmitResult { Verdict = Verdict.Rejected, Reason = Reason.BadArgument };");
-                sb.AppendLine("            int id = Bond.DefineReactor(ref def);");
+                sb.AppendLine("            int id = Bond.FindReactor(ref def);");
+                sb.AppendLine("            bool fresh = id < 0;");
+                sb.AppendLine("            if (fresh) id = Bond.DefineReactor(ref def);");
                 sb.AppendLine("            if (id < 0)");
                 sb.AppendLine("                return new AdmitResult { Verdict = Verdict.Rejected, Reason = Reason.BadArgument };");
                 sb.AppendLine("            BondCommand cmd = default;");
@@ -1293,7 +1295,9 @@ namespace Bond.Gen
                 sb.AppendLine("            cmd.Who = Who.None;");
                 sb.AppendLine("            cmd.Presence = Has.Arg0;");
                 sb.AppendLine("            cmd.Arg0 = (uint)id;");
-                sb.AppendLine("            return Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);");
+                sb.AppendLine("            AdmitResult admit = Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);");
+                sb.AppendLine("            if (fresh && admit.Verdict == Verdict.Rejected) Bond.UndefineReactor(id);");
+                sb.AppendLine("            return admit;");
                 sb.AppendLine("        }");
                 sb.AppendLine();
 

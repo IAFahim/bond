@@ -217,7 +217,8 @@ namespace Bond.Unity
                         if (sec.Ok)
                         {
                             ReactorDef secDef = sec.Definition;
-                            row.SecondaryReactorId = rt->Loop.DefineReactor(ref secDef);
+                            row.SecondaryReactorId = rt->Loop.FindReactor(ref secDef);
+                            if (row.SecondaryReactorId < 0) row.SecondaryReactorId = rt->Loop.DefineReactor(ref secDef);
                         }
                     }
 
@@ -227,7 +228,8 @@ namespace Bond.Unity
                         if (main.Ok)
                         {
                             ReactorDef mainDef = main.Definition;
-                            row.ReactorId = rt->Loop.DefineReactor(ref mainDef);
+                            row.ReactorId = rt->Loop.FindReactor(ref mainDef);
+                            if (row.ReactorId < 0) row.ReactorId = rt->Loop.DefineReactor(ref mainDef);
                         }
                     }
                 }

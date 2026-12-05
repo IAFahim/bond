@@ -183,7 +183,9 @@ namespace Bond.Unity
             }
 
             ReactorDef def = analysis.Definition;
-            int defId = rt->Loop.DefineReactor(ref def);
+            int defId = rt->Loop.FindReactor(ref def);
+            bool fresh = defId < 0;
+            if (fresh) defId = rt->Loop.DefineReactor(ref def);
             if (defId < 0)
             {
                 AdmitResult r = default;
@@ -202,6 +204,7 @@ namespace Bond.Unity
             ctx.Speaker = 0;
 
             AdmitResult admit = rt->Loop.Admit(ref cmd, ref ctx, issuer, confidenceBp, rt->CurrentFrame);
+            if (fresh && admit.Verdict == Verdict.Rejected) rt->Loop.UndefineReactor(defId);
             rt->LastStateHash = BondArenaRuntime.ComputeWorldHash(rt);
             BondArenaRuntime.RecordTrace(rt, BondTraceKind.Rule, admit.Verdict, admit.Reason, admit.FirstGrant, rt->LastStateHash, analysis.CanonicalText);
             return admit;
