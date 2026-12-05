@@ -21,7 +21,7 @@ namespace Bond.Integration.Tests
         const int TickChannel = (int)Sv.Kernels.Lego.Channel.Tick;
         const int Frames = 160;
 
-        static readonly int[] Cast = { 0, 0, 6, 15, 24, 10, 16, 19, 7, 0, 0, 19, 19 };
+        static readonly int[] Cast = { 0, 0, 6, 15, 24, 10, 16, 19, 7, 0, 0, 19, 19, 0 };
 
         readonly ITestOutputHelper output;
         public BakeTests(ITestOutputHelper output) { this.output = output; }
@@ -117,6 +117,8 @@ namespace Bond.Integration.Tests
                     new[] { PresetsPath, CoveragePath }, fresh);
                 output.WriteLine(BondBake.Report(result));
                 Assert.Equal(5, result.BakedCount);
+                Assert.Contains(result.Rules[7].Warnings, w => w.Contains("it reads LowHealth, which sv updates after the trigger") && w.Contains("IAFahim/sv#143"));
+                Assert.DoesNotContain(result.Rules[9].Warnings, w => w.Contains("sv#143"));
                 foreach (string file in Directory.GetFiles(fresh, "*.sv.json"))
                 {
                     string committed = Path.Combine(BakedFolder, "pack", Path.GetFileName(file));
@@ -318,6 +320,10 @@ namespace Bond.Integration.Tests
                 case 60:
                     yield return new Said(6, "hit", 70);
                     yield return new Said(9, "heal", 40);
+                    break;
+                case 70:
+                    yield return new Said(13, "hit", 80);
+                    yield return new Said(13, "stun", 5, 10);
                     break;
                 case 90:
                     yield return new Said(0, "heal", 60);

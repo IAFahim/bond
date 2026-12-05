@@ -32,7 +32,9 @@ The second part (section 3b, and the second table of section 4) is the road of a
 
   `bash eng/bake-lego.sh` (Bond.Gen `--bake`) writes a copy of sv's Lego pack with the rows added, to `tests/Sv.Kernels.LegoBaked/pack`; the Bond never edits the sv pack itself. Of the Lego presets, `second_wind` bakes; the six `boost_power` and input rules are refused.
 
-  `BakeTests` plays one 160-frame recorded session (hits, stuns, a death, ticks) twice: once with the five baked rules as reactors on sv's Lego kernels, once with the rows compiled into their own kernels. The sv digest is equal on every frame: 24 reactor fires, none cut, and each rule alone changes sv. A ratio moved from 1/20 to 1/19 makes the digests differ at frame 51.
+  `BakeTests` plays one 160-frame recorded session (hits, stuns, a death, ticks, and a unit made low and stunned on the same frame) twice: once with the five baked rules as reactors on sv's Lego kernels, once with the rows compiled into their own kernels. The sv digest is equal on every frame: 28 reactor fires, none cut, and each rule alone changes sv. Two mutations make the digests differ: a ratio moved from 1/20 to 1/19 (at frame 51), and a dropped `not` (at frame 21).
+
+  sv's reference interpreter is the exception (IAFahim/sv#143). It reads a level condition on an event that sv updates after the trigger as that event's old level, on a frame where both change. The bake notes such rules.
 
 ## 1. What is in the folder
 
