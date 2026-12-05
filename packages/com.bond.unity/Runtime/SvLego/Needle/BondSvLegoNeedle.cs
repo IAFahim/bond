@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading.Tasks;
+using Bond.Author;
 using Bond.Lego;
 using Needle;
 using UnityEngine;
@@ -164,7 +165,7 @@ namespace Bond.Unity.SvLego
                 Status = "Whistle failed: " + done.Exception?.GetBaseException().Message;
                 return;
             }
-            string sentence = done.Result;
+            string sentence = SpokenNumbers.Digits(done.Result);
             if (sentenceField != null) sentenceField.value = sentence;
             if (string.IsNullOrWhiteSpace(sentence)) { Status = "Whistle heard nothing"; return; }
             Say(sentence);

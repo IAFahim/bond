@@ -2,6 +2,7 @@
   "name": "Bond.Unity.SvLego.Needle",
   "rootNamespace": "Bond.Unity.SvLego.Needle",
   "references": [
+    "Bond.Author",
     "Bond.Core",
     "Bond.Unity.Sv",
     "Bond.Unity.SvLego",

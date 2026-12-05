@@ -66,6 +66,52 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ASpokenCommandHitsTheBeastInSv()
+        {
+#if UNITY_EDITOR
+            if (!System.IO.File.Exists(WordsScenePath))
+                Assert.Ignore("The words scene is not built: run bash eng/needle-unity.sh, then Bond > Build Sv Lego Playground.");
+            string clipPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "..", "..", "tests", "audio", "hit-the-beast-for-thirty.wav"));
+            if (!System.IO.File.Exists(clipPath)) Assert.Ignore("No command clip at " + clipPath);
+            var load = UnityEditor.SceneManagement.EditorSceneManager.LoadSceneAsyncInPlayMode(
+                WordsScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
+            while (!load.isDone) yield return null;
+            var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(WordsScenePath);
+            try
+            {
+                var needle = Object.FindAnyObjectByType<BondSvLegoNeedle>();
+                yield return Wait(0.3f);
+                if (!needle.Ready || !needle.CanListen) Assert.Ignore("Needs needle3.cact and whistle.cact in StreamingAssets: " + needle.Status);
+
+                var pg = needle.Playground;
+                pg.Target = Tank;
+                pg.Issuer = BondSvLegoSession.Designer;
+                int health = pg.Session.Health(Beast);
+                int tankHealth = pg.Session.Health(Tank);
+                Assert.That(needle.HearClip(Needle.Wav.Read(clipPath)), Is.True, "the clip goes in the way the microphone's samples do");
+                float until = Time.realtimeSinceStartup + 180f;
+                while (needle.Waiting && Time.realtimeSinceStartup < until) yield return null;
+                Assert.That(needle.Waiting, Is.False, "Whistle and Needle answered within 180 s");
+                Debug.Log("BOND_VOICE_COMMAND heard='" + needle.LastHeard + "' answer=" + string.Join(" | ", needle.LastReadBack));
+                Assert.That(needle.LastHeard.ToLowerInvariant(), Does.Contain("hit the beast"), "Whistle wrote down the spoken command");
+                Assert.That(needle.LastReadBack, Is.Not.Empty);
+                Assert.That(needle.LastReadBack[0], Does.Contain("hit").And.Contain("beast").And.Contain("Accepted"), needle.LastReadBack[0]);
+                yield return Wait(0.5f);
+                Assert.That(pg.Session.Health(Beast), Is.LessThan(health), "the spoken command hit the beast in sv");
+                Assert.That(pg.Session.Health(Tank), Is.EqualTo(tankHealth), "not the unit the HUD points at");
+            }
+            finally
+            {
+                if (scene.IsValid() && scene.isLoaded)
+                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+            }
+#else
+            Assert.Ignore("editor only");
+            yield break;
+#endif
+        }
+
+        [UnityTest]
         public IEnumerator AClipHeldToTalkIsWrittenDownAndSentToNeedle()
         {
 #if UNITY_EDITOR
