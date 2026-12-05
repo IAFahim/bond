@@ -47,6 +47,7 @@ namespace Bond.Tests
             Run("a repeated != is one condition", ScenarioTests.A_repeated_condition_is_one_condition);
             Run("revoke all names another issuer only when trusted", ScenarioTests.Revoke_all_names_another_issuer_only_when_trusted);
             Run("undo takes back the clause said last", ScenarioTests.Undo_takes_back_the_clause_said_last);
+            Run("a frame past the window is a bad argument", ScenarioTests.A_frame_past_the_window_is_a_bad_argument_not_a_full_journal);
             Run("a pending confirm keeps its units", ScenarioTests.A_pending_confirm_keeps_the_units_it_read_back);
             Run("the replay log sees every op once", ScenarioTests.The_log_sees_every_command_op_once);
             Run("a full frame moves the whole command", ScenarioTests.A_full_frame_moves_the_whole_command);

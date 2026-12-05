@@ -621,6 +621,21 @@ namespace Bond.Tests
             T.Equal(1, (int)d.Def.EffectCount, "the effect stays");
         }
 
+        public static void A_frame_past_the_window_is_a_bad_argument_not_a_full_journal()
+        {
+            T.Begin("a frame past the window is a bad argument");
+            using (Rig rig = new Rig(64, BondConfig.Default))
+            {
+                rig.Frame();
+                BondCommand heal = Rig.Cmd(Rig.VHeal, Who.MyTarget, amount: 5);
+                BondContext ctx = rig.Ctx(speaker: 1, target: 2);
+                AdmitResult far = rig.Bond.Admit(ref heal, ref ctx, Rig.Dev, 10000, rig.Bond.NextFrame + 100000);
+                T.Equal(Reason.BadArgument, far.Reason, "a frame far past the window");
+                AdmitResult now = rig.Say(Rig.Dev, Rig.Cmd(Rig.VHeal, Who.MyTarget, amount: 5), rig.Ctx(speaker: 1, target: 2));
+                T.Equal(Verdict.Accepted, now.Verdict, "the same command now is fine");
+            }
+        }
+
         public static void A_rule_effect_takes_the_verbs_default_shape()
         {
             T.Begin("a rule effect takes the verb's default shape");

@@ -884,7 +884,7 @@ namespace Bond
                     return;
                 }
                 if (add == JournalAdd.FrameFull) continue;
-                Reject(ref r, add == JournalAdd.TooOld ? Reason.TooLate : Reason.JournalFull);
+                Reject(ref r, add == JournalAdd.TooOld ? Reason.TooLate : add == JournalAdd.Full ? Reason.JournalFull : Reason.BadArgument);
                 return;
             }
             Reject(ref r, Reason.FrameFull);
