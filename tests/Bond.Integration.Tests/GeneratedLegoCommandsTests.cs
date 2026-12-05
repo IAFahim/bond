@@ -55,6 +55,24 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void PackTextCannotBreakTheGeneratedCode()
+        {
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            string speak = TestArenaHelper.BuildLegoSpeakJson();
+            const string hit = "\"description\": \"Deal physical damage\",";
+            Assert.Contains(hit, speak);
+            string odd = speak.Replace(hit, "\"description\": \"Deal\\u2028damage\", \"paramName\": \"frames\",");
+            string code = BondEmitter.Emit(plan, BondPackConfig.Parse(odd)).SayCommandsCode;
+            Assert.DoesNotContain("\u2028", code);
+            Assert.Contains("Deal\\u2028damage", code);
+            Assert.Contains("int framesArg", code);
+            const string ns = "\"namespace\": \"Bond.Integration.Tests.Generated\"";
+            Assert.Contains(ns, speak);
+            Assert.Throws<InvalidOperationException>(() => BondPackConfig.Parse(speak.Replace(ns, "\"namespace\": \"Bond.Lego; class X\"")));
+            Assert.Throws<InvalidOperationException>(() => BondPackConfig.Parse(speak.Replace("\"IBondGeneratedCommands\"", "\"I Say\"")));
+        }
+
+        [Fact]
         public void TheEmitterWritesTheSameCodeInEveryCulture()
         {
             var (plan, _) = TestArenaHelper.LoadLegoPack();

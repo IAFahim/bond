@@ -1433,14 +1433,34 @@ namespace Bond.Gen
             }
             if (sb.Length == 0) return "value";
             string s = sb.ToString();
-            if (s == "event" || s == "in" || s == "out" || s == "ref" || s == "for" || s == "who")
+            if (Taken.Contains(s))
                 return s + "Arg";
             return s;
         }
 
+        static readonly HashSet<string> Taken = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "who", "frames", "shape", "x", "y", "z",
+            "abstract", "as", "base", "bool", "break", "byte", "case", "catch", "char", "checked", "class", "const",
+            "continue", "decimal", "default", "delegate", "do", "double", "else", "enum", "event", "explicit", "extern",
+            "false", "finally", "fixed", "float", "for", "foreach", "goto", "if", "implicit", "in", "int", "interface",
+            "internal", "is", "lock", "long", "namespace", "new", "null", "object", "operator", "out", "override",
+            "params", "private", "protected", "public", "readonly", "ref", "return", "sbyte", "sealed", "short",
+            "sizeof", "stackalloc", "static", "string", "struct", "switch", "this", "throw", "true", "try", "typeof",
+            "uint", "ulong", "unchecked", "unsafe", "ushort", "using", "virtual", "void", "volatile", "while",
+        };
+
         static string Escape(string s)
         {
-            return s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", " ").Replace("\n", " ");
+            var sb = new StringBuilder(s.Length);
+            foreach (char c in s)
+            {
+                if (c == '"' || c == '\\') sb.Append('\\').Append(c);
+                else if (c == '\r' || c == '\n') sb.Append(' ');
+                else if (c < 0x20 || c == '\u0085' || c == '\u2028' || c == '\u2029') sb.Append("\\u").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
+                else sb.Append(c);
+            }
+            return sb.ToString();
         }
     }
 }

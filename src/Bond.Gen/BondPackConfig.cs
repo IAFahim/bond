@@ -146,9 +146,17 @@ namespace Bond.Gen
             {
                 JsonElement root = doc.RootElement;
                 if (TryGetString(root, "namespace", out string ns) && !string.IsNullOrEmpty(ns))
+                {
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(ns, "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"))
+                        throw new InvalidOperationException("namespace '" + ns + "' is not a C# namespace");
                     cfg.Namespace = ns;
+                }
                 if (TryGetString(root, "commandInterface", out string iface) && !string.IsNullOrEmpty(iface))
+                {
+                    if (!System.Text.RegularExpressions.Regex.IsMatch(iface, "^[A-Za-z_][A-Za-z0-9_]*$"))
+                        throw new InvalidOperationException("commandInterface '" + iface + "' is not a C# name");
                     cfg.CommandInterface = iface;
+                }
                 if (TryGetBool(root, "includeRuleVerbs", out bool irv))
                     cfg.IncludeRuleVerbs = irv;
                 if (TryGetBool(root, "autoExtractSvCauses", out bool aesc))

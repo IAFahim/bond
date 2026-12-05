@@ -90,7 +90,7 @@ namespace Bond.Gen
             foreach (char c in s)
             {
                 if (c == '"' || c == '\\') sb.Append('\\').Append(c);
-                else if (c < 0x20) sb.Append("\\u").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
+                else if (c < 0x20 || c == '\u0085' || c == '\u2028' || c == '\u2029') sb.Append("\\u").Append(((int)c).ToString("X4", CultureInfo.InvariantCulture));
                 else sb.Append(c);
             }
             return sb.Append('"').ToString();
