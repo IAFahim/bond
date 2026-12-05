@@ -109,23 +109,23 @@ namespace Bond.Integration.Tests.Generated
     public partial interface IBondGeneratedCommands
     {
         [Tool("Deal physical damage")]
-        void Hit([Param("me, my_target, aimed, set, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 20, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void Hit([global::Needle.Arg(Inferred = true), Param("me, my_target, aimed, set, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 20, [Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Restore health")]
-        void Heal([Param("me, my_target, set, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 25, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void Heal([global::Needle.Arg(Inferred = true), Param("me, my_target, set, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 25, [Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Deal fire damage")]
-        void FireHit([Param("me, my_target, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 30, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void FireHit([global::Needle.Arg(Inferred = true), Param("me, my_target, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 30, [Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Grant temporary power stat")]
-        void BoostPower([Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 10, [Param("Duration in frames (0 for permanent)")] int frames = 120, [Param("Modifier stacking shape")] SayShape shape = SayShape.Added);
+        void BoostPower([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 10, [Param("Duration in frames (0 for permanent)")] int frames = 120, [Param("Modifier stacking shape")] SayShape shape = SayShape.Added);
         [Tool("Apply stun ticks")]
-        void Stun([Param("my_target, or a unit's name")] Utf8Text32 target, [Param("Duration in frames (0 for permanent)")] int frames = 60);
+        void Stun([global::Needle.Arg(Inferred = true), Param("my_target, or a unit's name")] Utf8Text32 target, [Param("Duration in frames (0 for permanent)")] int frames = 60);
         [Tool("Start a tl timeline")]
-        void PlayTl([Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Duration in frames (0 for permanent)")] int frames = 60);
+        void PlayTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Duration in frames (0 for permanent)")] int frames = 60);
         [Tool("Place a Gi influence stamp")]
-        void PlaceAura([Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
+        void PlaceAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
         [Tool("Play an SA.Animation clip")]
-        void PlayMotion([Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void PlayMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Revoke power buffs")]
-        void RevokePower([Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void RevokePower([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Undo last command")]
         void Undo([Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Revoke all grants")]

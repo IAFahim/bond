@@ -29,13 +29,13 @@ namespace Bond.Integration.Tests
         // "attack the goblin" to heal; this shape gets every hit/attack sentence of the probe right. Verbs that
         // take no names keep the enum: a free-text target on every tool collapsed the model's confidence.
         [Tool("Hit or attack a target for damage.")]
-        void Hit([Param("me, my_target, aimed, last_attacker, selection, or a unit's name")] Utf8Text32 target, [Param("Damage")] int damage = 20);
+        void Hit([Arg(Inferred = true), Param("me, my_target, aimed, last_attacker, selection, or a unit's name")] Utf8Text32 target, [Param("Damage")] int damage = 20);
 
         [Tool("Heal a unit.")]
-        void Heal([Param("Who to heal")] ArenaWho who = ArenaWho.Me, [Param("Amount")] int amount = 25);
+        void Heal([Arg(Inferred = true), Param("Who to heal")] ArenaWho who = ArenaWho.Me, [Param("Amount")] int amount = 25);
 
         [Tool("Boost power temporarily.")]
-        void BoostPower([Param("Target")] ArenaWho who = ArenaWho.Me, [Param("Bonus")] int amount = 10, [Param("Duration")] int frames = 120);
+        void BoostPower([Arg(Inferred = true), Param("Target")] ArenaWho who = ArenaWho.Me, [Param("Bonus")] int amount = 10, [Param("Duration")] int frames = 120);
     }
 
     public struct ArenaCommandHandler : IBondArenaCommands

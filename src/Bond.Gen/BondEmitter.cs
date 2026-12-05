@@ -984,12 +984,12 @@ namespace Bond.Gen
                     else if (textWhoMask != 0)
                     {
                         AppendSep();
-                        sb.Append("[Param(\"").Append(TargetKeywordsDoc(textWhoMask)).Append("\")] Utf8Text32 target");
+                        sb.Append("[global::Needle.Arg(Inferred = true), Param(\"").Append(TargetKeywordsDoc(textWhoMask)).Append("\")] Utf8Text32 target");
                     }
                     else if (!isRevokeAll && !isUndo && hasTarget)
                     {
                         AppendSep();
-                        sb.Append("[Param(\"Who this targets\")] SayWho who = SayWho.").Append(defaultWho);
+                        sb.Append("[global::Needle.Arg(Inferred = true), Param(\"Who this targets\")] SayWho who = SayWho.").Append(defaultWho);
                     }
                     if (hasAmount)
                     {

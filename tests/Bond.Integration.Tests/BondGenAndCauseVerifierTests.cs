@@ -30,7 +30,7 @@ namespace Bond.Integration.Tests
             Assert.Contains("public unsafe struct BondSaySink : IBondGeneratedCommands", out1.SayCommandsCode);
             // A verb that takes names and Who keywords is one tool with a free-text target (issue #9): no <Verb>Named twin.
             Assert.DoesNotContain("Named(", out1.SayCommandsCode);
-            Assert.Contains("void Hit([Param(\"me, my_target, aimed, set, or a unit's name\")] Utf8Text32 target", out1.SayCommandsCode);
+            Assert.Contains("void Hit([global::Needle.Arg(Inferred = true), Param(\"me, my_target, aimed, set, or a unit's name\")] Utf8Text32 target", out1.SayCommandsCode);
             Assert.Contains("cmd.Who = WhoOf(target.Span, 0x", out1.SayCommandsCode);
             Assert.Contains("public static Who WhoOf(ReadOnlySpan<byte> text, uint allowed)", out1.SayCommandsCode);
             Assert.DoesNotContain("Utf8Text32 named = default", out1.SayCommandsCode);

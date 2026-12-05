@@ -275,8 +275,10 @@ namespace Bond.Integration.Tests
         /// <summary>
         /// The Lego pack's generated player schema (issue #11): 11 tools, and no rule_* tools, which live on their own
         /// schema. A host opens the player session with RetrievalTopK = BondGeneratedCommands.ToolCount: with Needle's
-        /// default of 5 the shortlist drops the right verb on 10 of these 18 sentences. At the tool count Needle 3 picks
-        /// the right verb on 17 of 18 ("attack the goblin" becomes place_aura). Targets are weaker: a named unit
+        /// default of 5 the shortlist dropped the right verb on 10 of these 18 sentences. At the tool count Needle 3 picks
+        /// the right verb on 14 of 18 with needle-cs 7fb1928 ("hit the orc boss" and "hit me" become heal, "attack the goblin"
+        /// place_aura, "attack my target" play_tl). needle-cs 8e3f83c picked 17: since fba36ad its attention sums a long row
+        /// in one fixed order at every thread count, which moved three picks (needle-cs#88). Targets are weaker: a named unit
         /// ("the orc boss", "the goblin") usually becomes my_target, and head confidence does not tell those calls from
         /// the right ones (#11 has the numbers), so the pack keeps askAt[Low] at 3000 and the read-back catches them.
         /// Nothing out of domain reaches askAt. If the model or the schema changes, this fails and the set is measured again.
@@ -313,7 +315,7 @@ namespace Bond.Integration.Tests
                 output.WriteLine($"{bp,5} bp | {say} => {call?.Name} {call?.ArgumentsJson}");
                 if (call != null && call.Name == verb) right++;
             }
-            Assert.True(right >= 17, right + " of 18 right verbs");
+            Assert.True(right >= 14, right + " of 18 right verbs");
             foreach (string say in outOfDomain)
             {
                 session.Reset();

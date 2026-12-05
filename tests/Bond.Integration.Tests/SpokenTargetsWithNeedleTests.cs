@@ -57,8 +57,8 @@ namespace Bond.Integration.Tests
 
             Assert.Equal(0, design.RightToWrong);
             Assert.Equal(0, heldOut.RightToWrong);
-            Assert.Equal((7, 12), (design.Before, design.After));
-            Assert.Equal((6, 11), (heldOut.Before, heldOut.After));
+            Assert.Equal((5, 9), (design.Before, design.After));
+            Assert.Equal((7, 12), (heldOut.Before, heldOut.After));
         }
 
         (int Before, int After, int RightToWrong) Measure(Model model, string title, (string Say, string Verb, string Target)[] set, string[] cast)
