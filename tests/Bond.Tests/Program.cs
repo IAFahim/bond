@@ -79,6 +79,7 @@ namespace Bond.Tests
             Run("spoken targets: a name the sentence says", SpokenTargetTests.A_name_the_sentence_says_beats_a_generic_my_target);
             Run("spoken targets against their slow form", SpokenTargetTests.Spoken_targets_match_their_slow_form);
             Run("spoken targets allocate nothing", SpokenTargetTests.Spoken_targets_allocate_nothing);
+            Run("spoken numbers become digits", SpokenNumberTests.Spoken_numbers_become_digits_and_names_stay);
             Run("generated cases agree with the matcher", RuleTests.Generated_cases_agree_with_the_matcher);
             Run("loop check (brute force)", RuleTests.Loop_check_matches_brute_force);
             Run("the cap cuts only real chains", ChainTests.The_cap_cuts_only_real_chains);
