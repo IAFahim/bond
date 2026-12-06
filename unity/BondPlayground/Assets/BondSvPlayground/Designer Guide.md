@@ -9,6 +9,8 @@ Try commands and rules on the real Lego simulation (sv) and watch the units reac
 3. Open `Assets/BondSvPlayground/BondSvPlayground.unity` and press Play.
 
 If the scene is missing, choose *Bond > Build Sv Lego Playground*. It rebuilds the scene and keeps your settings.
+In Studio, use that menu to open the demo and make this guide available on its card. Use
+*Bond > Rebuild Sv Lego Playground…* to regenerate the scene, or *Bond > Edit Lego Cast Settings* to select the cast.
 
 What each part of the screen does: the package README, section "The sv playground"
 (`packages/com.bond.unity/README.md` in the bond repo).
@@ -52,7 +54,8 @@ Names you can use: inputs `HitButton`, `JumpButton`; events `LowHealth`, `Stunne
 ## Say it in words (Needle)
 
 Commands can also be typed as a sentence, the way a player would say them ("hit the beast for 30", "heal me",
-"stun my target"). This needs needle-cs next to bond and one command in the bond repo:
+"stun my target"). This needs needle-cs next to bond and one command in the bond repo. From a Studio checkout,
+the script configures only `libs/bond/unity/BondPlayground`. Open that project to use *Say it in words*.
 
 1. `bash eng/needle-unity.sh` (builds Needle for Unity, downloads the model the first time, adds it to this project).
 2. In Unity: *Bond > Build Sv Lego Playground*.

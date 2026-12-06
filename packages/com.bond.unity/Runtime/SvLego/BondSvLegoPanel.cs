@@ -107,7 +107,8 @@ namespace Bond.Unity.SvLego
             units.Add(unitList);
             var speakerNames = new List<string>();
             foreach (LegoUnit u in S.Units) speakerNames.Add(u.Name);
-            speaker = new DropdownField("Speaker", speakerNames, 0);
+            speaker = new DropdownField("Speaker") { name = "speaker", choices = speakerNames };
+            if (speakerNames.Count != 0) speaker.index = pg.Speaker;
             speaker.RegisterValueChangedCallback(_ => pg.Speaker = speaker.index);
             units.Add(Field(speaker));
             left.Add(units);
@@ -122,18 +123,31 @@ namespace Bond.Unity.SvLego
             confidence.RegisterValueChangedCallback(e => pg.ConfidenceBp = e.newValue);
             confidence.AddToClassList("bond-sv-confidence");
             say.Add(Field(confidence));
-            var numbers = Row("bond-row");
-            amountField = new TextField("Amount") { value = "0" };
-            framesField = new TextField("Frames") { value = "0" };
+            amountField = new TextField("Amount") { name = "command-amount" };
+            framesField = new TextField("Duration (simulation frames)") { name = "command-duration" };
             amountField.AddToClassList("bond-sv-number"); framesField.AddToClassList("bond-sv-number");
-            numbers.Add(Field(amountField)); numbers.Add(Field(framesField));
-            say.Add(numbers);
-            say.Add(Text("0 means \"not said\": the verb's default applies", "bond-metric-small"));
+            say.Add(Field(amountField));
+            say.Add(Field(framesField));
+            say.Add(Wrapped(Text("Leave Amount or Duration blank to use the command's default.", "bond-metric-small")));
             var verbs = Box("bond-sv-verbs");
+            var grants = Box("bond-sv-verbs");
             for (int v = 0; v < S.Verbs.Count; v++)
             {
                 string name = S.Verbs[v];
-                if (S.RecipeOf((ushort)v) == Recipe.ArmReactor) continue;
+                Recipe recipe = S.RecipeOf((ushort)v);
+                if (recipe == Recipe.ArmReactor) continue;
+                if (recipe == Recipe.Undo || recipe == Recipe.RevokeAll)
+                {
+                    bool last = recipe == Recipe.Undo;
+                    var grantButton = SmallButton(last ? "Remove My Last Active Grant" : "Remove All My Active Grants",
+                        () => SendVerb(name, 0, 0));
+                    grantButton.name = "verb-" + name;
+                    grantButton.tooltip = last
+                        ? "Removes the latest active boost or rule granted by this issuer. Damage and healing stay in the simulation."
+                        : "Removes all active boosts and rules granted by this issuer. Damage and healing stay in the simulation.";
+                    grants.Add(grantButton);
+                    continue;
+                }
                 var b = SmallButton(name + " (" + S.RiskOf((ushort)v) + ")", () => SayVerb(name));
                 b.name = "verb-" + name;
                 b.AddToClassList("bond-sv-verb");
@@ -155,9 +169,14 @@ namespace Bond.Unity.SvLego
             cancel.AddToClassList("bond-btn"); cancel.AddToClassList("bond-btn-cancel");
             pending.Add(confirm); pending.Add(cancel);
             say.Add(pending);
-            resultLabel = Text("Pick a target above, then a verb.", "bond-code");
+            resultLabel = Wrapped(Text("Pick a target above, then a verb.", "bond-code"));
             say.Add(resultLabel);
             left.Add(say);
+
+            var grantPanel = Panel();
+            grantPanel.Add(Text("ISSUER GRANTS", "bond-section"));
+            grantPanel.Add(grants);
+            left.Add(grantPanel);
 
             // rules
             var rules = Panel();
@@ -225,7 +244,21 @@ namespace Bond.Unity.SvLego
 
         public void SayVerb(string verb)
         {
-            int amount = ParseInt(amountField?.value), frames = ParseInt(framesField?.value);
+            if (!TryReadNumber(amountField?.value, out int amount))
+            {
+                resultLabel.text = "Enter a whole number, or leave Amount blank to use the command’s default.";
+                return;
+            }
+            if (!TryReadNumber(framesField?.value, out int frames))
+            {
+                resultLabel.text = "Enter a whole number, or leave Duration blank to use the command’s default.";
+                return;
+            }
+            SendVerb(verb, amount, frames);
+        }
+
+        void SendVerb(string verb, int amount, int frames)
+        {
             Show(S.Say(verb, pg.Target, amount, frames, pg.Issuer, pg.ConfidenceBp, pg.Speaker));
         }
 
@@ -320,7 +353,11 @@ namespace Bond.Unity.SvLego
 
         // ------------------------------------------------------------------ pieces
 
-        static int ParseInt(string s) => int.TryParse(s, out int v) ? v : 0;
+        static bool TryReadNumber(string text, out int value)
+        {
+            value = 0;
+            return string.IsNullOrWhiteSpace(text) || int.TryParse(text, out value);
+        }
 
         static Label Text(string text, string cls)
         {

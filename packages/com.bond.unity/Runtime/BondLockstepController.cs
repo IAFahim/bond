@@ -194,6 +194,7 @@ namespace Bond.Unity
                 BondPresetEntry entry = entries[i];
                 var row = new BondPresetRow
                 {
+                    PresetKey = BondPresetLibrary.PresetKey(entry.Id),
                     Kind = entry.Kind,
                     TargetWho = (Who)entry.TargetWho,
                     Verb = entry.VerbId,

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 
 namespace Bond.Unity
@@ -37,6 +38,11 @@ namespace Bond.Unity
         [SerializeField] List<BondPresetEntry> presets = new List<BondPresetEntry>();
 
         public IReadOnlyList<BondPresetEntry> Presets => presets;
+
+        public static long PresetKey(string id)
+        {
+            return string.IsNullOrWhiteSpace(id) ? 0 : unchecked((long)Hash64.Name(Encoding.UTF8.GetBytes(id)));
+        }
 
         public static BondPresetLibrary CreateRuntimeDefault()
         {

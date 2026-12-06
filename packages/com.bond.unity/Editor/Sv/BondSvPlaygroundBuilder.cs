@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Bond.Unity.Editor;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -26,6 +27,44 @@ namespace Bond.Unity.SvLego.Editor
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
+
+            Type needleComponent = Type.GetType(NeedleComponent);
+            Type needleSettings = Type.GetType(NeedleSettings);
+            bool hasWords = needleComponent != null && needleSettings != null;
+            string scenePath = File.Exists(ScenePath) ? null : ScenePath;
+            string wordsPath = hasWords && !File.Exists(WordsScenePath) ? WordsScenePath : null;
+            if (scenePath == null && wordsPath == null)
+            {
+                BondPlaygroundBuilder.InstallDesignerGuide(OutputFolder);
+                EditorSceneManager.OpenScene(hasWords && EditorSceneManager.GetActiveScene().path == WordsScenePath
+                    ? WordsScenePath : ScenePath);
+                return;
+            }
+            BuildScenes(scenePath, wordsPath, needleComponent, needleSettings);
+        }
+
+        [MenuItem("Bond/Rebuild Sv Lego Playground…")]
+        static void Rebuild()
+        {
+            Type needleComponent = Type.GetType(NeedleComponent);
+            Type needleSettings = Type.GetType(NeedleSettings);
+            string[] paths = needleComponent != null && needleSettings != null
+                ? BondPlaygroundBuilder.ChooseRebuildPaths(ScenePath, WordsScenePath)
+                : BondPlaygroundBuilder.ChooseRebuildPaths(ScenePath);
+            if (paths != null)
+                BuildScenes(paths[0], paths.Length > 1 ? paths[1] : null, needleComponent, needleSettings);
+        }
+
+        [MenuItem("Bond/Edit Lego Cast Settings")]
+        static void EditCastSettings()
+        {
+            var world = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(WorldSettingsPath);
+            if (world != null) Selection.activeObject = world;
+            else EditorUtility.DisplayDialog("Lego Cast Settings", "Use Bond > Rebuild Sv Lego Playground… to create the missing cast settings.", "OK");
+        }
+
+        static void BuildScenes(string scenePath, string wordsPath, Type needleComponent, Type needleSettings)
+        {
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondPlayground");
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondSvPlayground");
             BondPlaygroundBuilder.EnsureFolder(OutputFolder, "Settings");
@@ -35,23 +74,22 @@ namespace Bond.Unity.SvLego.Editor
             AssetDatabase.SaveAssets();
             BondPlaygroundBuilder.EnsureUrpIfInstalled();
 
-            BuildScene(ScenePath, null);
-            BondPlaygroundBuilder.UpdateBuildSettingsScene(ScenePath);
-
-            Type needleComponent = Type.GetType(NeedleComponent);
-            Type needleSettings = Type.GetType(NeedleSettings);
-            if (needleComponent != null && needleSettings != null)
+            if (scenePath != null)
+            {
+                BuildScene(scenePath, null);
+                if (scenePath == ScenePath) BondPlaygroundBuilder.UpdateBuildSettingsScene(ScenePath);
+            }
+            if (wordsPath != null)
             {
                 BondPlaygroundBuilder.EnsureFolder("Assets", "BondSvPlaygroundWords");
                 LoadOrCreate(needleSettings, NeedleSettingsPath);
                 AssetDatabase.SaveAssets();
-                BuildScene(WordsScenePath, needleComponent);
-                Debug.Log("BondSvPlaygroundBuilder: Needle is installed, built " + WordsScenePath + " (words box; not in git)");
+                BuildScene(wordsPath, needleComponent);
             }
 
+            BondPlaygroundBuilder.InstallDesignerGuide(OutputFolder);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("BondSvPlaygroundBuilder: built " + ScenePath + " (settings kept: " + WorldSettingsPath + ", " + LookPath + ")");
         }
 
         static void BuildScene(string scenePath, Type needleComponent)
@@ -99,16 +137,19 @@ namespace Bond.Unity.SvLego.Editor
                 var serialized = new SerializedObject(needle);
                 serialized.FindProperty("Playground").objectReferenceValue = playground;
                 serialized.FindProperty("Settings").objectReferenceValue = AssetDatabase.LoadAssetAtPath<ScriptableObject>(NeedleSettingsPath);
-                serialized.ApplyModifiedPropertiesWithoutUndo();
+                serialized.ApplyModifiedProperties();
             }
 
-            EditorSceneManager.SaveScene(scene, scenePath);
+            if (!EditorSceneManager.SaveScene(scene, scenePath))
+                throw new IOException("Could not save " + scenePath);
+            Debug.Log("BondSvPlaygroundBuilder: built " + scenePath + " (settings kept: " + WorldSettingsPath + ", " + LookPath + ")");
         }
 
         static ScriptableObject LoadOrCreate(Type type, string path)
         {
             var existing = AssetDatabase.LoadAssetAtPath<ScriptableObject>(path);
-            if (existing != null) return existing;
+            if (existing != null && type.IsInstanceOfType(existing)) return existing;
+            BondPlaygroundBuilder.RequireMissingAsset(path);
             var created = ScriptableObject.CreateInstance(type);
             AssetDatabase.CreateAsset(created, path);
             return created;

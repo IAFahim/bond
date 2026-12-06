@@ -11,7 +11,7 @@ namespace Bond.Influence.Playground.Editor
         {
             if (EditorApplication.isPlaying) return;
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            if (!File.Exists(BondInfluencePlaygroundBuilder.ScenePath)) BondInfluencePlaygroundBuilder.Build();
+            if (!File.Exists(BondInfluencePlaygroundBuilder.ScenePath) && BondInfluencePlaygroundBuilder.Build() == null) return;
             EditorSceneManager.OpenScene(BondInfluencePlaygroundBuilder.ScenePath);
             EditorApplication.ExecuteMenuItem("Gi/Field Window");
             EditorApplication.delayCall += EditorApplication.EnterPlaymode;

@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using Bond.Unity.Editor;
 using Gi.Entities;
 using Gi.Entities.Authoring;
 using Gi.Entities.Editor;
@@ -43,22 +45,63 @@ namespace Bond.Influence.Playground.Editor
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
-            EditorSceneManager.OpenScene(Build());
+            if (File.Exists(ScenePath))
+            {
+                BondPlaygroundBuilder.InstallDesignerGuide(Folder);
+                EditorSceneManager.OpenScene(ScenePath);
+            }
+            else
+                Build();
+        }
+
+        [MenuItem("Bond/Edit Crowd Settings")]
+        static void EditCrowdSettings()
+        {
+            var crowd = AssetDatabase.LoadAssetAtPath<BondCrowdSettings>(CrowdPath);
+            if (crowd != null) Selection.activeObject = crowd;
+            else EditorUtility.DisplayDialog("Crowd Settings", "Use Bond > Rebuild Influence Playground… to create the missing Crowd settings.", "OK");
+        }
+
+        [MenuItem("Bond/Rebuild Influence Playground…")]
+        static void Rebuild()
+        {
+            string[] paths = BondPlaygroundBuilder.ChooseRebuildPaths(ScenePath, ObjectsScenePath);
+            if (paths != null) BuildScenes(paths[0], paths[1], true);
         }
 
         public static string Build()
         {
-            if (Shader.Find(LitShader) == null)
-                throw new InvalidOperationException("The Influence playground needs URP: install com.unity.render-pipelines.universal and assign a pipeline asset. Entities Graphics draws nothing under the Built-in pipeline.");
+            return File.Exists(ScenePath) ? ScenePath : BuildScenes(ScenePath, ObjectsScenePath, !File.Exists(ObjectsScenePath));
+        }
+
+        static string BuildScenes(string scenePath, string objectsPath, bool buildObjects)
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<GiProfile>(ProfilePath);
+            var crowd = AssetDatabase.LoadAssetAtPath<BondCrowdSettings>(CrowdPath);
+            var follower = AssetDatabase.LoadAssetAtPath<GameObject>(FollowerPrefabPath);
+            var leader = AssetDatabase.LoadAssetAtPath<GameObject>(LeaderPrefabPath);
+            string problem = profile == null ? null : ValidateProfile(profile,
+                (crowd == null || crowd.FollowerPrefab == null) && follower == null, leader == null);
+            if (problem == null && Shader.Find(LitShader) == null)
+                problem = "The Influence playground needs URP. Install com.unity.render-pipelines.universal and assign a pipeline asset.";
+            if (problem != null)
+            {
+                if (Application.isBatchMode) Debug.LogError(problem);
+                else EditorUtility.DisplayDialog("Influence Playground", problem, "OK");
+                return null;
+            }
+
             MakeFolders();
-            var profile = LoadOrCreateProfile();
-            var crowd = LoadOrCreateCrowd(profile);
-            var leader = LoadOrCreateLeader(profile);
-            BuildObjectsScene(profile, crowd, leader);
-            var scene = BuildMainScene(profile);
+            profile ??= CreateProfile();
+            var steer = SteeringLayer(profile);
+            crowd = LoadOrCreateCrowd(crowd, follower, profile, steer);
+            leader ??= CreateLeader(profile, steer.First);
+            if (buildObjects) BuildObjectsScene(profile, crowd, leader, objectsPath);
+            BuildMainScene(profile, scenePath, objectsPath);
+            BondPlaygroundBuilder.InstallDesignerGuide(Folder);
             AssetDatabase.SaveAssets();
-            Debug.Log("Bond Influence playground: built " + scene + ". Open Gi > Field Window to see the field, and Window > Sequencing > Timeline with the Leader selected to edit its clips.");
-            return scene;
+            Debug.Log("Bond Influence playground: built " + scenePath + ". Open Gi > Field Window to see the field, and Window > Sequencing > Timeline with the Leader selected to edit its clips.");
+            return scenePath;
         }
 
         static void MakeFolders()
@@ -71,11 +114,32 @@ namespace Bond.Influence.Playground.Editor
             }
         }
 
-        static GiProfile LoadOrCreateProfile()
+        static string ValidateProfile(GiProfile profile, bool needsFollower, bool needsLeader)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<GiProfile>(ProfilePath);
-            if (existing != null)
-                return existing;
+            if (profile.Grids == null || profile.Grids.Count == 0)
+                return "Influence Profile needs a grid. Select the profile and add one under Grids.";
+            var issues = profile.Check();
+            if (issues.Count > 0)
+                return "Select Influence Profile and fix " + issues[0] + ".";
+            if (!needsFollower && !needsLeader) return null;
+
+            var steer = SteeringLayer(profile);
+            if (steer == null)
+                return "To recreate a prefab, select Influence Profile and assign a layer to the binding for Gi Sensor Gradient.";
+            if (needsLeader && (steer.First == null || steer.First.Kind != GiLayerKind.Persistent))
+                return "To recreate the Leader prefab, assign its persistent pull layer as the steering layer’s first input.";
+            if (needsFollower && (steer.Second == null || steer.Second.Kind != GiLayerKind.Transient))
+                return "To recreate the Follower prefab, assign its transient crowding layer as the steering layer’s second input.";
+            if (needsLeader && profile.StampIndex(AssetDatabase.LoadAssetAtPath<GiStampAsset>(LeaderPullPath)) < 0)
+                return "To recreate the Leader prefab, add the Leader Pull asset to Stamps on Influence Profile.";
+            if (needsFollower && profile.StampIndex(AssetDatabase.LoadAssetAtPath<GiStampAsset>(FootprintPath)) < 0)
+                return "To recreate the Follower prefab, add the Footprint asset to Stamps on Influence Profile.";
+            return null;
+        }
+
+        static GiProfile CreateProfile()
+        {
+            BondPlaygroundBuilder.RequireMissingAsset(ProfilePath);
 
             var profile = ScriptableObject.CreateInstance<GiProfile>();
             profile.Axes = GiPlaneAxes.Xz;
@@ -94,8 +158,8 @@ namespace Bond.Influence.Playground.Editor
             steer.Second = crowding;
             steer.SecondWeight = -1;
 
-            profile.Stamps.Add(CreateStamp(LeaderPullPath, GiStampShape.Cone, 40, 100));
-            profile.Stamps.Add(CreateStamp(FootprintPath, GiStampShape.Box, 1, 40));
+            profile.Stamps.Add(LoadOrCreateStamp(LeaderPullPath, GiStampShape.Cone, 40, 100));
+            profile.Stamps.Add(LoadOrCreateStamp(FootprintPath, GiStampShape.Box, 1, 40));
             profile.Bindings.Add(new GiBindingEntry
             {
                 Kind = GiBindingKind.Gradient,
@@ -111,8 +175,11 @@ namespace Bond.Influence.Playground.Editor
             return profile;
         }
 
-        static GiStampAsset CreateStamp(string path, GiStampShape shape, ushort radiusOrHalfSide, sbyte value)
+        static GiStampAsset LoadOrCreateStamp(string path, GiStampShape shape, ushort radiusOrHalfSide, sbyte value)
         {
+            var existing = AssetDatabase.LoadAssetAtPath<GiStampAsset>(path);
+            if (existing != null) return existing;
+            BondPlaygroundBuilder.RequireMissingAsset(path);
             var stamp = ScriptableObject.CreateInstance<GiStampAsset>();
             stamp.Shape = shape;
             stamp.Radius = radiusOrHalfSide;
@@ -123,31 +190,29 @@ namespace Bond.Influence.Playground.Editor
             return stamp;
         }
 
-        static GiLayerAsset Layer(GiProfile profile, string name)
+        static GiLayerAsset SteeringLayer(GiProfile profile)
         {
-            foreach (var layer in profile.Layers)
-                if (layer != null && layer.name == name)
-                    return layer;
-            throw new InvalidOperationException("The profile " + ProfilePath + " has no layer named '" + name + "'. Rename the layer back, or delete the profile to get the default one.");
+            foreach (var binding in profile.Bindings)
+                if (binding.Kind == GiBindingKind.Gradient &&
+                    binding.Gradient.Field == nameof(GiSensorGradient.Gradient) &&
+                    Type.GetType(binding.Gradient.Type ?? string.Empty) == typeof(GiSensorGradient))
+                    return binding.Layer;
+            return null;
         }
 
-        static GiStampAsset Stamp(string path)
+        static BondCrowdSettings LoadOrCreateCrowd(BondCrowdSettings crowd, GameObject prefab, GiProfile profile, GiLayerAsset steer)
         {
-            return AssetDatabase.LoadAssetAtPath<GiStampAsset>(path)
-                   ?? throw new InvalidOperationException("The stamp " + path + " is missing. Delete the profile too to get the default world back.");
-        }
-
-        static BondCrowdSettings LoadOrCreateCrowd(GiProfile profile)
-        {
-            var crowd = AssetDatabase.LoadAssetAtPath<BondCrowdSettings>(CrowdPath);
             if (crowd == null)
             {
+                BondPlaygroundBuilder.RequireMissingAsset(CrowdPath);
                 crowd = ScriptableObject.CreateInstance<BondCrowdSettings>();
                 AssetDatabase.CreateAsset(crowd, CrowdPath);
             }
 
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(FollowerPrefabPath) == null)
+            if (crowd.FollowerPrefab != null && crowd.FollowerPrefab != prefab) return crowd;
+            if (prefab == null)
             {
+                BondPlaygroundBuilder.RequireMissingAsset(FollowerPrefabPath);
                 var follower = GameObject.CreatePrimitive(PrimitiveType.Capsule);
                 follower.name = "Follower";
                 Object.DestroyImmediate(follower.GetComponent<Collider>());
@@ -156,30 +221,42 @@ namespace Bond.Influence.Playground.Editor
                 follower.GetComponent<MeshRenderer>().sharedMaterial = LoadOrCreateMaterial(FollowerMaterialPath, new Color(0.25f, 0.6f, 1f));
                 var sensor = follower.AddComponent<GiSensorAuthoring>();
                 sensor.Profile = profile;
-                sensor.Layer = Layer(profile, "Steer");
+                sensor.Layer = steer;
                 sensor.Gradient = true;
                 sensor.Moves = true;
                 var footprint = follower.AddComponent<GiSplatAuthoring>();
                 footprint.Profile = profile;
-                footprint.Layer = Layer(profile, "Crowding");
-                footprint.Stamp = Stamp(FootprintPath);
+                footprint.Layer = steer.Second;
+                footprint.Stamp = AssetDatabase.LoadAssetAtPath<GiStampAsset>(FootprintPath);
                 footprint.Gain = 1;
                 footprint.Moves = true;
                 follower.AddComponent<BondFollowerAuthoring>().Crowd = crowd;
-                PrefabUtility.SaveAsPrefabAsset(follower, FollowerPrefabPath);
+                prefab = PrefabUtility.SaveAsPrefabAsset(follower, FollowerPrefabPath);
                 Object.DestroyImmediate(follower);
-                crowd.FollowerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(FollowerPrefabPath);
+            }
+
+            if (prefab == null) throw new IOException("Could not save " + FollowerPrefabPath);
+            if (crowd.FollowerPrefab == null)
+            {
+                Undo.RecordObject(crowd, "Assign Follower Prefab");
+                crowd.FollowerPrefab = prefab;
                 EditorUtility.SetDirty(crowd);
+            }
+            var authoring = prefab.GetComponent<BondFollowerAuthoring>();
+            if (authoring != null && authoring.Crowd == null)
+            {
+                var serialized = new SerializedObject(authoring);
+                serialized.FindProperty(nameof(BondFollowerAuthoring.Crowd)).objectReferenceValue = crowd;
+                serialized.ApplyModifiedProperties();
+                PrefabUtility.SavePrefabAsset(prefab);
             }
 
             return crowd;
         }
 
-        static GameObject LoadOrCreateLeader(GiProfile profile)
+        static GameObject CreateLeader(GiProfile profile, GiLayerAsset pull)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<GameObject>(LeaderPrefabPath);
-            if (existing != null)
-                return existing;
+            BondPlaygroundBuilder.RequireMissingAsset(LeaderPrefabPath);
 
             var leader = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             leader.name = "Leader";
@@ -188,8 +265,8 @@ namespace Bond.Influence.Playground.Editor
             leader.GetComponent<MeshRenderer>().sharedMaterial = LoadOrCreateMaterial(LeaderMaterialPath, new Color(1f, 0.55f, 0.1f));
             var emitter = leader.AddComponent<GiEmitterAuthoring>();
             emitter.Profile = profile;
-            emitter.Layer = Layer(profile, "Pull");
-            emitter.Stamp = Stamp(LeaderPullPath);
+            emitter.Layer = pull;
+            emitter.Stamp = AssetDatabase.LoadAssetAtPath<GiStampAsset>(LeaderPullPath);
             emitter.Gain = 0;
             emitter.Moves = true;
             var director = leader.AddComponent<PlayableDirector>();
@@ -197,6 +274,7 @@ namespace Bond.Influence.Playground.Editor
             director.playOnAwake = true;
             var prefab = PrefabUtility.SaveAsPrefabAsset(leader, LeaderPrefabPath);
             Object.DestroyImmediate(leader);
+            if (prefab == null) throw new IOException("Could not save " + LeaderPrefabPath);
             return prefab;
         }
 
@@ -205,6 +283,7 @@ namespace Bond.Influence.Playground.Editor
             var existing = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
             if (existing != null)
                 return existing;
+            BondPlaygroundBuilder.RequireMissingAsset(TimelinePath);
 
             var secondsPerSide = 12;
             var ticksPerSide = secondsPerSide * TicksPerSecond;
@@ -296,12 +375,13 @@ namespace Bond.Influence.Playground.Editor
             var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
             if (existing != null)
                 return existing;
+            BondPlaygroundBuilder.RequireMissingAsset(path);
             var material = new Material(Shader.Find(LitShader)) { color = colour };
             AssetDatabase.CreateAsset(material, path);
             return material;
         }
 
-        static void BuildObjectsScene(GiProfile profile, BondCrowdSettings crowd, GameObject leaderPrefab)
+        static void BuildObjectsScene(GiProfile profile, BondCrowdSettings crowd, GameObject leaderPrefab, string objectsPath)
         {
             var grid = profile.Grids[0];
             var centre = grid.Origin + new Vector2(grid.Size, grid.Size) * 0.5f;
@@ -312,10 +392,11 @@ namespace Bond.Influence.Playground.Editor
             spawner.Crowd = crowd;
             var leader = (GameObject)PrefabUtility.InstantiatePrefab(leaderPrefab, objects);
             leader.transform.position = new Vector3(centre.x, leader.transform.position.y, centre.y);
-            EditorSceneManager.SaveScene(objects, ObjectsScenePath);
+            if (!EditorSceneManager.SaveScene(objects, objectsPath))
+                throw new IOException("Could not save " + objectsPath);
         }
 
-        static string BuildMainScene(GiProfile profile)
+        static void BuildMainScene(GiProfile profile, string scenePath, string objectsPath)
         {
             var grid = profile.Grids[0];
             var centre = grid.Origin + new Vector2(grid.Size, grid.Size) * 0.5f;
@@ -335,10 +416,10 @@ namespace Bond.Influence.Playground.Editor
             new GameObject("Tl Panel").AddComponent<TlPanel>();
             var host = new GameObject("Influence Playground Objects");
             var subScene = host.AddComponent<SubScene>();
-            subScene.SceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(ObjectsScenePath);
+            subScene.SceneAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(objectsPath);
             subScene.AutoLoadScene = true;
-            EditorSceneManager.SaveScene(main, ScenePath);
-            return ScenePath;
+            if (!EditorSceneManager.SaveScene(main, scenePath))
+                throw new IOException("Could not save " + scenePath);
         }
     }
 }

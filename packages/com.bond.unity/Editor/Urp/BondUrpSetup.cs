@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -15,9 +16,31 @@ namespace Bond.Unity.Editor.Urp
         public const string Folder = "Assets/BondPlayground/URP";
 
         [MenuItem("Bond/Set Up URP for the Playgrounds")]
+        static void SetUpFromMenu()
+        {
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset)
+                Debug.Log("The active quality level already uses URP.");
+            else
+                EnsureUrp();
+        }
+
         public static void EnsureUrp()
         {
-            if (HasARenderPipeline()) return;
+            var active = GraphicsSettings.currentRenderPipeline;
+            if (active is UniversalRenderPipelineAsset) return;
+            if (active != null)
+            {
+                Debug.LogWarning("The active quality level uses " + active.name +
+                    ". Assign a URP asset in Project Settings > Quality.");
+                return;
+            }
+            for (int level = 0; level < QualitySettings.names.Length; level++)
+            {
+                if (QualitySettings.GetRenderPipelineAssetAt(level) == null) continue;
+                Debug.LogWarning("The active quality level has no URP asset. Assign one in Project Settings > Quality.");
+                return;
+            }
+
             if (!AssetDatabase.IsValidFolder("Assets/BondPlayground")) AssetDatabase.CreateFolder("Assets", "BondPlayground");
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/BondPlayground", "URP");
 
@@ -25,29 +48,27 @@ namespace Bond.Unity.Editor.Urp
             var pipeline = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(pipelinePath);
             if (pipeline == null)
             {
-                var renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
-                AssetDatabase.CreateAsset(renderer, Folder + "/BondUrpRenderer.asset");
+                if (File.Exists(pipelinePath)) throw new IOException("Could not load the existing asset at " + pipelinePath + ".");
+                string rendererPath = Folder + "/BondUrpRenderer.asset";
+                var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(rendererPath);
+                if (renderer == null)
+                {
+                    if (File.Exists(rendererPath)) throw new IOException("Could not load the existing asset at " + rendererPath + ".");
+                    renderer = ScriptableObject.CreateInstance<UniversalRendererData>();
+                    AssetDatabase.CreateAsset(renderer, rendererPath);
+                }
                 pipeline = UniversalRenderPipelineAsset.Create(renderer);
                 AssetDatabase.CreateAsset(pipeline, pipelinePath);
             }
+            Undo.RecordObjects(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset"), "Set Up URP for Bond");
             GraphicsSettings.defaultRenderPipeline = pipeline;
-            int current = QualitySettings.GetQualityLevel();
-            for (int level = 0; level < QualitySettings.names.Length; level++)
-            {
-                QualitySettings.SetQualityLevel(level, false);
-                QualitySettings.renderPipeline = pipeline;
-            }
-            QualitySettings.SetQualityLevel(current, false);
             AssetDatabase.SaveAssets();
             Debug.Log("BondUrpSetup: the project now renders through " + pipelinePath);
         }
 
         public static bool HasARenderPipeline()
         {
-            if (GraphicsSettings.defaultRenderPipeline != null) return true;
-            for (int level = 0; level < QualitySettings.names.Length; level++)
-                if (QualitySettings.GetRenderPipelineAssetAt(level) != null) return true;
-            return false;
+            return GraphicsSettings.currentRenderPipeline != null;
         }
     }
 }

@@ -74,13 +74,13 @@ namespace Bond.Unity.Timeline
             for (int e = 0; e < entities.Length; e++)
             {
                 if (!_inboxLookup.TryGetRefRW(entities[e], out RefRW<BondCueInbox> inboxRw)) continue;
-                ref var pulses = ref inboxRw.ValueRW.Pulses;
-                int count = pulses.Length;
+                ref var inbox = ref inboxRw.ValueRW;
+                int count = inbox.Count;
                 if (count == 0) continue;
 
                 for (int i = 0; i < count; i++)
                 {
-                    BondCuePulse p = pulses[i];
+                    BondCuePulse p = inbox.At(i);
                     if (p.Direction > 0)
                     {
                         uint admitFrame = rt->Loop.NextFrame;
@@ -111,7 +111,7 @@ namespace Bond.Unity.Timeline
                     }
                 }
 
-                pulses.Clear();
+                inbox.Clear();
             }
         }
 
@@ -151,8 +151,7 @@ namespace Bond.Unity.Timeline
         {
             if (cue.Action == BondCueAction.Preset)
             {
-                if (!hasPresets || cue.Preset >= presets.Length) return;
-                BondPresetRow row = presets[cue.Preset];
+                if (!hasPresets || !TryFindPreset(presets, in cue, out BondPresetRow row)) return;
                 if (row.Kind == PresetActionKind.Rule || row.Kind == PresetActionKind.LoopTrap)
                 {
                     if (row.SecondaryReactorId >= 0)
@@ -184,6 +183,29 @@ namespace Bond.Unity.Timeline
             }
 
             AdmitSimpleCommand(rt, cue.Verb, cue.Who, cue.Amount, cue.Frames, ref ctx, admitFrame);
+        }
+
+        private static bool TryFindPreset(DynamicBuffer<BondPresetRow> presets, in BondCommandClip cue, out BondPresetRow row)
+        {
+            row = default;
+            long key = cue.Choice.PresetKey;
+            if (key == 0)
+            {
+                if (cue.Preset >= presets.Length) return false;
+                row = presets[cue.Preset];
+                return true;
+            }
+
+            bool found = false;
+            for (int i = 0; i < presets.Length; i++)
+            {
+                BondPresetRow candidate = presets[i];
+                if (candidate.PresetKey != key) continue;
+                if (found) return false;
+                row = candidate;
+                found = true;
+            }
+            return found;
         }
 
         private static void AdmitSimpleCommand(

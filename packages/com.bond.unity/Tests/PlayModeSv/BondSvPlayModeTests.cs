@@ -54,6 +54,21 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 panel.Refresh(1f);
                 Assert.That(panel.FrameText, Does.StartWith("FRAME "));
 
+                var amount = panel.Root.Q<TextField>("command-amount");
+                var duration = panel.Root.Q<TextField>("command-duration");
+                long notes = s.Driver.NotesWritten;
+                amount.value = "2O";
+                panel.SayVerb("hit");
+                Assert.That(panel.ResultText, Does.Contain("leave Amount blank"));
+                amount.value = "";
+                duration.value = "3O";
+                panel.SayVerb("hit");
+                Assert.That(panel.ResultText, Does.Contain("leave Duration blank"));
+                Assert.That(s.Driver.NotesWritten, Is.EqualTo(notes));
+                duration.value = "";
+                Assert.That(panel.Root.Q<Button>("verb-undo").text, Is.EqualTo("Remove My Last Active Grant"));
+                Assert.That(panel.Root.Q<Button>("verb-revoke_all").text, Is.EqualTo("Remove All My Active Grants"));
+
                 // Hit the beast from the HUD.
                 pg.Target = 2;
                 int health = s.Health(2);
@@ -78,6 +93,11 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 ulong digest = s.World.Digest();
                 Assert.That(s.RewindAndReplay(30), Is.True);
                 Assert.That(s.World.Digest(), Is.EqualTo(digest));
+
+                panel.Root.Q<DropdownField>("speaker").index = 2;
+                pg.ResetWorld();
+                Assert.That(pg.Speaker, Is.EqualTo(2));
+                Assert.That(pg.Panel.Root.Q<DropdownField>("speaker").index, Is.EqualTo(pg.Speaker));
             }
             finally
             {

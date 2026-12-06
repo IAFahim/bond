@@ -26,6 +26,7 @@ namespace Bond.Unity
 
     public struct BondPresetRow : IBufferElementData
     {
+        public long PresetKey;
         public PresetActionKind Kind;
         public Who TargetWho;
         public ushort Verb;

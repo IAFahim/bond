@@ -1,3 +1,4 @@
+using System;
 using Bond;
 using Tl;
 using Tl.Unity;
@@ -13,6 +14,12 @@ namespace Bond.Unity.Timeline
         Preset = 1,
     }
 
+    [Serializable]
+    public struct BondCueChoice
+    {
+        public long PresetKey;
+    }
+
     [TlClip("Bond/Command")]
     public struct BondCommandClip
     {
@@ -22,11 +29,13 @@ namespace Bond.Unity.Timeline
         public Who Who;
         public int Amount;
         public int Frames;
+        public BondCueChoice Choice;
 
         public static bool Same(in BondCommandClip a, in BondCommandClip b)
         {
             return a.Action == b.Action
-                   && a.Preset == b.Preset
+                   && a.Choice.PresetKey == b.Choice.PresetKey
+                   && (a.Choice.PresetKey != 0 || a.Preset == b.Preset)
                    && a.Verb == b.Verb
                    && a.Who == b.Who
                    && a.Amount == b.Amount
@@ -44,7 +53,27 @@ namespace Bond.Unity.Timeline
     [TlState]
     public partial struct BondCueInbox
     {
+        const int PulseLimit = 25;
         public FixedList512Bytes<BondCuePulse> Pulses;
+        FixedList512Bytes<BondCuePulse> overflow;
+
+        public int Count => Pulses.Length + overflow.Length;
+
+        public BondCuePulse At(int index) =>
+            index < Pulses.Length ? Pulses[index] : overflow[index - Pulses.Length];
+
+        public void Add(in BondCuePulse pulse)
+        {
+            if (Count >= PulseLimit) return;
+            if (Pulses.Length < Pulses.Capacity) Pulses.Add(pulse);
+            else overflow.Add(pulse);
+        }
+
+        public void Clear()
+        {
+            Pulses.Clear();
+            overflow.Clear();
+        }
     }
 
     [TlKind(Accepts = KindEntries.Pulses, Mode = KindMode.Each)]
@@ -52,8 +81,7 @@ namespace Bond.Unity.Timeline
     {
         public static void Apply(in BondCuePulse pulse, ref BondCueInbox inbox)
         {
-            if (inbox.Pulses.Length < inbox.Pulses.Capacity)
-                inbox.Pulses.Add(pulse);
+            inbox.Add(in pulse);
         }
     }
 

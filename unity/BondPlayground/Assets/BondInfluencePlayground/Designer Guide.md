@@ -15,8 +15,10 @@ followers walk up that field: they gather round the Leader while it pulls, and g
 *Bond > Play Influence Playground* does steps 2 and 3 for you: it opens the scene and the Field Window and
 presses Play.
 
-If the scene is missing, choose *Bond > Build Influence Playground*. It rebuilds the two scenes and keeps every
-asset in `World`, `Leader` and `Crowd`, so your edits stay. Delete an asset to get its default back.
+Choose *Bond > Build Influence Playground* to open the saved scene or make it if missing. In Studio, that menu
+also makes this guide available on the demo card. Use *Bond > Rebuild Influence Playground…* to regenerate both
+scenes after confirmation, or choose *Save a Copy* to generate a separate pair. Use *Bond > Edit Crowd Settings*
+to select the existing Crowd asset.
 
 To edit the Leader or its clips, tick the **Influence Playground Objects** SubScene in the Hierarchy, select
 **Leader**, and open *Window > Sequencing > Timeline*. Dragging the playhead moves the Leader only while that
@@ -34,7 +36,7 @@ SubScene is open for editing.
 | how fast followers walk and how much they drift | `Crowd/Crowd` | Speed, Wander, Speed Spread | on the next Play |
 | how far apart followers keep | `World/Influence Profile`, layer **Steer** | Second Weight (more negative keeps them further apart) | on the next Play |
 | how big a follower's footprint is | `Crowd/Follower` prefab, **Gi Splat Authoring**; `World/Footprint` | Gain; Width and Height | on the next Play |
-| the arena's size | `World/Influence Profile` | Grids: Size, Origin, Power; then *Bond > Build Influence Playground* to refit the ground, camera and crowd. The Leader's path stays: edit its Move clips, or delete `Leader/Leader Timeline` before the rebuild to get a square that fits | after the rebuild |
+| the arena's size | `World/Influence Profile` | Grids: Size, Origin, Power. Use *Bond > Rebuild Influence Playground…* to refit the ground, camera and crowd. Edit the Leader's Move clips to fit the new grid. | after the rebuild |
 | colours | `Leader/Leader.mat`, `Crowd/Follower.mat`, `World/Ground.mat` | Base Map colour | at once |
 | a second Leader | drag `Leader/Leader` into the SubScene | give it its own copy of `Leader Timeline` on its Playable Director | on the next Play |
 

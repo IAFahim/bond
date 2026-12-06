@@ -1,4 +1,3 @@
-using System;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,7 +10,6 @@ namespace Bond.Unity.Editor
         private string _loopReport = string.Empty;
         private string _scenarioOutput = string.Empty;
         private BondPlaygroundConfig _config;
-        private BondPresetLibrary _presets;
         private Vector2 _scroll;
 
         [MenuItem("Bond/Bond Studio")]
@@ -29,19 +27,19 @@ namespace Bond.Unity.Editor
             EditorGUILayout.Space(4f);
 
             _config = (BondPlaygroundConfig)EditorGUILayout.ObjectField("Playground Config", _config, typeof(BondPlaygroundConfig), false);
-            _presets = (BondPresetLibrary)EditorGUILayout.ObjectField("Preset Library", _presets, typeof(BondPresetLibrary), false);
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Rule Sentence / Canonical Expression");
             _ruleInput = EditorGUILayout.TextArea(_ruleInput, GUILayout.MinHeight(46f));
+            EditorGUILayout.HelpBox("Checks this rule in the arena by itself. To check against armed rules, use Check in the Lego playground.", MessageType.Info);
 
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button("Analyze & Check Loops"))
+                if (GUILayout.Button("Check This Rule"))
                 {
                     AnalyzeCurrentRule();
                 }
-                if (GUILayout.Button("Build Playground Scene & Assets"))
+                if (GUILayout.Button("Open or Build Playground Scene"))
                 {
                     EditorApplication.delayCall += BondPlaygroundBuilder.BuildBatch;
                 }

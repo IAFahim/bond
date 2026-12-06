@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using Bond;
 using Bond.Unity.Timeline.Editor;
@@ -9,6 +10,7 @@ using Tl.Generated;
 using Tl.Unity;
 using Tl.Unity.Editor;
 using Unity.Collections;
+using UnityEditor;
 using Unity.Entities;
 using UnityEngine;
 using UnityEngine.Playables;
@@ -155,7 +157,36 @@ namespace Bond.Unity.Timeline.Tests.EditMode
         }
 
         [Test]
+        public void ShowcaseBuilderKeepsAnExistingTimelineWithoutBondTracks()
+        {
+            var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
+            string path = AssetDatabase.GenerateUniqueAssetPath("Assets/BondTimelinePreservationTest.playable");
+            try
+            {
+                AssetDatabase.CreateAsset(timeline, path);
+                timeline.CreateTrack<ActivationTrack>(null, "Designer Track");
+                AssetDatabase.SaveAssets();
+
+                var existing = BondShowcaseTimelineBuilder.CreateOrUpdate(path);
+                Assert.That(existing, Is.EqualTo(timeline));
+                Assert.That(existing.GetOutputTracks().Single().name, Is.EqualTo("Designer Track"));
+            }
+            finally
+            {
+                AssetDatabase.DeleteAsset(path);
+                if (timeline != null) UnityEngine.Object.DestroyImmediate(timeline);
+            }
+        }
+
+        [Test]
         public void ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit()
+        {
+            ulong legacyHash = RunShowcaseCues(false, false);
+            Assert.That(RunShowcaseCues(true, false), Is.EqualTo(legacyHash));
+            Assert.That(RunShowcaseCues(true, true), Is.EqualTo(legacyHash));
+        }
+
+        ulong RunShowcaseCues(bool usePresetKey, bool reorderPresetRows)
         {
             TlGeneratedBootstrap.InstallAll();
 
@@ -168,6 +199,12 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             track.Template = new Bond_Unity_Timeline_BondCommandClip_TlData();
             BondShowcaseTimelineBuilder.AddCommandClip(track, 0.05, 0.05, "Shield Hero", BondArenaIds.VerbShield, Who.Me, 80, 120);
             BondShowcaseTimelineBuilder.AddPresetClip(track, 0.15, 0.20, "Arm Reactive Thorns", presetIndex: 1);
+            if (usePresetKey)
+            {
+                var clip = (TlClip)track.GetClips().Single(item => item.displayName == "Arm Reactive Thorns").asset;
+                var data = (Bond_Unity_Timeline_BondCommandClip_TlData)clip.Data;
+                data.Choice = new BondCueChoice { PresetKey = BondPresetLibrary.PresetKey("reactive_thorns") };
+            }
 
             var go = new GameObject("BondCueDirector");
             _made.Add(go);
@@ -202,6 +239,13 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             });
             em.SetComponentData(wsEntity, new BondStepRequest());
             BondLockstepController.PopulatePresetBuffer(em, wsEntity, rt, presets);
+            if (reorderPresetRows)
+            {
+                var rows = em.GetBuffer<BondPresetRow>(wsEntity);
+                var thorns = rows[1];
+                rows[1] = rows[0];
+                rows[0] = thorns;
+            }
 
             var tlLib = world.CreateSystem<TlLibrarySystem>();
             var tlReg = world.CreateSystem<TlTimelineRegisterSystem>();
@@ -271,6 +315,7 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             Assert.That(rt->Loop.Ledger.LiveCount, Is.EqualTo(2), "forward scrub after rewind must keep exact grant count without duplicate admit");
             Assert.That(rt->Loop.Reactors.ArmedCount, Is.EqualTo(1));
             Assert.That(rt->LastStateHash, Is.EqualTo(hashAt15), "StateHash matches original frame 15 after backward + forward scrub");
+            return rt->LastStateHash;
         }
 
         [Test]

@@ -22,11 +22,18 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
    Or use *Window > Package Manager > + > Install package from disk* and pick `packages/com.bond.unity/package.json`.
 
 2. **Build the scene.** Choose *Bond > Build Playground Scene*. This writes `Assets/BondPlayground/`: the scene, a config, a preset library, panel settings, a showcase Timeline and a floor material. It also adds the scene to Build Settings.
-   Running it again rebuilds the scene and keeps the config, preset library, Timeline and floor material as they are, so your edits stay. Delete an asset to get its defaults back.
+   Running it again opens the saved scene. Use *Bond > Rebuild Playground Scene…* to replace it after confirmation,
+   or choose *Save a Copy* to generate a separate scene. The config, preset library, Timeline and floor material are shared.
 
 3. **Play.** Open `Assets/BondPlayground/BondPlayground.unity` and press Play. The arena runs at 60 frames per second without any input from you.
 
 *Bond > Bond Studio* opens an editor window. It analyses a rule sentence (canonical form, loop check, scenarios) without entering Play mode.
+*Check This Rule* checks the rule by itself. Use *Check* in the Lego playground to compare against armed rules.
+
+In the arena Timeline, use *Preset by Name* or *Verb by Name* to select what a Bond clip does. For an older
+preset clip, select the named preset shown for its saved index before reordering the library. To create a
+Timeline with the default showcase tracks, use *Bond > Create Default Showcase Timeline Copy* and assign
+the copy to the rig's Playable Director.
 
 ## The sv playground: Bond on the real Lego pack (for designers)
 
@@ -56,8 +63,9 @@ Essential Resources* is the thing to try if you keep it). Both sv lines are need
 another Git package. Without them the sv playground is
 not compiled, and *Bond > Build Sv Lego Playground* says what is missing instead. URP is needed to see anything: in
 a Built-in project the cameras of both playgrounds draw nothing in Unity 7. Then choose *Bond > Build Sv Lego
-Playground*. It writes the scene and, once, the two settings assets in `Assets/BondSvPlayground/Settings`; a
-rebuild keeps them. If the project has URP installed but no pipeline at all, it sets one up.
+Playground*. It opens the saved scene or creates it and its settings assets in `Assets/BondSvPlayground/Settings`.
+Use *Bond > Rebuild Sv Lego Playground…* to regenerate the scene, or *Bond > Edit Lego Cast Settings* to
+select the existing cast asset. If the project has URP installed but no pipeline at all, it sets one up.
 
 **Settings.** The playground reads two assets, so nothing a designer changes is in code:
 
@@ -85,6 +93,7 @@ ring while it has a shield. The white disc marks the target.
 | Top bar | frame, sv digest, rule fires; Pause/Run, one Step, speed (1 to 60 frames per second by default), *Rewind 30 & replay* (proves the replay gives the same world), *Back 30* (go back and stay; running on replays what was said), *Reset* (starts again from frame 0 with the settings as they are now) |
 | Units (left) | every unit's Health/MaxHealth, Shield, Power and its events (LowHealth, Stunned, Dead), read from sv every frame. Click a unit to make it the target. *Speaker* is who says the command. |
 | Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. When `com.tl.unity`, `com.gi.entities`, and `com.sa.motion.unity` are installed, `play_tl`, `place_aura`, and `play_motion` drive their optional isolated host bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with exact snapshot and restore on rewind. |
+| Issuer grants (left) | *Remove My Last Active Grant* and *Remove All My Active Grants* take back the selected issuer's boosts and rules. Damage and healing stay in the simulation. |
 | Inputs (left) | *Press HitButton* / *Press JumpButton* on the target: an input edge, which rules can trigger on. |
 | Rules (right) | type a rule as exact text (`WHEN input HitButton THEN boost_power 35 for 180 frames`) or in words (`When HitButton is pressed, then boost_power 35 for 180 frames.`). *Check* shows the exact text you would confirm, the words, and whether it can loop with the rules already armed. *Arm rule* arms it. |
 | Pack rules (right) | the rules in `packs/lego/rules.bond.json`, each with *Arm*. The trace says whether the armed rule has its row's hash. |
@@ -98,7 +107,9 @@ verbs as on the buttons.
 **Words (Needle).** With needle-cs's Unity package installed, the playground can also be told what to do in a
 sentence, the way a player would say it. In the bond repo run `bash eng/needle-unity.sh` once (needle-cs next to
 bond; it builds needle-cs's Unity plugin, fetches the model if needed, copies `needle3.cact` into
-`Assets/StreamingAssets` and adds the package to the manifest; `remove` takes it out again). Then choose *Bond >
+`Assets/StreamingAssets` and adds the package to the manifest; `remove` takes it out again). From a Studio
+checkout, this script configures only `libs/bond/unity/BondPlayground`. Open that project to use *Say it in words*.
+In the standalone project, choose *Bond >
 Build Sv Lego Playground*: besides the usual scene it builds `Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity`
 (not in git, so designers without Needle never see a missing script). Its HUD has a *Say it in words* box at the top
 right:
@@ -157,8 +168,9 @@ Gi. It runs by itself when both packages are installed: there is nothing to add.
 
 Or choose **Bond > Play Influence Playground**: it opens the scene and the Field Window and presses Play.
 
-If the scene is missing, choose **Bond > Build Influence Playground**. It makes the scene again and keeps
-your edited assets.
+Choose **Bond > Build Influence Playground** to open the existing scene or create it. Use
+**Bond > Rebuild Influence Playground…** to regenerate both scenes after confirmation, or choose
+**Save a Copy** to generate a separate pair. Use **Bond > Edit Crowd Settings** to select the existing Crowd asset.
 
 #### 2. Change it
 

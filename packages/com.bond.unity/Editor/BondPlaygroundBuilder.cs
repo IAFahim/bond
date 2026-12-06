@@ -25,6 +25,41 @@ namespace Bond.Unity.Editor
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())
                 return;
+            if (File.Exists(ScenePath))
+            {
+                EditorSceneManager.OpenScene(ScenePath);
+                return;
+            }
+            BuildScene(ScenePath);
+        }
+
+        [MenuItem("Bond/Rebuild Playground Scene…")]
+        static void Rebuild()
+        {
+            string[] paths = ChooseRebuildPaths(ScenePath);
+            if (paths != null) BuildScene(paths[0]);
+        }
+
+        public static string[] ChooseRebuildPaths(params string[] scenePaths)
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return null;
+
+            var existing = System.Array.FindAll(scenePaths, File.Exists);
+            if (existing.Length == 0) return scenePaths;
+            if (Application.isBatchMode) return null;
+
+            int choice = EditorUtility.DisplayDialogComplex("Rebuild generated scenes?",
+                "Saved scene edits will be replaced in the following scenes.\n\n" + string.Join("\n", existing) +
+                "\n\nSave a Copy builds separate scenes alongside these files.",
+                "Rebuild", "Cancel", "Save a Copy");
+            if (choice == 0) return scenePaths;
+            if (choice == 1) return null;
+            return System.Array.ConvertAll(scenePaths, path => AssetDatabase.GenerateUniqueAssetPath(
+                Path.GetDirectoryName(path).Replace('\\', '/') + "/" + Path.GetFileNameWithoutExtension(path) + " Copy.unity"));
+        }
+
+        static void BuildScene(string scenePath)
+        {
             EnsureFolder("Assets", "BondPlayground");
 
             LoadOrCreateConfig();
@@ -69,6 +104,7 @@ namespace Bond.Unity.Editor
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
                 if (mat == null && lit != null)
                 {
+                    RequireMissingAsset(matPath);
                     mat = new Material(lit);
                     mat.name = "ArenaFloorMat";
                     mat.color = new Color(0.11f, 0.14f, 0.21f, 1f);
@@ -110,8 +146,9 @@ namespace Bond.Unity.Editor
             panel.Controller = controller;
 
             AssetDatabase.SaveAssets();
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            UpdateBuildSettingsScene(ScenePath);
+            if (!EditorSceneManager.SaveScene(scene, scenePath))
+                throw new IOException("Could not save " + scenePath);
+            if (scenePath == ScenePath) UpdateBuildSettingsScene(ScenePath);
             AssetDatabase.Refresh();
 
             Debug.Log("BondPlaygroundBuilder: Built scene and assets OK");
@@ -121,6 +158,7 @@ namespace Bond.Unity.Editor
         {
             var existing = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(ConfigPath);
             if (existing != null) return existing;
+            RequireMissingAsset(ConfigPath);
             var created = BondPlaygroundConfig.CreateRuntimeDefault();
             AssetDatabase.CreateAsset(created, ConfigPath);
             return created;
@@ -130,6 +168,7 @@ namespace Bond.Unity.Editor
         {
             var existing = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(PresetsPath);
             if (existing != null) return existing;
+            RequireMissingAsset(PresetsPath);
             var created = BondPresetLibrary.CreateRuntimeDefault();
             AssetDatabase.CreateAsset(created, PresetsPath);
             return created;
@@ -142,10 +181,11 @@ namespace Bond.Unity.Editor
         /// </summary>
         public static void SetPanelSettings(UIDocument doc, PanelSettings panelSettings)
         {
+            Undo.RecordObject(doc, "Assign Bond Panel Settings");
             doc.panelSettings = panelSettings;
             var so = new SerializedObject(doc);
             so.FindProperty("m_PanelSettings").objectReferenceValue = panelSettings;
-            so.ApplyModifiedPropertiesWithoutUndo();
+            so.ApplyModifiedProperties();
             EditorUtility.SetDirty(doc);
         }
 
@@ -160,6 +200,7 @@ namespace Bond.Unity.Editor
         {
             var existing = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
             if (existing != null) return existing;
+            RequireMissingAsset(PanelSettingsPath);
             var ps = ScriptableObject.CreateInstance<PanelSettings>();
             ps.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             ps.referenceResolution = new Vector2Int(1920, 1080);
@@ -171,15 +212,17 @@ namespace Bond.Unity.Editor
 
         private static TimelineAsset CreateOrUpdateShowcaseTimeline()
         {
+            var existing = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
+            if (existing != null) return existing;
+            if (File.Exists(TimelinePath))
+                throw new IOException("The showcase Timeline could not be loaded at " + TimelinePath + ".");
+
             var builder = System.Type.GetType("Bond.Unity.Timeline.Editor.BondShowcaseTimelineBuilder, Bond.Unity.Timeline.Editor");
             if (builder != null)
             {
                 var built = builder.GetMethod("CreateOrUpdate")?.Invoke(null, new object[] { TimelinePath }) as TimelineAsset;
                 if (built != null) return built;
             }
-
-            var existing = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
-            if (existing != null) return existing;
 
             var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
             AssetDatabase.CreateAsset(timeline, TimelinePath);
@@ -194,21 +237,35 @@ namespace Bond.Unity.Editor
                 AssetDatabase.CreateFolder(parent, folderName);
         }
 
+        public static void RequireMissingAsset(string path)
+        {
+            if (File.Exists(path)) throw new IOException("Could not load the existing asset at " + path + ".");
+        }
+
+        public static void InstallDesignerGuide(string folder)
+        {
+            const string file = "Designer Guide.md";
+            string destination = Path.Combine(folder, file);
+            if (File.Exists(destination) || File.Exists(Path.Combine(folder, "README.md"))) return;
+
+            var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(BondPlaygroundBuilder).Assembly);
+            if (package == null) return;
+            string source = Path.Combine(package.resolvedPath, "..", "..", "unity", "BondPlayground", folder, file);
+            if (!File.Exists(source)) return;
+            File.Copy(source, destination);
+            AssetDatabase.ImportAsset(folder + "/" + file);
+        }
+
         public static void UpdateBuildSettingsScene(string scenePath)
         {
             var scenes = EditorBuildSettings.scenes;
             for (int i = 0; i < scenes.Length; i++)
-            {
-                if (scenes[i].path == scenePath)
-                {
-                    scenes[i].enabled = true;
-                    EditorBuildSettings.scenes = scenes;
-                    return;
-                }
-            }
+                if (scenes[i].path == scenePath) return;
+
             var next = new EditorBuildSettingsScene[scenes.Length + 1];
             scenes.CopyTo(next, 0);
             next[scenes.Length] = new EditorBuildSettingsScene(scenePath, true);
+            Undo.RecordObjects(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/EditorBuildSettings.asset"), "Add Bond Scene to Build Settings");
             EditorBuildSettings.scenes = next;
         }
     }
