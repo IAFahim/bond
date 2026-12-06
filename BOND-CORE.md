@@ -13,11 +13,29 @@ The second part (section 3b, and the second table of section 4) is the road of a
 - 51 tests, 4,543,681 checks, all green (2026-11-25), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
 - `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
-- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (22 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit. The tl bridge (`TlBridgeState`) raises a `clip NAME starts` or `ends` edge for every timeline id, ticks timelines that feed kinds through tl's `KindStore`, reads them through `PlaybackTable.SystemView` so tl's horizon fast path stays on, and rewinds exactly with tl's `PlaybackTable.Save/Restore` (one native `PlaybackImage` per frame in its window, kind rows, pulses and request queues included). `TlBridgeState` is `IDisposable` and frees those images.
+- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence and sa-motion), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (39 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion` and `needle-cs`. Two of them tie the .NET run to the rest: `SynergyFrameTests` runs 4,096 units through sv, tl, Gi, SA and Bond in one `BondSession` frame with 0 B warm allocation, rewinds 30 frames to the same state in every library, and prints where the frame time goes (`BondSession.Times`); `UnitySmokeParityTests` plays the sv playground's smoke script in plain .NET, with the Unity package's generated tables, and must print the Unity Editor's `BOND_SV_SMOKE` line. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit. The tl bridge (`TlBridgeState`) raises a `clip NAME starts` or `ends` edge for every timeline id, ticks timelines that feed kinds through tl's `KindStore`, reads them through `PlaybackTable.SystemView` so tl's horizon fast path stays on, and rewinds exactly with tl's `PlaybackTable.Save/Restore` (one native `PlaybackImage` per frame in its window, kind rows, pulses and request queues included). `TlBridgeState` is `IDisposable` and frees those images.
+- **Set it up in Unity, step by step:** [the Influence playground](packages/com.bond.unity/README.md#the-influence-playground-a-tl-timeline-leads-a-gi-crowd) (a Tl timeline leads a Gi crowd, built from empty) and [the sv playground](packages/com.bond.unity/README.md#the-sv-playground-bond-on-the-real-lego-pack-for-designers).
 - **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a22 on Linux (2026-12-02). Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). With sv's Unity packages installed, the package also drives the **real sv world**: Bond applies before sv's `SvStepSystem` and observes after it, and a designer playground on the Lego pack lets a designer say commands, type rules as exact text or words, arm the pack's rules, confirm, and rewind. **To try it, open `unity/BondPlayground` in Unity 7000.0.0a20**: it fetches sv from GitHub at the commit in `eng/siblings.lock`, and its `Assets/BondSvPlayground/Designer Guide.md` says what to change where (the cast, speed, history, colours live in two settings assets). tl, gi and sa are not yet wired inside Unity (issue #14), and Windows and macOS players have not been built. The open work for designers is tracked in issue #18.
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
-- **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 17 of 18 (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
+- **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 14 of 18 with needle-cs 7fb1928 (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Target and `who` arguments carry `[Arg(Inferred = true)]`, so Needle's argument repair leaves them to bond's spoken-target correction. Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
 - **Rules as pack rows, and in words.** `src/Bond.Gen/BondRuleRows.cs` reads a pack's `rules.bond.json`: each row says what the exact text says, as JSON fields, and is built through the same `RuleDraft` as Needle's rule tools, so a row, its text and its tool calls give the same `RuleForm.Hash` and arm the same reactor (`RuleRowsTests`, and `RuleScenarioRunnerTests` plays the rows' generated cases in sv). `BondRuleRows.Write` turns an armed rule back into a row. `src/Bond.Author/RuleWords.cs` is the friendlier wording a player reads next to the exact text ("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames."); it parses through the exact text, so the two cannot mean different things.
+- **Rules baked into sv rows (tier 3, #13).** `src/Bond.Gen/BondBake.cs` turns a reactor rule into an sv edge row, so sv runs it compiled with no Bond in the loop:
+  - an event edge becomes `layer: edge`;
+  - the conditions become sv `when` expressions with the same integer math ("Health > 5% of MaxHealth" becomes `Health * 20 > 1 * MaxHealth`);
+  - a Send verb aimed at the unit becomes an `emit`.
+
+  Rules an sv row cannot say are refused, with the reason in words:
+  - input, clip and area triggers (sv rows have no edge for them);
+  - grants such as `boost_power` and `stun` (a row only sends records, so the pack would need a card or a channel);
+  - `once`, `while`, `for` a unit or a template, and effects on the other unit.
+
+  Each baked rule carries notes. One names the sv rules that can tell the row's record (from the unit, Triggered) from the reactor's (from Bond, Direct). Another says when Bond's loop check cannot prove that its depth cap never cuts the rule.
+
+  `bash eng/bake-lego.sh` (Bond.Gen `--bake`) writes a copy of sv's Lego pack with the rows added, to `tests/Sv.Kernels.LegoBaked/pack`; the Bond never edits the sv pack itself. Of the Lego presets, `second_wind` bakes; the six `boost_power` and input rules are refused.
+
+  `BakeTests` plays one 160-frame recorded session (hits, stuns, a death, ticks, and a unit made low and stunned on the same frame) twice: once with the five baked rules as reactors on sv's Lego kernels, once with the rows compiled into their own kernels. The sv digest is equal on every frame: 28 reactor fires, none cut, and each rule alone changes sv. Two mutations make the digests differ: a ratio moved from 1/20 to 1/19 (at frame 51), and a dropped `not` (at frame 21).
+
+  sv's reference interpreter agrees too since sv 13f1462 (IAFahim/sv#143): an edge reads every event's new level, even one that sv updates after the trigger on the same frame.
 
 ## 1. What is in the folder
 
@@ -51,7 +69,7 @@ bash eng/bond-verify.sh bench
 ```
 
 ```bash
-bash eng/bond-verify.sh integration   # also the 22 tests against real sv, tl, grid-influence, sa-motion, needle-cs
+bash eng/bond-verify.sh integration   # also the 39 tests against real sv, tl, grid-influence, sa-motion, needle-cs
 ```
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
@@ -190,7 +208,7 @@ The sessions are checked to be busy (thousands of accepted commands, hundreds of
 ```text
 $ bash eng/bond-verify.sh
 portable code paths (BOND_PORTABLE)
-bond-verify: all green (51 tests, 4,543,681 checks)
+Bond.Tests: all green (51 tests, 4,543,681 checks)
 built for netstandard2.1 and net10.0
 layer alone, against its slow form
   ok    journal                                                  630,999 checks     82 ms
@@ -255,7 +273,8 @@ rules: from clauses to a live, checked rule
   ok    host ports and wire codec                                     84 checks      0 ms
   ok    chunkmask tail and scalar differential                     2,956 checks      1 ms
 
-bond-verify: all green (51 tests, 4,543,681 checks)
+Bond.Tests: all green (51 tests, 4,543,681 checks)
+bond-verify: all green
 ```
 
 ## 6. Deliberate bugs
@@ -397,7 +416,7 @@ Compiled and tested. `Bond.Core` references neither sv nor Needle.
 
 ## `src/Bond.Core/Types.cs`
 
-Ops, commands, tables, edges, reactor definitions, and the seams to the host. Read this one first. (526 lines)
+Ops, commands, tables, edges, reactor definitions, and the seams to the host. Read this one first. (527 lines)
 
 ```csharp
 using System;
@@ -702,7 +721,7 @@ namespace Bond
         public VerbRow* Verbs;
         public int VerbCount;
 
-        /// <summary>256 bytes. Low 4 bits: issuer class. Bit 7: trusted (skips the confidence gate).</summary>
+        /// <summary>256 bytes. Low 4 bits: issuer class. Bit 7: trusted: skips the confidence gate, the rate limit, Suggest mode and the High-risk confirm, and may revoke another issuer's grants.</summary>
         public byte* IssuerClass;
 
         /// <summary>Per risk class, in basis points of confidence: accept at or above, ask at or above.</summary>
@@ -884,6 +903,7 @@ namespace Bond
     {
         None = 0,
         Once = 1,   // the reactor closes itself after its first fire
+        Held = 2,   // its grants have no duration of their own: the other reactor of a "while" rule takes them back
     }
 
     /// <summary>One when / if / then, as data. One edge, a class, up to 4 conditions, up to 4 effects. No loops.</summary>
@@ -930,7 +950,7 @@ namespace Bond
 
 ## `src/Bond.Core/BondLoop.cs`
 
-The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,622 lines)
+The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,662 lines)
 
 ```csharp
 using System;
@@ -1065,7 +1085,7 @@ namespace Bond
             p->Tables = tables;
             p->Mode = Mode.Auto;
             p->Input = Journal.Create(config.JournalOps, config.Window, config.KeepBack, config.MaxOpsPerFrame);
-            p->Derived = Journal.Create(config.DerivedOps, config.Window, config.KeepBack, config.MaxDerivedPerFrame);
+            p->Derived = Journal.Create(config.DerivedOps, config.Window, Math.Min(config.KeepBack + config.DepthFrames - 1, config.Window - 2), config.MaxDerivedPerFrame);
             p->Ledger = Ledger.Create(config.Grants, 1024);
             p->Reactors = Reactors.Create(config.ReactorDefs, config.ReactorArms);
             p->Masks = MaskStore.Create(config.Masks, config.ChunkCount);
@@ -1208,6 +1228,11 @@ namespace Bond
             int cls = tables.IssuerClass[BondIds.ReactorIssuer] & 15;
             if (!ReactorMayUse(row->Recipe) || ((row->IssuerClasses >> cls) & 1) == 0) return Reason.IssuerNotAllowed;
             if (fx.To > EffectTo.Other) return Reason.BadShape;
+            if (row->Recipe == Recipe.StatGrant)
+            {
+                uint shape = fx.Arg0 != 0 ? fx.Arg0 : row->DefaultShape;
+                if (shape > 7 || ((row->ShapeMask >> (int)shape) & 1) == 0) return Reason.BadShape;
+            }
             int amount, frames;
             return Limits(row, fx.Amount != 0, fx.Amount, fx.Frames != 0, fx.Frames, out amount, out frames);
         }
@@ -1216,6 +1241,13 @@ namespace Bond
         /// Stores a reactor definition. It is rejected (-1) when it is malformed, or when one of its effects
         /// is a verb that the reactor issuer class may not use. Default deny holds for reactors too.
         /// </summary>
+        /// <summary>The id of a definition with the same bytes that is stored already, or -1. Arm that id
+        /// instead of defining the same rule again, so repeated attempts do not use up the definition slots.</summary>
+        public int FindReactor(ref ReactorDef def)
+        {
+            return s->Reactors.Find(ref def);
+        }
+
         public int DefineReactor(ref ReactorDef def)
         {
             if (!Reactors.IsWellFormed(ref def)) return -1;
@@ -1259,7 +1291,21 @@ namespace Bond
                 Grant* g = ledger.At(e);
                 if (g->Id != 0 && g->Kind == GrantKind.Reactor && g->Amount == id) return false;
             }
+            for (int slot = 0; slot < s->Config.PendingConfirms; slot++)
+            {
+                if (s->Pending[slot].Used == 0) continue;
+                BondOp* ops = s->PendingOps + (long)slot * BondIds.MaxOpsPerCommand;
+                for (int i = 0; i < s->Pending[slot].Count; i++) if (Arms(ops + i, id)) return false;
+            }
+            for (uint frame = s->Input.BaseFrame; s->Input.InWindow(frame); frame++)
+                for (int node = s->Input.First(frame); node >= 0; node = s->Input.Next(node))
+                    if (Arms(s->Input.Op(node), id)) return false;
             return s->Reactors.Undefine(id);
+        }
+
+        static bool Arms(BondOp* op, int id)
+        {
+            return op->Kind == OpKind.GrantOpen && op->A == (ushort)GrantKind.Reactor && op->B == id;
         }
 
         // ---------------------------------------------------------------------------------
@@ -1494,8 +1540,8 @@ namespace Bond
                 long earned = (long)(now - *last) * s->Config.RatePer1024Frames;
                 long t = *tokens + earned;
                 *tokens = t > cap ? cap : t;
+                *last = now;
             }
-            *last = now;
             if (*tokens < 1024) return false;
             *tokens -= 1024;
             return true;
@@ -1700,6 +1746,8 @@ namespace Bond
 
                 case Recipe.RevokeAll:
                 {
+                    if (hasArg0 && arg0 != issuer && (arg0 > ushort.MaxValue || (row->Flags & VerbFlags.OwnOnly) != 0 || (s->Tables.IssuerClass[issuer] & 0x80) == 0))
+                        return Reason.BadArgument;
                     ushort whose = hasArg0 ? (ushort)arg0 : issuer;
                     Ledger ledger = s->Ledger;
                     int found = 0;
@@ -1791,7 +1839,7 @@ namespace Bond
                     return;
                 }
                 if (add == JournalAdd.FrameFull) continue;
-                Reject(ref r, add == JournalAdd.TooOld ? Reason.TooLate : Reason.JournalFull);
+                Reject(ref r, add == JournalAdd.TooOld ? Reason.TooLate : add == JournalAdd.Full ? Reason.JournalFull : Reason.BadArgument);
                 return;
             }
             Reject(ref r, Reason.FrameFull);
@@ -1813,6 +1861,7 @@ namespace Bond
             }
             PendingSlot* q = s->Pending + slot;
             if (q->Used == 0) s->PendingCount++;
+            else ReleasePendingMasks(slot);
             q->Used = 1;
             q->Issuer = issuer;
             q->Verb = r.Verb;
@@ -1828,6 +1877,13 @@ namespace Bond
             Mem.Copy(s->PendingOps + at, buffer.Ops, (long)buffer.Count * sizeof(BondOp));
             Mem.Copy(s->PendingWeights + at, buffer.Weights, (long)buffer.Count * 4);
             Mem.Copy(s->PendingRel + at, buffer.Rel, (long)buffer.Count * 4);
+            for (int i = 0; i < buffer.Count; i++) if (buffer.Ops[i].IsMasked) s->Masks.AddRef(buffer.Ops[i].Mask);
+        }
+
+        void ReleasePendingMasks(int slot)
+        {
+            BondOp* ops = s->PendingOps + (long)slot * BondIds.MaxOpsPerCommand;
+            for (int i = 0; i < s->Pending[slot].Count; i++) if (ops[i].IsMasked) s->Masks.Release(ops[i].Mask);
         }
 
         int FindPending(ushort issuer)
@@ -1848,7 +1904,7 @@ namespace Bond
         {
             if (s->PendingCount == 0) return;
             int i = FindPending(issuer);
-            if (i >= 0) { s->Pending[i].Used = 0; s->PendingCount--; }
+            if (i >= 0) { ReleasePendingMasks(i); s->Pending[i].Used = 0; s->PendingCount--; }
         }
 
         /// <summary>
@@ -1872,10 +1928,11 @@ namespace Bond
             r.Targets = p->Targets;
             r.Target0 = p->Target0;
             r.Ops = p->Count;
-            if (now > p->Expires) return Reject(ref r, Reason.NothingToConfirm);
-            if (p->Grants > s->Ledger.FreeCount - s->Config.GrantReserve) return Reject(ref r, Reason.LedgerFull);
+            if (now > p->Expires) { ReleasePendingMasks(i); return Reject(ref r, Reason.NothingToConfirm); }
+            if (p->Grants > s->Ledger.FreeCount - s->Config.GrantReserve) { ReleasePendingMasks(i); return Reject(ref r, Reason.LedgerFull); }
             long at = (long)i * BondIds.MaxOpsPerCommand;
             Insert(s->PendingOps + at, s->PendingWeights + at, s->PendingRel + at, p->Count, now, ref r);
+            ReleasePendingMasks(i);
             if (p->More != 0 && r.Verdict == Verdict.Accepted) r.Reason = Reason.More;
             return r;
         }
@@ -2228,7 +2285,7 @@ namespace Bond
                         ReactorDef* def = reactors.Def(ha->Def);
                         Effect* effects = &def->E0;
                         for (int ei = 0; ei < def->EffectCount; ei++)
-                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target);
+                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target, (def->Flags & ReactorFlags.Held) != 0);
                         if (once)
                         {
                             BondOp close = default;
@@ -2262,7 +2319,7 @@ namespace Bond
                         s->Stats.Fires++;
                         Effect* effects = &def->E0;
                         for (int ei = 0; ei < def->EffectCount; ei++)
-                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target);
+                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target, (def->Flags & ReactorFlags.Held) != 0);
                         if (once)
                         {
                             BondOp close = default;
@@ -2288,7 +2345,7 @@ namespace Bond
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [SkipLocalsInit]
 #endif
-        void Fire(Effect* fx, uint self, uint other, byte depth, uint targetFrame)
+        void Fire(Effect* fx, uint self, uint other, byte depth, uint targetFrame, bool held)
         {
             if (!ReactorVerbOk(fx->Verb)) { s->Stats.DerivedRejected++; return; }
             VerbRow* row = s->Tables.Verbs + fx->Verb;
@@ -2300,7 +2357,7 @@ namespace Bond
             if (n > row->MaxTargets) { s->Stats.DerivedRejected++; return; }
 
             int amount, frames;
-            if (Limits(row, fx->Amount != 0, fx->Amount, fx->Frames != 0, fx->Frames, out amount, out frames) != Reason.None)
+            if (Limits(row, fx->Amount != 0, fx->Amount, held || fx->Frames != 0, fx->Frames, out amount, out frames) != Reason.None)
             {
                 s->Stats.DerivedRejected++;
                 return;
@@ -2317,7 +2374,8 @@ namespace Bond
             uint firstGrant;
             int grants;
             bool more;
-            Reason why = Build(row, fx->Verb, BondIds.ReactorIssuer, source, amount, frames, true, fx->Arg0, 0,
+            bool hasArg0 = fx->Arg0 != 0 || row->Recipe == Recipe.ArmReactor;
+            Reason why = Build(row, fx->Verb, BondIds.ReactorIssuer, source, amount, frames, hasArg0, fx->Arg0, 0,
                                targets, n, BondIds.NoMask, 0, null, depth, ref buffer, out firstGrant, out grants, out more);
             if (why != Reason.None || buffer.Count == 0)
             {
@@ -2447,6 +2505,8 @@ namespace Bond
             if (s->Started == 0 || frame > s->Next) return false;
             if (frame == s->Next) return true;
             if (frame < s->First || frame < s->Input.BaseFrame) return false;
+            uint oldestMark = frame > s->First + s->Config.DepthFrames - 1u ? frame - (s->Config.DepthFrames - 1u) : s->First;
+            if (oldestMark < s->Derived.BaseFrame) return false;
 
             ReleaseGrantMasks grantMasks;
             grantMasks.Masks = s->Masks;
@@ -3205,7 +3265,7 @@ namespace Bond
 
 ## `src/Bond.Core/Reactors.cs`
 
-When / if / then as data. (431 lines)
+When / if / then as data. (448 lines)
 
 ```csharp
 using System.Runtime.CompilerServices;
@@ -3368,6 +3428,23 @@ namespace Bond
         }
 
         public bool IsDefined(int id) { return (uint)id < (uint)h->DefCapacity && h->DefArms[id] >= 0; }
+
+        /// <summary>The id of a stored definition with the same bytes, or -1.</summary>
+        public int Find(ref ReactorDef def)
+        {
+            fixed (ReactorDef* wanted = &def)
+            {
+                for (int i = 0; i < h->DefCapacity; i++)
+                {
+                    if (h->DefArms[i] < 0) continue;
+                    byte* a = (byte*)(h->Defs + i), b = (byte*)wanted;
+                    int k = 0;
+                    while (k < sizeof(ReactorDef) && a[k] == b[k]) k++;
+                    if (k == sizeof(ReactorDef)) return i;
+                }
+            }
+            return -1;
+        }
         public ReactorDef* Def(int id) { return h->Defs + id; }
 
         /// <summary>Frees a definition that nothing arms. The caller must also know no tombstone refers to it.</summary>
@@ -3643,7 +3720,7 @@ namespace Bond
 
 ## `src/Bond.Core/Rules.cs`
 
-A rule said clause by clause, its canonical form, and the hop test for loops. (814 lines)
+A rule said clause by clause, its canonical form, and the hop test for loops. (832 lines)
 
 ```csharp
 using System;
@@ -3729,6 +3806,15 @@ namespace Bond
 
         void Push(byte step) { if (Steps < MaxSteps) history[Steps++] = step; }
 
+        void MoveToTop(byte step)
+        {
+            int at = Steps - 1;
+            while (at >= 0 && history[at] != step) at--;
+            if (at < 0) { Push(step); return; }
+            for (int i = at; i < Steps - 1; i++) history[i] = history[i + 1];
+            history[Steps - 1] = step;
+        }
+
         // ------------------------------------------------------------------ rule_when
 
         public RuleReason When(EdgeKind kind, ushort id)
@@ -3792,7 +3878,8 @@ namespace Bond
             if (cls > ClassKind.Holds) return RuleReason.BadClass;
             if (cls == ClassKind.Holds && arg > ushort.MaxValue) return RuleReason.BadClass;
             Def.Class = cls; Def.ClassArg = cls == ClassKind.Any ? 0 : arg;
-            if (HasClass == 0) { HasClass = 1; Push(StepFor); }
+            HasClass = 1;
+            MoveToTop(StepFor);
             return RuleReason.None;
         }
 
@@ -3800,7 +3887,7 @@ namespace Bond
         {
             if (hold == Hold.Unset || hold > Hold.Frames) return RuleReason.BadDuration;
             if (hold == Hold.Frames && frames <= 0) return RuleReason.BadDuration;
-            if (Hold == Hold.Unset) Push(StepHold);
+            MoveToTop(StepHold);
             Hold = hold; HoldFrames = hold == Hold.Frames ? frames : 0;
             return RuleReason.None;
         }
@@ -3880,7 +3967,9 @@ namespace Bond
             {
                 EdgeKind end = RuleForm.EndOf(on.Edge);
                 if (end == EdgeKind.None) return RuleReason.HoldNeedsAnEnd;
-                off.Edge = end; off.EdgeId = on.EdgeId; off.Class = on.Class; off.ClassArg = on.ClassArg;
+                on.Flags |= ReactorFlags.Held;
+                off.Edge = end; off.EdgeId = on.EdgeId;
+                if (on.Class != ClassKind.Holds) { off.Class = on.Class; off.ClassArg = on.ClassArg; }
                 Effect* offFx = &off.E0;
                 for (int i = 0; i < on.EffectCount; i++)
                 {
@@ -4354,7 +4443,7 @@ namespace Bond
         public static RuleReason Canonical(ref ReactorDef d)
         {
             if (!Reactors.IsWellFormed(ref d)) return RuleReason.Malformed;
-            d.Flags &= ReactorFlags.Once;
+            d.Flags &= ReactorFlags.Once | ReactorFlags.Held;
             if (d.Class == ClassKind.Any) d.ClassArg = 0;
 
             Cond* input = stackalloc Cond[4];
@@ -4394,7 +4483,13 @@ namespace Bond
                             case Cmp.Gt: if (v + 1 > lo) lo = v + 1; break;
                             case Cmp.Ge: if (v > lo) lo = v; break;
                             case Cmp.Eq: if (v > lo) lo = v; if (v < hi) hi = v; break;
-                            default: holes[holeCount++] = v; break;
+                            default:
+                            {
+                                bool known = false;
+                                for (int h = 0; h < holeCount; h++) known |= holes[h] == v;
+                                if (!known) holes[holeCount++] = v;
+                                break;
+                            }
                         }
                     }
                     for (bool moved = true; moved;)
@@ -5327,7 +5422,7 @@ namespace Bond
                 {
                     Vector256<ulong> acc = (Vector256.Load(m + i) | Vector256.Load(m + i + 4))
                         | (Vector256.Load(m + i + 8) | Vector256.Load(m + i + 12));
-                    if (acc != Vector256<ulong>.Zero) return true;
+                    if (!Vector256.EqualsAll(acc, Vector256<ulong>.Zero)) return true;
                 }
             }
 #endif
@@ -5495,7 +5590,7 @@ namespace Bond
 
         public static MaskStore Create(int masks, int chunkCount)
         {
-            if (masks < 0 || chunkCount < 0) throw new ArgumentOutOfRangeException(nameof(masks));
+            if (masks < 0 || masks > ushort.MaxValue || chunkCount < 0) throw new ArgumentOutOfRangeException(nameof(masks), "mask ids are ushort and 0xFFFF means no mask, so at most 65535 masks");
             Header* p = (Header*)Mem.Alloc(sizeof(Header));
             p->Masks = masks;
             p->ChunkCount = chunkCount;
@@ -5684,7 +5779,7 @@ namespace Bond
 
 ## `src/Bond.Core/SpokenTargets.cs`
 
-A unit the sentence names, used when the model said only my_target. (122 lines)
+A unit the sentence names, used when the model said only my_target. (130 lines)
 
 ```csharp
 using System;
@@ -5713,6 +5808,7 @@ namespace Bond
             Span<int> wordStart = stackalloc int[MaxSentenceWords];
             Span<int> wordEnd = stackalloc int[MaxSentenceWords];
             int wordCount = SplitWords(sentence, wordStart, wordEnd);
+            if (wordCount == MaxSentenceWords && MoreAfter(sentence, wordEnd[wordCount - 1])) return TargetFix.Kept;
             for (int w = 0; w < wordCount; w++)
                 if (IsTargetWord(sentence.Slice(wordStart[w], wordEnd[w] - wordStart[w]))) return TargetFix.Kept;
 
@@ -5745,6 +5841,13 @@ namespace Bond
             command.Who = Who.Named;
             command.NameHash = matchHash[0];
             return TargetFix.NamedInSentence;
+        }
+
+        static bool MoreAfter(ReadOnlySpan<byte> sentence, int from)
+        {
+            for (int i = from; i < sentence.Length; i++)
+                if (sentence[i] > 0x20 && !IsEdgePunctuation(sentence[i])) return true;
+            return false;
         }
 
         public static int SplitWords(ReadOnlySpan<byte> sentence, Span<int> wordStart, Span<int> wordEnd)
@@ -5813,7 +5916,7 @@ namespace Bond
 
 ## `src/Bond.Core/Primitives.cs`
 
-Memory, bits, hashes, fixed point. (241 lines)
+Memory, bits, hashes, fixed point. (243 lines)
 
 ```csharp
 using System;
@@ -6042,7 +6145,7 @@ namespace Bond
         {
             if (!(confidence > 0f)) return 0;
             if (confidence >= 1f) return 10000;
-            return (int)(confidence * 10000f + 0.5f);
+            return (int)((double)confidence * 10000.0 + 0.5);
         }
 
         /// <summary>Seconds become whole frames, rounded up. False for NaN, negative or too large.</summary>
@@ -6050,8 +6153,10 @@ namespace Bond
         {
             frames = 0;
             if (!(seconds >= 0) || framesPerSecond <= 0) return false;
-            double f = Math.Ceiling(seconds * framesPerSecond);
-            if (!(f <= int.MaxValue)) return false;
+            if (!(Math.Ceiling(seconds * framesPerSecond) <= int.MaxValue)) return false;
+            long micro = (long)Math.Round(seconds * 1000000.0);
+            long f = (micro * framesPerSecond + 999999) / 1000000;
+            if (f > int.MaxValue) return false;
             frames = (int)f;
             return true;
         }
@@ -6207,7 +6312,7 @@ namespace Bond
             fixed (byte* src = packet)
             {
                 hdr = *(WireHeader*)src;
-                if (hdr.Magic != Magic || hdr.OpCount < 0) return false;
+                if (hdr.Magic != Magic || hdr.OpCount < 0 || hdr.OpCount > (packet.Length - HeaderBytes) / sizeof(BondOp)) return false;
                 int expected = ByteSize(hdr.OpCount);
                 if (packet.Length < expected || opsOut.Length < hdr.OpCount) return false;
                 frame = hdr.Frame;
@@ -8394,7 +8499,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/ScenarioTests.cs`
 
-Stories with numbers worked out by hand. (885 lines)
+Stories with numbers worked out by hand. (1,038 lines)
 
 ```csharp
 using System;
@@ -8978,6 +9083,146 @@ namespace Bond.Tests
             }
         }
 
+        public static void A_repeated_condition_is_one_condition()
+        {
+            T.Begin("a repeated != is one condition");
+            ReactorDef once = Reactor(EdgeKind.Input, 2, new Effect(Rig.VHeal, amount: 1));
+            once.CondCount = 1; once.C0 = Cond.Value(0, Cmp.Ne, 5);
+            ReactorDef twice = once;
+            twice.CondCount = 2; twice.C1 = Cond.Value(0, Cmp.Ne, 5);
+            T.Equal(RuleReason.None, RuleForm.Canonical(ref once), "x != 5");
+            T.Equal(RuleReason.None, RuleForm.Canonical(ref twice), "x != 5 AND x != 5");
+            T.Equal(RuleForm.Hash(ref once), RuleForm.Hash(ref twice), "the same rule, the same hash");
+        }
+
+        public static void Revoke_all_names_another_issuer_only_when_trusted()
+        {
+            T.Begin("revoke all names another issuer only when trusted");
+            using (Rig rig = new Rig(64, BondConfig.Default))
+            {
+                rig.Frame();
+                T.Equal(Reason.BadArgument, rig.Say(Rig.Dev, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: Rig.Designer), rig.Ctx()).Reason, "an untrusted issuer cannot name another issuer");
+                T.Equal(Reason.BadArgument, rig.Say(Rig.Dev, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: 255), rig.Ctx()).Reason, "or every reactor");
+                T.Check(rig.Say(Rig.Dev, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: Rig.Dev), rig.Ctx()).Reason != Reason.BadArgument, "it can name itself");
+                T.Check(rig.Say(Rig.Designer, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: Rig.Dev), rig.Ctx()).Reason != Reason.BadArgument, "a trusted issuer can name another");
+            }
+        }
+
+        public static void Undo_takes_back_the_clause_said_last()
+        {
+            T.Begin("undo takes back the clause said last");
+            RuleDraft d = default;
+            d.When(EdgeKind.Input, 1);
+            d.Then(Rig.VHeal, 5);
+            d.For(ClassKind.Template, 1);
+            d.HoldAs(Hold.Once);
+            d.For(ClassKind.Template, 2);
+            T.Equal(RuleReason.None, d.UndoLast(), "undo");
+            T.Equal(ClassKind.Any, d.Def.Class, "the For said last is taken back");
+            T.Equal(Hold.Once, d.Hold, "the hold stays");
+            T.Equal(RuleReason.None, d.UndoLast(), "undo again");
+            T.Equal(Hold.Unset, d.Hold, "then the hold");
+            T.Equal(1, (int)d.Def.EffectCount, "the effect stays");
+        }
+
+        public static void A_frame_past_the_window_is_a_bad_argument_not_a_full_journal()
+        {
+            T.Begin("a frame past the window is a bad argument");
+            using (Rig rig = new Rig(64, BondConfig.Default))
+            {
+                rig.Frame();
+                BondCommand heal = Rig.Cmd(Rig.VHeal, Who.MyTarget, amount: 5);
+                BondContext ctx = rig.Ctx(speaker: 1, target: 2);
+                AdmitResult far = rig.Bond.Admit(ref heal, ref ctx, Rig.Dev, 10000, rig.Bond.NextFrame + 100000);
+                T.Equal(Reason.BadArgument, far.Reason, "a frame far past the window");
+                AdmitResult now = rig.Say(Rig.Dev, Rig.Cmd(Rig.VHeal, Who.MyTarget, amount: 5), rig.Ctx(speaker: 1, target: 2));
+                T.Equal(Verdict.Accepted, now.Verdict, "the same command now is fine");
+            }
+        }
+
+        public static void A_rule_effect_takes_the_verbs_default_shape()
+        {
+            T.Begin("a rule effect takes the verb's default shape");
+            using (Rig rig = new Rig(128, BondConfig.Default))
+            {
+                rig.Frame();
+                ReactorDef boost = Reactor(EdgeKind.Input, 5, new Effect(Rig.VSpeed, amount: 10, frames: 30));
+                Arm(rig, ref boost, issuer: Rig.Dev);
+                rig.Frame();
+                rig.InputEdges.Add(new Edge(EdgeKind.Input, 5, 4));
+                rig.Frames(2);
+                int shape = -1, adds = 0;
+                Journal derived = rig.Bond.Derived;
+                for (uint f = derived.BaseFrame; derived.InWindow(f); f++)
+                    for (int node = derived.First(f); node >= 0; node = derived.Next(node))
+                        if (derived.Op(node)->Kind == OpKind.StatAdd) { shape = derived.Op(node)->B & 0xFF; adds++; }
+                T.Equal(1, adds, "the press fired the boost");
+                T.Equal((int)MiniSv.Additive, shape, "with the verb's default shape, as the same command said aloud");
+
+                BondTables tables = rig.Tables;
+                Effect capped = new Effect(Rig.VSpeed, amount: 10, frames: 30, arg0: MiniSv.Cap);
+                T.Equal(Reason.BadShape, BondLoop.CheckEffect(ref tables, ref capped), "a shape the verb does not allow is refused when the rule is built");
+                Effect multi = new Effect(Rig.VSpeed, amount: 10, frames: 30, arg0: MiniSv.Multi);
+                T.Equal(Reason.None, BondLoop.CheckEffect(ref tables, ref multi), "an allowed shape is kept");
+            }
+        }
+
+        public static void A_pending_confirm_keeps_the_units_it_read_back()
+        {
+            T.Begin("a pending confirm keeps its units");
+            BondConfig config = BondConfig.Default;
+            config.Masks = 2;
+            config.ChunkCount = 4;
+            config.KeepBack = 8;
+            config.ConfirmFrames = 20;
+            using (Rig rig = new Rig(256, config))
+            {
+                rig.Frame();
+                MaskStore masks = rig.Bond.Masks;
+                ushort chunkOne = masks.Acquire();
+                ChunkMask.SetChunks(masks.Words(chunkOne), 1, 1);
+                BondContext ctx = rig.Ctx();
+                ctx.SetMask = chunkOne;
+                AdmitResult asked = rig.Say(Rig.Dev, Rig.Cmd(Rig.VHit, Who.Set, 10), ctx, 3000);
+                T.Equal(Verdict.NeedsConfirm, asked.Verdict, "unsure: ask");
+                masks.Release(chunkOne);
+                T.Check(masks.IsLive(chunkOne), "the waiting confirm holds the unit set");
+                ushort chunkTwo = masks.Acquire();
+                T.Check(chunkTwo != chunkOne, "a new set cannot take the id of the one waiting");
+                ChunkMask.SetChunks(masks.Words(chunkTwo), 2, 1);
+                T.Equal(Verdict.Accepted, rig.Bond.Confirm(Rig.Dev, rig.World.Frame).Verdict, "confirmed");
+                masks.Release(chunkTwo);
+                rig.Frame();
+                T.Equal(90, rig.Health(64), "the unit read back was hit");
+                T.Equal(100, rig.Health(128), "a unit of the later set was not");
+                rig.Frames(config.KeepBack + 2);
+                T.Equal(0, masks.LiveMasks, "every set is freed when nothing can need it");
+
+                ushort waiting = masks.Acquire();
+                ChunkMask.SetChunks(masks.Words(waiting), 1, 1);
+                ctx = rig.Ctx();
+                ctx.SetMask = waiting;
+                T.Equal(Verdict.NeedsConfirm, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHit, Who.Set, 10), ctx, 3000).Verdict, "ask again");
+                masks.Release(waiting);
+                rig.Bond.CancelPending(Rig.Dev);
+                T.Equal(0, masks.LiveMasks, "a cancelled confirm lets its set go");
+            }
+        }
+
+        public static void Depth_marks_reach_the_oldest_frame_a_rewind_accepts()
+        {
+            T.Begin("depth marks reach the oldest rewind frame");
+            BondConfig config = BondConfig.Default;
+            using (Rig rig = new Rig(64, config))
+            {
+                rig.Frames(config.KeepBack + 40);
+                BondLoop bond = rig.Bond;
+                T.Check(bond.Derived.BaseFrame + config.DepthFrames - 1 <= bond.Input.BaseFrame, "the derived journal keeps DepthFrames - 1 frames more than the input journal");
+                T.Check(bond.Rewind(bond.Input.BaseFrame), "a rewind to the oldest input frame is accepted");
+            }
+        }
+
+
         /// <summary>
         /// The depth marks are read from the derived journal through a cache. When history changes (a command
         /// is taken back and the frames run again) the cache must not keep marks from the old history.
@@ -9232,6 +9477,19 @@ namespace Bond.Tests
                 T.Check(!rig.Bond.UndefineReactor(spareId), "not while a rewind could arm it again");
                 rig.Frames(rig.Bond.Config.KeepBack + 2);
                 T.Check(rig.Bond.UndefineReactor(spareId), "freed once it is out of the rewind window");
+                spareId = rig.Bond.DefineReactor(ref spare);
+                T.Equal(Verdict.NeedsConfirm, rig.Say(Rig.Dev, Rig.Cmd(Rig.VArm, Who.None, arg0: (uint)spareId), rig.Ctx(), 3000).Verdict, "an unsure arm waits for confirm");
+                T.Check(!rig.Bond.UndefineReactor(spareId), "not while an arm of it waits for confirm");
+                rig.Bond.CancelPending(Rig.Dev);
+                T.Check(rig.Bond.UndefineReactor(spareId), "freed once the confirm is cancelled");
+                spareId = rig.Bond.DefineReactor(ref spare);
+                BondCommand armLater = Rig.Cmd(Rig.VArm, Who.None, arg0: (uint)spareId);
+                BondContext later = rig.Ctx();
+                T.Equal(Verdict.Accepted, rig.Bond.Admit(ref armLater, ref later, Rig.Dev, 10000, rig.World.Frame + 5).Verdict, "an arm for a later frame");
+                T.Check(!rig.Bond.UndefineReactor(spareId), "not while an arm of it waits in the journal");
+                T.Equal(spareId, rig.Bond.FindReactor(ref spare), "the same rule is found, not defined again");
+                ReactorDef other = Reactor(EdgeKind.Input, 9, new Effect(Rig.VHeal, amount: 2));
+                T.Equal(-1, rig.Bond.FindReactor(ref other), "a rule that differs is not");
 
                 // A reactor may only use verbs its issuer class is allowed: default deny holds for reactors too.
                 ReactorDef nuke = Reactor(EdgeKind.Input, 4, new Effect(Rig.VNuke, amount: 1000));
@@ -9958,7 +10216,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/RuleTests.cs`
 
-The road of a rule: builder, canonical form, text, generated cases, loop check. (813 lines)
+The road of a rule: builder, canonical form, text, generated cases, loop check. (846 lines)
 
 ```csharp
 using System;
@@ -10207,6 +10465,39 @@ namespace Bond.Tests
                 bad.Clear(); bad.When(EdgeKind.EventEnter, 0); bad.Then(Rig.VXyz); bad.HoldAs(Hold.Once);
                 T.Equal(RuleReason.None, bad.Build(ref tables, out none), "once");
                 T.Equal("WHEN event LowHealth starts THEN Xyz ONCE", Text(ref none.On), "once, read back");
+
+                bad.Clear(); bad.When(EdgeKind.EventEnter, MiniSv.EvLowHealth); bad.For(ClassKind.Holds, 2); bad.Then(Rig.VInvisible); bad.HoldAs(Hold.While);
+                T.Equal(RuleReason.None, bad.Build(ref tables, out none), "while, for holders");
+                T.Equal(ClassKind.Holds, none.On.Class, "only a holder is granted");
+                T.Equal(ClassKind.Any, none.Off.Class, "the take-back reaches a unit that has let go since");
+                T.Equal(0u, none.Off.ClassArg, "with no class argument");
+
+            }
+
+            // A grant that lasts 60 frames when said still lasts as long as the "while" holds.
+            using (Rig rig = new Rig(128, BondConfig.Default))
+            {
+                rig.FillCauses();
+                BondTables tables = rig.Tables;
+                tables.Verbs[Rig.VInvisible].DefaultFrames = 60;
+                RuleDraft draft = default;
+                draft.When(EdgeKind.EventEnter, MiniSv.EvLowHealth);
+                draft.Then(Rig.VInvisible);
+                draft.HoldAs(Hold.While);
+                RuleSet set;
+                T.Equal(RuleReason.None, draft.Build(ref tables, out set), "build a while rule on a verb with a default duration");
+                T.Equal(ReactorFlags.Held, set.On.Flags, "its grant is held");
+                ArmRule(rig, ref set.On);
+                ArmRule(rig, ref set.Off);
+                rig.Frame();
+                rig.SayTo(Rig.Script, Rig.VHit, 20, amount: 75);
+                rig.Frames(2);
+                T.Equal(1, rig.Lane(20, MiniSv.Invisible), "invisible while low");
+                rig.Frames(90);
+                T.Equal(1, rig.Lane(20, MiniSv.Invisible), "past the verb's 60 frames, for as long as it stays low");
+                rig.SayTo(Rig.Script, Rig.VHeal, 20, amount: 30);
+                rig.Frames(2);
+                T.Equal(0, rig.Lane(20, MiniSv.Invisible), "visible again when it ends");
             }
         }
 
@@ -11172,7 +11463,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/AloneTests.cs`
 
-Each layer against its slow form. (683 lines)
+Each layer against its slow form. (694 lines)
 
 ```csharp
 using System;
@@ -11703,6 +11994,17 @@ namespace Bond.Tests
             T.Check(Fixed.SecondsToFrames(10, 60, out v) && v == 600, "10 s at 60 fps");
             T.Check(Fixed.SecondsToFrames(0.01, 60, out v) && v == 1, "a short time is at least one frame");
             T.Check(!Fixed.SecondsToFrames(-1, 60, out v), "negative time is refused");
+            T.Check(Fixed.SecondsToFrames(8.3, 60, out v) && v == 498, "8.3 s at 60 fps is 498 frames, not 499");
+            T.Check(Fixed.SecondsToFrames(2.2, 25, out v) && v == 55, "2.2 s at 25 fps is 55 frames, not 56");
+            T.Check(Fixed.SecondsToFrames(8.30001, 60, out v) && v == 499, "a bit more than 498 frames is 499");
+            T.Equal(5000, Fixed.ConfidenceToBasisPoints(0.5f), "an exact half");
+            byte[] huge = new byte[64];
+            fixed (byte* h = huge)
+            {
+                *(uint*)h = BondWire.Magic;
+                *(int*)(h + 8) = int.MaxValue / 40 + 1;
+            }
+            T.Check(!BondWire.ReadFrame(huge, out _, out _, out _, new Span<BondOp>(new BondOp[4]), out _), "an op count larger than the packet is refused");
             T.Equal(40, sizeof(BondOp), "BondOp is 40 bytes");
             T.Equal(32, sizeof(BondCommand), "BondCommand is 32 bytes");
             T.Equal(12, sizeof(Edge), "Edge is 12 bytes");
@@ -12392,7 +12694,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/Program.cs`
 
-The runner. (91 lines)
+The runner. (99 lines)
 
 ```csharp
 using System;
@@ -12439,6 +12741,13 @@ namespace Bond.Tests
             Run("masks: many units, one op", ScenarioTests.Masks_reach_many_units_with_one_op);
             Run("depth cap cuts a reaction chain", ScenarioTests.A_reaction_chain_is_cut_at_the_depth_cap);
             Run("depth marks follow a changed history", ScenarioTests.Depth_marks_follow_a_changed_history);
+            Run("depth marks reach the oldest rewind frame", ScenarioTests.Depth_marks_reach_the_oldest_frame_a_rewind_accepts);
+            Run("a rule effect takes the verb's default shape", ScenarioTests.A_rule_effect_takes_the_verbs_default_shape);
+            Run("a repeated != is one condition", ScenarioTests.A_repeated_condition_is_one_condition);
+            Run("revoke all names another issuer only when trusted", ScenarioTests.Revoke_all_names_another_issuer_only_when_trusted);
+            Run("undo takes back the clause said last", ScenarioTests.Undo_takes_back_the_clause_said_last);
+            Run("a frame past the window is a bad argument", ScenarioTests.A_frame_past_the_window_is_a_bad_argument_not_a_full_journal);
+            Run("a pending confirm keeps its units", ScenarioTests.A_pending_confirm_keeps_the_units_it_read_back);
             Run("the replay log sees every op once", ScenarioTests.The_log_sees_every_command_op_once);
             Run("a full frame moves the whole command", ScenarioTests.A_full_frame_moves_the_whole_command);
             Run("an untracked grant is not applied", ScenarioTests.A_grant_that_cannot_be_tracked_is_not_applied);
@@ -12469,6 +12778,7 @@ namespace Bond.Tests
             Run("spoken targets: a name the sentence says", SpokenTargetTests.A_name_the_sentence_says_beats_a_generic_my_target);
             Run("spoken targets against their slow form", SpokenTargetTests.Spoken_targets_match_their_slow_form);
             Run("spoken targets allocate nothing", SpokenTargetTests.Spoken_targets_allocate_nothing);
+            Run("spoken numbers become digits", SpokenNumberTests.Spoken_numbers_become_digits_and_names_stay);
             Run("generated cases agree with the matcher", RuleTests.Generated_cases_agree_with_the_matcher);
             Run("loop check (brute force)", RuleTests.Loop_check_matches_brute_force);
             Run("the cap cuts only real chains", ChainTests.The_cap_cuts_only_real_chains);
@@ -12480,8 +12790,8 @@ namespace Bond.Tests
 
             Console.WriteLine();
             Console.WriteLine(T.Failures == 0
-                ? "bond-verify: all green (" + ran + " tests, " + T.Checks.ToString("N0") + " checks)"
-                : "bond-verify: " + T.Failures + " FAILED checks");
+                ? "Bond.Tests: all green (" + ran + " tests, " + T.Checks.ToString("N0") + " checks)"
+                : "Bond.Tests: " + T.Failures + " FAILED checks");
             return T.Failures == 0 ? 0 : 1;
         }
     }
@@ -12514,7 +12824,7 @@ The project file. (17 lines)
 
 ## `eng/bond-verify.sh`
 
-One command for everything. (94 lines)
+One command for everything. (95 lines)
 
 ```bash
 #!/usr/bin/env bash
@@ -12540,8 +12850,8 @@ siblings() {
       bad=1; continue
     fi
     head="$(git -C "../$name" rev-parse HEAD)"
-    if [ -n "$(git -C "../$name" status --porcelain --untracked-files=no)" ]; then
-      echo "sibling $name: $head DIRTY (uncommitted changes) - commit or stash them first"; bad=1
+    if [ -n "$(git -C "../$name" status --porcelain)" ]; then
+      echo "sibling $name: $head DIRTY (uncommitted changes or untracked files, which get compiled too) - commit, stash or remove them first"; bad=1
     elif [ "$head" != "$pin" ] && [ "${BOND_SIBLINGS:-}" != "any" ]; then
       echo "sibling $name: $head, pinned $pin - run: git -C ../$name checkout $pin (or BOND_SIBLINGS=any, then pin)"; bad=1
     else
@@ -12611,4 +12921,5 @@ if [ "$mode" = "integration" ]; then
   rm -f "$log"
   echo "bond-verify: integration green against the siblings above"
 fi
+echo "bond-verify: all green"
 ```

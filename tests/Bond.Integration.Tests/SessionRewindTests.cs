@@ -218,5 +218,39 @@ namespace Bond.Integration.Tests
                 bond.Dispose();
             }
         }
+
+        [Fact]
+        public void AnInputEveryFrameKeepsOnlyTheFramesARewindCanReach()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            BondConfig config = LockstepConfig();
+            var bond = BondLoop.Create(config, live.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var session = new BondSession<HostKernels, NoHostOpHandler>(bond, loop, default, packHash: live.Output.PackHash);
+                int hero = loop.Spawn(0);
+                ArmPressBoostsPower(bond, live, (uint)hero);
+                while (bond.NextFrame < 2000)
+                {
+                    session.InjectInputEdge(0, (uint)hero);
+                    session.Tick();
+                }
+                Assert.True(session.InputFramesKept <= config.KeepBack + 64, "the session keeps the inputs of " + session.InputFramesKept + " frames");
+                ulong bondBefore = bond.StateHash();
+                ulong svBefore = loop.LastDigest;
+                Assert.True(session.Rewind(2000 - 40));
+                while (bond.NextFrame < 2000)
+                    session.Tick();
+                Assert.Equal(bondBefore, bond.StateHash());
+                Assert.Equal(svBefore, loop.LastDigest);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
     }
 }

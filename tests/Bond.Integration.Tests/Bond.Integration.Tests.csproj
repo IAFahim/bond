@@ -33,4 +33,7 @@
     <ProjectReference Include="../../../needle-cs/src/Needle/Needle.csproj" />
     <ProjectReference Include="../../../needle-cs/src/Needle.Generators/Needle.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../packages/com.bond.unity/Runtime/SvLego/Generated/Bond/*.g.cs" Link="UnityLegoGenerated/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

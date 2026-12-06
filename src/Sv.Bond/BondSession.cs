@@ -1,10 +1,28 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using Bond;
 using Sv.Host;
 
 namespace Sv.Bond
 {
+    public struct SessionTimes
+    {
+        public int Frames;
+        public long Snapshots;
+        public long BondApply;
+        public long SvStep;
+        public long SvEdges;
+        public long TlAdvance;
+        public long GiStep;
+        public long SaStep;
+        public long BondObserve;
+
+        public long Total => Snapshots + BondApply + SvStep + SvEdges + TlAdvance + GiStep + SaStep + BondObserve;
+
+        public double MicrosecondsPerFrame(long stage) => Frames == 0 ? 0 : stage * 1e6 / Stopwatch.Frequency / Frames;
+    }
+
     public sealed unsafe class BondSession<TKernels, THost> : IDisposable
         where TKernels : struct, IPackKernels
         where THost : struct, IHostOpHandler
@@ -17,6 +35,7 @@ namespace Sv.Bond
         public readonly SaBridgeState Sa;
         public readonly float FixedDeltaTime;
         public readonly ulong PackHash;
+        public SessionTimes Times;
 
         Edge* edgeBuffer;
         Edge* edgeScratch;
@@ -63,19 +82,25 @@ namespace Sv.Bond
             pendingInputEdges.Add(new Edge(EdgeKind.Input, inputId, slot, other));
         }
 
+        public int InputFramesKept => inputHistory.Count;
+
         public void Tick()
         {
             uint frame = Bond.NextFrame;
+            long started = Stopwatch.GetTimestamp();
 
             Tl?.CaptureSnapshot(frame);
             Gi?.CaptureSnapshot(frame);
             Sa?.CaptureSnapshot(frame);
+            long snapshotted = Stopwatch.GetTimestamp();
 
             var sink = new SvBondSink<TKernels, THost>(Loop, Host);
             Bond.Apply(frame, ref sink);
             Host = sink.Host;
+            long applied = Stopwatch.GetTimestamp();
 
             Loop.Step();
+            long stepped = Stopwatch.GetTimestamp();
 
             tempEdges.Clear();
             int svEvents = Loop.EventCount;
@@ -97,10 +122,15 @@ namespace Sv.Bond
                 inputHistory[frame] = all;
                 pendingInputEdges.Clear();
             }
+            if ((frame & 63) == 0) ForgetInputsBefore(Bond.Input.BaseFrame);
+            long edged = Stopwatch.GetTimestamp();
 
             Tl?.Advance(tempEdges);
+            long tlDone = Stopwatch.GetTimestamp();
             Gi?.Step(tempEdges);
+            long giDone = Stopwatch.GetTimestamp();
             Sa?.Step(FixedDeltaTime, tempEdges);
+            long saDone = Stopwatch.GetTimestamp();
 
             int count = tempEdges.Count;
             if (count > edgeCapacity)
@@ -119,6 +149,17 @@ namespace Sv.Bond
 
             var reader = new SvStateReader<TKernels>(Loop);
             Bond.Observe(frame, edgeBuffer, count, ref reader);
+            long observed = Stopwatch.GetTimestamp();
+
+            Times.Frames++;
+            Times.Snapshots += snapshotted - started;
+            Times.BondApply += applied - snapshotted;
+            Times.SvStep += stepped - applied;
+            Times.SvEdges += edged - stepped;
+            Times.TlAdvance += tlDone - edged;
+            Times.GiStep += giDone - tlDone;
+            Times.SaStep += saDone - giDone;
+            Times.BondObserve += observed - saDone;
         }
 
         public bool Rewind(uint targetFrame) => RewindAndReplay(targetFrame, targetFrame);
@@ -150,6 +191,12 @@ namespace Sv.Bond
             pendingInputEdges.AddRange(waiting);
 
             return true;
+        }
+
+        void ForgetInputsBefore(uint frame)
+        {
+            foreach (uint kept in inputHistory.Keys)
+                if (kept < frame) inputHistory.Remove(kept);
         }
 
         bool EveryPartReaches(uint targetFrame)
