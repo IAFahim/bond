@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <SaRoot Condition="'$(SaRoot)' == ''">$(MSBuildThisFileDirectory)../../../sa-motion</SaRoot>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bond.Core/Bond.Core.csproj" />
+    <ProjectReference Include="$(SaRoot)/src/SA.Animation/SA.Animation.csproj" />
+    <Compile Include="../../src/Sv.Bond/SaMotionBridge.cs" Link="SaMotionBridge.cs" />
+    <Compile Include="../../src/Sv.Bond/IHostBridge.cs" Link="IHostBridge.cs" />
+  </ItemGroup>
+</Project>

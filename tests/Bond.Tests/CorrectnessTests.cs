@@ -5,6 +5,42 @@ namespace Bond.Tests
 {
     static unsafe class CorrectnessTests
     {
+        public static void ExpiryOrdersSelectedEntriesIncludingWheelCollisions()
+        {
+            T.Begin(nameof(ExpiryOrdersSelectedEntriesIncludingWheelCollisions));
+            int* entries = stackalloc int[128];
+            foreach (int count in new[] { 1, 15, 16, 17, 31, 64, 97, 128 })
+            {
+                for (int order = 0; order < 4; order++)
+                {
+                    Ledger ledger = Ledger.Create(count, 16);
+                    try
+                    {
+                        var due = new System.Collections.Generic.List<uint>();
+                        for (int i = 0; i < count; i++)
+                        {
+                            uint id = order == 0 ? (uint)(i + 1) : order == 1 ? uint.MaxValue - (uint)i
+                                : order == 2 ? (uint)(i % 2 == 0 ? i / 2 + 1 : count - i / 2)
+                                : unchecked((uint)i * 2654435761u + 1);
+                            uint expire = i % 7 == 0 ? 36u : 20u;
+                            var grant = new Grant { Id = id, Expire = expire };
+                            T.Check(ledger.Open(ref grant, out _), "open");
+                            if (expire == 20) due.Insert(0, id);
+                        }
+                        foreach (int max in new[] { 0, 1, 15, 16, 17, 47, count })
+                        {
+                            var expected = due.GetRange(0, Math.Min(max, due.Count));
+                            expected.Sort();
+                            T.Equal(expected.Count, ledger.Due(20, entries, max), "due count");
+                            for (int j = 0; j < expected.Count; j++)
+                                T.Equal(expected[j], ledger.At(entries[j])->Id, "same selected prefix in id order");
+                        }
+                    }
+                    finally { ledger.Dispose(); }
+                }
+            }
+        }
+
         static BondConfig SmallHistory()
         {
             BondConfig config = BondConfig.Default;

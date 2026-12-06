@@ -9,13 +9,13 @@ namespace Bond
     public struct Grant
     {
         public uint Id;
-        public uint Born;          // the frame it began
-        public uint End;           // the frame it closed; uint.MaxValue while live
-        public uint Expire;        // the frame it closes by itself; 0: never
-        public uint Seq;           // the command that made it
+        public uint Born;
+        public uint End;
+        public uint Expire;
+        public uint Seq;
         public uint Target;
         public uint Source;
-        public int Amount;         // kind data: flag count, host amount, reactor id
+        public int Amount;
         public ushort Issuer;
         public ushort Verb;
         public ushort Mask;
@@ -213,14 +213,66 @@ namespace Bond
             int head = h->WheelHeads[frame & (uint)h->WheelMask];
             if (head < 0) return 0;
             int n = 0;
+            bool ascending = true, descending = true;
+            uint last = 0;
             for (int e = head; e >= 0 && n < max; e = h->G[e].WheelNext)
             {
                 if (h->G[e].Expire != frame) continue;
-                int i = n++;
-                while (i > 0 && h->G[entries[i - 1]].Id > h->G[e].Id) { entries[i] = entries[i - 1]; i--; }
-                entries[i] = e;
+                uint id = h->G[e].Id;
+                if (n != 0)
+                {
+                    ascending &= last < id;
+                    descending &= last > id;
+                }
+                entries[n++] = e;
+                last = id;
+            }
+            if (ascending) return n;
+            if (descending)
+            {
+                for (int i = 0, j = n - 1; i < j; i++, j--)
+                {
+                    int tmp = entries[i]; entries[i] = entries[j]; entries[j] = tmp;
+                }
+            }
+            else if (n <= 16)
+            {
+                for (int i = 1; i < n; i++)
+                {
+                    int e = entries[i], j = i;
+                    while (j > 0 && h->G[entries[j - 1]].Id > h->G[e].Id)
+                    {
+                        entries[j] = entries[j - 1];
+                        j--;
+                    }
+                    entries[j] = e;
+                }
+            }
+            else
+            {
+                for (int i = n / 2 - 1; i >= 0; i--) SiftDown(entries, i, n);
+                for (int end = n - 1; end > 0; end--)
+                {
+                    int maxEntry = entries[0]; entries[0] = entries[end]; entries[end] = maxEntry;
+                    SiftDown(entries, 0, end);
+                }
             }
             return n;
+        }
+
+        void SiftDown(int* entries, int i, int length)
+        {
+            int entry = entries[i];
+            uint id = h->G[entry].Id;
+            while (i < length / 2)
+            {
+                int child = i * 2 + 1;
+                if (child + 1 < length && h->G[entries[child]].Id < h->G[entries[child + 1]].Id) child++;
+                if (h->G[entries[child]].Id <= id) break;
+                entries[i] = entries[child];
+                i = child;
+            }
+            entries[i] = entry;
         }
 
         /// <summary>Puts the ledger back to the start of a frame. See the type comment for why this is exact.</summary>

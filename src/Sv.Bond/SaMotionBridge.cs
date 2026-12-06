@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Bond;
 using SA.Animation;
 
@@ -18,20 +19,16 @@ namespace Sv.Bond
         readonly ulong[] playingScratch;
         readonly Snapshot[] snapshots;
 
-        sealed class Snapshot
+        int firstTouched, endTouched;
+
+        struct Snapshot
         {
             public uint Frame;
             public bool Valid;
-            public readonly ClipState[] States;
-            public readonly int[] Counts;
-            public readonly ulong[] PrevPlayingMasks;
-
-            public Snapshot(int entities, int statesPerEntity, int maskWords)
-            {
-                States = new ClipState[entities * statesPerEntity];
-                Counts = new int[entities];
-                PrevPlayingMasks = new ulong[maskWords];
-            }
+            public int First, Count;
+            public ClipState[] States;
+            public int[] Counts;
+            public ulong[] PrevPlayingMasks;
         }
 
         public SaBridgeState(float[] durations, int trackedEntities = 64, int maxStatesPerEntity = 8, int snapshotWindow = 256)
@@ -47,13 +44,34 @@ namespace Sv.Bond
             playingScratch = new ulong[(clips + 63) / 64];
             prevPlayingMasks = new ulong[checked(TrackedEntities * playingScratch.Length)];
             snapshots = new Snapshot[SnapshotWindow];
-            for (int i = 0; i < SnapshotWindow; i++)
-                snapshots[i] = new Snapshot(TrackedEntities, MaxStatesPerEntity, prevPlayingMasks.Length);
+            firstTouched = TrackedEntities;
         }
 
         public Span<ClipState> StatesOf(int entity)
         {
-            return states.AsSpan(entity * MaxStatesPerEntity, MaxStatesPerEntity);
+            if ((uint)entity >= (uint)TrackedEntities) throw new ArgumentOutOfRangeException(nameof(entity));
+            Touch(entity);
+            return Row(entity);
+        }
+
+        Span<ClipState> Row(int entity) => states.AsSpan(entity * MaxStatesPerEntity, MaxStatesPerEntity);
+
+        void Touch(int entity)
+        {
+            int seen = Volatile.Read(ref firstTouched);
+            while (entity < seen)
+            {
+                int old = Interlocked.CompareExchange(ref firstTouched, entity, seen);
+                if (old == seen) break;
+                seen = old;
+            }
+            seen = Volatile.Read(ref endTouched);
+            while (entity >= seen)
+            {
+                int old = Interlocked.CompareExchange(ref endTouched, entity + 1, seen);
+                if (old == seen) break;
+                seen = old;
+            }
         }
 
         public int CountOf(int entity)
@@ -63,57 +81,94 @@ namespace Sv.Bond
 
         public ref int CountRef(int entity)
         {
-            return ref counts[entity];
+            ref int count = ref counts[entity];
+            Touch(entity);
+            return ref count;
         }
 
         public bool IsPlaying(int entity, ushort clipIndex)
         {
             if ((uint)entity >= (uint)TrackedEntities) return false;
-            return Playback.IsPlaying(StatesOf(entity), counts[entity], 0, ClipIndex.At(clipIndex, Durations.Length));
+            return Playback.IsPlaying(Row(entity), counts[entity], 0, ClipIndex.At(clipIndex, Durations.Length));
         }
 
         public float NormalizedTime(int entity, ushort clipIndex)
         {
             if ((uint)entity >= (uint)TrackedEntities) return 0f;
-            return Playback.NormalizedTime(StatesOf(entity), counts[entity], 0, ClipIndex.At(clipIndex, Durations.Length));
+            return Playback.NormalizedTime(Row(entity), counts[entity], 0, ClipIndex.At(clipIndex, Durations.Length));
         }
 
         public void CaptureSnapshot(uint frame)
         {
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            ref Snapshot snap = ref snapshots[frame % (uint)SnapshotWindow];
+            int first = firstTouched;
+            int rows = Math.Max(0, endTouched - first);
+            int words = playingScratch.Length;
+            if (rows != 0)
+            {
+                if (snap.Counts == null || snap.Counts.Length < rows)
+                {
+                    int previous = snap.Counts?.Length ?? 0;
+                    int capacity = Math.Max(rows, previous > TrackedEntities / 2 ? TrackedEntities : 2 * previous);
+                    var newStates = new ClipState[capacity * MaxStatesPerEntity];
+                    var newCounts = new int[capacity];
+                    var newMasks = new ulong[capacity * words];
+                    snap.States = newStates;
+                    snap.Counts = newCounts;
+                    snap.PrevPlayingMasks = newMasks;
+                }
+                Array.Copy(states, first * MaxStatesPerEntity, snap.States, 0, rows * MaxStatesPerEntity);
+                Array.Copy(counts, first, snap.Counts, 0, rows);
+                Array.Copy(prevPlayingMasks, first * words, snap.PrevPlayingMasks, 0, rows * words);
+            }
             snap.Frame = frame;
+            snap.First = first;
+            snap.Count = rows;
             snap.Valid = true;
-            Array.Copy(states, snap.States, states.Length);
-            Array.Copy(counts, snap.Counts, counts.Length);
-            Array.Copy(prevPlayingMasks, snap.PrevPlayingMasks, prevPlayingMasks.Length);
         }
 
         public bool CanRestore(uint frame)
         {
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            ref Snapshot snap = ref snapshots[frame % (uint)SnapshotWindow];
             return snap.Valid && snap.Frame == frame;
         }
 
         public bool RestoreSnapshot(uint frame)
         {
-            if (!CanRestore(frame))
-                return false;
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
-
-            Array.Copy(snap.States, states, states.Length);
-            Array.Copy(snap.Counts, counts, counts.Length);
-            Array.Copy(snap.PrevPlayingMasks, prevPlayingMasks, prevPlayingMasks.Length);
+            if (!CanRestore(frame)) return false;
+            ref Snapshot snap = ref snapshots[frame % (uint)SnapshotWindow];
+            int first = snap.First, rows = snap.Count, words = playingScratch.Length;
+            if (rows == 0)
+            {
+                ClearRows(firstTouched, endTouched - firstTouched);
+            }
+            else
+            {
+                ClearRows(firstTouched, first - firstTouched);
+                ClearRows(first + rows, endTouched - (first + rows));
+                Array.Copy(snap.States, 0, states, first * MaxStatesPerEntity, rows * MaxStatesPerEntity);
+                Array.Copy(snap.Counts, 0, counts, first, rows);
+                Array.Copy(snap.PrevPlayingMasks, 0, prevPlayingMasks, first * words, rows * words);
+            }
             return true;
+        }
+
+        void ClearRows(int first, int rows)
+        {
+            if (rows <= 0) return;
+            Array.Clear(states, first * MaxStatesPerEntity, rows * MaxStatesPerEntity);
+            Array.Clear(counts, first, rows);
+            Array.Clear(prevPlayingMasks, first * playingScratch.Length, rows * playingScratch.Length);
         }
 
         public void Step(float deltaTime, List<Edge> outEdges)
         {
             int words = playingScratch.Length;
-            for (int entity = 0; entity < TrackedEntities; entity++)
+            for (int entity = firstTouched; entity < endTouched; entity++)
             {
                 if (counts[entity] > 0)
                 {
-                    Span<ClipState> entityStates = StatesOf(entity);
+                    Span<ClipState> entityStates = Row(entity);
                     Playback.Step(entityStates, ref counts[entity], Durations, deltaTime);
                     Array.Clear(playingScratch, 0, words);
                     int count = counts[entity];

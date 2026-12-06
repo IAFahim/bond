@@ -89,6 +89,7 @@ namespace Bond.Tests
             Run("host ports and wire codec", AloneTests.Host_ports_and_wire_codec);
             Run("chunkmask tail and scalar differential", AloneTests.ChunkMask_words_and_foreach_differential);
 
+            Run(nameof(CorrectnessTests.ExpiryOrdersSelectedEntriesIncludingWheelCollisions), CorrectnessTests.ExpiryOrdersSelectedEntriesIncludingWheelCollisions);
             Run(nameof(CorrectnessTests.RewindKeepsDerivedCapacity), CorrectnessTests.RewindKeepsDerivedCapacity);
             Run(nameof(CorrectnessTests.RewindKeepsLedgerCapacity), CorrectnessTests.RewindKeepsLedgerCapacity);
             Run(nameof(CorrectnessTests.RemoteOpForTheCompletedFrameIsLate), CorrectnessTests.RemoteOpForTheCompletedFrameIsLate);

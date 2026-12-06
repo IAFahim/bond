@@ -267,6 +267,7 @@ namespace Bond
         /// <summary>Removes every op at or after fromFrame.</summary>
         public void Truncate<TVisitor>(uint fromFrame, ref TVisitor removed) where TVisitor : struct, IOpVisitor
         {
+            if (h->Used == 0) return;
             uint start = fromFrame > h->Base ? fromFrame : h->Base;
             uint offset = start - h->Base;
             for (uint i = offset; i < (uint)h->Window; i++) FreeFrame(h->Base + i, ref removed);
