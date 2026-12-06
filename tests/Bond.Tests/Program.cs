@@ -89,6 +89,16 @@ namespace Bond.Tests
             Run("host ports and wire codec", AloneTests.Host_ports_and_wire_codec);
             Run("chunkmask tail and scalar differential", AloneTests.ChunkMask_words_and_foreach_differential);
 
+            Run(nameof(CorrectnessTests.RewindKeepsDerivedCapacity), CorrectnessTests.RewindKeepsDerivedCapacity);
+            Run(nameof(CorrectnessTests.RewindKeepsLedgerCapacity), CorrectnessTests.RewindKeepsLedgerCapacity);
+            Run(nameof(CorrectnessTests.RemoteOpForTheCompletedFrameIsLate), CorrectnessTests.RemoteOpForTheCompletedFrameIsLate);
+            Run(nameof(CorrectnessTests.OnceFireAndDisarmShareCapacity), CorrectnessTests.OnceFireAndDisarmShareCapacity);
+            Run(nameof(CorrectnessTests.RejectedAdmissionsKeepTokensAndIds), CorrectnessTests.RejectedAdmissionsKeepTokensAndIds);
+            Run(nameof(CorrectnessTests.FullFrameKeepsPendingConfirmation), CorrectnessTests.FullFrameKeepsPendingConfirmation);
+            Run(nameof(CorrectnessTests.QueuedDerivedArmKeepsItsDefinition), CorrectnessTests.QueuedDerivedArmKeepsItsDefinition);
+            Run(nameof(CorrectnessTests.ReserveDoesNotBlockCommandsWithoutGrants), CorrectnessTests.ReserveDoesNotBlockCommandsWithoutGrants);
+            Run(nameof(CorrectnessTests.InvalidSetupDoesNotAllocateJournals), CorrectnessTests.InvalidSetupDoesNotAllocateJournals);
+
             Console.WriteLine();
             Console.WriteLine(T.Failures == 0
                 ? "Bond.Tests: all green (" + ran + " tests, " + T.Checks.ToString("N0") + " checks)"

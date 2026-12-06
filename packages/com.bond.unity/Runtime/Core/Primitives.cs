@@ -36,6 +36,7 @@ namespace Bond
             ((void**)aligned)[-1] = (void*)raw;
             p = (void*)aligned;
 #endif
+            if (p == null) throw new OutOfMemoryException();
             Clear(p, bytes);
             return p;
         }

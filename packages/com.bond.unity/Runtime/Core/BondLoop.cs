@@ -76,6 +76,11 @@ namespace Bond
             }
         }
 
+        struct FrameReleases
+        {
+            public int DerivedOps, Grants;
+        }
+
         struct State
         {
             public BondConfig Config;
@@ -106,6 +111,10 @@ namespace Bond
             public TaintEntry* TaintWide;    // [TaintFrames] marks that count for every slot of the frame
             public int TaintFrames, TaintCap;
             public int* Scratch;             // [Grants]
+            public FrameReleases* Releases;
+            public uint* PurgedGrantIds;
+            public uint FurthestApplied;
+            public int PurgedGrantHead, RetainedGrants, RetainedDerivedOps;
         }
 
         readonly State* s;
@@ -117,7 +126,7 @@ namespace Bond
             if (!Bits.IsPow2(config.Window) || config.Window < 8)
                 throw new ArgumentException("Window must be a power of two, 8 or more");
             if (config.KeepBack < 1 || config.InputDelay < 0 || config.MaxDefer < 0
-                || config.KeepBack + config.InputDelay + config.MaxDefer + 2 > config.Window)
+                || (long)config.KeepBack + config.InputDelay + config.MaxDefer + 2 > config.Window)
                 throw new ArgumentException("KeepBack + InputDelay + MaxDefer + 2 must fit in Window");
             if (tables.Verbs == null || tables.VerbCount < 1 || tables.VerbCount > 65535 || tables.IssuerClass == null)
                 throw new ArgumentException("tables are missing");
@@ -125,12 +134,31 @@ namespace Bond
             if (config.MaxDepth < 1 || config.DepthFrames < 1 || config.PendingConfirms < 1 || config.Grants < 1)
                 throw new ArgumentException("MaxDepth, DepthFrames, PendingConfirms and Grants must be 1 or more");
 
+            int derivedKeepBack = (int)Math.Min((long)config.KeepBack + config.DepthFrames - 1, config.Window - 2);
+            Journal.ValidateConfig(config.JournalOps, config.Window, config.KeepBack, config.MaxOpsPerFrame);
+            Journal.ValidateConfig(config.DerivedOps, config.Window, derivedKeepBack, config.MaxDerivedPerFrame);
+
             State* p = (State*)Mem.Alloc(sizeof(State));
+            var loop = new BondLoop(p);
+            try
+            {
+                Initialize(p, config, tables, derivedKeepBack);
+                return loop;
+            }
+            catch
+            {
+                loop.Dispose();
+                throw;
+            }
+        }
+
+        static void Initialize(State* p, BondConfig config, BondTables tables, int derivedKeepBack)
+        {
             p->Config = config;
             p->Tables = tables;
             p->Mode = Mode.Auto;
             p->Input = Journal.Create(config.JournalOps, config.Window, config.KeepBack, config.MaxOpsPerFrame);
-            p->Derived = Journal.Create(config.DerivedOps, config.Window, Math.Min(config.KeepBack + config.DepthFrames - 1, config.Window - 2), config.MaxDerivedPerFrame);
+            p->Derived = Journal.Create(config.DerivedOps, config.Window, derivedKeepBack, config.MaxDerivedPerFrame);
             p->Ledger = Ledger.Create(config.Grants, 1024);
             p->Reactors = Reactors.Create(config.ReactorDefs, config.ReactorArms);
             p->Masks = MaskStore.Create(config.Masks, config.ChunkCount);
@@ -152,7 +180,8 @@ namespace Bond
             p->TaintTag = (uint*)Mem.Alloc((long)p->TaintFrames * 4);
             p->TaintWide = (TaintEntry*)Mem.Alloc((long)p->TaintFrames * sizeof(TaintEntry));
             p->Scratch = (int*)Mem.Alloc((long)config.Grants * 4);
-            return new BondLoop(p);
+            p->Releases = (FrameReleases*)Mem.Alloc((long)config.Window * sizeof(FrameReleases));
+            p->PurgedGrantIds = (uint*)Mem.Alloc((long)config.Grants * sizeof(uint));
         }
 
         public void Dispose()
@@ -164,6 +193,7 @@ namespace Bond
             Mem.Free(s->ReactorCounterAt); Mem.Free(s->Pending); Mem.Free(s->PendingOps);
             Mem.Free(s->PendingWeights); Mem.Free(s->PendingRel);
             Mem.Free(s->Taint); Mem.Free(s->TaintTag); Mem.Free(s->TaintWide); Mem.Free(s->Scratch);
+            Mem.Free(s->Releases); Mem.Free(s->PurgedGrantIds);
             Mem.Free(s);
         }
 
@@ -206,6 +236,17 @@ namespace Bond
         {
             public MaskStore Masks;
             public void Freed(ref Grant grant) { if (grant.Mask != BondIds.NoMask) Masks.Release(grant.Mask); }
+        }
+
+        struct RecordPurgedGrants : IGrantVisitor
+        {
+            public State* Loop;
+            public void Freed(ref Grant grant)
+            {
+                if (grant.Mask != BondIds.NoMask) Loop->Masks.Release(grant.Mask);
+                Loop->PurgedGrantIds[Loop->PurgedGrantHead] = grant.Id;
+                if (++Loop->PurgedGrantHead == Loop->Config.Grants) Loop->PurgedGrantHead = 0;
+            }
         }
 
         struct NoLog : IOpVisitor
@@ -342,10 +383,16 @@ namespace Bond
                 BondOp* ops = s->PendingOps + (long)slot * BondIds.MaxOpsPerCommand;
                 for (int i = 0; i < s->Pending[slot].Count; i++) if (Arms(ops + i, id)) return false;
             }
-            for (uint frame = s->Input.BaseFrame; s->Input.InWindow(frame); frame++)
-                for (int node = s->Input.First(frame); node >= 0; node = s->Input.Next(node))
-                    if (Arms(s->Input.Op(node), id)) return false;
+            if (HasArmFor(s->Input, id) || HasArmFor(s->Derived, id)) return false;
             return s->Reactors.Undefine(id);
+        }
+
+        static bool HasArmFor(Journal journal, int id)
+        {
+            for (uint frame = journal.BaseFrame; journal.InWindow(frame); frame++)
+                for (int node = journal.First(frame); node >= 0; node = journal.Next(node))
+                    if (Arms(journal.Op(node), id)) return true;
+            return false;
         }
 
         static bool Arms(BondOp* op, int id)
@@ -421,9 +468,11 @@ namespace Bond
                 if (why != Reason.None) return Reject(ref r, why);
 
                 bool ask = false;
+                bool rateLimited = !trusted && s->Config.RateBurst > 0;
+                long tokens = 0;
                 if (!trusted)
                 {
-                    if (!trusted && s->Config.RateBurst > 0 && !TakeToken(issuer, now)) return Reject(ref r, Reason.RateLimited);
+                    if (rateLimited && (tokens = AvailableTokens(issuer, now)) < 1024) return Reject(ref r, Reason.RateLimited);
                     int risk = (int)row->Risk & 3;
                     if (confidenceBp < s->Tables.AskAt[risk]) return Reject(ref r, Reason.LowConfidence);
                     if (row->Recipe != Recipe.Query)
@@ -436,9 +485,14 @@ namespace Bond
                 uint firstGrant;
                 int grants;
                 bool more;
+                uint counterBefore = s->GrantCounter[issuer];
                 why = Build(row, cmd.Verb, issuer, source, amount, frames, (cmd.Presence & Has.Arg0) != 0, cmd.Arg0, cmd.Arg1,
                             targets, n, mask, maskCount, c, 0, ref buffer, out firstGrant, out grants, out more);
-                if (why != Reason.None) return Reject(ref r, why);
+                if (why != Reason.None)
+                {
+                    s->GrantCounter[issuer] = counterBefore;
+                    return Reject(ref r, why);
+                }
 
                 r.Ops = buffer.Count;
                 r.FirstGrant = firstGrant;
@@ -446,33 +500,48 @@ namespace Bond
                 if (buffer.Count == 0)
                 {
                     // A question: nothing to journal. The glue reads state and answers.
+                    if (rateLimited) SpendToken(issuer, now, tokens);
                     s->Stats.Admitted++;
                     r.Verdict = Verdict.Accepted;
                     r.Frame = now;
                     return r;
                 }
-                if (grants > s->Ledger.FreeCount - s->Config.GrantReserve) return Reject(ref r, Reason.LedgerFull);
+                if (!HasGrantCapacity(grants))
+                {
+                    s->GrantCounter[issuer] = counterBefore;
+                    return Reject(ref r, Reason.LedgerFull);
+                }
                 if (s->Mode == Mode.Shadow)
                 {
+                    s->GrantCounter[issuer] = counterBefore;
                     s->Stats.Shadowed++;
                     r.Verdict = Verdict.Shadowed;
                     return r;
                 }
 
-                uint seq = s->IssuerSeq[issuer]++;
+                uint seq = s->IssuerSeq[issuer];
                 for (int i = 0; i < buffer.Count; i++) { ops[i].Issuer = issuer; ops[i].Seq = seq; }
                 r.Seq = seq;
 
                 if (ask)
                 {
                     StorePending(issuer, ref r, ref buffer, more, now);
+                    s->IssuerSeq[issuer]++;
+                    if (rateLimited) SpendToken(issuer, now, tokens);
                     s->Stats.Asked++;
                     r.Verdict = Verdict.NeedsConfirm;
                     return r;
                 }
 
                 Insert(ops, weights, rel, buffer.Count, now, ref r);
-                if (more && r.Verdict == Verdict.Accepted) r.Reason = Reason.More;
+                if (r.Verdict == Verdict.Accepted)
+                {
+                    s->IssuerSeq[issuer]++;
+                    if (rateLimited) SpendToken(issuer, now, tokens);
+                    if (more) r.Reason = Reason.More;
+                }
+                else
+                    s->GrantCounter[issuer] = counterBefore;
                 return r;
             }
         }
@@ -573,23 +642,25 @@ namespace Bond
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        bool TakeToken(ushort issuer, uint now)
+        long AvailableTokens(ushort issuer, uint now)
         {
-            int burst = s->Config.RateBurst;
-            if (burst <= 0) return true;
-            long cap = (long)burst * 1024;
-            long* tokens = s->RateTokens + issuer;
-            uint* last = s->RateFrame + issuer;
-            if (now > *last)
-            {
-                long earned = (long)(now - *last) * s->Config.RatePer1024Frames;
-                long t = *tokens + earned;
-                *tokens = t > cap ? cap : t;
-                *last = now;
-            }
-            if (*tokens < 1024) return false;
-            *tokens -= 1024;
-            return true;
+            long tokens = s->RateTokens[issuer];
+            uint last = s->RateFrame[issuer];
+            if (now <= last) return tokens;
+            long earned = (long)(now - last) * s->Config.RatePer1024Frames;
+            return Math.Min(tokens + earned, (long)s->Config.RateBurst * 1024);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void SpendToken(ushort issuer, uint now, long tokens)
+        {
+            s->RateTokens[issuer] = tokens - 1024;
+            if (now > s->RateFrame[issuer]) s->RateFrame[issuer] = now;
+        }
+
+        bool HasGrantCapacity(int grants)
+        {
+            return grants == 0 || grants <= s->Ledger.FreeCount - s->RetainedGrants - s->Config.GrantReserve;
         }
 
         // A grant id is issuer << 23 | a 23-bit counter, so every id is below 2^31.
@@ -602,8 +673,19 @@ namespace Bond
                 uint c = ++(*counter) & 0x7FFFFF;
                 if (c == 0) continue;
                 uint id = ((uint)issuer << 23) | c;
-                if (s->Ledger.Find(id) < 0) return id;
+                if (s->Ledger.Find(id) < 0 && !RetainedGrantId(id)) return id;
             }
+        }
+
+        bool RetainedGrantId(uint id)
+        {
+            int slot = s->PurgedGrantHead;
+            for (int i = 0; i < s->RetainedGrants; i++)
+            {
+                if (--slot < 0) slot = s->Config.Grants - 1;
+                if (s->PurgedGrantIds[slot] == id) return true;
+            }
+            return false;
         }
 
         int CloseWeight(Grant* g)
@@ -719,12 +801,14 @@ namespace Bond
                 {
                     if (row->HostKind < OpKind.HostFirst) return Reason.UnknownVerb;
                     bool grant = row->Recipe == Recipe.HostGrant;
+                    bool amountAsHostId = !grant && (row->Flags & VerbFlags.AmountAsHostId) != 0;
+                    if (amountAsHostId && (uint)amount > ushort.MaxValue) return Reason.AmountOutOfRange;
                     int count = units == 0 ? 1 : units;   // a host verb may have no unit at all ("go there" for the camera)
                     for (int u = 0; u < count; u++)
                     {
                         BondOp op = proto;
                         op.Kind = row->HostKind;
-                        op.A = row->A;
+                        op.A = amountAsHostId ? (ushort)amount : row->A;
                         op.Amount = amount;
                         op.B = grant ? frames : (int)arg1;
                         if (!masked && units != 0) op.Target = targets[u];
@@ -964,8 +1048,6 @@ namespace Bond
             int i = s->PendingCount != 0 ? FindPending(issuer) : -1;
             if (i < 0) return Reject(ref r, Reason.NothingToConfirm);
             PendingSlot* p = s->Pending + i;
-            p->Used = 0;
-            s->PendingCount--;
             r.Verb = p->Verb;
             r.Seq = p->Seq;
             r.FirstGrant = p->FirstGrant;
@@ -973,12 +1055,19 @@ namespace Bond
             r.Targets = p->Targets;
             r.Target0 = p->Target0;
             r.Ops = p->Count;
-            if (now > p->Expires) { ReleasePendingMasks(i); return Reject(ref r, Reason.NothingToConfirm); }
-            if (p->Grants > s->Ledger.FreeCount - s->Config.GrantReserve) { ReleasePendingMasks(i); return Reject(ref r, Reason.LedgerFull); }
+            if (now > p->Expires)
+            {
+                CancelPending(issuer);
+                return Reject(ref r, Reason.NothingToConfirm);
+            }
+            if (!HasGrantCapacity(p->Grants)) return Reject(ref r, Reason.LedgerFull);
             long at = (long)i * BondIds.MaxOpsPerCommand;
             Insert(s->PendingOps + at, s->PendingWeights + at, s->PendingRel + at, p->Count, now, ref r);
-            ReleasePendingMasks(i);
-            if (p->More != 0 && r.Verdict == Verdict.Accepted) r.Reason = Reason.More;
+            if (r.Verdict == Verdict.Accepted)
+            {
+                if (p->More != 0) r.Reason = Reason.More;
+                CancelPending(issuer);
+            }
             return r;
         }
 
@@ -1003,7 +1092,7 @@ namespace Bond
             op.Grant = grant;
             op.Target = g->Target;
             op.Issuer = issuer;
-            op.Seq = s->IssuerSeq[issuer]++;
+            op.Seq = s->IssuerSeq[issuer];
             op.Verb = g->Verb;
             op.Mask = BondIds.NoMask;
             int weight = CloseWeight(g), rel = 0;
@@ -1014,6 +1103,7 @@ namespace Bond
             r.Targets = 1;
             r.Target0 = g->Target;
             Insert(&op, &weight, &rel, 1, now, ref r);
+            if (r.Verdict == Verdict.Accepted) s->IssuerSeq[issuer]++;
             return r;
         }
 
@@ -1089,12 +1179,29 @@ namespace Bond
 
             ReleaseOpMasks release;
             release.Masks = s->Masks;
+            int derivedBeforeAdvance = s->Derived.Used;
             s->Derived.Advance(frame, ref release);
 
-            ReleaseGrantMasks grantMasks;
-            grantMasks.Masks = s->Masks;
-            uint keep = (uint)s->Config.KeepBack;
-            if (s->Ledger.TombCount > 0) s->Ledger.Purge(frame > keep ? frame - keep : 0, ref grantMasks);
+            int tombsBeforePurge = s->Ledger.TombCount;
+            if (tombsBeforePurge > 0)
+            {
+                var grantMasks = new RecordPurgedGrants { Loop = s };
+                uint keep = (uint)s->Config.KeepBack;
+                s->Ledger.Purge(frame > keep ? frame - keep : 0, ref grantMasks);
+            }
+
+            ref FrameReleases releases = ref s->Releases[frame & (uint)(s->Config.Window - 1)];
+            if (frame >= s->FurthestApplied)
+            {
+                s->FurthestApplied = frame + 1;
+                releases.DerivedOps = derivedBeforeAdvance - s->Derived.Used;
+                releases.Grants = tombsBeforePurge - s->Ledger.TombCount;
+            }
+            else
+            {
+                s->RetainedDerivedOps -= releases.DerivedOps;
+                s->RetainedGrants -= releases.Grants;
+            }
 
             s->ReactorCounterAt[frame & (uint)(s->Config.Window - 1)] = s->GrantCounter[BondIds.ReactorIssuer];
 
@@ -1116,6 +1223,7 @@ namespace Bond
             if (derFirst >= 0) RunFrom(s->Derived, derFirst, frame, ref sink);
 
             s->Next = frame + 1;
+            s->Input.SetCurrent(s->Next);
             return FrameResult.Ok;
         }
 
@@ -1189,7 +1297,7 @@ namespace Bond
             g.Source = op->Source;
             g.Amount = op->B;
             int entry;
-            if (!s->Ledger.Open(ref g, out entry)) return false;
+            if (s->Ledger.FreeCount <= s->RetainedGrants || RetainedGrantId(g.Id) || !s->Ledger.Open(ref g, out entry)) return false;
             if (masked) s->Masks.AddRef(g.Mask);
             if (kind == GrantKind.Reactor && !s->Reactors.Arm(op->B, g.Id))
             {
@@ -1323,29 +1431,7 @@ namespace Bond
                         if (!reactors.MatchesHot(ha, e->Slot, ref reader)) continue;
                         int depth = TaintDepth(e->Slot, frame, RuleForm.EdgeClass(ref s->Tables, e->Kind, id));
                         if (depth >= s->Config.MaxDepth) { s->Stats.Suppressed++; continue; }
-                        bool once = (ha->Flags & ReactorFlags.Once) != 0;
-                        if (once && !reactors.MarkFired(ha->Arm, frame)) continue;
-                        // Once means one edge, the first in canonical order.
-                        s->Stats.Fires++;
-                        ReactorDef* def = reactors.Def(ha->Def);
-                        Effect* effects = &def->E0;
-                        for (int ei = 0; ei < def->EffectCount; ei++)
-                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target, (def->Flags & ReactorFlags.Held) != 0);
-                        if (once)
-                        {
-                            BondOp close = default;
-                            close.Frame = target;
-                            close.Issuer = BondIds.ReactorIssuer;
-                            close.Seq = s->DerivedSeq++;
-                            close.Flags = OpFlags.Derived;
-                            close.Kind = OpKind.GrantClose;
-                            close.Grant = reactors.ArmGrant(ha->Arm);
-                            close.Target = BondIds.NoSlot;
-                            close.Mask = BondIds.NoMask;
-                            close.Depth = (byte)(depth + 1);
-                            int zero = 0;
-                            if (s->Derived.AddCommand(&close, 1, &zero) != JournalAdd.Ok) s->Stats.DerivedDropped++;
-                        }
+                        FireMatch(reactors.Def(ha->Def), ha->Arm, e, frame, (byte)(depth + 1));
                     }
                 }
                 else
@@ -1359,53 +1445,84 @@ namespace Bond
                         if (!Reactors.Matches(def, e->Slot, ref reader)) continue;
                         int depth = TaintDepth(e->Slot, frame, RuleForm.EdgeClass(ref s->Tables, e->Kind, id));
                         if (depth >= s->Config.MaxDepth) { s->Stats.Suppressed++; continue; }
-                        bool once = (def->Flags & ReactorFlags.Once) != 0;
-                        if (once && !reactors.MarkFired(arm, frame)) continue;
-                        s->Stats.Fires++;
-                        Effect* effects = &def->E0;
-                        for (int ei = 0; ei < def->EffectCount; ei++)
-                            Fire(&effects[ei], e->Slot, e->Other, (byte)(depth + 1), target, (def->Flags & ReactorFlags.Held) != 0);
-                        if (once)
-                        {
-                            BondOp close = default;
-                            close.Frame = target;
-                            close.Issuer = BondIds.ReactorIssuer;
-                            close.Seq = s->DerivedSeq++;
-                            close.Flags = OpFlags.Derived;
-                            close.Kind = OpKind.GrantClose;
-                            close.Grant = reactors.ArmGrant(arm);
-                            close.Target = BondIds.NoSlot;
-                            close.Mask = BondIds.NoMask;
-                            close.Depth = (byte)(depth + 1);
-                            int zero = 0;
-                            if (s->Derived.AddCommand(&close, 1, &zero) != JournalAdd.Ok) s->Stats.DerivedDropped++;
-                        }
+                        FireMatch(def, arm, e, frame, (byte)(depth + 1));
                     }
                 }
             }
             return FrameResult.Ok;
         }
 
+        void FireMatch(ReactorDef* def, int arm, Edge* edge, uint frame, byte depth)
+        {
+            bool once = (def->Flags & ReactorFlags.Once) != 0;
+            if (once && !s->Reactors.MarkFired(arm, frame)) return;
+
+            uint firstSeq = s->DerivedSeq;
+            uint firstCounter = s->GrantCounter[BondIds.ReactorIssuer];
+            uint target = frame + 1;
+            bool held = (def->Flags & ReactorFlags.Held) != 0;
+            Effect* effects = &def->E0;
+            for (int i = 0; i < def->EffectCount; i++)
+                if (!Fire(effects + i, edge->Slot, edge->Other, depth, target, held) && once)
+                {
+                    CancelOnceFire(target, firstSeq, firstCounter);
+                    return;
+                }
+
+            if (once)
+            {
+                var close = new BondOp
+                {
+                    Frame = target,
+                    Issuer = BondIds.ReactorIssuer,
+                    Seq = s->DerivedSeq++,
+                    Flags = OpFlags.Derived,
+                    Kind = OpKind.GrantClose,
+                    Grant = s->Reactors.ArmGrant(arm),
+                    Target = BondIds.NoSlot,
+                    Mask = BondIds.NoMask,
+                    Depth = depth,
+                };
+                int zero = 0;
+                if (AddDerived(&close, 1, &zero) != JournalAdd.Ok)
+                {
+                    CancelOnceFire(target, firstSeq, firstCounter);
+                    s->Stats.DerivedDropped++;
+                    return;
+                }
+            }
+            s->Stats.Fires++;
+        }
+
+        void CancelOnceFire(uint frame, uint firstSeq, uint firstCounter)
+        {
+            var release = new ReleaseOpMasks { Masks = s->Masks };
+            for (uint seq = firstSeq; seq < s->DerivedSeq; seq++)
+                s->Derived.RemoveCommand(frame, BondIds.ReactorIssuer, seq, ref release);
+            s->DerivedSeq = firstSeq;
+            s->GrantCounter[BondIds.ReactorIssuer] = firstCounter;
+        }
+
         /// <summary>One reactor effect: the same lowering and the same limits as a command.</summary>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [SkipLocalsInit]
 #endif
-        void Fire(Effect* fx, uint self, uint other, byte depth, uint targetFrame, bool held)
+        bool Fire(Effect* fx, uint self, uint other, byte depth, uint targetFrame, bool held)
         {
-            if (!ReactorVerbOk(fx->Verb)) { s->Stats.DerivedRejected++; return; }
+            if (!ReactorVerbOk(fx->Verb)) { s->Stats.DerivedRejected++; return true; }
             VerbRow* row = s->Tables.Verbs + fx->Verb;
 
             uint* targets = stackalloc uint[1];
             uint to = fx->To == EffectTo.Self ? self : other;
             int n = One(to, targets);
-            if ((row->Flags & VerbFlags.NeedsTarget) != 0 && n == 0) { s->Stats.DerivedRejected++; return; }
-            if (n > row->MaxTargets) { s->Stats.DerivedRejected++; return; }
+            if ((row->Flags & VerbFlags.NeedsTarget) != 0 && n == 0) { s->Stats.DerivedRejected++; return true; }
+            if (n > row->MaxTargets) { s->Stats.DerivedRejected++; return true; }
 
             int amount, frames;
             if (Limits(row, fx->Amount != 0, fx->Amount, held || fx->Frames != 0, fx->Frames, out amount, out frames) != Reason.None)
             {
                 s->Stats.DerivedRejected++;
-                return;
+                return true;
             }
 
             BondOp* ops = stackalloc BondOp[BondIds.MaxOpsPerCommand];
@@ -1426,7 +1543,7 @@ namespace Bond
             {
                 s->GrantCounter[BondIds.ReactorIssuer] = counterBefore;
                 if (why != Reason.None) s->Stats.DerivedRejected++;
-                return;
+                return true;
             }
 
             uint seq = s->DerivedSeq++;
@@ -1436,11 +1553,20 @@ namespace Bond
                 ops[i].Frame = targetFrame;
                 if (ops[i].Kind == OpKind.GrantOpen) ops[i].Amount = rel[i] == 0 ? 0 : (int)(targetFrame + (uint)rel[i]);
             }
-            if (s->Derived.AddCommand(ops, buffer.Count, weights) != JournalAdd.Ok)
+            if (AddDerived(ops, buffer.Count, weights) != JournalAdd.Ok)
             {
                 s->GrantCounter[BondIds.ReactorIssuer] = counterBefore;
                 s->Stats.DerivedDropped++;
+                return false;
             }
+            return true;
+        }
+
+        JournalAdd AddDerived(BondOp* ops, int count, int* weights)
+        {
+            Journal journal = s->Derived;
+            if (s->RetainedDerivedOps > journal.Capacity - journal.Used - count) return JournalAdd.Full;
+            return journal.AddCommand(ops, count, weights);
         }
 
         // ---------------------------------------------------------------------------------
@@ -1583,6 +1709,14 @@ namespace Bond
                 if (s->TaintTag[i] != 0 && s->TaintTag[i] - 1 > frame) s->TaintTag[i] = 0;
 
             s->GrantCounter[BondIds.ReactorIssuer] = s->ReactorCounterAt[frame & (uint)(s->Config.Window - 1)];
+            s->RetainedDerivedOps = 0;
+            s->RetainedGrants = 0;
+            for (uint f = frame; f < s->FurthestApplied; f++)
+            {
+                FrameReleases releases = s->Releases[f & (uint)(s->Config.Window - 1)];
+                s->RetainedDerivedOps += releases.DerivedOps;
+                s->RetainedGrants += releases.Grants;
+            }
             s->Input.SetCurrent(frame);
             s->Derived.SetCurrent(frame);
             s->Next = frame;

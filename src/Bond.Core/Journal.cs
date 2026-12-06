@@ -64,23 +64,36 @@ namespace Bond
         /// <param name="maxWeightPerFrame">budget per frame; an op weighs 1 unless the caller says otherwise</param>
         public static Journal Create(int ops, int window, int keepBack, int maxWeightPerFrame)
         {
+            ValidateConfig(ops, window, keepBack, maxWeightPerFrame);
+            Header* p = (Header*)Mem.Alloc(sizeof(Header));
+            var journal = new Journal(p);
+            try
+            {
+                p->Capacity = ops;
+                p->Window = window;
+                p->Mask = window - 1;
+                p->KeepBack = keepBack;
+                p->MaxWeight = maxWeightPerFrame;
+                p->Nodes = (Node*)Mem.Alloc((long)ops * sizeof(Node));
+                p->Buckets = (Bucket*)Mem.Alloc((long)window * sizeof(Bucket));
+                for (int i = 0; i < ops; i++) p->Nodes[i].Next = i + 1 < ops ? i + 1 : -1;
+                p->FreeHead = 0;
+                for (int i = 0; i < window; i++) { p->Buckets[i].Head = -1; p->Buckets[i].Tail = -1; }
+                return journal;
+            }
+            catch
+            {
+                journal.Dispose();
+                throw;
+            }
+        }
+
+        internal static void ValidateConfig(int ops, int window, int keepBack, int maxWeightPerFrame)
+        {
             if (ops < 1) throw new ArgumentOutOfRangeException(nameof(ops));
             if (!Bits.IsPow2(window)) throw new ArgumentException("window must be a power of two", nameof(window));
             if (keepBack < 0 || keepBack >= window) throw new ArgumentOutOfRangeException(nameof(keepBack));
             if (maxWeightPerFrame < 1) throw new ArgumentOutOfRangeException(nameof(maxWeightPerFrame));
-
-            Header* p = (Header*)Mem.Alloc(sizeof(Header));
-            p->Capacity = ops;
-            p->Window = window;
-            p->Mask = window - 1;
-            p->KeepBack = keepBack;
-            p->MaxWeight = maxWeightPerFrame;
-            p->Nodes = (Node*)Mem.Alloc((long)ops * sizeof(Node));
-            p->Buckets = (Bucket*)Mem.Alloc((long)window * sizeof(Bucket));
-            for (int i = 0; i < ops; i++) p->Nodes[i].Next = i + 1 < ops ? i + 1 : -1;
-            p->FreeHead = 0;
-            for (int i = 0; i < window; i++) { p->Buckets[i].Head = -1; p->Buckets[i].Tail = -1; }
-            return new Journal(p);
         }
 
         public void Dispose()

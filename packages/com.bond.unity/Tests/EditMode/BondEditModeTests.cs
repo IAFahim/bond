@@ -15,6 +15,52 @@ namespace Bond.Unity.Tests.EditMode
     public sealed unsafe class BondEditModeTests
     {
         [Test]
+        public void OverlappingInvisibilityGrantsEndOnlyWhenTheLastExpires()
+        {
+            var config = BondPlaygroundConfig.CreateRuntimeDefault();
+            BondArenaRuntime* runtime = BondArenaRuntime.Create(config.ToUnmanagedParams());
+            try
+            {
+                Grant(10);
+                StepTo(5);
+                Grant(20);
+                StepTo(11);
+                Assert.That(runtime->Units[0].EventMask & BondArenaIds.EvBitInvisible, Is.Not.Zero);
+                Assert.That(runtime->RewindTo(9), Is.True);
+                StepTo(11);
+                Assert.That(runtime->Units[0].EventMask & BondArenaIds.EvBitInvisible, Is.Not.Zero);
+                StepTo(25);
+                Assert.That(runtime->Units[0].EventMask & BondArenaIds.EvBitInvisible, Is.Not.Zero);
+                StepTo(26);
+                Assert.That(runtime->Units[0].EventMask & BondArenaIds.EvBitInvisible, Is.Zero);
+
+                void Grant(int frames)
+                {
+                    uint now = runtime->CurrentFrame;
+                    var ctx = BondContext.Empty(now);
+                    ctx.Speaker = 0;
+                    var cmd = new BondCommand { Verb = BondArenaIds.VerbInvisible, Who = Who.Me, Presence = Has.Frames, Frames = frames };
+                    Assert.That(runtime->Loop.Admit(ref cmd, ref ctx, BondArenaIds.IssuerDev, 10000, now).Verdict, Is.EqualTo(Verdict.Accepted));
+                }
+
+                void StepTo(uint frame)
+                {
+                    while (runtime->CurrentFrame < frame)
+                    {
+                        runtime->StepPreApply();
+                        runtime->StepUnits();
+                        runtime->StepPostObserve();
+                    }
+                }
+            }
+            finally
+            {
+                BondArenaRuntime.Destroy(runtime);
+                UnityEngine.Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
         public void BurstProbeRunsUnderBurstAndNeverFallsBackToManaged()
         {
             int managedProbe = BondBurstProbe.Unseen;

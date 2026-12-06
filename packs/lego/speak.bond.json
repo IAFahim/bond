@@ -110,6 +110,7 @@
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "SaPlayClip",
+      "flags": [ "AmountAsHostId" ],
       "min": 0,
       "max": 8,
       "defaultAmount": 0,

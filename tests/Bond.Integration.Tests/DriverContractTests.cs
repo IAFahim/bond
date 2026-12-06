@@ -307,6 +307,7 @@ namespace Bond.Integration.Tests
             public void CaptureSnapshot(uint frame) => TryBack(frame);
             public void Step(uint frame, float deltaTime, List<Edge> outEdges) => TryBack(frame);
             public bool RestoreSnapshot(uint frame) => true;
+            public bool CanRestore(uint frame) => true;
             public void Dispose() { }
 
             void TryBack(uint frame)
@@ -358,6 +359,7 @@ namespace Bond.Integration.Tests
             public void CaptureSnapshot(uint frame) { }
             public void Step(uint frame, float deltaTime, List<Edge> outEdges) => outEdges.Clear();
             public bool RestoreSnapshot(uint frame) => true;
+            public bool CanRestore(uint frame) => true;
             public void Dispose() { }
         }
 

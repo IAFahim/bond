@@ -11,6 +11,14 @@ namespace Bond.Unity.Timeline
         public uint Frame;
         public ushort Tick;
         public BondCommandClip Cue;
+        internal Entity Source;
+        internal ushort TrackIndex;
+
+        internal bool Matches(Entity source, in BondCuePulse pulse)
+        {
+            return Source == source && TrackIndex == pulse.TrackIndex && Tick == pulse.Tick
+                && BondCommandClip.Same(in Cue, in pulse.Cue);
+        }
     }
 
     [BurstCompile]
@@ -73,7 +81,8 @@ namespace Bond.Unity.Timeline
 
             for (int e = 0; e < entities.Length; e++)
             {
-                if (!_inboxLookup.TryGetRefRW(entities[e], out RefRW<BondCueInbox> inboxRw)) continue;
+                Entity source = entities[e];
+                if (!_inboxLookup.TryGetRefRW(source, out RefRW<BondCueInbox> inboxRw)) continue;
                 ref var inbox = ref inboxRw.ValueRW;
                 int count = inbox.Count;
                 if (count == 0) continue;
@@ -84,7 +93,7 @@ namespace Bond.Unity.Timeline
                     if (p.Direction > 0)
                     {
                         uint admitFrame = rt->Loop.NextFrame;
-                        if (HasRecordAtOrAfter(p.Tick, in p.Cue, admitFrame))
+                        if (HasRecordAtOrAfter(source, in p, admitFrame))
                             continue;
 
                         BondContext ctx = BondContext.Empty(admitFrame);
@@ -96,11 +105,14 @@ namespace Bond.Unity.Timeline
                         AdmitCue(rt, hasPresets ? presets : default, hasPresets, in p.Cue, ref ctx, admitFrame);
                         rt->LastStateHash = BondArenaRuntime.ComputeWorldHash(rt);
                         ws.LastStateHash = rt->LastStateHash;
-                        _records.Add(new BondCueRecord { Frame = admitFrame, Tick = p.Tick, Cue = p.Cue });
+                        _records.Add(new BondCueRecord
+                        {
+                            Frame = admitFrame, Tick = p.Tick, Cue = p.Cue, Source = source, TrackIndex = p.TrackIndex,
+                        });
                     }
                     else if (p.Direction < 0)
                     {
-                        if (TryFindRecordAtOrBefore(p.Tick, in p.Cue, rt->CurrentFrame, out uint targetFrame))
+                        if (TryFindRecordAtOrBefore(source, in p, rt->CurrentFrame, out uint targetFrame))
                         {
                             if (rt->RewindTo(targetFrame))
                             {
@@ -115,23 +127,23 @@ namespace Bond.Unity.Timeline
             }
         }
 
-        private bool HasRecordAtOrAfter(ushort tick, in BondCommandClip cue, uint frame)
+        private bool HasRecordAtOrAfter(Entity source, in BondCuePulse pulse, uint frame)
         {
             for (int i = _records.Length - 1; i >= 0; i--)
             {
                 BondCueRecord r = _records[i];
-                if (r.Tick == tick && r.Frame >= frame && BondCommandClip.Same(in r.Cue, in cue))
+                if (r.Frame >= frame && r.Matches(source, in pulse))
                     return true;
             }
             return false;
         }
 
-        private bool TryFindRecordAtOrBefore(ushort tick, in BondCommandClip cue, uint currentFrame, out uint frame)
+        private bool TryFindRecordAtOrBefore(Entity source, in BondCuePulse pulse, uint currentFrame, out uint frame)
         {
             for (int i = _records.Length - 1; i >= 0; i--)
             {
                 BondCueRecord r = _records[i];
-                if (r.Tick == tick && r.Frame <= currentFrame && BondCommandClip.Same(in r.Cue, in cue))
+                if (r.Frame <= currentFrame && r.Matches(source, in pulse))
                 {
                     frame = r.Frame;
                     return true;

@@ -150,6 +150,7 @@ namespace Bond.Unity
         public fixed uint ModGrant[MaxUnitMods];
         public fixed ushort ModLane[MaxUnitMods];
         public fixed int ModAmount[MaxUnitMods];
+        internal int InvisibleGrants;
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
@@ -445,9 +446,10 @@ namespace Bond.Unity
                 }
 
                 case BondArenaIds.VerbInvisible:
-                    // FlagGrant: the open sends without Undo, the close sends with it.
-                    if ((op.Flags & OpFlags.Undo) != 0) u->Flags &= unchecked((byte)~BondArenaIds.FlagInvisible);
-                    else u->Flags |= BondArenaIds.FlagInvisible;
+                    if ((op.Flags & OpFlags.Undo) == 0) u->InvisibleGrants++;
+                    else if (u->InvisibleGrants > 0) u->InvisibleGrants--;
+                    if (u->InvisibleGrants > 0) u->Flags |= BondArenaIds.FlagInvisible;
+                    else u->Flags &= unchecked((byte)~BondArenaIds.FlagInvisible);
                     break;
 
                 case BondArenaIds.VerbHeal:

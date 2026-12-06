@@ -306,7 +306,7 @@ namespace Sv.Bond
         public bool ImportFramePacket(ReadOnlySpan<byte> pkt, out uint pktFrame)
         {
             var buf = new Span<BondOp>(remoteOps, maxRemoteOps);
-            if (!BondWire.ReadFrame(pkt, out pktFrame, out _, out _, buf, out int count))
+            if (!BondWire.ReadFrame(pkt, out pktFrame, out ulong packHash, out _, buf, out int count) || packHash != PackHash)
                 return false;
 
             uint resumeTo = Bond.NextFrame;

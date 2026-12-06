@@ -15,6 +15,7 @@ namespace Sv.Bond
         readonly ClipState[] states;
         readonly int[] counts;
         readonly ulong[] prevPlayingMasks;
+        readonly ulong[] playingScratch;
         readonly Snapshot[] snapshots;
 
         sealed class Snapshot
@@ -25,11 +26,11 @@ namespace Sv.Bond
             public readonly int[] Counts;
             public readonly ulong[] PrevPlayingMasks;
 
-            public Snapshot(int entities, int statesPerEntity)
+            public Snapshot(int entities, int statesPerEntity, int maskWords)
             {
                 States = new ClipState[entities * statesPerEntity];
                 Counts = new int[entities];
-                PrevPlayingMasks = new ulong[entities];
+                PrevPlayingMasks = new ulong[maskWords];
             }
         }
 
@@ -42,10 +43,12 @@ namespace Sv.Bond
 
             states = new ClipState[TrackedEntities * MaxStatesPerEntity];
             counts = new int[TrackedEntities];
-            prevPlayingMasks = new ulong[TrackedEntities];
+            int clips = Math.Min(Durations.Length, ushort.MaxValue);
+            playingScratch = new ulong[(clips + 63) / 64];
+            prevPlayingMasks = new ulong[checked(TrackedEntities * playingScratch.Length)];
             snapshots = new Snapshot[SnapshotWindow];
             for (int i = 0; i < SnapshotWindow; i++)
-                snapshots[i] = new Snapshot(TrackedEntities, MaxStatesPerEntity);
+                snapshots[i] = new Snapshot(TrackedEntities, MaxStatesPerEntity, prevPlayingMasks.Length);
         }
 
         public Span<ClipState> StatesOf(int entity)
@@ -105,36 +108,39 @@ namespace Sv.Bond
 
         public void Step(float deltaTime, List<Edge> outEdges)
         {
-            for (int e = 0; e < TrackedEntities; e++)
+            int words = playingScratch.Length;
+            for (int entity = 0; entity < TrackedEntities; entity++)
             {
-                if (counts[e] == 0 && prevPlayingMasks[e] == 0UL)
-                    continue;
-
-                Span<ClipState> entitySpan = StatesOf(e);
-                if (counts[e] > 0)
-                    Playback.Step(entitySpan, ref counts[e], Durations, deltaTime);
-
-                ulong curr = 0UL;
-                int c = counts[e];
-                for (int s = 0; s < c; s++)
+                if (counts[entity] > 0)
                 {
-                    ClipState st = entitySpan[s];
-                    if (!st.Clip.IsNone && st.Clip.Value < 64 && st.FadeRate >= 0f && !Playback.HasFinished(entitySpan, c, st.Layer, st.Clip))
-                        curr |= 1UL << st.Clip.Value;
+                    Span<ClipState> entityStates = StatesOf(entity);
+                    Playback.Step(entityStates, ref counts[entity], Durations, deltaTime);
+                    Array.Clear(playingScratch, 0, words);
+                    int count = counts[entity];
+                    for (int i = 0; i < count; i++)
+                    {
+                        ClipState state = entityStates[i];
+                        if (!state.Clip.IsNone && state.FadeRate >= 0f && !Playback.HasFinished(entityStates, count, state.Layer, state.Clip))
+                        {
+                            int clip = state.Clip.Value;
+                            playingScratch[clip >> 6] |= 1UL << (clip & 63);
+                        }
+                    }
                 }
 
-                ulong prev = prevPlayingMasks[e];
-                ulong diff = curr ^ prev;
-                if (diff != 0UL)
+                int offset = entity * words;
+                for (int word = 0; word < words; word++)
                 {
-                    for (int bit = 0; bit < 64; bit++)
+                    ulong current = counts[entity] > 0 ? playingScratch[word] : 0;
+                    ulong changed = current ^ prevPlayingMasks[offset + word];
+                    while (changed != 0)
                     {
-                        ulong mask = 1UL << bit;
-                        if ((diff & mask) == 0) continue;
-                        EdgeKind kind = (curr & mask) != 0 ? EdgeKind.ClipStart : EdgeKind.ClipEnd;
-                        outEdges?.Add(new Edge(kind, (ushort)bit, (uint)e));
+                        int bit = Bits.Tzcnt(changed);
+                        changed &= changed - 1;
+                        EdgeKind kind = (current & (1UL << bit)) != 0 ? EdgeKind.ClipStart : EdgeKind.ClipEnd;
+                        outEdges?.Add(new Edge(kind, (ushort)(word * 64 + bit), (uint)entity));
                     }
-                    prevPlayingMasks[e] = curr;
+                    prevPlayingMasks[offset + word] = current;
                 }
             }
         }

@@ -179,6 +179,78 @@ namespace Bond.Unity.Timeline.Tests.EditMode
         }
 
         [Test]
+        public void IdenticalCuesFromTwoTimelineEntitiesHaveSeparateHistory()
+        {
+            using var world = new World("bond-tl-cue-sources");
+            var config = BondPlaygroundConfig.CreateRuntimeDefault();
+            _made.Add(config);
+            BondArenaRuntime* runtime = BondArenaRuntime.Create(config.ToUnmanagedParams());
+            try
+            {
+                var em = world.EntityManager;
+                Entity arena = em.CreateEntity(typeof(BondWorldState));
+                em.SetComponentData(arena, new BondWorldState { Runtime = runtime });
+                Entity first = em.CreateEntity(typeof(BondCueInbox));
+                Entity second = em.CreateEntity(typeof(BondCueInbox));
+                var system = world.CreateSystem<BondCueSystem>();
+                var cue = new BondCommandClip { Verb = BondArenaIds.VerbHit, Who = Who.Me, Amount = 10 };
+                BondCuePulse pulse = MakePulse(0);
+
+                PutPulse(first, pulse);
+                PutPulse(second, pulse);
+                system.Update(world.Unmanaged);
+                Assert.That(runtime->Loop.Input.WeightAt(0), Is.EqualTo(2));
+
+                PutPulse(first, MakePulse(1));
+                system.Update(world.Unmanaged);
+                Assert.That(runtime->Loop.Input.WeightAt(0), Is.EqualTo(3));
+
+                PutPulse(first, pulse);
+                system.Update(world.Unmanaged);
+                Assert.That(runtime->Loop.Input.WeightAt(0), Is.EqualTo(3));
+
+                Step();
+                PutPulse(first, pulse);
+                system.Update(world.Unmanaged);
+                Assert.That(runtime->Loop.Input.WeightAt(1), Is.EqualTo(1));
+                Step();
+                PutPulse(second, pulse);
+                system.Update(world.Unmanaged);
+                Assert.That(runtime->Loop.Input.WeightAt(2), Is.EqualTo(1));
+                Step();
+
+                pulse.Direction = -1;
+                PutPulse(first, pulse);
+                system.Update(world.Unmanaged);
+                Assert.That(runtime->CurrentFrame, Is.EqualTo(1));
+
+                BondCuePulse MakePulse(ushort track)
+                {
+                    var frame = new Frame<TlNoSettings<BondCommandClip>, BondCommandClip>(default, cue, 10, 5, 0, track, default);
+                    return BondCommandTrack.Cue(new TlFrame<BondCommandClip>(in frame));
+                }
+
+                void PutPulse(Entity entity, BondCuePulse value)
+                {
+                    BondCueInbox inbox = default;
+                    inbox.Add(in value);
+                    em.SetComponentData(entity, inbox);
+                }
+
+                void Step()
+                {
+                    runtime->StepPreApply();
+                    runtime->StepUnits();
+                    runtime->StepPostObserve();
+                }
+            }
+            finally
+            {
+                BondArenaRuntime.Destroy(runtime);
+            }
+        }
+
+        [Test]
         public void ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit()
         {
             ulong legacyHash = RunShowcaseCues(false, false);

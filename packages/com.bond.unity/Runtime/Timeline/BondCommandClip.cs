@@ -47,6 +47,7 @@ namespace Bond.Unity.Timeline
     {
         public BondCommandClip Cue;
         public ushort Tick;
+        internal ushort TrackIndex;
         public sbyte Direction;
     }
 
@@ -94,6 +95,7 @@ namespace Bond.Unity.Timeline
             {
                 Cue = frame.Clip,
                 Tick = frame.Tick,
+                TrackIndex = frame.TrackIndex,
                 Direction = (sbyte)frame.Direction,
             };
         }

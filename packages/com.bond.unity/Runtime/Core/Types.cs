@@ -254,6 +254,7 @@ namespace Bond
         SourceIsSpeaker = 4,   // records carry the speaker as their source
         WithPlace = 8,         // host ops get the context place in Amount, B, Source
         OwnOnly = 16,          // Revoke closes only grants of the same issuer
+        AmountAsHostId = 64,
         CausesKnown = 32,      // VerbRow.Causes is complete. Without it the verb counts as "may cause any edge".
     }
 
