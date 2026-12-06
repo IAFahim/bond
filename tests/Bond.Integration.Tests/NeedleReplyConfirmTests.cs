@@ -295,7 +295,7 @@ namespace Bond.Integration.Tests
                 ("hit me for 5", "hit"), ("heal me for 40", "heal"), ("heal my target", "heal"), ("heal the orc boss for 30", "heal"),
                 ("hit the selected units for 25", "hit"), ("attack my target for 15", "hit"), ("hit whoever I'm aiming at for 20", "hit"),
                 ("hit the last one who attacked me for 30", "hit"), ("strike the goblin for 50", "hit"),
-                ("boost my power by 15 for 200 frames", "boost_power"), ("stun the goblin for 90 frames", "stun"), ("stun my target", "stun"),
+                ("boost my power by 15 for 200 frames", "boost_power"), ("stun the goblin for 90 ticks", "stun"), ("stun my target", "stun"),
                 ("burn the orc boss with fire for 40", "fire_hit"), ("set my target on fire", "fire_hit"), ("undo that", "undo"),
             };
             string[] outOfDomain = { "what time is it", "tell me a joke", "open the inventory" };

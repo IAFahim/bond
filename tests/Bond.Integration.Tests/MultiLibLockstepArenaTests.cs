@@ -42,7 +42,8 @@ namespace Bond.Integration.Tests
             byte[] lib = TestArenaHelper.BuildMinimalLibrary(4, 120);
             using var tlWorld = new TimelineWorld(lib);
             using var players = new PlaybackTable(64, 4);
-            byte giWorld = Gi.World.New();
+            using var giOwner = new BorrowedGiHistory(Gi.World.New(), 256);
+            byte giWorld = giOwner.World;
             byte giGrid = Gi.Grid.New(giWorld, 6, 0f, 0f, 64f);
             byte giLayer = Gi.Layer.New(giWorld);
             byte giStamp = Gi.Stamp.Box(giWorld, 3, 3, 25);
@@ -50,7 +51,7 @@ namespace Bond.Integration.Tests
             try
             {
                 using var tlState = new TlBridgeState(tlWorld, players, trackedEntities: 64);
-                var giState = new GiBridgeState(giWorld, giGrid, giLayer, giStamp, areaId: 0, threshold: 10, defaultGain: 25, trackedEntities: 64);
+                using var giState = new GiBridgeState(giWorld, giGrid, giLayer, giStamp, areaId: 0, threshold: 10, defaultGain: 25, trackedEntities: 64, ownerHistory: giOwner);
                 var saState = new SaBridgeState(new[] { 1.0f, 0.5f }, trackedEntities: 64);
 
                 var host = new CompositeHostHandler<TlBondBridge, GiBondBridge, SaMotionBridge>(
@@ -144,21 +145,21 @@ namespace Bond.Integration.Tests
                 // Verify all systems responded
                 Assert.Equal(45, loop.Read(slot0, (int)Intrinsic.Health)); // 100 - 85 + 30 reactor heal
                 Assert.True(bond.Stats.Fires >= 2);
-                short giVal = Gi.World.QueryAt(giWorld, giGrid, giLayer, 16f, 16f);
+                short giVal = Gi.World.QueryAt(giOwner.World, giGrid, giLayer, 16f, 16f);
                 Assert.True(giVal > 0, $"Expected positive Gi influence at (16,16), got {giVal}");
                 Assert.True(saState.NormalizedTime(slot0, 0) > 0f);
 
                 ulong expectedBondHash = bond.StateHash();
                 ulong expectedSvDigest = loop.LastDigest;
                 short expectedGi = giVal;
-                ulong expectedGiLayer = Gi.World.LayerHash(giWorld, giGrid, giLayer);
+                ulong expectedGiLayer = Gi.World.LayerHash(giOwner.World, giGrid, giLayer);
                 float expectedSaTime = saState.NormalizedTime(slot0, 0);
                 int expectedTlCount = players.View.CountOf(slot0);
 
                 // Rewind back to frame 2 (undoes frame 2..14 across Bond, Sv, TL, Gi, SA)
                 Assert.True(session.Rewind(2));
                 Assert.Equal(100, loop.Read(slot0, (int)Intrinsic.Health));
-                Assert.Equal(0, Gi.World.QueryAt(giWorld, giGrid, giLayer, 16f, 16f));
+                Assert.Equal(0, Gi.World.QueryAt(giOwner.World, giGrid, giLayer, 16f, 16f));
 
                 // Replay identically to frame 15
                 string replayedMidTl = null;
@@ -170,15 +171,14 @@ namespace Bond.Integration.Tests
 
                 Assert.Equal(expectedBondHash, bond.StateHash());
                 Assert.Equal(expectedSvDigest, loop.LastDigest);
-                Assert.Equal(expectedGi, Gi.World.QueryAt(giWorld, giGrid, giLayer, 16f, 16f));
-                Assert.Equal(expectedGiLayer, Gi.World.LayerHash(giWorld, giGrid, giLayer));
+                Assert.Equal(expectedGi, Gi.World.QueryAt(giOwner.World, giGrid, giLayer, 16f, 16f));
+                Assert.Equal(expectedGiLayer, Gi.World.LayerHash(giOwner.World, giGrid, giLayer));
                 Assert.Equal(expectedSaTime, saState.NormalizedTime(slot0, 0));
                 Assert.Equal(expectedTlCount, players.View.CountOf(slot0));
                 Assert.Equal(midTl, replayedMidTl);
             }
             finally
             {
-                Gi.World.Free(giWorld);
                 bond.Dispose();
             }
         }

@@ -15,7 +15,7 @@ namespace Bond.Tests
             Says("hit the beast for thirty.", "hit the beast for 30.");
             Says("Hit the beast for Thirty five", "Hit the beast for 35");
             Says("heal me for thirty-five", "heal me for 35");
-            Says("stun the goblin for ninety frames", "stun the goblin for 90 frames");
+            Says("stun the goblin for ninety ticks", "stun the goblin for 90 ticks");
             Says("boost my power by fifteen for two hundred frames", "boost my power by 15 for 200 frames");
             Says("heal the tank for a hundred and five", "heal the tank for 105");
             Says("hit me for one hundred", "hit me for 100");

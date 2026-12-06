@@ -41,7 +41,7 @@ frame f:  Apply(f, sink) ──► sv records and stat ops ──► sv Step ─
 rewind:   sv.Rewind(epoch); bond.Rewind(frame); replay the frames. Nothing else.
 ```
 
-Data shapes: a command is a 32-byte `BondCommand`, an op is a 40-byte `BondOp`, an edge a 12-byte `Edge`, a rule is a `ReactorDef` (one edge, a class, up to 4 conditions, up to 4 effects). Everything is unmanaged and allocation-free on warm frames.
+Data shapes: a command is a 32-byte `BondCommand`, an op is a 48-byte `BondOp`, an edge a 12-byte `Edge`, a rule is a `ReactorDef` (a trigger edge, a class, up to 4 conditions, up to 4 effects). Everything is unmanaged and allocation-free on warm frames.
 
 ## Layers
 
@@ -51,7 +51,7 @@ Data shapes: a command is a 32-byte `BondCommand`, an op is a 40-byte `BondOp`, 
 | `Ledger` | everything that can be taken back | grants → open/closed by frame | rewind is exact with no log | grant table | dictionary |
 | `NameTable` | spoken names to slots | name hash → slot or "ambiguous" | never guesses | names list | dictionary |
 | `ChunkMask` | sets of units, a word per sv chunk | slots → masks | expands in slot order | bit rows | list of slots |
-| `Reactors` | when/if/then on edges | edges + state → ops | exact integer conditions | rule text | BigInteger |
+| `Reactors` | when/if/then on edges | edges + state → ops | exact integer conditions and held grant ownership | rule text | BigInteger |
 | `RuleDraft`, `RuleForm` | a rule from clauses, canonical | clauses → `ReactorDef`, hash | same rule, same bytes | `RuleText` | brute force over a box |
 | `RuleText`, `RuleWords` | a rule as text, both ways | `ReactorDef` ↔ string | `Parse(Write(d)) == Canonical(d)` | the text itself | n/a (it is the dump) |
 | `Loops`, `RuleChecks` | loops and boundary cases | rules + cause list → report | agrees with Floyd-Warshall and the matcher | the report | Floyd-Warshall |

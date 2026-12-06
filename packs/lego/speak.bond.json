@@ -69,15 +69,14 @@
     {
       "name": "stun",
       "description": "Apply stun ticks",
-      "recipe": "FlagGrant",
+      "recipe": "Send",
       "risk": "Medium",
       "recordKind": "None",
       "channel": "StunTime",
+      "paramName": "ticks",
       "min": 1,
       "max": 100,
       "defaultAmount": 5,
-      "maxFrames": 300,
-      "defaultFrames": 60,
       "flags": [ "NeedsTarget" ],
       "who": [ "MyTarget", "Named" ]
     },

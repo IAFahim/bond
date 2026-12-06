@@ -103,11 +103,10 @@ namespace Bond.Integration.Tests
             Assert.Equal(RuleReason.BadCondition, rows[4].Reason);
             Assert.Equal(RuleReason.NoEffect, rows[5].Reason);
             Assert.Equal(RuleReason.NeverTrue, rows[6].Reason);
-            // "while" is two reactors: the grant when Stunned starts, its revoke when Stunned ends.
             Assert.True(rows[7].Ok, rows[7].Reason + " " + rows[7].Error);
-            Assert.Equal(2, rows[7].Rule.Count);
+            Assert.Equal(1, rows[7].Rule.Count);
             Assert.Equal(EdgeKind.EventEnter, rows[7].Rule.On.Edge);
-            Assert.Equal(EdgeKind.EventLeave, rows[7].Rule.Off.Edge);
+            Assert.Equal(ReactorFlags.Held, rows[7].Rule.On.Flags);
         }
 
         static int ArmOk(BondLoop bond, ushort armVerb, ref ReactorDef def)

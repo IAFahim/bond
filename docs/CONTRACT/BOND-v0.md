@@ -61,8 +61,10 @@ Rows that were wrong are corrected below and marked **(corrected)**: S10, N1, N2
 
 ## 2. Core Data & Invariants
 
-1. **Sizes (blittable)** **(corrected)**: `BondOp = 40 B`, `BondCommand = 32 B`, `Edge = 12 B`, `Cond = 16 B`, `Effect = 16 B` (all five pinned by `AloneTests.cs:529-533`), `HotArm = 48 B` (`Size = 48`). `Grant` is 52 B (40 B of data plus three internal links). No test pins its size.
+1. **Sizes (blittable)** **(corrected)**: `BondOp = 48 B`, `BondCommand = 32 B`, `Edge = 12 B`, `Cond = 16 B`, `Effect = 16 B` (all five pinned in `AloneTests.cs`), `HotArm = 48 B` (`Size = 48`). `Grant` is 64 B with held ownership, the first held-once frame and three internal links.
 2. **Host-visible canonical order**: `Apply` runs (a) grants expiring at `frame` sorted by `Grant.Id`, (b) input commands sorted by `(Issuer, Seq, Sub)`, (c) derived reactor ops from `frame - 1` sorted by `(Issuer, Seq, Sub)`.
 3. **sv stat source for a grant** **(corrected)**: `SvBondSource.FromGrant(grantId) = (int)(0x80000000u | grantId)` for `grantId` in `1..0x7FFFFFFF` (Bond ids are `issuer << 23 | counter`). The source is negative, so it never equals a slot or id that sv uses itself. See S10.
 4. **0 B Warm Allocation & Parity**: Hot paths (`Admit`, `Apply`, `Observe`, `Rewind`, `Confirm`, `Close`, `ChunkMask`, `RuleText`, `Loops`) allocate `0 B` on managed heaps and produce bit-identical `StateHash`, `FrameHash`, `Journal`, and `ChunkMask` outputs across `net10.0` (AVX-512 / AVX2), `netstandard2.1` (Burst), and `BOND_PORTABLE=true`.
 5. **No `InternalsVisibleTo` across Unity Burst boundaries** (a rule for #1, not yet exercised): `com.bond.unity` does not reference `com.sv.unity.v4` or `com.tl.unity` today. When it does, the seams use public blittable types and methods, which avoids `BurstDiscardAttribute` / `CS0433` diagnostics.
+
+6. **Wire frames.** Header version 1 uses the 32-bit field at byte offset 12 and carries 48-byte `BondOp` values. Legacy packets return `UnsupportedVersion`. A close carries its resolved weight in `B`.

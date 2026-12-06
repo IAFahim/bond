@@ -183,6 +183,12 @@ namespace Bond.Gen
                 if (why != RuleReason.None) return why;
             }
 
+            if (row.TryGetProperty("once", out JsonElement once))
+            {
+                if (once.ValueKind == JsonValueKind.True) draft.Def.Flags |= ReactorFlags.Once;
+                else if (once.ValueKind != JsonValueKind.False) { error = "'once' must be a boolean"; return RuleReason.BadDuration; }
+            }
+
             return draft.Build(ref tables, out rule);
         }
 
@@ -281,7 +287,12 @@ namespace Bond.Gen
                     }
                     json.WriteEndArray();
 
-                    if ((d.Flags & ReactorFlags.Once) != 0) json.WriteString("hold", "once");
+                    if ((d.Flags & ReactorFlags.Held) != 0)
+                    {
+                        json.WriteString("hold", "while");
+                        if ((d.Flags & ReactorFlags.Once) != 0) json.WriteBoolean("once", true);
+                    }
+                    else if ((d.Flags & ReactorFlags.Once) != 0) json.WriteString("hold", "once");
                     json.WriteEndObject();
                 }
                 return Encoding.UTF8.GetString(stream.ToArray());

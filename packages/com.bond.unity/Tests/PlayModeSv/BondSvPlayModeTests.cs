@@ -147,7 +147,7 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 yield return Wait(0.3f);
                 pg.Target = 2;
                 s.Say("hit", 2, 60, 0, BondSvLegoSession.Designer, 10000);
-                s.Say("stun", 4, 0, 200, BondSvLegoSession.Designer, 10000);
+                s.Say("stun", 4, 100, 0, BondSvLegoSession.Designer, 10000);
                 s.Say("hit", 7, 40, 0, BondSvLegoSession.Player, 5000);
                 s.PressInput("HitButton", 1);
                 pg.Panel.SetRuleText("When the LowHealth event starts, if Shield is exactly 0, then boost_power 80 for 45 frames.");
@@ -203,7 +203,7 @@ namespace Bond.Unity.Sv.Tests.PlayMode
 #endif
         }
 
-        const string LineForTheDefaultSettings = "BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 ";
+        const string LineForTheDefaultSettings = "BOND_SV_SMOKE frame=300 digest=0xF952A19D3FFBFB14 bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 ";
 
         [UnityTest]
         public IEnumerator SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly()

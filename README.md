@@ -14,7 +14,7 @@ The second part (section 3b, and the second table of section 4) is the road of a
 - **Set it up in Unity, step by step:** [the Influence playground](packages/com.bond.unity/README.md#the-influence-playground-a-tl-timeline-leads-a-gi-crowd) (a Tl timeline leads a Gi crowd, built from empty) and [the sv playground](packages/com.bond.unity/README.md#the-sv-playground-bond-on-the-real-lego-pack-for-designers).
 - **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a22 on Linux (2026-12-02). Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). With sv's Unity packages installed, the package also drives the **real sv world**: Bond applies before sv's `SvStepSystem` and observes after it, and a designer playground on the Lego pack lets a designer say commands, type rules as exact text or words, arm the pack's rules, confirm, and rewind. **To try it, open `unity/BondPlayground` in Unity 7000.0.0a20**: it fetches sv from GitHub at the commit in `eng/siblings.lock`, and its `Assets/BondSvPlayground/Designer Guide.md` says what to change where (the cast, speed, history, colours live in two settings assets). tl, gi and sa are not yet wired inside Unity (issue #14), and Windows and macOS players have not been built. The open work for designers is tracked in issue #18.
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
-- **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 14 of 18 with needle-cs 7fb1928 (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Target and `who` arguments carry `[Arg(Inferred = true)]`, so Needle's argument repair leaves them to bond's spoken-target correction. Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
+- **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 15 of 18 with needle-cs 7fb1928 and the tick-based stun schema (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Target and `who` arguments carry `[Arg(Inferred = true)]`, so Needle's argument repair leaves them to bond's spoken-target correction. Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
 - **Rules as pack rows, and in words.** `src/Bond.Gen/BondRuleRows.cs` reads a pack's `rules.bond.json`: each row says what the exact text says, as JSON fields, and is built through the same `RuleDraft` as Needle's rule tools, so a row, its text and its tool calls give the same `RuleForm.Hash` and arm the same reactor (`RuleRowsTests`, and `RuleScenarioRunnerTests` plays the rows' generated cases in sv). `BondRuleRows.Write` turns an armed rule back into a row. `src/Bond.Author/RuleWords.cs` is the friendlier wording a player reads next to the exact text ("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames."); it parses through the exact text, so the two cannot mean different things.
 - **Rules baked into sv rows (tier 3, #13).** `src/Bond.Gen/BondBake.cs` turns a reactor rule into an sv edge row, so sv runs it compiled with no Bond in the loop:
   - an event edge becomes `layer: edge`;
@@ -23,7 +23,7 @@ The second part (section 3b, and the second table of section 4) is the road of a
 
   Rules an sv row cannot say are refused, with the reason in words:
   - input, clip and area triggers (sv rows have no edge for them);
-  - grants such as `boost_power` and `stun` (a row only sends records, so the pack would need a card or a channel);
+  - grants such as `boost_power` (a row only sends records, so the pack would need a card or a channel);
   - `once`, `while`, `for` a unit or a template, and effects on the other unit.
 
   Each baked rule carries notes. One names the sv rules that can tell the row's record (from the unit, Triggered) from the reactor's (from Bond, Direct). Another says when Bond's loop check cannot prove that its depth cap never cuts the rule.
@@ -117,7 +117,9 @@ bond.Admit(ref armCommand, ref context, issuer, confidenceBp, f); // arming is a
 
 **Admit.** Default deny: unknown verb, unknown issuer, issuer class not allowed, who-symbol not allowed, no target, ambiguous name, too many targets, stale, out of range, rate limit, confidence. Three outcomes: accepted, needs confirm, rejected with a reason. "Confirm" applies exactly the ops that were lowered when the command was read back.
 
-**Reactors.** One edge, a class, up to 4 conditions, up to 4 effects. An effect is a verb, so a reactor can never do what the verb table does not allow. Arming a reactor is a grant: it can expire, be undone, and it rewinds. Conditions are exact 64-bit integer math (checked against BigInteger).
+**Reactors.** A start edge, a class, up to 4 conditions and up to 4 effects. Held reactors also listen for the matching end edge. An effect is a verb, so a reactor can never do what the verb table does not allow. Arming a reactor is a grant: it can expire, be undone, and it rewinds. Conditions are exact 64-bit integer math (checked against BigInteger).
+
+**Edges.** Sort and validate edges by `(Slot, Kind, Id, Other)`. Exact ties keep their insertion order.
 
 **Depth cap.** A reactor op marks the slot it lands on for a few frames; an edge on a marked slot inherits the depth; at depth 3 the fire is cut. The marks are read from the journal of reactor ops, which is kept for the whole rewind window, so the cap is exact under rewind.
 
@@ -127,14 +129,14 @@ bond.Admit(ref armCommand, ref context, issuer, confidenceBp, f); // arming is a
 
 ## 3b. The road of a spoken rule
 
-**Rule builder (`Rules.cs`, `RuleDraft`).** Needle's flat rule calls land on a draft, one clause at a time, in any order, across sentences. `Build` checks every effect against the verb table (the same checks a fire makes later), turns "for N frames", "once" and "while" into data, and writes the canonical form. "While" becomes two reactors: one grants when the trigger starts, one takes back when it ends. `Open` says what the sentences left open (who, how long). `UndoLast` is "no, not that". The draft is a plain value; nothing goes live until the definition is armed through `Admit`.
+**Rule builder (`Rules.cs`, `RuleDraft`).** Needle's flat rule calls land on a draft, one clause at a time, in any order, across sentences. `Build` checks every effect against the verb table (the same checks a fire makes later), turns "for N frames", "once" and "while" into data, and writes the canonical form. "While" arms one held reactor for both edges. The start opens grants and the end closes only grants from that arm and triggering slot. `Open` says what the sentences left open (who, how long). `UndoLast` is "no, not that". The draft is a plain value; nothing goes live until the definition is armed through `Admit`.
 
 **Canonical form (`RuleForm.Canonical`).** The same rule said in another order, with 20/100 for 1/5, or with "at least 1" for "above 0", comes out as the same bytes and the same hash. So "you already have this rule" is a lookup, and two machines can compare a rule by hash. Contradictions that need no solver ("below 5 and above 7", "in X and not in X") are refused when they are said.
 
 **Rule text (`RuleText.cs`).** The read-back, written by code and never by the model. The same text parses back to the same bytes, so it is also a small typed rule language: a designer can type or edit a rule with no model involved. The tested law is `Parse(Write(d)) == Canonical(d)`. It follows that two different rules never read back the same.
 
 ```text
-rule    :=  WHEN trigger [ON class] [IF cond {AND cond}] THEN effect {AND effect} [ONCE]
+rule    :=  WHEN trigger [ON class] [IF cond {AND cond}] THEN effect {AND effect} [ONCE] [HELD]
 trigger :=  event NAME (starts|ends)  |  input NAME  |  clip NAME (starts|ends)  |  area NAME (entered|left)
 class   :=  unit NUMBER  |  template NAME  |  holders of NAME
 cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME          cmp: <  <=  >  >=  =  !=
@@ -172,7 +174,7 @@ The road of a rule (section 3b):
 
 | Claim | Test | How |
 |---|---|---|
-| a sentence becomes a live rule | `a sentence becomes a live rule` | four clauses, the read-back string, the same rule typed as text and said in another order (same hash), armed and played; every refusal of the builder; "while" as two reactors |
+| a sentence becomes a live rule | `a sentence becomes a live rule` | four clauses, the read-back string, the same rule typed as text and said in another order (same hash), armed and played; every refusal of the builder; the held reactor opens and closes its own grants |
 | canonical form keeps the meaning | `canonical form` | 12,000 random definitions with junk in unused fields; the rule and its canonical form are compared in every state of a small box; every contradiction it reports is real, and without ratios it finds them all; shuffling the conditions gives the same bytes |
 | `Parse(Write(d)) == Canonical(d)` | `rule text round trips` | 30,000 random definitions with awkward names (spaces, grammar words, a leading digit, non-ASCII); every one of them with one byte damaged must be refused or be a stable rule; a short buffer is an error and nothing is written past it |
 | the words say the same rule as the exact text | `rule words round trip` | the same 30,000 random definitions and awkward names in friendlier words: `Parse(Write(d)) == Canonical(d)`, the words and the exact text turn into each other, damaged words are refused or give a stable rule, and an error points at the word |
@@ -190,7 +192,7 @@ Your own sentences are in the tests, with numbers worked out by hand:
 | "he unlocks 20% movement speed" (for 10 frames) | `stat grant with a duration` | 500 becomes 600 for exactly 10 frames, then 500 |
 | "be invisible", "be vulnerable" | `flag grant and its edges` | a counter, its event level, and two holders |
 | "if he gets hit, his health is below 20%, and he has this weapon, he can do XYZ" | `the low-health rule`, `a sentence becomes a live rule` | the rule as a reactor, both readings ("hit while low" and "drops low"); and the same rule built from Needle's four flat calls, read back, and armed |
-| "be invisible while your health is low" | `a sentence becomes a live rule` | "while" as two reactors: on when low health starts, off when it ends |
+| "be invisible while your health is low" | `a sentence becomes a live rule` | one held reactor grants invisibility when low health starts and closes that grant when it ends |
 | "if I space-jump while sliding, activate this power" | `jump while sliding` | an edge (the jump) plus a level (sliding) |
 | "go there" | `host ops` | a host op that carries the place; two orders in one frame resolve the same way in any arrival order |
 | everyone in a chunk, a million units | `masks`, `a stat change on a whole chunk` | one journal op, expanded in slot order |
@@ -363,7 +365,7 @@ What matters: nothing here grows with the number of entities. Idle costs nanosec
 
 I changed these while writing it. Each is deliberate.
 
-1. **`BondOp` is 40 bytes, not 32.** It needs a 32-bit command counter, an index inside the command (for a total order), a depth, the verb and a mask id.
+1. **`BondOp` is 48 bytes.** A held grant opening records the arm grant ID and the triggering slot.
 2. **Timed effects end by frame count inside the Bond.** The plan said tl ends them. The Bond still has no wall clock: it counts sv frames, and the glue turns seconds into frames with tl's rate. If you want tl to end an effect, admit it with no duration and call `bond.Close(grant, ...)` when the clip ends.
 3. **The ledger lives in the Bond**, not as sv status entities. It rewinds by frame stamps. A status entity driven by tl is still possible as a host grant.
 4. **A reactor effect is a verb, not a raw op.** This makes "default deny" hold for reactors with no extra code.
@@ -374,7 +376,7 @@ I changed these while writing it. Each is deliberate.
 9. **The depth cap is per slot and looks back 4 frames.** A loop that takes 4 frames or more per hop is not cut. It is a pulse, bounded in rate; `Loops.Check` calls it slow and shows it.
 10. **The safe-pair matrix of the plan became a cause list.** The plan asked the sv compiler, for each (trigger, effect) pair, whether it can loop, and stored one bit. Here the generator gives the Bond a list of "this verb can raise this edge", and the Bond answers the question for the rules that actually exist: `Loops.Check` at authoring time, `bond.ChainWith` at run time. That is sharper than a fixed matrix (two rules for different units do not feed each other), and the same list makes the run-time cap precise.
 11. **The read-back is a strict small language**, not the sentence form of the plan ("WHEN a unit is hit, IF its Health is below..."). Strict text can be parsed back, which gives the round-trip proof and a typed door. The friendlier wording for players (`RuleWords`, Bond.Author) is a display layer on top: it is turned into the exact text before it is parsed, and it must not replace the exact text in the confirm step.
-12. **"While" is tied to the trigger.** The reactor that takes the grant back fires when the trigger's event, clip or area ends, not when one of the other conditions stops being true. The read-back shows exactly that, as two lines. The full meaning ("while all of it stays true") needs tier 3, where sv recomputes.
+12. **"While" is tied to the trigger.** The matching event, clip or area end closes grants owned by the arm for that slot. Conditions are evaluated on the start edge. The read-back uses `HELD`. The full meaning ("while all of it stays true") needs tier 3, where sv recomputes.
 
 ## 9. What is left for your AI
 
@@ -387,7 +389,7 @@ In this order. Each item is smaller than what is here, and has a clear test.
 3. **The generator**: `speak.bond.json` plus the pack give (a) the `VerbRow` table, (b) the `[NeedleTools]` interfaces, (c) the handlers that map one to the other, (d) the cause list: one `Cause` row for every (verb, edge) where an event reads a value the verb writes, then `Loops.Fill` and `Loops.CausedEdges`, (e) the names for `RuleText` (`IRuleNames`), (f) the maps of the rule family (trigger to edge, value to lane, power to verb). `tests/Bond.Tests/Rig.cs` shows all of these written by hand for the toy world; the generator writes the same things.
 4. **Unity**: map `Mem` to `UnsafeUtility` (one class), put Drain, Admit and Apply before `SvStepSystem` and Observe after it. Run this test suite's logic in an EditMode test against the real sv.
 5. **tl and Gi**: choose host op kinds (64 and up) for clip start and stop and for space requests, and feed tl and Gi edges into `Observe`.
-6. **Other machines**: send `BondOp`s as they are (40 bytes each), plus the bytes of any mask and any reactor definition they refer to. `AddRemote` stores them.
+6. **Other machines**: send frames through `BondWire` version 1 with 48-byte ops. Send any referenced mask or reactor definition alongside the frame. `GrantClose.B` carries the resolved frame weight so a close can arrive before its open.
 7. **Authoring**: rules into pack rows (tier 3), a runner that plays the generated cases of `RuleChecks.Scenarios` in sv's reference interpreter, and a friendlier wording on top of the exact text.
 8. **Check the cause list against sv itself**, the way `ChainTests.CheckedFrame` does against the toy world: every edge sv reports must be explained by an op that landed on that unit in that frame.
 

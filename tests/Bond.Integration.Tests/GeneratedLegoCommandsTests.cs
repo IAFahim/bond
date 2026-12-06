@@ -126,7 +126,7 @@ namespace Bond.Integration.Tests
         /// that take names have one tool with a free-text target: a keyword the verb allows picks its Who, anything else
         /// is looked up as a unit's name, and an empty target is no target. Warm dispatch allocates nothing.</summary>
         [Fact]
-        public void GeneratedSinkMapsTargetKeywordsAndUnitNamesWithZeroWarmAlloc()
+        public unsafe void GeneratedSinkMapsTargetKeywordsAndUnitNamesWithZeroWarmAlloc()
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();
             BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(), TestArenaHelper.BuildLegoWordsJson());
@@ -184,6 +184,15 @@ namespace Bond.Integration.Tests
                 Assert.Equal(Verdict.Rejected, r.Verdict);
                 Assert.Equal(Reason.NoTarget, r.Reason);
 
+                uint stunFrame = sink.Now;
+                r = Say("stun", "{\"target\":\"my_target\",\"ticks\":50}");
+                Assert.Equal(Verdict.Accepted, r.Verdict);
+                BondOp stun = default;
+                Assert.Equal(1, bond.CopyInputFrame(stunFrame, &stun, 1));
+                Assert.Equal(OpKind.Send, stun.Kind);
+                Assert.Equal((byte)Channel.StunTime, stun.RecordChannel);
+                Assert.Equal(50, stun.Amount);
+
                 // An empty target is no target at all.
                 r = Say("hit", "{\"target\":\"\"}");
                 Assert.Equal(Verdict.Rejected, r.Verdict);
@@ -213,7 +222,13 @@ namespace Bond.Integration.Tests
         [Fact]
         public unsafe void RuleToolsHaveTheirOwnSchemaAndBuildTheSameRuleAsTheText()
         {
-            Assert.DoesNotContain("rule_", Encoding.UTF8.GetString(BondGeneratedCommands.Schema));
+            string schema = Encoding.UTF8.GetString(BondGeneratedCommands.Schema);
+            Assert.DoesNotContain("rule_", schema);
+            using var tools = System.Text.Json.JsonDocument.Parse(schema);
+            var stun = Assert.Single(tools.RootElement.EnumerateArray(), tool => tool.GetProperty("name").GetString() == "stun");
+            var args = stun.GetProperty("parameters").GetProperty("properties");
+            Assert.True(args.TryGetProperty("ticks", out _));
+            Assert.False(args.TryGetProperty("frames", out _));
             Assert.Equal(10, BondGeneratedRuleCommands.ToolCount);
             Assert.False(BondGeneratedCommands.TryBind(new FunctionCall("rule_when", "{\"trigger\":\"input_hit_button\"}"), out _));
             Assert.False(BondGeneratedRuleCommands.TryBind(new FunctionCall("hit", "{\"target\":\"my_target\"}"), out _));

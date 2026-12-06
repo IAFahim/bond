@@ -157,11 +157,12 @@ namespace Bond.Author
                     arg[i] = a->ClassArg;
                     ulong sa = 0, ss = 0, la = 0, ls = 0;
                     byte w = 0;
+                    bool held = (a->Flags & ReactorFlags.Held) != 0;
                     Effect* fx = &a->E0;
                     for (int e = 0; e < a->EffectCount; e++)
                     {
-                        ulong cs = RuleForm.CausesOf(ref tables, ref fx[e], depthFrames, true);
-                        ulong cl = RuleForm.CausesOf(ref tables, ref fx[e], depthFrames, false);
+                        ulong cs = RuleForm.CausesOf(ref tables, ref fx[e], depthFrames, true, held);
+                        ulong cl = RuleForm.CausesOf(ref tables, ref fx[e], depthFrames, false, held);
                         if (fx[e].To == EffectTo.Self)
                         {
                             ss |= cs; ls |= cl;

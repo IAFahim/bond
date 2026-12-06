@@ -7,7 +7,7 @@ namespace Bond.Lego
     public unsafe sealed class BondGeneratedTables : IDisposable
     {
         public const ulong GeneratedPackHash = 0x9A043301EA06000EUL;
-        public const ulong GeneratedBondHash = 0xCC3CE7F1E59F150DUL;
+        public const ulong GeneratedBondHash = 0xE437D32DE952DD48UL;
         public const int GeneratedVerbCount = 12;
         public const int GeneratedCausedEdgeCount = 6;
 
@@ -20,7 +20,7 @@ namespace Bond.Lego
             Tables.VerbCount = 12;
             Tables.IssuerClass = (byte*)Mem.Alloc(256);
             Tables.PackHash = 0x9A043301EA06000EUL;
-            Tables.BondHash = 0xCC3CE7F1E59F150DUL;
+            Tables.BondHash = 0xE437D32DE952DD48UL;
             Tables.CausedEdges = (uint*)Mem.Alloc(6L * sizeof(uint));
             Tables.CausedEdgeCount = 6;
 
@@ -402,7 +402,7 @@ namespace Bond.Lego
             };
             Tables.Verbs[4] = new VerbRow
             {
-                Recipe = Recipe.FlagGrant,
+                Recipe = Recipe.Send,
                 Risk = RiskClass.Medium,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0044,
@@ -420,8 +420,8 @@ namespace Bond.Lego
                 Min = 1,
                 Max = 100,
                 DefaultAmount = 5,
-                MaxFrames = 300,
-                DefaultFrames = 60,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
                 Causes = 0x0000000000000009UL,

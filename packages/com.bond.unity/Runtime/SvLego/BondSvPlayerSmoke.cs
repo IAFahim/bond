@@ -55,7 +55,7 @@ namespace Bond.Unity.SvLego
             s.ArmPackRule(1, out bool secondRuleHashMatches);
             StepTo(s, 10);
             s.Say("hit", Beast, 60, 0, BondSvLegoSession.Designer, 10000, Dummy);
-            s.Say("stun", Vampire, 0, 120, BondSvLegoSession.Designer, 10000, Dummy);
+            s.Say("stun", Vampire, 50, 0, BondSvLegoSession.Designer, 10000, Dummy);
             s.Say("hit", Tank, 40, 0, BondSvLegoSession.Player, 5000, Dummy);
             s.Confirm(BondSvLegoSession.Player);
             s.PressInput("HitButton", Rifleman);

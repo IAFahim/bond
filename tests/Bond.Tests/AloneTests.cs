@@ -496,15 +496,17 @@ namespace Bond.Tests
             {
                 int n = rng.Below(200);
                 Edge[] edges = new Edge[n], scratch = new Edge[n + 1];
-                for (int i = 0; i < n; i++) edges[i] = new Edge((EdgeKind)rng.Range(1, 7), (ushort)rng.Below(3), (uint)rng.Below(12), (uint)i);
-                Edge[] expected = edges.OrderBy(e => e.SortKey).ToArray();     // LINQ OrderBy is stable
+                for (int i = 0; i < n; i++)
+                    edges[i] = new Edge((EdgeKind)rng.Range(1, 7), (ushort)rng.Below(2), (uint)rng.Below(3), (uint)rng.Below(4))
+                        { Reserved = (byte)i };
+                Edge[] expected = edges.OrderBy(e => e.Slot).ThenBy(e => e.Kind).ThenBy(e => e.Id).ThenBy(e => e.Other).ToArray();     // LINQ OrderBy is stable
                 fixed (Edge* e = edges) fixed (Edge* s = scratch)
                 {
                     Edges.Sort(e, n, s);
                     T.Check(Edges.IsSorted(e, n), "sorted");
                 }
                 bool same = true;
-                for (int i = 0; i < n; i++) same &= edges[i].SortKey == expected[i].SortKey && edges[i].Other == expected[i].Other;
+                for (int i = 0; i < n; i++) same &= Edges.Compare(in edges[i], in expected[i]) == 0 && edges[i].Reserved == expected[i].Reserved;
                 T.Check(same, "stable: ties keep their order");
             }
         }
@@ -534,10 +536,12 @@ namespace Bond.Tests
             fixed (byte* h = huge)
             {
                 *(uint*)h = BondWire.Magic;
-                *(int*)(h + 8) = int.MaxValue / 40 + 1;
+                *(int*)(h + 8) = int.MaxValue / sizeof(BondOp) + 1;
+                *(uint*)(h + 12) = BondWire.Version;
             }
             T.Check(!BondWire.ReadFrame(huge, out _, out _, out _, new Span<BondOp>(new BondOp[4]), out _), "an op count larger than the packet is refused");
-            T.Equal(40, sizeof(BondOp), "BondOp is 40 bytes");
+            T.Equal(48, sizeof(BondOp), "BondOp is 48 bytes");
+            T.Equal(64, sizeof(Grant), "Grant is 64 bytes");
             T.Equal(32, sizeof(BondCommand), "BondCommand is 32 bytes");
             T.Equal(12, sizeof(Edge), "Edge is 12 bytes");
             T.Equal(16, sizeof(Cond), "Cond is 16 bytes");
@@ -580,12 +584,12 @@ namespace Bond.Tests
             *(uint*)(pkt + 0) = BondWire.Magic;
             *(uint*)(pkt + 4) = 42u;       // Frame
             *(int*)(pkt + 8) = N;          // OpCount
-            *(int*)(pkt + 12) = 0;         // Flags
+            *(uint*)(pkt + 12) = BondWire.Version;
             *(ulong*)(pkt + 16) = 0x1122334455667788UL; // PackHash
             *(ulong*)(pkt + 24) = 0x8877665544332211UL; // StateHash
 
             BondOp* srcOps = (BondOp*)(pkt + BondWire.HeaderBytes);
-            srcOps[0] = new BondOp { Kind = OpKind.GrantOpen, Frame = 42u, Issuer = 7, Seq = 1, Target = 19, Verb = 3, Amount = 100 };
+            srcOps[0] = new BondOp { Kind = OpKind.GrantOpen, Frame = 42u, Issuer = 7, Seq = 1, Target = 19, Verb = 3, Amount = 100, OwnerArmGrant = 763, TriggerSlot = 17 };
             srcOps[1] = new BondOp { Kind = OpKind.Send, Frame = 42u, Issuer = 7, Seq = 2, Target = 20, Verb = 4, Amount = -50 };
 
             BondOp* outOps = stackalloc BondOp[4];
@@ -600,6 +604,9 @@ namespace Bond.Tests
             T.Check(rp == 0x1122334455667788UL && rs == 0x8877665544332211UL, "wire hashes");
             T.Equal(N, rc, "wire opCount");
             T.Check(outOps[0].Target == 19 && outOps[0].Amount == 100 && outOps[1].Target == 20 && outOps[1].Amount == -50, "wire ops exact");
+
+            T.Equal(763u, outOps[0].OwnerArmGrant, "wire owner");
+            T.Equal(17u, outOps[0].TriggerSlot, "wire trigger slot");
 
             // Warm allocation check
             long before = GC.GetAllocatedBytesForCurrentThread();
@@ -616,6 +623,14 @@ namespace Bond.Tests
             *(uint*)(pkt + 0) = 0xDEADBEEFu;
             T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "bad magic rejected");
             *(uint*)(pkt + 0) = BondWire.Magic;
+            *(uint*)(pkt + 12) = 0;
+            outOps[0].Target = 41;
+            T.Equal(BondWireReadResult.UnsupportedVersion, BondWire.DecodeFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "unversioned packet rejected");
+            T.Equal(0, rc, "old packet leaves count zero");
+            T.Equal(41u, outOps[0].Target, "old packet leaves destination untouched");
+            *(uint*)(pkt + 12) = BondWire.Version + 1;
+            T.Equal(BondWireReadResult.UnsupportedVersion, BondWire.DecodeFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "future version rejected");
+            *(uint*)(pkt + 12) = BondWire.Version;
             *(int*)(pkt + 8) = -1;
             T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "negative opCount rejected");
         }

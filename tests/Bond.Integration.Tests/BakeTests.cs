@@ -81,7 +81,7 @@ namespace Bond.Integration.Tests
               { "name": "for_a_template", "when": { "event": "Dead" }, "for": { "template": "sniper" }, "then": [ { "verb": "heal", "amount": 5 } ] },
               { "name": "to_the_other", "when": { "event": "Dead" }, "then": [ { "verb": "heal", "amount": 5, "to": "other" } ] },
               { "name": "only_once", "when": { "event": "Dead" }, "then": [ { "verb": "heal", "amount": 5 } ], "hold": "once" },
-              { "name": "a_stun", "when": { "event": "Dead" }, "then": [ { "verb": "stun", "amount": 5, "frames": 10 } ] },
+              { "name": "a_boost", "when": { "event": "Dead" }, "then": [ { "verb": "boost_power", "amount": 5, "frames": 10 } ] },
               { "name": "while_low", "when": { "event": "LowHealth" }, "then": [ { "verb": "boost_power", "amount": 10 } ], "hold": "while" },
               { "name": "no_such_event", "when": { "event": "Asleep" }, "then": [ { "verb": "heal", "amount": 5 } ] }
             ] }
@@ -97,7 +97,7 @@ namespace Bond.Integration.Tests
                 "it is for one template; sv conditions cannot read a unit's template",
                 "heal goes to the other unit; an sv event has no other unit",
                 "\"once\" needs a memory of the first fire; an sv row has none",
-                "stun is a FlagGrant verb; an sv row can only send a record, so it needs a pack change (a card or a channel)",
+                "boost_power is a StatGrant verb; an sv row can only send a record, so it needs a pack change (a card or a channel)",
                 "a \"while\" rule takes its grants back when the trigger ends; an sv row has no grants",
             };
             for (int i = 0; i < expected.Length; i++) Assert.Equal(expected[i], result.Rules[i].Refused);
@@ -288,8 +288,8 @@ namespace Bond.Integration.Tests
                     yield return new Said(9, "hit", 72);
                     break;
                 case 12:
-                    yield return new Said(9, "stun", 5, 20);
-                    yield return new Said(10, "stun", 5, 6);
+                    yield return new Said(9, "stun", 20);
+                    yield return new Said(10, "stun", 6);
                     break;
                 case 14:
                     yield return new Said(0, "hit", 12);
@@ -323,7 +323,7 @@ namespace Bond.Integration.Tests
                     break;
                 case 70:
                     yield return new Said(13, "hit", 80);
-                    yield return new Said(13, "stun", 5, 10);
+                    yield return new Said(13, "stun", 10);
                     break;
                 case 90:
                     yield return new Said(0, "heal", 60);

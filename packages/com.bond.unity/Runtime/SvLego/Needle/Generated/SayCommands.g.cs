@@ -109,27 +109,27 @@ namespace Bond.Lego
     public partial interface IBondGeneratedCommands
     {
         [Tool("Deal physical damage")]
-        void Hit([global::Needle.Arg(Inferred = true), Param("me, my_target, aimed, set, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 20, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void Hit([global::Needle.Arg(Inferred = true), Param("me, my_target, aimed, set, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 20);
         [Tool("Restore health")]
-        void Heal([global::Needle.Arg(Inferred = true), Param("me, my_target, set, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 25, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void Heal([global::Needle.Arg(Inferred = true), Param("me, my_target, set, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 25);
         [Tool("Deal fire damage")]
-        void FireHit([global::Needle.Arg(Inferred = true), Param("me, my_target, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 30, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void FireHit([global::Needle.Arg(Inferred = true), Param("me, my_target, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int amount = 30);
         [Tool("Grant temporary power stat")]
         void BoostPower([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 10, [Param("Duration in frames (0 for permanent)")] int frames = 120, [Param("Modifier stacking shape")] SayShape shape = SayShape.Added);
         [Tool("Apply stun ticks")]
-        void Stun([global::Needle.Arg(Inferred = true), Param("my_target, or a unit's name")] Utf8Text32 target, [Param("Duration in frames (0 for permanent)")] int frames = 60);
+        void Stun([global::Needle.Arg(Inferred = true), Param("my_target, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int ticks = 5);
         [Tool("Start a tl timeline")]
         void PlayTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Duration in frames (0 for permanent)")] int frames = 60);
         [Tool("Place a Gi influence stamp")]
-        void PlaceAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
+        void PlaceAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
         [Tool("Play an SA.Animation clip")]
-        void PlayMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void PlayMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0);
         [Tool("Revoke power buffs")]
-        void RevokePower([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void RevokePower([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget);
         [Tool("Undo last command")]
-        void Undo([Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void Undo();
         [Tool("Revoke all grants")]
-        void RevokeAll([Param("Duration in frames (0 for permanent)")] int frames = 0);
+        void RevokeAll();
     }
 
     [NeedleTools]
@@ -182,7 +182,7 @@ namespace Bond.Lego
             return LastResult;
         }
 
-        public void Hit(Utf8Text32 target, int amount = 20, int frames = 0)
+        public void Hit(Utf8Text32 target, int amount = 20)
         {
             BondCommand cmd = default;
             cmd.Verb = 0;
@@ -194,12 +194,10 @@ namespace Bond.Lego
             LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0xCEu);
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
-        public void Heal(Utf8Text32 target, int amount = 25, int frames = 0)
+        public void Heal(Utf8Text32 target, int amount = 25)
         {
             BondCommand cmd = default;
             cmd.Verb = 1;
@@ -211,12 +209,10 @@ namespace Bond.Lego
             LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0xC6u);
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
-        public void FireHit(Utf8Text32 target, int amount = 30, int frames = 0)
+        public void FireHit(Utf8Text32 target, int amount = 30)
         {
             BondCommand cmd = default;
             cmd.Verb = 2;
@@ -228,8 +224,6 @@ namespace Bond.Lego
             LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0x46u);
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
@@ -247,7 +241,7 @@ namespace Bond.Lego
             Admit(cmd);
         }
 
-        public void Stun(Utf8Text32 target, int frames = 60)
+        public void Stun(Utf8Text32 target, int ticks = 5)
         {
             BondCommand cmd = default;
             cmd.Verb = 4;
@@ -257,8 +251,8 @@ namespace Bond.Lego
             else if (cmd.Who == Who.Named)
                 cmd.Who = Who.None;
             LastFix = Sentence == null ? TargetFix.Kept : SpokenTargets.Fix(new ReadOnlySpan<byte>(Sentence, SentenceLength), ref cmd, Bond.Names, 0x44u);
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
+            cmd.Amount = ticks;
+            cmd.Presence |= Has.Amount;
             Admit(cmd);
         }
 
@@ -274,15 +268,13 @@ namespace Bond.Lego
             Admit(cmd);
         }
 
-        public void PlaceAura(SayWho who = SayWho.MyTarget, int amount = 0, int frames = 0, int x = 0, int y = 0)
+        public void PlaceAura(SayWho who = SayWho.MyTarget, int amount = 0, int x = 0, int y = 0)
         {
             BondCommand cmd = default;
             cmd.Verb = 6;
             cmd.Who = (Who)who;
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
             Context.PlaceX = x;
             Context.PlaceY = y;
             cmd.Arg0 = unchecked((uint)x);
@@ -291,45 +283,37 @@ namespace Bond.Lego
             Admit(cmd);
         }
 
-        public void PlayMotion(SayWho who = SayWho.MyTarget, int amount = 0, int frames = 0)
+        public void PlayMotion(SayWho who = SayWho.MyTarget, int amount = 0)
         {
             BondCommand cmd = default;
             cmd.Verb = 7;
             cmd.Who = (Who)who;
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
-        public void RevokePower(SayWho who = SayWho.MyTarget, int frames = 0)
+        public void RevokePower(SayWho who = SayWho.MyTarget)
         {
             BondCommand cmd = default;
             cmd.Verb = 8;
             cmd.Who = (Who)who;
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
-        public void Undo(int frames = 0)
+        public void Undo()
         {
             BondCommand cmd = default;
             cmd.Verb = 9;
             cmd.Who = Who.None;
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
-        public void RevokeAll(int frames = 0)
+        public void RevokeAll()
         {
             BondCommand cmd = default;
             cmd.Verb = 10;
             cmd.Who = Who.None;
-            cmd.Frames = frames;
-            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
@@ -398,8 +382,6 @@ namespace Bond.Lego
             if (BuiltRule.Count > 0)
             {
                 LastResult = ArmReactorDef(ref BuiltRule.On);
-                if (LastResult.Verdict == Verdict.Accepted && BuiltRule.Count == 2)
-                    LastResult = ArmReactorDef(ref BuiltRule.Off);
                 Draft.Clear();
                 BuiltRule = default;
                 return;

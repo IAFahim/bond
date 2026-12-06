@@ -61,11 +61,6 @@ namespace Bond.Gen
                     baked.Refused = "the rule does not build: " + (rule.Error ?? rule.Reason.ToString());
                     continue;
                 }
-                if (rule.Rule.Count != 1)
-                {
-                    baked.Refused = "a \"while\" rule takes its grants back when the trigger ends; an sv row has no grants";
-                    continue;
-                }
                 ReactorDef def = rule.Rule.On;
                 baked.Refused = Row(RowPrefix + rule.Name, baked.Id, ref def, schema, cfg, ref tables, out baked.Row);
                 if (!baked.Ok) continue;
@@ -160,6 +155,7 @@ namespace Bond.Gen
         static string Row(string name, int id, ref ReactorDef def, PackSchema schema, BondPackConfig cfg, ref BondTables tables, out string row)
         {
             row = null;
+            if ((def.Flags & ReactorFlags.Held) != 0) return "a \"while\" rule takes its grants back when the trigger ends; an sv row has no grants";
             string edge;
             switch (def.Edge)
             {
@@ -173,7 +169,6 @@ namespace Bond.Gen
                 default: return "it has no trigger";
             }
             if ((def.Flags & ReactorFlags.Once) != 0) return "\"once\" needs a memory of the first fire; an sv row has none";
-            if ((def.Flags & ReactorFlags.Held) != 0) return "\"while\" takes its grants back when the trigger ends; an sv row has no grants";
             string eventName = NameOf(schema.Events, def.EdgeId);
             if (eventName == null) return "the sv pack has no event " + def.EdgeId;
 

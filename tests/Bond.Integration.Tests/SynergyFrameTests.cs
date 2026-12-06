@@ -96,14 +96,15 @@ namespace Bond.Integration.Tests
             byte[] lib = TestArenaHelper.BuildMinimalLibrary(4, 120);
             using var tlWorld = new TimelineWorld(lib);
             using var players = new PlaybackTable(Units, 4);
-            byte giWorld = Gi.World.New();
+            using var giOwner = new BorrowedGiHistory(Gi.World.New(), 64);
+            byte giWorld = giOwner.World;
             byte giGrid = Gi.Grid.New(giWorld, 6, 0f, 0f, 64f);
             byte giLayer = Gi.Layer.New(giWorld);
             byte giStamp = Gi.Stamp.Box(giWorld, 3, 3, 25);
             try
             {
                 using var tlState = new TlBridgeState(tlWorld, players, trackedEntities: Units, snapshotWindow: 64);
-                var giState = new GiBridgeState(giWorld, giGrid, giLayer, giStamp, areaId: 0, threshold: 10, defaultGain: 25, trackedEntities: Units, maxSources: Auras, snapshotWindow: 64);
+                using var giState = new GiBridgeState(giWorld, giGrid, giLayer, giStamp, areaId: 0, threshold: 10, defaultGain: 25, trackedEntities: Units, maxSources: Auras, snapshotWindow: 64, ownerHistory: giOwner);
                 var saState = new SaBridgeState(new[] { 1.0f, 0.5f }, trackedEntities: Units, snapshotWindow: 64);
                 var host = new CompositeHostHandler<TlBondBridge, GiBondBridge, SaMotionBridge>(
                     new TlBondBridge(tlState), new GiBondBridge(giState), new SaMotionBridge(saState));
@@ -159,7 +160,7 @@ namespace Bond.Integration.Tests
                 run.Times = session.Times;
                 run.SvDigest = loop.LastDigest;
                 run.BondHash = bond.StateHash();
-                run.GiLayer = Gi.World.LayerHash(giWorld, giGrid, giLayer);
+                run.GiLayer = Gi.World.LayerHash(giOwner.World, giGrid, giLayer);
                 run.TlTicks = TlTicks(players);
                 run.SaTime = SaTimes(saState);
                 run.Health = loop.Read(0, (int)Intrinsic.Health);
@@ -168,7 +169,7 @@ namespace Bond.Integration.Tests
                 run.Dropped = bond.Stats.DerivedDropped + bond.Stats.Suppressed;
 
                 Assert.True(session.Rewind((uint)(End - RewindFrames)));
-                bool rewound = Gi.World.LayerHash(giWorld, giGrid, giLayer) != run.GiLayer && TlTicks(players) != run.TlTicks;
+                bool rewound = Gi.World.LayerHash(giOwner.World, giGrid, giLayer) != run.GiLayer && TlTicks(players) != run.TlTicks;
                 while (bond.NextFrame < End)
                 {
                     MoveTheHostsOwnPieces(giState, saState, bond.NextFrame);
@@ -176,7 +177,7 @@ namespace Bond.Integration.Tests
                 }
                 run.Replay = (loop.LastDigest == run.SvDigest ? "" : " sv")
                     + (bond.StateHash() == run.BondHash ? "" : " bond")
-                    + (Gi.World.LayerHash(giWorld, giGrid, giLayer) == run.GiLayer ? "" : " gi")
+                    + (Gi.World.LayerHash(giOwner.World, giGrid, giLayer) == run.GiLayer ? "" : " gi")
                     + (TlTicks(players) == run.TlTicks ? "" : " tl")
                     + (SaTimes(saState) == run.SaTime ? "" : " sa")
                     + (rewound ? "" : " nothing-went-back");
@@ -184,7 +185,6 @@ namespace Bond.Integration.Tests
             }
             finally
             {
-                Gi.World.Free(giWorld);
                 bond.Dispose();
             }
         }

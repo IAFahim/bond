@@ -553,7 +553,7 @@ Verified 2026-12-03 on Unity 7000.0.0a22, Linux x86_64, with the default setting
 
 | Run | Output |
 |---|---|
-| Editor | `BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 burst=ON clr=10.0.10` (still the line on 2026-12-06, in studio) |
+| Editor | `BOND_SV_SMOKE frame=300 digest=0xF952A19D3FFBFB14 bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 burst=ON clr=10.0.10` (expected for the 50-tick stun fixture, verified in .NET) |
 | CoreCLR player | the same line |
 | IL2CPP player (`GameAssembly.so`) | the same line |
 | Plain .NET, no Unity (`tests/Bond.Integration.Tests`, `UnitySmokeParityTests`) | the same `frame`, `digest`, `bond`, `replay`, `rules` and `fires` |
@@ -587,6 +587,10 @@ LD_LIBRARY_PATH=$HOME/.local/lib/unity-ncurses-shim Unity -batchmode ... -bondBa
 ```
 
 The linker prints `no version information available` for `libxml2.so.2`. That is a harmless warning.
+
+## Borrowing a Gi world
+
+When borrowing a Gi world, give `GiBridgeState` an `IGiWorldHistory` implementation. It captures the full Gi image at the start of each frame and prepares the requested image in a separate world before sv and Bond rewind. The owner publishes the prepared world on commit and releases it on cancellation. A missing hook is reported in `BondDriver.RefusedBy`.
 
 ## Keeping the core copy in sync
 

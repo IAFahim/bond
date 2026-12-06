@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Bond;
+using Bond.Author;
+using Bond.Gen;
 using Bond.Lego;
 using Sv.Bond;
 using Sv.Host;
@@ -86,6 +88,217 @@ namespace Bond.Integration.Tests
             {
                 source.Dispose();
                 receiver.Dispose();
+            }
+        }
+
+        [Fact]
+        public void BorrowedGiRestoreDoesNotDeleteAnExternalSource()
+        {
+            byte world = Gi.World.New();
+            try
+            {
+                byte grid = Gi.Grid.New(world, 6, 0f, 0f, 64f);
+                byte layer = Gi.Layer.New(world);
+                byte stamp = Gi.Stamp.Box(world, 3, 3, 25);
+                Gi.World.Place(world, layer, 16f, 16f, stamp, 10, out var placed);
+                Assert.Equal(Gi.World.WriteStatus.Applied, placed);
+                Gi.World.Process(world);
+                using var bridge = new GiBridgeState(world, grid, layer, stamp);
+                short before = bridge.QueryAt(16f, 16f);
+                Assert.True(before > 0);
+                bridge.CaptureSnapshot(0);
+                Assert.False(bridge.RestoreSnapshot(0));
+                Assert.Equal(before, bridge.QueryAt(16f, 16f));
+
+                var (_, pack) = TestArenaHelper.LoadLegoPack();
+                using var tables = new BondGeneratedTables();
+                var bond = BondLoop.Create(BondConfig.Default, tables.Tables);
+                try
+                {
+                    using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+                    using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                    driver.AddBridge(new GiHostBridge(bridge));
+                    loop.Spawn(0);
+                    driver.Tick();
+                    driver.Tick();
+                    ulong sv = loop.Digest();
+                    ulong state = bond.StateHash();
+
+                    Assert.False(driver.TryGoBack(0, out _));
+                    Assert.Contains("borrowed world requires an owner snapshot hook", driver.RefusedBy);
+                    Assert.Equal(2L, loop.World.Frame);
+                    Assert.Equal(2u, bond.NextFrame);
+                    Assert.Equal(sv, loop.Digest());
+                    Assert.Equal(state, bond.StateHash());
+                    Assert.Equal(before, bridge.QueryAt(16f, 16f));
+                }
+                finally
+                {
+                    bond.Dispose();
+                }
+            }
+            finally
+            {
+                Gi.World.Free(world);
+            }
+        }
+
+        [Fact]
+        public void LegoStunSendsItsAmountAndNeverDealsPhysicalDamage()
+        {
+            using var tables = new BondGeneratedTables();
+            var names = default(GeneratedRuleNames);
+            Assert.True(names.Find(NameKind.Verb, Encoding.UTF8.GetBytes("stun"), out uint verb));
+            var bond = BondLoop.Create(BondConfig.Default, tables.Tables);
+            try
+            {
+                var (_, pack) = TestArenaHelper.LoadLegoPack();
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var session = new BondSession<HostKernels, NoHostOpHandler>(bond, loop);
+                int target = loop.Spawn(0);
+                int hp = loop.Read(target, (int)Intrinsic.Health);
+                var command = new BondCommand { Verb = (ushort)verb, Who = Who.MyTarget, Presence = Has.Amount, Amount = 50 };
+                var ctx = BondContext.Empty(0);
+                ctx.Target = (uint)target;
+                Assert.Equal(Verdict.Accepted, bond.Admit(ref command, ref ctx, 0, 10000, 0).Verdict);
+                session.Tick();
+                int ticks = loop.Read(target, (int)Intrinsic.StunTicks);
+                Assert.InRange(ticks, 49, 50);
+                Assert.Equal(hp, loop.Read(target, (int)Intrinsic.Health));
+                Assert.Equal(0, bond.Ledger.LiveCount);
+                for (int frame = 1; frame <= 60; frame++)
+                {
+                    Assert.True(loop.Send(target, Sv.EffectKey.NoSource, 0, (int)Channel.Tick, 1));
+                    session.Tick();
+                }
+                Assert.Equal(0, loop.Read(target, (int)Intrinsic.StunTicks));
+                Assert.Equal(hp, loop.Read(target, (int)Intrinsic.Health));
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void HeldRuleRoundTripsThroughExactTextAndWords(bool once)
+        {
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            var config = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var live = LiveTables.Build(plan, config);
+            var names = new PackRuleNames(plan.Schema, config, live.Output.VerbIndexByName);
+            const string input = """
+                { "rules": [
+                    { "name": "while_stunned", "when": { "event": "Stunned" }, "then": [{ "verb": "boost_power", "amount": 10 }], "hold": "while" }
+                ] }
+                """;
+            var row = Assert.Single(BondRuleRows.Load(input, ref names, ref live.Tables));
+            Assert.True(row.Ok);
+            var on = row.Rule.On;
+            if (once) on.Flags |= ReactorFlags.Once;
+            Assert.Equal(ReactorFlags.Held | (once ? ReactorFlags.Once : ReactorFlags.None), on.Flags);
+            Span<byte> exact = stackalloc byte[512];
+            TextResult written = RuleText.Write(ref on, exact, ref names);
+            Assert.True(written.Ok);
+            Assert.True(RuleText.Parse(exact.Slice(0, written.Position), ref names, out ReactorDef parsed).Ok);
+            Assert.True(RuleWords.Write(ref on, ref names, out string words).Ok);
+            Assert.True(RuleWords.Parse(words, ref names, out ReactorDef fromWords).Ok);
+            Assert.EndsWith(once ? " ONCE HELD" : " HELD", Encoding.UTF8.GetString(exact.Slice(0, written.Position)));
+            Assert.EndsWith(once ? ", only once, until the trigger ends." : ", until the trigger ends.", words);
+            Assert.True(RuleForm.Same(ref on, ref parsed));
+            Assert.True(RuleForm.Same(ref on, ref fromWords));
+
+            string json = "{ \"rules\": [" + BondRuleRows.Write("held", ref on, ref names) + "] }";
+            var readBack = Assert.Single(BondRuleRows.Load(json, ref names, ref live.Tables));
+            Assert.True(readBack.Ok);
+            Assert.Equal(RuleForm.Hash(ref on), readBack.Rule.Hash);
+        }
+
+        sealed class PreparingBridge : IHostBridge
+        {
+            public string Name => "prepare test";
+            public bool Refuse { get; set; }
+            public void Handle(ref BondOp op, uint target) { }
+            public void CaptureSnapshot(uint frame) { }
+            public void Step(uint frame, float deltaTime, List<Edge> edges) { }
+            public bool CanRestore(uint frame) => true;
+            public bool PrepareRestore(uint frame) => !Refuse;
+            public bool RestoreSnapshot(uint frame) => true;
+            public void Dispose() { }
+        }
+
+        [Fact]
+        public void BorrowedGiPreparesTheOwnersWorldBeforeSvOrBondRewinds()
+        {
+            using var owner = new BorrowedGiHistory(Gi.World.New(), 16);
+            byte grid = Gi.Grid.New(owner.World, 6, 0f, 0f, 64f);
+            byte layer = Gi.Layer.New(owner.World);
+            byte stamp = Gi.Stamp.Box(owner.World, 3, 3, 25);
+            var external = Gi.World.Place(owner.World, layer, 16f, 16f, stamp, 10, out var placed);
+            Assert.Equal(Gi.World.WriteStatus.Applied, placed);
+            using var bridge = new GiBridgeState(owner.World, grid, layer, stamp, ownerHistory: owner);
+            bridge.PlaceOrUpdate(1, 24f, 24f, 10);
+            bridge.SetEntityPosition(0, 24f, 24f);
+            Gi.World.Process(owner.World);
+            ulong start = Gi.World.LayerHash(owner.World, grid, layer);
+            short externalValue = bridge.QueryAt(16f, 16f);
+            short trackedValue = bridge.QueryEntity(0);
+
+            var (_, pack) = TestArenaHelper.LoadLegoPack();
+            using var tables = new BondGeneratedTables();
+            var bond = BondLoop.Create(BondConfig.Default, tables.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                driver.AddBridge(new GiHostBridge(bridge));
+                var lastBridge = new PreparingBridge();
+                driver.AddBridge(lastBridge);
+                loop.Spawn(0);
+                driver.Tick();
+                Gi.World.Move(owner.World, external, 32f, 32f);
+                bridge.MoveSource(1, 40f, 40f);
+                bridge.SetEntityPosition(0, 40f, 40f);
+                driver.Tick();
+                ulong changed = Gi.World.LayerHash(owner.World, grid, layer);
+                ulong sv = loop.Digest();
+                ulong state = bond.StateHash();
+                Assert.NotEqual(start, changed);
+
+                owner.RefusePreparation = true;
+                Assert.False(driver.TryGoBack(0, out _));
+                Assert.Equal("gi", driver.RefusedBy);
+                Assert.Equal(2L, loop.World.Frame);
+                Assert.Equal(2u, bond.NextFrame);
+                Assert.Equal(sv, loop.Digest());
+                Assert.Equal(state, bond.StateHash());
+                Assert.Equal(changed, Gi.World.LayerHash(owner.World, grid, layer));
+
+                owner.RefusePreparation = false;
+                lastBridge.Refuse = true;
+                Assert.False(driver.TryGoBack(0, out _));
+                Assert.Equal(lastBridge.Name, driver.RefusedBy);
+                Assert.Equal(2L, loop.World.Frame);
+                Assert.Equal(2u, bond.NextFrame);
+                Assert.Equal(changed, Gi.World.LayerHash(owner.World, grid, layer));
+
+                lastBridge.Refuse = false;
+                Assert.True(driver.TryGoBack(0, out uint at), driver.RefusedBy);
+                Assert.Equal(0u, at);
+                Assert.Equal(owner.World, bridge.WorldId);
+                Assert.Equal(start, Gi.World.LayerHash(owner.World, grid, layer));
+                Assert.Equal(externalValue, bridge.QueryAt(16f, 16f));
+                Assert.Equal(trackedValue, bridge.QueryEntity(0));
+                bridge.MoveSource(1, 40f, 40f);
+                Gi.World.Move(owner.World, external, 32f, 32f);
+                driver.Tick();
+                Assert.Equal(changed, Gi.World.LayerHash(owner.World, grid, layer));
+            }
+            finally
+            {
+                bond.Dispose();
             }
         }
 

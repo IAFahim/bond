@@ -97,6 +97,12 @@ namespace Bond.Tests
             Run(nameof(CorrectnessTests.FullFrameKeepsPendingConfirmation), CorrectnessTests.FullFrameKeepsPendingConfirmation);
             Run(nameof(CorrectnessTests.QueuedDerivedArmKeepsItsDefinition), CorrectnessTests.QueuedDerivedArmKeepsItsDefinition);
             Run(nameof(CorrectnessTests.ReserveDoesNotBlockCommandsWithoutGrants), CorrectnessTests.ReserveDoesNotBlockCommandsWithoutGrants);
+            Run(nameof(CorrectnessTests.OnceTargetsAreIndependentOfOtherArrivalOrder), CorrectnessTests.OnceTargetsAreIndependentOfOtherArrivalOrder);
+            Run(nameof(CorrectnessTests.ObserveRejectsOtherOutOfOrder), CorrectnessTests.ObserveRejectsOtherOutOfOrder);
+            Run(nameof(CorrectnessTests.HeldRuleClosesOnlyItsOwnGrant), CorrectnessTests.HeldRuleClosesOnlyItsOwnGrant);
+            Run(nameof(CorrectnessTests.HeldOnceWaitsForItsOwnEnd), CorrectnessTests.HeldOnceWaitsForItsOwnEnd);
+            Run(nameof(CorrectnessTests.HeldStartAndEndInTheSameFrame), CorrectnessTests.HeldStartAndEndInTheSameFrame);
+            Run(nameof(CorrectnessTests.ImportedMaskedCloseKeepsFrameWeight), CorrectnessTests.ImportedMaskedCloseKeepsFrameWeight);
             Run(nameof(CorrectnessTests.InvalidSetupDoesNotAllocateJournals), CorrectnessTests.InvalidSetupDoesNotAllocateJournals);
 
             Console.WriteLine();

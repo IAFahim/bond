@@ -21,7 +21,7 @@ namespace Bond.Integration.Tests
         static string Edges(List<Edge> edges)
         {
             var sorted = new List<Edge>(edges);
-            sorted.Sort((x, y) => x.SortKey.CompareTo(y.SortKey));
+            sorted.Sort((x, y) => global::Bond.Edges.Compare(in x, in y));
             var text = new List<string>();
             foreach (Edge edge in sorted)
                 text.Add(edge.Slot + ":" + edge.Kind + ":" + edge.Id);

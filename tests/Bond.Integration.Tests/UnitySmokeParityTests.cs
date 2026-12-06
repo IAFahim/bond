@@ -13,7 +13,7 @@ namespace Bond.Integration.Tests
 {
     public unsafe class UnitySmokeParityTests
     {
-        const string UnityEditorLine = "BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1";
+        const string UnityEditorLine = "BOND_SV_SMOKE frame=300 digest=0xF952A19D3FFBFB14 bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1";
 
         static readonly (string Name, int Template)[] DefaultCast =
         {
@@ -67,7 +67,7 @@ namespace Bond.Integration.Tests
                 bool secondRuleHashMatches = ArmPackRule(bond, ref names, 1);
                 StepTo(session, 10);
                 Say(bond, ref tables.Tables, ref names, slots, "hit", Beast, 60, 0, Designer, 10000, Dummy);
-                Say(bond, ref tables.Tables, ref names, slots, "stun", Vampire, 0, 120, Designer, 10000, Dummy);
+                Say(bond, ref tables.Tables, ref names, slots, "stun", Vampire, 50, 0, Designer, 10000, Dummy);
                 Say(bond, ref tables.Tables, ref names, slots, "hit", Tank, 40, 0, Player, 5000, Dummy);
                 bond.Confirm(Player, bond.NextFrame);
                 Assert.True(names.Find(NameKind.Input, Encoding.UTF8.GetBytes("HitButton"), out uint hitButton));
@@ -94,7 +94,6 @@ namespace Bond.Integration.Tests
 
         static bool ArmPackRule(BondLoop bond, ref GeneratedRuleNames names, int row)
         {
-            Assert.Null(BondGeneratedRules.OffTexts[row]);
             Assert.True(RuleText.Parse(Encoding.UTF8.GetBytes(BondGeneratedRules.Texts[row]), ref names, out ReactorDef rule).Ok);
             bool hashMatches = RuleForm.Hash(ref rule) == BondGeneratedRules.Hashes[row];
             int reactor = bond.FindReactor(ref rule);

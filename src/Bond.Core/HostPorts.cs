@@ -69,6 +69,13 @@ namespace Bond
         public void Handle(ref BondOp op, uint target) { }
     }
 
+    public enum BondWireReadResult : byte
+    {
+        Ok,
+        InvalidPacket,
+        UnsupportedVersion,
+    }
+
     /// <summary>
     /// Zero-allocation deterministic frame wire codec for P2P / Pinhole.Net replication.
     /// Encodes one input frame of BondOps with PackHash and StateHash.
@@ -77,6 +84,7 @@ namespace Bond
     {
         public const uint Magic = 0x444E4F42u; // "BOND"
         public const int HeaderBytes = 32;
+        public const uint Version = 1;
 
         [StructLayout(LayoutKind.Sequential, Pack = 4)]
         struct WireHeader
@@ -84,7 +92,7 @@ namespace Bond
             public uint Magic;
             public uint Frame;
             public int OpCount;
-            public int Flags;
+            public uint Version;
             public ulong PackHash;
             public ulong StateHash;
         }
@@ -107,7 +115,7 @@ namespace Bond
             hdr.Magic = Magic;
             hdr.Frame = frame;
             hdr.OpCount = count;
-            hdr.Flags = 0;
+            hdr.Version = Version;
             hdr.PackHash = packHash;
             hdr.StateHash = bond.StateHash();
 
@@ -131,19 +139,31 @@ namespace Bond
             Span<BondOp> opsOut,
             out int opCount)
         {
+            return DecodeFrame(packet, out frame, out packHash, out stateHash, opsOut, out opCount) == BondWireReadResult.Ok;
+        }
+
+        public static BondWireReadResult DecodeFrame(
+            ReadOnlySpan<byte> packet,
+            out uint frame,
+            out ulong packHash,
+            out ulong stateHash,
+            Span<BondOp> opsOut,
+            out int opCount)
+        {
             frame = 0;
             packHash = 0;
             stateHash = 0;
             opCount = 0;
-            if (packet.Length < HeaderBytes) return false;
+            if (packet.Length < HeaderBytes) return BondWireReadResult.InvalidPacket;
 
             WireHeader hdr;
             fixed (byte* src = packet)
             {
                 hdr = *(WireHeader*)src;
-                if (hdr.Magic != Magic || hdr.OpCount < 0 || hdr.OpCount > (packet.Length - HeaderBytes) / sizeof(BondOp)) return false;
-                int expected = ByteSize(hdr.OpCount);
-                if (packet.Length < expected || opsOut.Length < hdr.OpCount) return false;
+                if (hdr.Magic != Magic) return BondWireReadResult.InvalidPacket;
+                if (hdr.Version != Version) return BondWireReadResult.UnsupportedVersion;
+                if (hdr.OpCount < 0 || hdr.OpCount > (packet.Length - HeaderBytes) / sizeof(BondOp) || opsOut.Length < hdr.OpCount)
+                    return BondWireReadResult.InvalidPacket;
                 frame = hdr.Frame;
                 packHash = hdr.PackHash;
                 stateHash = hdr.StateHash;
@@ -154,7 +174,7 @@ namespace Bond
                         Mem.Copy(dst, src + HeaderBytes, (long)hdr.OpCount * sizeof(BondOp));
                 }
             }
-            return true;
+            return BondWireReadResult.Ok;
         }
     }
 }

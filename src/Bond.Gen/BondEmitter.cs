@@ -951,7 +951,7 @@ namespace Bond.Gen
                 bool hasTarget = (verbs[i].Flags & VerbFlags.NeedsTarget) != 0 || (v.WhoMask & ~(1 << (int)Who.Me) & ~(1 << (int)Who.None)) != 0;
                 bool hasPlace = (verbs[i].Flags & VerbFlags.WithPlace) != 0;
                 bool hasAmount = v.Recipe == Recipe.Send || v.Recipe == Recipe.StatGrant || v.Recipe == Recipe.HostOp || v.Recipe == Recipe.HostGrant;
-                bool hasFrames = v.MaxFrames > 0 || v.Recipe == Recipe.FlagGrant || v.Recipe == Recipe.StatGrant || v.Recipe == Recipe.HostGrant;
+                bool hasFrames = v.MaxFrames > 0 && (v.Recipe == Recipe.FlagGrant || v.Recipe == Recipe.StatGrant || v.Recipe == Recipe.HostGrant);
                 bool allowsNamed = !isRevokeAll && !isUndo && hasTarget && (v.WhoMask & (1u << (int)Who.Named)) != 0;
                 bool onlyNamed = allowsNamed && (v.WhoMask & ~((1u << (int)Who.None) | (1u << (int)Who.Named))) == 0;
 
@@ -1262,8 +1262,6 @@ namespace Bond.Gen
                 sb.AppendLine("            if (BuiltRule.Count > 0)");
                 sb.AppendLine("            {");
                 sb.AppendLine("                LastResult = ArmReactorDef(ref BuiltRule.On);");
-                sb.AppendLine("                if (LastResult.Verdict == Verdict.Accepted && BuiltRule.Count == 2)");
-                sb.AppendLine("                    LastResult = ArmReactorDef(ref BuiltRule.Off);");
                 sb.AppendLine("                Draft.Clear();");
                 sb.AppendLine("                BuiltRule = default;");
                 sb.AppendLine("                return;");

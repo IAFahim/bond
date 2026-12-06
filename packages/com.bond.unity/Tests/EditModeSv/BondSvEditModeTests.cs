@@ -123,7 +123,7 @@ namespace Bond.Unity.Sv.Tests
                 Assert.That(s.ArmPackRule(i, out bool hashOk).Verdict, Is.EqualTo(Verdict.Accepted), BondGeneratedRules.Names[i]);
                 Assert.That(hashOk, Is.True);
                 s.Step();
-                Assert.That(s.ArmedRules().Count, Is.EqualTo(BondGeneratedRules.OffTexts[i] == null ? 1 : 2));
+                Assert.That(s.ArmedRules().Count, Is.EqualTo(1));
             }
         }
 

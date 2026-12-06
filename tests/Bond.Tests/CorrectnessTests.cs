@@ -207,6 +207,211 @@ namespace Bond.Tests
             T.Check(process.WorkingSet64 - before < 64L * 1024 * 1024, "failed attempts did not retain their native journals");
         }
 
+        public static void OnceTargetsAreIndependentOfOtherArrivalOrder()
+        {
+            T.Begin(nameof(OnceTargetsAreIndependentOfOtherArrivalOrder));
+            T.Equal(2u, Recipient(2, 3), "ascending input takes slot 2");
+            T.Equal(2u, Recipient(3, 2), "descending input takes slot 2");
+        }
+
+        public static void ObserveRejectsOtherOutOfOrder()
+        {
+            T.Begin(nameof(ObserveRejectsOtherOutOfOrder));
+            using var rig = new Rig(4, BondConfig.Default);
+            var definition = new ReactorDef
+            {
+                Edge = EdgeKind.Input, Flags = ReactorFlags.Once, EffectCount = 1,
+                E0 = new Effect { Verb = Rig.VHeal, Amount = 10, To = EffectTo.Other },
+            };
+            Arm(rig, rig.Bond.DefineReactor(ref definition));
+            rig.Frame();
+            Edge* edges = stackalloc Edge[2] { new Edge(EdgeKind.Input, 0, 0, 3), new Edge(EdgeKind.Input, 0, 0, 2) };
+            var reader = new SvReader(rig.World);
+            T.Check(!Edges.IsSorted(edges, 2), "Other is part of the order");
+            T.Equal(FrameResult.EdgesNotSorted, rig.Bond.Observe(0, edges, 2, ref reader), "Observe uses the same order");
+            T.Equal(0, rig.Bond.Derived.CountAt(1), "refusal discarded the tentative fire and disarm");
+            Edge* scratch = stackalloc Edge[2];
+            Edges.Sort(edges, 2, scratch);
+            T.Equal(FrameResult.Ok, rig.Bond.Observe(0, edges, 2, ref reader), "sorted retry accepted");
+            T.Equal(2u, rig.Bond.Derived.Op(rig.Bond.Derived.First(1))->Target, "once selected lowest Other");
+        }
+
+        static uint Recipient(uint first, uint second)
+        {
+            using var rig = new Rig(4, BondConfig.Default);
+            var definition = new ReactorDef
+            {
+                Edge = EdgeKind.Input, EdgeId = 0, Flags = ReactorFlags.Once, EffectCount = 1,
+                E0 = new Effect { Verb = Rig.VHeal, Amount = 10, To = EffectTo.Other },
+            };
+            int id = rig.Bond.DefineReactor(ref definition);
+            rig.Say(Rig.Designer, Rig.Cmd(Rig.VArm, Who.None, arg0: (uint)id), rig.Ctx());
+            rig.InputEdges.Add(new Edge(EdgeKind.Input, 0, 0, first));
+            rig.InputEdges.Add(new Edge(EdgeKind.Input, 0, 0, second));
+            rig.Frame();
+            return rig.Bond.Derived.Op(rig.Bond.Derived.First(1))->Target;
+        }
+
+        public static void HeldRuleClosesOnlyItsOwnGrant()
+        {
+            T.Begin(nameof(HeldRuleClosesOnlyItsOwnGrant));
+            using var rig = new Rig(4, BondConfig.Default);
+            rig.FillCauses();
+            const ushort clip = 301;
+            RuleDraft draft = default;
+            draft.When(EdgeKind.ClipStart, clip);
+            draft.IfValue(MiniSv.Health, Cmp.Gt, 75);
+            draft.Then(Rig.VInvisible, to: EffectTo.Other);
+            draft.HoldAs(Hold.While);
+            T.Equal(RuleReason.None, draft.Build(ref rig.Tables, out RuleSet rule), "held rule builds");
+            int id = rig.Bond.DefineReactor(ref rule.On);
+            AdmitResult firstArm = rig.Say(Rig.Designer, Rig.Cmd(Rig.VArm, Who.None, arg0: (uint)id), rig.Ctx());
+            T.Equal(Verdict.Accepted, firstArm.Verdict, "first copy armed");
+            Arm(rig, id);
+
+            var manual = rig.SayTo(Rig.Designer, Rig.VInvisible, 2, frames: 100);
+            rig.InputEdges.Add(new Edge(EdgeKind.ClipStart, clip, 0, 2));
+            rig.InputEdges.Add(new Edge(EdgeKind.ClipStart, clip, 1, 2));
+            rig.Frames(2);
+            T.Equal(5, rig.Lane(2, MiniSv.Invisible), "manual and four held grants coexist on the same recipient");
+            T.Equal(2, rig.Bond.Reactors.ArmedCount, "one arm per definition instance");
+
+            uint owned = 0;
+            Ledger ledger = rig.Bond.Ledger;
+            for (int i = ledger.NextLive(0); i >= 0; i = ledger.NextLive(i + 1))
+            {
+                Grant* grant = ledger.At(i);
+                if (grant->OwnerArmGrant == firstArm.FirstGrant && grant->TriggerSlot == 0) owned = grant->Id;
+            }
+            T.Check(owned != 0, "ledger retains the owner and the slot that opened the grant");
+            Grant* ownedGrant = ledger.At(ledger.Find(owned));
+            Grant stored = *ownedGrant;
+            ulong originalHash = rig.Bond.StateHash();
+            ownedGrant->TriggerSlot++;
+            T.Check(originalHash != rig.Bond.StateHash(), "trigger slot is hashed");
+            *ownedGrant = stored;
+            ownedGrant->OwnerArmGrant++;
+            T.Check(originalHash != rig.Bond.StateHash(), "arm grant is hashed");
+            *ownedGrant = stored;
+
+            var hit = rig.SayTo(Rig.Script, Rig.VHit, 0, amount: 35);
+            T.Equal(Verdict.Accepted, hit.Verdict, "opening condition will become false");
+            rig.InputEdges.Add(new Edge(EdgeKind.ClipEnd, clip, 0, 3));
+            rig.Frames(2);
+            T.Equal(65, rig.Health(0), "condition changed before the end fired");
+            T.Equal(3, rig.Lane(2, MiniSv.Invisible), "only grants triggered on slot zero closed");
+            T.Check(!rig.Bond.Ledger.IsLive(owned), "the first arm's exact grant closed");
+            T.Check(rig.Bond.Ledger.IsLive(manual.FirstGrant), "manual id remains live");
+
+            ulong hash = rig.Digest();
+            T.Check(rig.Rewind(3), "rewind to pending held close");
+            T.Check(rig.Bond.Ledger.IsLive(owned), "rewind reopens the exact id");
+            rig.Frame();
+            T.Equal(hash, rig.Digest(), "held close replays exactly");
+
+            T.Equal(Verdict.Accepted, rig.Bond.Close(firstArm.FirstGrant, Rig.Designer, 4).Verdict, "disarm one copy");
+            rig.Frame();
+            T.Equal(2, rig.Lane(2, MiniSv.Invisible), "disarm releases only the first arm's remaining grant");
+        }
+
+        public static void HeldOnceWaitsForItsOwnEnd()
+        {
+            T.Begin(nameof(HeldOnceWaitsForItsOwnEnd));
+            using var rig = new Rig(4, BondConfig.Default);
+            var definition = new ReactorDef
+            {
+                Edge = EdgeKind.AreaEnter, EdgeId = 3, Flags = ReactorFlags.Held | ReactorFlags.Once,
+                EffectCount = 1, E0 = new Effect { Verb = Rig.VInvisible },
+            };
+            Arm(rig, rig.Bond.DefineReactor(ref definition));
+            rig.InputEdges.Add(new Edge(EdgeKind.AreaEnter, 3, 1));
+            rig.Frames(2);
+            rig.InputEdges.Add(new Edge(EdgeKind.AreaEnter, 3, 2));
+            rig.InputEdges.Add(new Edge(EdgeKind.AreaLeave, 3, 2));
+            rig.Frames(2);
+            T.Equal(1, rig.Lane(1, MiniSv.Invisible), "first grant stays until its end");
+            T.Equal(0, rig.Lane(2, MiniSv.Invisible), "later start never opens a grant");
+            T.Equal(1, rig.Bond.Reactors.ArmedCount, "listener remains for the right end");
+            rig.InputEdges.Add(new Edge(EdgeKind.AreaLeave, 3, 1));
+            rig.Frames(2);
+            T.Equal(0, rig.Lane(1, MiniSv.Invisible), "matching end closes the grant");
+            T.Equal(0, rig.Bond.Reactors.ArmedCount, "matching end disarms once");
+            ulong hash = rig.Digest();
+
+            T.Check(rig.Rewind(1), "rewind before the first held grant opened");
+            rig.Frames(3);
+            T.Equal(1, rig.Lane(1, MiniSv.Invisible), "first grant was replayed");
+            rig.InputEdges.Add(new Edge(EdgeKind.AreaLeave, 3, 1));
+            rig.Frames(2);
+            T.Equal(hash, rig.Digest(), "once state replays exactly");
+        }
+
+        public static void HeldStartAndEndInTheSameFrame()
+        {
+            T.Begin(nameof(HeldStartAndEndInTheSameFrame));
+            using var rig = new Rig(4, BondConfig.Default);
+            var definition = new ReactorDef
+            {
+                Edge = EdgeKind.ClipStart, EdgeId = 4, Flags = ReactorFlags.Held,
+                EffectCount = 1, E0 = new Effect { Verb = Rig.VInvisible },
+            };
+            Arm(rig, rig.Bond.DefineReactor(ref definition));
+            rig.InputEdges.Add(new Edge(EdgeKind.ClipEnd, 4, 1));
+            rig.InputEdges.Add(new Edge(EdgeKind.ClipStart, 4, 1));
+            rig.Frames(2);
+            T.Equal(0, rig.Lane(1, MiniSv.Invisible), "end closes the queued start in canonical order");
+            T.Equal(1, rig.Bond.Ledger.LiveCount, "only the arm stays live");
+        }
+
+        public static void ImportedMaskedCloseKeepsFrameWeight()
+        {
+            T.Begin(nameof(ImportedMaskedCloseKeepsFrameWeight));
+            BondConfig config = BondConfig.Default;
+            config.ChunkCount = 1;
+            config.Masks = 1;
+            config.MaxOpsPerFrame = 2;
+            config.MaxDefer = 0;
+            using var original = new Rig(4, config);
+            using var replica = new Rig(4, config);
+            ulong bits = 3;
+            var ctx = original.Ctx();
+            ctx.SetMask = original.Bond.Masks.Acquire();
+            *original.Bond.Masks.Words(ctx.SetMask) = bits;
+            var outcome = original.Say(Rig.Designer, Rig.Cmd(Rig.VInvisible, Who.Set), ctx);
+            T.Equal(Verdict.Accepted, outcome.Verdict, "masked grant accepted");
+            original.Frame();
+            var close = original.Bond.Close(outcome.FirstGrant, Rig.Designer, 1);
+            T.Equal(Verdict.Accepted, close.Verdict, "close accepted");
+            BondOp op = default;
+            T.Equal(1, original.Bond.CopyInputFrame(1, &op, 1), "copy close before open");
+            T.Equal(JournalAdd.Ok, replica.Bond.AddRemote(&op, 1), "import accepted");
+            T.Equal(2, op.B, "resolved mask weight travels on the close");
+            T.Equal(original.Bond.Input.WeightAt(1), replica.Bond.Input.WeightAt(1), "frame budgets agree");
+
+            var export = original.Bond.Input;
+            var packet = new byte[BondWire.ByteSize(1)];
+            int length = BondWire.WriteFrame(original.Bond, 1, 7, packet, out int count);
+            Span<BondOp> decoded = stackalloc BondOp[1];
+            T.Equal(1, count, "one close on the wire");
+            T.Equal(BondWireReadResult.Ok, BondWire.DecodeFrame(packet.AsSpan(0, length), out _, out _, out _, decoded, out _), "current wire version");
+            T.Equal(op.B, decoded[0].B, "weight survives wire round-trip");
+
+            ushort mask = replica.Bond.Masks.Acquire();
+            T.Equal(ctx.SetMask, mask, "register the remote mask");
+            *replica.Bond.Masks.Words(mask) = bits;
+            BondOp* open = stackalloc BondOp[2];
+            T.Equal(2, export.CopyFrame(0, open, 2), "copy the open after the close");
+            T.Equal(JournalAdd.Ok, replica.Bond.AddRemote(open, 2), "open imported after close");
+            original.Frame();
+            replica.Frames(2);
+            T.Equal(original.Digest(), replica.Digest(), "close-before-open replay matches");
+
+            var rejected = op;
+            rejected.Seq++;
+            rejected.B = -1;
+            T.Equal(JournalAdd.Invalid, replica.Bond.AddRemote(&rejected, 1), "negative close weight rejected");
+        }
+
         static bool RejectInvalidSetup(BondTables tables, BondConfig config)
         {
             try { BondLoop.Create(config, tables).Dispose(); }

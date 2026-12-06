@@ -81,6 +81,7 @@ namespace Bond
         static ReadOnlySpan<byte> KwIf => new byte[] { (byte)'I', (byte)'F' };
         static ReadOnlySpan<byte> KwAnd => new byte[] { (byte)'A', (byte)'N', (byte)'D' };
         static ReadOnlySpan<byte> KwThen => new byte[] { (byte)'T', (byte)'H', (byte)'E', (byte)'N' };
+        static ReadOnlySpan<byte> KwHeld => new byte[] { (byte)'H', (byte)'E', (byte)'L', (byte)'D' };
         static ReadOnlySpan<byte> KwOnce => new byte[] { (byte)'O', (byte)'N', (byte)'C', (byte)'E' };
         static ReadOnlySpan<byte> KwEvent => new byte[] { (byte)'e', (byte)'v', (byte)'e', (byte)'n', (byte)'t' };
         static ReadOnlySpan<byte> KwInput => new byte[] { (byte)'i', (byte)'n', (byte)'p', (byte)'u', (byte)'t' };
@@ -257,6 +258,7 @@ namespace Bond
                         case (byte)'W': return token.SequenceEqual(KwWhen);
                         case (byte)'T': return token.SequenceEqual(KwThen);
                         case (byte)'O': return token.SequenceEqual(KwOnce);
+                        case (byte)'H': return token.SequenceEqual(KwHeld);
                         case (byte)'c': return token.SequenceEqual(KwClip);
                         case (byte)'a': return token.SequenceEqual(KwArea);
                         case (byte)'e': return token.SequenceEqual(KwEnds);
@@ -379,6 +381,7 @@ namespace Bond
                     if (e->Arg0 != 0) { w.Word(KwWith); w.Number(e->Arg0); }
                 }
             if ((d.Flags & ReactorFlags.Once) != 0) w.Word(KwOnce);
+            if ((d.Flags & ReactorFlags.Held) != 0) w.Word(KwHeld);
             result.Error = w.Error;
             result.Position = w.At;
             return result;
@@ -682,6 +685,7 @@ namespace Bond
                 while (r.Word(KwAnd));
 
             if (r.Word(KwOnce)) d.Flags |= ReactorFlags.Once;
+            if (r.Word(KwHeld)) d.Flags |= ReactorFlags.Held;
             return r.AtEnd() ? TextError.None : TextError.Trailing;
         }
 

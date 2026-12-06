@@ -201,7 +201,7 @@ namespace Bond.Tests
                 T.Equal(RuleOpen.Trigger | RuleOpen.Effect | RuleOpen.Who, bad.Open(ref tables), "and the draft is empty again");
             }
 
-            // "Be invisible while your health is low": WHILE is two reactors, one grants and one takes back.
+            // "Be invisible while your health is low": One held reactor grants and takes back.
             using (Rig rig = new Rig(128, BondConfig.Default))
             {
                 rig.FillCauses();
@@ -212,11 +212,9 @@ namespace Bond.Tests
                 draft.HoldAs(Hold.While);
                 RuleSet set;
                 T.Equal(RuleReason.None, draft.Build(ref tables, out set), "build a while rule");
-                T.Equal(2, set.Count, "two reactors");
-                T.Equal("WHEN event LowHealth starts THEN Invisible", Text(ref set.On), "the one that grants");
-                T.Equal("WHEN event LowHealth ends THEN RevokeInvisible", Text(ref set.Off), "the one that takes back");
+                T.Equal(1, set.Count, "one reactor");
+                T.Equal("WHEN event LowHealth starts THEN Invisible HELD", Text(ref set.On), "the held rule");
                 ArmRule(rig, ref set.On);
-                ArmRule(rig, ref set.Off);
                 rig.Frame();
                 rig.SayTo(Rig.Script, Rig.VHit, 20, amount: 75);       // 100 to 25: low health starts
                 rig.Frames(2);
@@ -233,7 +231,7 @@ namespace Bond.Tests
                 bad.When(EdgeKind.Input, 1); bad.Then(Rig.VInvisible); bad.HoldAs(Hold.While);
                 T.Equal(RuleReason.HoldNeedsAnEnd, bad.Build(ref tables, out none), "a key press has no end");
                 bad.Clear(); bad.When(EdgeKind.EventEnter, 0); bad.Then(Rig.VXyz); bad.HoldAs(Hold.While);
-                T.Equal(RuleReason.HoldNeedsARevoke, bad.Build(ref tables, out none), "the table has no verb that takes Xyz back");
+                T.Equal(RuleReason.None, bad.Build(ref tables, out none), "an owned grant needs no revoke verb");
                 bad.Clear(); bad.When(EdgeKind.EventEnter, 0); bad.Then(Rig.VHit, 5); bad.HoldAs(Hold.While);
                 T.Equal(RuleReason.HoldNeedsAGrant, bad.Build(ref tables, out none), "a hit cannot be held");
                 bad.Clear(); bad.When(EdgeKind.EventEnter, 0); bad.Then(Rig.VHit, 5); bad.HoldAs(Hold.Frames, 10);
@@ -248,8 +246,6 @@ namespace Bond.Tests
                 bad.Clear(); bad.When(EdgeKind.EventEnter, MiniSv.EvLowHealth); bad.For(ClassKind.Holds, 2); bad.Then(Rig.VInvisible); bad.HoldAs(Hold.While);
                 T.Equal(RuleReason.None, bad.Build(ref tables, out none), "while, for holders");
                 T.Equal(ClassKind.Holds, none.On.Class, "only a holder is granted");
-                T.Equal(ClassKind.Any, none.Off.Class, "the take-back reaches a unit that has let go since");
-                T.Equal(0u, none.Off.ClassArg, "with no class argument");
 
             }
 
@@ -267,7 +263,6 @@ namespace Bond.Tests
                 T.Equal(RuleReason.None, draft.Build(ref tables, out set), "build a while rule on a verb with a default duration");
                 T.Equal(ReactorFlags.Held, set.On.Flags, "its grant is held");
                 ArmRule(rig, ref set.On);
-                ArmRule(rig, ref set.Off);
                 rig.Frame();
                 rig.SayTo(Rig.Script, Rig.VHit, 20, amount: 75);
                 rig.Frames(2);

@@ -8,7 +8,6 @@ using Bond.Author;
 namespace Bond.Gen
 {
     /// <summary>
-    /// The pack's rule rows, checked at generation time and written as C#: each row's exact text (both reactors
     /// for a "while" row), its words and its RuleForm hash. A host with no JSON reader at run time (a Unity
     /// player) arms a row by parsing its text, and the hash proves it armed the rule the row says.
     /// </summary>
@@ -29,7 +28,6 @@ namespace Bond.Gen
         {
             errors = new List<string>();
             var texts = new List<string>();
-            var offTexts = new List<string>();
             var words = new List<string>();
             byte[] buffer = new byte[2048];
             foreach (var row in rows)
@@ -42,14 +40,7 @@ namespace Bond.Gen
                 texts.Add(Encoding.UTF8.GetString(buffer, 0, w.Position));
                 RuleWords.Write(ref on, ref names, out string said);
                 words.Add(said ?? "");
-                if (row.Rule.Count == 2)
-                {
-                    ReactorDef off = row.Rule.Off;
-                    TextResult wo = RuleText.Write(ref off, buffer, ref names);
-                    if (!wo.Ok) { errors.Add(label + ": the closing rule cannot be written as text: " + wo.Error); continue; }
-                    offTexts.Add(Encoding.UTF8.GetString(buffer, 0, wo.Position));
-                }
-                else offTexts.Add(null);
+
             }
             if (errors.Count > 0) return null;
 
@@ -63,10 +54,7 @@ namespace Bond.Gen
             sb.Append("        public const int Count = ").Append(rows.Count.ToString(CultureInfo.InvariantCulture)).AppendLine(";");
             List(sb, "Names", rows.ConvertAll(r => r.Name ?? ""));
             List(sb, "Texts", texts);
-            sb.AppendLine("        /// <summary>The second reactor of a \"while\" row (it takes the grant back when the trigger ends); null otherwise.</summary>");
-            List(sb, "OffTexts", offTexts);
             List(sb, "Words", words);
-            sb.AppendLine("        /// <summary>RuleSet.Hash of each row: both reactors for a \"while\" row.</summary>");
             sb.Append("        public static readonly ulong[] Hashes = { ");
             for (int i = 0; i < rows.Count; i++) sb.Append(i > 0 ? ", " : "").Append("0x").Append(rows[i].Rule.Hash.ToString("X16", CultureInfo.InvariantCulture)).Append("UL");
             sb.AppendLine(" };");

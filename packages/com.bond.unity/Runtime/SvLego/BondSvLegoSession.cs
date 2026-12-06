@@ -277,24 +277,17 @@ namespace Bond.Unity.SvLego
         {
             hashMatches = PackRuleHash(index, out _) == BondGeneratedRules.Hashes[index];
             AdmitResult r = ArmRule(BondGeneratedRules.Texts[index]);
-            if (r.Verdict == Verdict.Accepted && BondGeneratedRules.OffTexts[index] != null)
-                r = ArmRule(BondGeneratedRules.OffTexts[index]);
             Driver.Note("pack rule " + BondGeneratedRules.Names[index] + (hashMatches ? ": hash matches its row" : ": HASH DIFFERS FROM ITS ROW"));
             return r;
         }
 
-        /// <summary>The RuleSet hash of a pack rule as this build parses it (both reactors for a "while" row).</summary>
+        /// <summary>The RuleSet hash of a pack rule as this build parses it.</summary>
         public ulong PackRuleHash(int index, out TextError error)
         {
             error = TextError.None;
-            TextResult on = RuleText.Parse(Encoding.UTF8.GetBytes(BondGeneratedRules.Texts[index]), ref Names, out ReactorDef def);
-            if (!on.Ok) { error = on.Error; return 0; }
-            ulong hash = RuleForm.Hash(ref def);
-            string off = BondGeneratedRules.OffTexts[index];
-            if (off == null) return hash;
-            TextResult o = RuleText.Parse(Encoding.UTF8.GetBytes(off), ref Names, out ReactorDef offDef);
-            if (!o.Ok) { error = o.Error; return 0; }
-            return Hash64.Mix(hash ^ (RuleForm.Hash(ref offDef) * Hash64.Prime));
+            TextResult parsed = RuleText.Parse(Encoding.UTF8.GetBytes(BondGeneratedRules.Texts[index]), ref Names, out ReactorDef def);
+            if (!parsed.Ok) { error = parsed.Error; return 0; }
+            return RuleForm.Hash(ref def);
         }
 
         /// <summary>The rules armed now: the grant that holds each one, and its exact text.</summary>

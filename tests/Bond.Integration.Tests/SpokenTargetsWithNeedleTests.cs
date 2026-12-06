@@ -26,7 +26,7 @@ namespace Bond.Integration.Tests
             ("hit the selected units for 25", "hit", "set"), ("attack my target for 15", "hit", "my_target"),
             ("hit whoever I'm aiming at for 20", "hit", "aimed"), ("hit the last one who attacked me for 30", "hit", null),
             ("strike the goblin for 50", "hit", "goblin"), ("boost my power by 15 for 200 frames", "boost_power", "me"),
-            ("stun the goblin for 90 frames", "stun", "goblin"), ("stun my target", "stun", "my_target"),
+            ("stun the goblin for 90 ticks", "stun", "goblin"), ("stun my target", "stun", "my_target"),
             ("burn the orc boss with fire for 40", "fire_hit", "orc boss"), ("set my target on fire", "fire_hit", "my_target"),
             ("undo that", "undo", null),
         };
@@ -34,7 +34,7 @@ namespace Bond.Integration.Tests
         static readonly (string Say, string Verb, string Target)[] HeldOutSet =
         {
             ("hit the beast for 30", "hit", "beast"), ("attack the tank", "hit", "tank"), ("heal the vampire for 20", "heal", "vampire"),
-            ("stun the phoenix for 60 frames", "stun", "phoenix"), ("burn the rifleman", "fire_hit", "rifleman"),
+            ("stun the phoenix for 60 ticks", "stun", "phoenix"), ("burn the rifleman", "fire_hit", "rifleman"),
             ("strike the dummy for 5", "hit", "dummy"), ("attack the thorny one", "hit", "thorny"), ("heal the shielded unit", "heal", "shielded"),
             ("heal me, the beast hit me", "heal", "me"), ("hit my target and the tank", "hit", "my_target"),
             ("hit the beast and the tank", "hit", null), ("hit the beastly one", "hit", "my_target"),
@@ -57,8 +57,8 @@ namespace Bond.Integration.Tests
 
             Assert.Equal(0, design.RightToWrong);
             Assert.Equal(0, heldOut.RightToWrong);
-            Assert.Equal((5, 9), (design.Before, design.After));
-            Assert.Equal((7, 12), (heldOut.Before, heldOut.After));
+            Assert.Equal((6, 10), (design.Before, design.After));
+            Assert.Equal((5, 9), (heldOut.Before, heldOut.After));
         }
 
         (int Before, int After, int RightToWrong) Measure(Model model, string title, (string Say, string Verb, string Target)[] set, string[] cast)

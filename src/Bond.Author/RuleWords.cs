@@ -12,7 +12,7 @@ namespace Bond.Author
     ///   exact:  WHEN input Hit ON holders of FireSword IF Health &lt; 20% of MaxHealth AND not in Raging THEN Xyz for 30 frames ONCE
     ///   words:  When Hit is pressed, for holders of FireSword, if Health is below 20% of MaxHealth and it is not in Raging, then Xyz for 30 frames, only once.
     ///
-    ///   words   :=  When trigger [, for class] [, if cond {and cond}] , then effect {and effect} [, only once] .
+    ///   words   :=  When trigger [, for class] [, if cond {and cond}] , then effect {and effect} [, only once] [, until the trigger ends] .
     ///   trigger :=  NAME is pressed  |  the NAME event (starts|ends)  |  the NAME clip (starts|ends)  |  a unit (enters|leaves) NAME
     ///   class   :=  unit NUMBER  |  every NAME  |  holders of NAME
     ///   cond    :=  NAME is (below|at most|above|at least|exactly|not) VALUE [of NAME]  |  it is [not] in NAME
@@ -191,6 +191,7 @@ namespace Bond.Author
                 sb.Append(" and ");
             }
             if (Is(t, i, "ONCE", exactCase: true)) { i++; sb.Append(", only once"); }
+            if (Is(t, i, "HELD", exactCase: true)) { i++; sb.Append(", until the trigger ends"); }
             if (i != t.Count) return null;
             return sb.Append('.').ToString();
         }
@@ -363,6 +364,13 @@ namespace Bond.Author
             {
                 if (!Word("once")) { Fail(TextError.Expected, i); return r; }
                 w.Key("ONCE", t[i - 1].Start);
+                if (i < t.Count && t[i].Text == "," && Is(t, i + 1, "until", exactCase: false)) i++;
+            }
+            if (Word("until"))
+            {
+                int at = t[i - 1].Start;
+                if (!Word("the") || !Word("trigger") || !Word("ends")) { Fail(TextError.Expected, i); return r; }
+                w.Key("HELD", at);
             }
             if (i < t.Count && t[i].Text == ".") i++;
             if (i != t.Count) { Fail(TextError.Trailing, i); return r; }
