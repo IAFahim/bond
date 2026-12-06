@@ -38,6 +38,7 @@ namespace Bond.Integration.Tests
             public int Health;
             public int Power;
             public long Fires;
+            public long Dropped;
             public long WarmBytes;
             public SessionTimes Times;
             public string Replay;
@@ -53,7 +54,8 @@ namespace Bond.Integration.Tests
             Assert.Equal(0L, first.WarmBytes);
             Assert.Equal(0L, second.WarmBytes);
             Assert.True(first.Replay.Length == 0, "rewinding " + RewindFrames + " frames and replaying differs in:" + first.Replay);
-            Assert.True(first.Fires > Units, "the low-health rule fired " + first.Fires + " times");
+            Assert.Equal(16L * Units, first.Fires);
+            Assert.Equal(0L, first.Dropped);
             Assert.True(first.TlTicks > 0UL && first.SaTime > 0.0 && first.GiLayer != 0UL, "a library did no work");
             Assert.Equal(first.SvDigest, second.SvDigest);
             Assert.Equal(first.BondHash, second.BondHash);
@@ -162,6 +164,7 @@ namespace Bond.Integration.Tests
                 run.Health = loop.Read(0, (int)Intrinsic.Health);
                 run.Power = loop.Read(0, (int)Stat.Power);
                 run.Fires = bond.Stats.Fires;
+                run.Dropped = bond.Stats.DerivedDropped + bond.Stats.Suppressed;
 
                 Assert.True(session.Rewind((uint)(End - RewindFrames)));
                 bool rewound = Gi.World.LayerHash(giWorld, giGrid, giLayer) != run.GiLayer && TlTicks(players) != run.TlTicks;
