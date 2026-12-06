@@ -296,6 +296,61 @@ namespace Bond.Integration.Tests
             }
         }
 
+        sealed class RewindingBridge : IHostBridge
+        {
+            public BondDriver<HostKernels, NoHostOpHandler> Driver;
+            public uint RewindAt;
+            public int Tried;
+            public int Went;
+            public string Name => "rewinds from inside the frame";
+            public void Handle(ref BondOp op, uint target) { }
+            public void CaptureSnapshot(uint frame) => TryBack(frame);
+            public void Step(uint frame, float deltaTime, List<Edge> outEdges) => TryBack(frame);
+            public bool RestoreSnapshot(uint frame) => true;
+            public void Dispose() { }
+
+            void TryBack(uint frame)
+            {
+                if (frame < RewindAt) return;
+                Tried++;
+                if (Driver.TryGoBack(frame - 2, out _)) Went++;
+            }
+        }
+
+        [Fact]
+        public void ABridgeCannotRewindFromInsideTheFrame()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            using var live = LiveTables.Build(plan, BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson()));
+            var bond = BondLoop.Create(LockstepConfig(), live.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                var bridge = new RewindingBridge { Driver = driver, RewindAt = 4 };
+                driver.AddBridge(bridge);
+                loop.Spawn(0);
+                while (bond.NextFrame < 4)
+                    driver.Tick();
+                long gap = loop.World.Frame - bond.NextFrame;
+
+                driver.Tick();
+                Assert.Equal(2, bridge.Tried);
+                Assert.Equal(0, bridge.Went);
+                Assert.Equal("the frame in progress", driver.RefusedBy);
+                Assert.Equal(FrameResult.Ok, driver.LastApply);
+                Assert.Equal(FrameResult.Ok, driver.LastObserve);
+                Assert.Equal(gap, loop.World.Frame - bond.NextFrame);
+
+                bridge.RewindAt = uint.MaxValue;
+                Assert.True(driver.TryGoBack(3, out _), "after the frame a rewind works: " + driver.RefusedBy);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
         sealed class ClearingBridge : IHostBridge
         {
             public string Name => "clears its output";

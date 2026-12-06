@@ -125,7 +125,15 @@ namespace Sv.Bond
                 areaId, threshold, defaultGain, Math.Max(1, trackedEntities), Math.Max(1, maxSources), snapshotWindow)
         {
             OwnsWorld = true;
-            spareWorld = Gi.World.New();
+            try
+            {
+                spareWorld = Gi.World.New();
+            }
+            catch
+            {
+                Gi.World.Free(WorldId);
+                throw;
+            }
             for (int i = 0; i < SnapshotWindow; i++)
                 snapshots[i].GiBytes = new byte[4096];
         }
@@ -133,11 +141,19 @@ namespace Sv.Bond
         static byte NewWorld(int gridPower, float gridSize, int stampWidth, int stampHeight, sbyte stampValue, out byte grid, out byte layer, out byte stamp)
         {
             byte world = Gi.World.New();
-            grid = Gi.Grid.New(world, gridPower, 0f, 0f, gridSize);
-            layer = Gi.Layer.New(world);
-            stamp = Gi.Stamp.Box(world, (ushort)stampWidth, (ushort)stampHeight, stampValue);
-            Gi.World.Process(world);
-            return world;
+            try
+            {
+                grid = Gi.Grid.New(world, gridPower, 0f, 0f, gridSize);
+                layer = Gi.Layer.New(world);
+                stamp = Gi.Stamp.Box(world, (ushort)stampWidth, (ushort)stampHeight, stampValue);
+                Gi.World.Process(world);
+                return world;
+            }
+            catch
+            {
+                Gi.World.Free(world);
+                throw;
+            }
         }
 
         public void SetEntityPosition(int entity, float x, float y)

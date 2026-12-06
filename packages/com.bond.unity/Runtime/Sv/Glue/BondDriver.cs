@@ -121,6 +121,7 @@ namespace Sv.Bond
         {
             uint frame = Bond.NextFrame;
             appliedFrame = frame;
+            frameOpen = true;
             long started = Stopwatch.GetTimestamp();
             for (int i = 0; i < bridges.Count; i++)
                 bridges[i].CaptureSnapshot(frame);
@@ -140,7 +141,6 @@ namespace Sv.Bond
                 Host = sink.Host.Inner;
             }
 
-            frameOpen = true;
             LastFrameTiming = default;
             LastFrameTiming.Snapshots = snapshotted - started;
             LastFrameTiming.Apply = Stopwatch.GetTimestamp() - snapshotted;
@@ -150,7 +150,6 @@ namespace Sv.Bond
         public void ObserveLast()
         {
             uint frame = appliedFrame;
-            frameOpen = false;
             long started = Stopwatch.GetTimestamp();
 
             frameEdges.Clear();
@@ -213,6 +212,7 @@ namespace Sv.Bond
             Timing.Edges += LastFrameTiming.Edges;
             Timing.Bridges += LastFrameTiming.Bridges;
             Timing.Observe += LastFrameTiming.Observe;
+            frameOpen = false;
             Observed(frame);
         }
 
