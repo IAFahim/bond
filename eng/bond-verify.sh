@@ -16,7 +16,7 @@ siblings() {
   local bad=0 name url pin head
   while read -r name url pin; do
     case "$name" in ''|'#'*) continue ;; esac
-    if [ ! -d "../$name/.git" ]; then
+    if [ ! -e "../$name/.git" ]; then
       echo "sibling $name: MISSING - clone it next to this repo: git clone $url ../$name && git -C ../$name checkout $pin"
       bad=1; continue
     fi
@@ -37,7 +37,7 @@ if [ "$mode" = "pin" ]; then
   while IFS= read -r line; do
     case "$line" in ''|'#'*) echo "$line"; continue ;; esac
     read -r name url _ <<< "$line"
-    [ -d "../$name/.git" ] || { echo "sibling $name missing" >&2; rm -f "$tmp"; exit 1; }
+    [ -e "../$name/.git" ] || { echo "sibling $name missing" >&2; rm -f "$tmp"; exit 1; }
     printf '%-17s%-46s%s\n' "$name" "$url" "$(git -C "../$name" rev-parse HEAD)"
   done < eng/siblings.lock > "$tmp"
   mv "$tmp" eng/siblings.lock

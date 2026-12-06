@@ -42,7 +42,7 @@ case "${1:-add}" in
   *) echo "needle-unity: unknown command '$1' (add or remove)" >&2; exit 1 ;;
 esac
 
-if [ ! -d "$needle/.git" ]; then
+if [ ! -e "$needle/.git" ]; then
   pin=$(awk '$1=="needle-cs"{print $3}' "$root/eng/siblings.lock")
   echo "needle-unity: needle-cs not found at $needle" >&2
   echo "  git clone https://github.com/iafahim/needle-cs $needle && git -C $needle checkout $pin" >&2
