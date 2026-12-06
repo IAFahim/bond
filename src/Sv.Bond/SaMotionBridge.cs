@@ -36,7 +36,7 @@ namespace Sv.Bond
         public SaBridgeState(float[] durations, int trackedEntities = 64, int maxStatesPerEntity = 8, int snapshotWindow = 256)
         {
             Durations = durations ?? throw new ArgumentNullException(nameof(durations));
-            TrackedEntities = Math.Max(1, trackedEntities);
+            TrackedEntities = trackedEntities;
             MaxStatesPerEntity = Math.Max(1, maxStatesPerEntity);
             SnapshotWindow = Math.Max(8, snapshotWindow);
 

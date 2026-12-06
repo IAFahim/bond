@@ -31,6 +31,7 @@ namespace Sv.Bond
         public float FixedDeltaTime;
         public ulong PackHash;
         public DriverTimes Timing;
+        public DriverTimes LastFrameTiming;
 
         public FrameResult LastApply { get; private set; }
         public FrameResult LastObserve { get; private set; }
@@ -42,7 +43,9 @@ namespace Sv.Bond
 
         readonly List<IHostBridge> bridges = new List<IHostBridge>(4);
         long[] bridgeTicks = Array.Empty<long>();
+        long[] lastBridgeTicks = Array.Empty<long>();
         readonly List<Edge> frameEdges = new List<Edge>(128);
+        readonly List<Edge> bridgeEdges = new List<Edge>(64);
         readonly List<Edge> pendingInputs = new List<Edge>(16);
         readonly Dictionary<uint, Edge[]> inputHistory = new Dictionary<uint, Edge[]>();
         readonly List<uint> forgetting = new List<uint>(16);
@@ -51,6 +54,7 @@ namespace Sv.Bond
         int edgeCapacity;
         readonly BondOp* remoteOps;
         readonly int maxRemoteOps;
+        readonly ImportedCommand[] imported;
         uint appliedFrame;
         bool disposed;
 
@@ -65,6 +69,7 @@ namespace Sv.Bond
             scratch = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
             this.maxRemoteOps = Math.Max(64, maxRemoteOps);
             remoteOps = (BondOp*)Mem.Alloc((long)this.maxRemoteOps * sizeof(BondOp));
+            imported = new ImportedCommand[this.maxRemoteOps];
         }
 
         protected bool IsDisposed => disposed;
@@ -75,6 +80,8 @@ namespace Sv.Bond
 
         public long BridgeTicks(int index) => bridgeTicks[index];
 
+        public long LastBridgeTicks(int index) => lastBridgeTicks[index];
+
         public int InputFramesKept => inputHistory.Count;
 
         public ReadOnlySpan<Edge> ObservedEdges => new ReadOnlySpan<Edge>(edges, LastEdgeCount);
@@ -84,12 +91,15 @@ namespace Sv.Bond
             if (bridge == null) return;
             bridges.Add(bridge);
             Array.Resize(ref bridgeTicks, bridges.Count);
+            Array.Resize(ref lastBridgeTicks, bridges.Count);
         }
 
         public void ResetTiming()
         {
             Timing = default;
+            LastFrameTiming = default;
             Array.Clear(bridgeTicks, 0, bridgeTicks.Length);
+            Array.Clear(lastBridgeTicks, 0, lastBridgeTicks.Length);
         }
 
         public void InjectInput(ushort inputId, uint slot, uint other = BondIds.NoSlot)
@@ -102,7 +112,7 @@ namespace Sv.Bond
             ApplyNext();
             long started = Stopwatch.GetTimestamp();
             Loop.Step();
-            Timing.SvStep += Stopwatch.GetTimestamp() - started;
+            LastFrameTiming.SvStep = Stopwatch.GetTimestamp() - started;
             ObserveLast();
         }
 
@@ -129,8 +139,9 @@ namespace Sv.Bond
                 Host = sink.Host.Inner;
             }
 
-            Timing.Snapshots += snapshotted - started;
-            Timing.Apply += Stopwatch.GetTimestamp() - snapshotted;
+            LastFrameTiming = default;
+            LastFrameTiming.Snapshots = snapshotted - started;
+            LastFrameTiming.Apply = Stopwatch.GetTimestamp() - snapshotted;
             Applied(frame);
         }
 
@@ -164,9 +175,12 @@ namespace Sv.Bond
             long bridgeStarted = edged;
             for (int i = 0; i < bridges.Count; i++)
             {
-                bridges[i].Step(frame, FixedDeltaTime, frameEdges);
+                bridgeEdges.Clear();
+                bridges[i].Step(frame, FixedDeltaTime, bridgeEdges);
+                frameEdges.AddRange(bridgeEdges);
                 long now = Stopwatch.GetTimestamp();
-                bridgeTicks[i] += now - bridgeStarted;
+                lastBridgeTicks[i] = now - bridgeStarted;
+                bridgeTicks[i] += lastBridgeTicks[i];
                 bridgeStarted = now;
             }
             long bridged = bridgeStarted;
@@ -185,10 +199,17 @@ namespace Sv.Bond
             LastFired = Bond.Stats.Fires - firesBefore;
             long observed = Stopwatch.GetTimestamp();
 
+            LastFrameTiming.Frames = 1;
+            LastFrameTiming.Edges = edged - started;
+            LastFrameTiming.Bridges = bridged - edged;
+            LastFrameTiming.Observe = observed - bridged;
             Timing.Frames++;
-            Timing.Edges += edged - started;
-            Timing.Bridges += bridged - edged;
-            Timing.Observe += observed - bridged;
+            Timing.Snapshots += LastFrameTiming.Snapshots;
+            Timing.Apply += LastFrameTiming.Apply;
+            Timing.SvStep += LastFrameTiming.SvStep;
+            Timing.Edges += LastFrameTiming.Edges;
+            Timing.Bridges += LastFrameTiming.Bridges;
+            Timing.Observe += LastFrameTiming.Observe;
             Observed(frame);
         }
 
@@ -200,32 +221,45 @@ namespace Sv.Bond
         {
         }
 
-        public bool TryGoBack(uint targetFrame, out uint at)
+        public bool CanGoBack(uint targetFrame, out uint start)
         {
             RefusedBy = null;
-            at = Bond.NextFrame;
-            if (targetFrame > at)
+            start = Bond.NextFrame;
+            if (targetFrame > start)
             {
                 RefusedBy = "the future";
                 return false;
             }
-            if (targetFrame == at)
+            if (targetFrame == start)
                 return true;
 
-            uint framesPerEpoch = (uint)Math.Max(1, Loop.World.FramesPerEpoch);
-            uint earliest = targetFrame >= framesPerEpoch - 1 ? targetFrame - (framesPerEpoch - 1) : 0;
-            if (earliest < Bond.Input.BaseFrame)
+            long begin = Loop.World.Journal.BeginOf(Loop.World.EpochAtOrBefore(targetFrame));
+            if (begin < 0 || begin > targetFrame)
+            {
+                RefusedBy = "sv";
+                return false;
+            }
+            start = (uint)begin;
+            if (!Bond.CanRewind(start))
             {
                 RefusedBy = "Bond";
                 return false;
             }
             for (int i = 0; i < bridges.Count; i++)
-                for (uint frame = earliest; frame <= targetFrame; frame++)
-                    if (!bridges[i].CanRestore(frame))
-                    {
-                        RefusedBy = bridges[i].Name;
-                        return false;
-                    }
+                if (!bridges[i].CanRestore(start))
+                {
+                    RefusedBy = bridges[i].Name;
+                    return false;
+                }
+            return true;
+        }
+
+        public bool TryGoBack(uint targetFrame, out uint at)
+        {
+            if (!CanGoBack(targetFrame, out at))
+                return false;
+            if (at == Bond.NextFrame)
+                return true;
 
             uint epoch = Loop.World.EpochAtOrBefore(targetFrame);
             if (!Loop.Rewind(epoch))
@@ -234,12 +268,13 @@ namespace Sv.Bond
                 return false;
             }
             uint svFrame = (uint)Loop.World.Frame;
+            if (svFrame != at)
+                throw new InvalidOperationException("sv went back to " + svFrame + ", not to the start of its epoch " + at + "; Bond and the bridges were not moved.");
             if (!Bond.Rewind(svFrame))
                 throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but Bond refused it; sv is already back there.");
             for (int i = 0; i < bridges.Count; i++)
                 if (!bridges[i].RestoreSnapshot(svFrame))
                     throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + bridges[i].Name + " could not restore it; sv and Bond are already back there.");
-            at = svFrame;
             return true;
         }
 
@@ -272,12 +307,11 @@ namespace Sv.Bond
             for (int i = 0; i < count; i++)
                 if (remoteOps[i].IsMasked && !Bond.Masks.IsLive(remoteOps[i].Mask))
                     return false;
-            if (count == 0)
-                return true;
 
-            bool needRewind = false, added = true;
+            int added = 0;
+            uint earliestLate = uint.MaxValue;
             int start = 0;
-            while (added && start < count)
+            while (start < count)
             {
                 ushort issuer = remoteOps[start].Issuer;
                 uint seq = remoteOps[start].Seq;
@@ -291,21 +325,34 @@ namespace Sv.Bond
                 {
                     int chunk = Math.Min(cmdOps, BondIds.MaxOpsPerCommand);
                     JournalAdd add = Bond.AddRemote(remoteOps + start, chunk);
-                    if (add == JournalAdd.Invalid || add == JournalAdd.Full)
+                    if (add == JournalAdd.Ok || add == JournalAdd.OkLate)
                     {
-                        added = false;
-                        break;
+                        imported[added++] = new ImportedCommand { Frame = opFrame, Issuer = issuer, Seq = seq };
+                        if (opFrame < resumeTo && opFrame < earliestLate)
+                            earliestLate = opFrame;
                     }
-                    if (add == JournalAdd.OkLate)
-                        needRewind = true;
+                    else if (add != JournalAdd.Duplicate)
+                    {
+                        TakeBack(added);
+                        return false;
+                    }
                     start += chunk;
                     cmdOps -= chunk;
                 }
             }
 
-            if (needRewind && pktFrame < resumeTo && !RewindAndReplay(pktFrame, resumeTo, out _))
+            if (earliestLate != uint.MaxValue && !RewindAndReplay(earliestLate, resumeTo, out _))
+            {
+                TakeBack(added);
                 return false;
-            return added;
+            }
+            return true;
+        }
+
+        void TakeBack(int added)
+        {
+            for (int i = added - 1; i >= 0; i--)
+                Bond.CancelCommand(imported[i].Frame, imported[i].Issuer, imported[i].Seq);
         }
 
         void Room(int needed)
@@ -343,6 +390,13 @@ namespace Sv.Bond
             Mem.Free(edges);
             Mem.Free(scratch);
             Mem.Free(remoteOps);
+        }
+
+        struct ImportedCommand
+        {
+            public uint Frame;
+            public ushort Issuer;
+            public uint Seq;
         }
 
         struct ForwardToBridges : IHostOpHandler

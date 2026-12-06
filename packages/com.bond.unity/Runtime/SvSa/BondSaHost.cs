@@ -12,7 +12,7 @@ namespace Bond.Unity.Sv.Sa
     public sealed class BondSaHostState : SaBridgeState
     {
         public BondSaHostState(float[] durations = null, int trackedEntities = 256, int maxStatesPerEntity = 8, int snapshotWindow = 256)
-            : base(durations ?? DefaultDurations(), trackedEntities, maxStatesPerEntity, snapshotWindow)
+            : base(durations ?? DefaultDurations(), Math.Max(1, trackedEntities), maxStatesPerEntity, snapshotWindow)
         {
         }
 

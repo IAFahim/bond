@@ -32,7 +32,7 @@ namespace Sv.Bond
         readonly int tlIndex = -1;
         readonly int giIndex = -1;
         readonly int saIndex = -1;
-        SessionTimes timesBefore;
+        public SessionTimes Times;
 
         public BondSession(
             BondLoop bond,
@@ -69,27 +69,18 @@ namespace Sv.Bond
             }
         }
 
-        public SessionTimes Times
+        protected override void Observed(uint frame)
         {
-            get
-            {
-                SessionTimes t = timesBefore;
-                t.Frames += Timing.Frames;
-                t.Snapshots += Timing.Snapshots;
-                t.BondApply += Timing.Apply;
-                t.SvStep += Timing.SvStep;
-                t.SvEdges += Timing.Edges;
-                t.TlAdvance += tlIndex < 0 ? 0 : BridgeTicks(tlIndex);
-                t.GiStep += giIndex < 0 ? 0 : BridgeTicks(giIndex);
-                t.SaStep += saIndex < 0 ? 0 : BridgeTicks(saIndex);
-                t.BondObserve += Timing.Observe;
-                return t;
-            }
-            set
-            {
-                timesBefore = value;
-                ResetTiming();
-            }
+            DriverTimes f = LastFrameTiming;
+            Times.Frames++;
+            Times.Snapshots += f.Snapshots;
+            Times.BondApply += f.Apply;
+            Times.SvStep += f.SvStep;
+            Times.SvEdges += f.Edges;
+            Times.TlAdvance += tlIndex < 0 ? 0 : LastBridgeTicks(tlIndex);
+            Times.GiStep += giIndex < 0 ? 0 : LastBridgeTicks(giIndex);
+            Times.SaStep += saIndex < 0 ? 0 : LastBridgeTicks(saIndex);
+            Times.BondObserve += f.Observe;
         }
 
         public void InjectInputEdge(ushort inputId, uint slot, uint other = BondIds.NoSlot) => InjectInput(inputId, slot, other);

@@ -78,8 +78,8 @@ namespace Sv.Bond
             AreaId = areaId;
             Threshold = threshold;
             DefaultGain = defaultGain;
-            TrackedEntities = Math.Max(1, trackedEntities);
-            MaxSources = Math.Max(1, maxSources);
+            TrackedEntities = trackedEntities;
+            MaxSources = maxSources;
             SnapshotWindow = Math.Max(8, snapshotWindow);
 
             sources = new ActiveSource[MaxSources];
@@ -92,7 +92,7 @@ namespace Sv.Bond
                 snapshots[i] = new Snapshot(MaxSources, TrackedEntities);
         }
 
-        public GiBridgeState(
+        public static GiBridgeState WithOwnWorld(
             ushort areaId = 0,
             short threshold = 10,
             sbyte defaultGain = 25,
@@ -104,8 +104,24 @@ namespace Sv.Bond
             int stampWidth = 3,
             int stampHeight = 3,
             sbyte stampValue = 25)
+        {
+            return new GiBridgeState(areaId, threshold, defaultGain, trackedEntities, maxSources, snapshotWindow, gridPower, gridSize, stampWidth, stampHeight, stampValue);
+        }
+
+        protected GiBridgeState(
+            ushort areaId,
+            short threshold,
+            sbyte defaultGain,
+            int trackedEntities,
+            int maxSources,
+            int snapshotWindow,
+            int gridPower,
+            float gridSize,
+            int stampWidth,
+            int stampHeight,
+            sbyte stampValue)
             : this(NewWorld(gridPower, gridSize, stampWidth, stampHeight, stampValue, out byte grid, out byte layer, out byte stamp), grid, layer, stamp,
-                areaId, threshold, defaultGain, trackedEntities, maxSources, snapshotWindow)
+                areaId, threshold, defaultGain, Math.Max(1, trackedEntities), Math.Max(1, maxSources), snapshotWindow)
         {
             OwnsWorld = true;
             for (int i = 0; i < SnapshotWindow; i++)

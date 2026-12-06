@@ -23,8 +23,7 @@ namespace Bond.Unity.Sv.Gi
             int stampWidth = 3,
             int stampHeight = 3,
             sbyte stampValue = 25)
-            : base(areaId: areaId, threshold: threshold, defaultGain: defaultGain, trackedEntities: trackedEntities, maxSources: maxSources,
-                snapshotWindow: snapshotWindow, gridPower: gridPower, gridSize: gridSize, stampWidth: stampWidth, stampHeight: stampHeight, stampValue: stampValue)
+            : base(areaId, threshold, defaultGain, trackedEntities, maxSources, snapshotWindow, gridPower, gridSize, stampWidth, stampHeight, stampValue)
         {
         }
     }

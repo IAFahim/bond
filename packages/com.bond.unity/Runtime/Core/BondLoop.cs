@@ -1540,6 +1540,15 @@ namespace Bond
         //  Rewind
         // ---------------------------------------------------------------------------------
 
+        public bool CanRewind(uint frame)
+        {
+            if (s->Started == 0 || frame > s->Next) return false;
+            if (frame == s->Next) return true;
+            if (frame < s->First || frame < s->Input.BaseFrame) return false;
+            uint oldestMark = frame > s->First + s->Config.DepthFrames - 1u ? frame - (s->Config.DepthFrames - 1u) : s->First;
+            return oldestMark >= s->Derived.BaseFrame;
+        }
+
         /// <summary>
         /// Puts the Bond back to the start of a frame, to match a rewind of the simulation. Commands stay
         /// in the journal and are applied again as the frames run again. Reactor ops after that frame are
@@ -1547,11 +1556,8 @@ namespace Bond
         /// </summary>
         public bool Rewind(uint frame)
         {
-            if (s->Started == 0 || frame > s->Next) return false;
+            if (!CanRewind(frame)) return false;
             if (frame == s->Next) return true;
-            if (frame < s->First || frame < s->Input.BaseFrame) return false;
-            uint oldestMark = frame > s->First + s->Config.DepthFrames - 1u ? frame - (s->Config.DepthFrames - 1u) : s->First;
-            if (oldestMark < s->Derived.BaseFrame) return false;
 
             ReleaseGrantMasks grantMasks;
             grantMasks.Masks = s->Masks;
