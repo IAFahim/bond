@@ -531,7 +531,7 @@ Unity -batchmode -nographics -quit -projectPath <project> -executeMethod Bond.Un
 /abs/out/BondPlayground.x86_64 -batchmode -nographics -bondSmokeFrames 600 -logFile /abs/run.log
 ```
 
-Run with `-bondSmokeFrames N`, the player plays the same script as `SmokeRunMatchesTheScriptedHash`, prints one `BOND_SMOKE frame=N hash=... burst=ON|FALLBACK` line and quits. Verified 2026-12-03 on Unity 7000.0.0a22, Linux x86_64: the Editor, the CoreCLR player and the IL2CPP player all printed `frame=600 hash=0x794111515E3590C7 burst=ON ecs=1`. Windows and macOS players have not been built.
+Run with `-bondSmokeFrames N`, the player plays the same script as `SmokeRunMatchesTheScriptedHash`, prints one `BOND_SMOKE frame=N hash=... burst=ON|FALLBACK` line and quits. Verified 2026-12-03 on Unity 7000.0.0a22, Linux x86_64: the Editor, the CoreCLR player and the IL2CPP player all printed `frame=600 hash=0x794111515E3590C7 burst=ON ecs=1`. The review fixes of #23 (2026-12-05) changed the arena, and the Editor now prints `frame=600 hash=0x1E9DE3536B59B009 burst=ON ecs=1` (studio, 2026-12-06); the players have not been rebuilt since. Windows and macOS players have not been built.
 
 The sv playground builds the same way with `Bond.Unity.SvLego.Editor.BondSvPlayerBuild.BuildLinux`. Run it with
 `-bondSvSmokeFrames N` (at least 60): the player arms two pack rules, says three commands (one a Player's, confirmed),
@@ -541,9 +541,10 @@ Verified 2026-12-03 on Unity 7000.0.0a22, Linux x86_64, with the default setting
 
 | Run | Output |
 |---|---|
-| Editor | `BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 burst=ON clr=10.0.10` |
+| Editor | `BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 burst=ON clr=10.0.10` (still the line on 2026-12-06, in studio) |
 | CoreCLR player | the same line |
 | IL2CPP player (`GameAssembly.so`) | the same line |
+| Plain .NET, no Unity (`tests/Bond.Integration.Tests`, `UnitySmokeParityTests`) | the same `frame`, `digest`, `bond`, `replay`, `rules` and `fires` |
 
 The Influence playground builds with `Bond.Influence.Playground.Editor.BondInfluencePlayerBuild.BuildLinux`. Run it
 with `-bondInfluenceSmokeSeconds S`: the player plays S game seconds at 4x speed once the Leader and the followers
