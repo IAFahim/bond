@@ -183,6 +183,8 @@ namespace Bond.Unity.Sv.Tests.PlayMode
 #endif
         }
 
+        const string LineForTheDefaultSettings = "BOND_SV_SMOKE frame=300 digest=0x2794B8B92372276B bond=0xBAD7036EDAA1BA42 replay=same rules=hash-ok fires=1 ";
+
         [UnityTest]
         public IEnumerator SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly()
         {
@@ -202,7 +204,7 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 Debug.Log(first);
                 Assert.That(firstReplayed && secondReplayed, Is.True, "rewind 30 and replay gives the same sv digest and Bond state: " + first);
                 Assert.That(second, Is.EqualTo(first), "the scripted run is the same every time");
-                Assert.That(first, Does.Contain("frame=300").And.Contain("rules=hash-ok"));
+                Assert.That(first, Does.StartWith(LineForTheDefaultSettings), "plain .NET prints this line for the same script (UnitySmokeParityTests)");
             }
             finally
             {

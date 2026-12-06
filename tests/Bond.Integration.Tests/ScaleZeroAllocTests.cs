@@ -11,6 +11,7 @@ using SvHostOptions = Sv.Host.HostOptions;
 
 namespace Bond.Integration.Tests
 {
+    [Collection(AllocationCollection.Name)]
     public unsafe class ScaleZeroAllocTests
     {
         [Fact]

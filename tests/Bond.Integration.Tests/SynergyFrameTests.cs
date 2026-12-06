@@ -13,6 +13,7 @@ using SvHostOptions = Sv.Host.HostOptions;
 
 namespace Bond.Integration.Tests
 {
+    [Collection(AllocationCollection.Name)]
     public unsafe class SynergyFrameTests
     {
         const int Units = 4096;
