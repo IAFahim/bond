@@ -29,12 +29,17 @@ case "$dest" in
 esac
 
 # The sv glue that has no tl, gi or sa in it: the Unity assembly Bond.Unity.Sv compiles these copies.
-sv_glue="SvBondSink.cs SvBondSource.cs SvStateReader.cs"
+sv_glue="SvBondSink.cs SvBondSource.cs SvStateReader.cs IHostBridge.cs BondDriver.cs"
+# The gi and sa bridge states: Bond.Unity.Sv.Gi and Bond.Unity.Sv.Sa compile these, so a project without gi or sa still compiles.
+gi_glue="GiBondBridge.cs"
+sa_glue="SaMotionBridge.cs"
 
 sources() {
   (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
   (cd "$root/src/Bond.Author" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Author/|')
   for f in $sv_glue; do printf 'Runtime/Sv/Glue/%s\n' "$f"; done
+  for f in $gi_glue; do printf 'Runtime/SvGi/Glue/%s\n' "$f"; done
+  for f in $sa_glue; do printf 'Runtime/SvSa/Glue/%s\n' "$f"; done
 }
 
 src_of() {
@@ -42,6 +47,8 @@ src_of() {
     Runtime/Core/*)   printf '%s' "$root/src/Bond.Core/${1#Runtime/Core/}" ;;
     Runtime/Author/*) printf '%s' "$root/src/Bond.Author/${1#Runtime/Author/}" ;;
     Runtime/Sv/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/Sv/Glue/}" ;;
+    Runtime/SvGi/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvGi/Glue/}" ;;
+    Runtime/SvSa/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvSa/Glue/}" ;;
     *) return 1 ;;
   esac
 }
@@ -91,8 +98,8 @@ sums() {
 
 if [ "$mode" = sync ]; then
   wanted=$(sources)
-  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author" "$dest/Runtime/Sv/Glue"
-  for area in Runtime/Core Runtime/Author Runtime/Sv/Glue; do
+  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author" "$dest/Runtime/Sv/Glue" "$dest/Runtime/SvGi/Glue" "$dest/Runtime/SvSa/Glue"
+  for area in Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue; do
     [ -d "$dest/$area" ] || continue
     (cd "$dest" && find "$area" -type f -name '*.cs' | sort) | while read -r present; do
       if ! printf '%s\n' "$wanted" | grep -qxF "$present"; then
@@ -138,7 +145,7 @@ done < "$dest/SHA256SUMS"
 
 extras=$(
   {
-    (cd "$dest" && { find Runtime/Core Runtime/Author -type f -not -name '*.meta'; find Runtime/Sv/Glue -type f -not -name '*.meta'; } 2>/dev/null | sort)
+    (cd "$dest" && { find Runtime/Core Runtime/Author -type f -not -name '*.meta'; find Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue -type f -not -name '*.meta'; } 2>/dev/null | sort)
     cut -c 67- "$dest/SHA256SUMS" | sort
   } | sort | uniq -u
 )

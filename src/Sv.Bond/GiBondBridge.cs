@@ -5,9 +5,9 @@ using Gi;
 
 namespace Sv.Bond
 {
-    public sealed class GiBridgeState
+    public class GiBridgeState : IDisposable
     {
-        public readonly byte WorldId;
+        public byte WorldId { get; private set; }
         public readonly byte GridId;
         public readonly byte LayerId;
         public readonly byte StampId;
@@ -17,6 +17,7 @@ namespace Sv.Bond
         public readonly int TrackedEntities;
         public readonly int MaxSources;
         public readonly int SnapshotWindow;
+        public readonly bool OwnsWorld;
 
         public struct ActiveSource
         {
@@ -34,11 +35,14 @@ namespace Sv.Bond
         readonly bool[] entityTracked;
         readonly bool[] inArea;
         readonly Snapshot[] snapshots;
+        bool disposed;
 
         sealed class Snapshot
         {
             public uint Frame;
             public bool Valid;
+            public byte[] GiBytes;
+            public int GiByteCount;
             public readonly ActiveSource[] Sources;
             public readonly float[] EntityX;
             public readonly float[] EntityY;
@@ -74,8 +78,8 @@ namespace Sv.Bond
             AreaId = areaId;
             Threshold = threshold;
             DefaultGain = defaultGain;
-            TrackedEntities = trackedEntities;
-            MaxSources = maxSources;
+            TrackedEntities = Math.Max(1, trackedEntities);
+            MaxSources = Math.Max(1, maxSources);
             SnapshotWindow = Math.Max(8, snapshotWindow);
 
             sources = new ActiveSource[MaxSources];
@@ -88,6 +92,36 @@ namespace Sv.Bond
                 snapshots[i] = new Snapshot(MaxSources, TrackedEntities);
         }
 
+        public GiBridgeState(
+            ushort areaId = 0,
+            short threshold = 10,
+            sbyte defaultGain = 25,
+            int trackedEntities = 256,
+            int maxSources = 256,
+            int snapshotWindow = 256,
+            int gridPower = 6,
+            float gridSize = 64f,
+            int stampWidth = 3,
+            int stampHeight = 3,
+            sbyte stampValue = 25)
+            : this(NewWorld(gridPower, gridSize, stampWidth, stampHeight, stampValue, out byte grid, out byte layer, out byte stamp), grid, layer, stamp,
+                areaId, threshold, defaultGain, trackedEntities, maxSources, snapshotWindow)
+        {
+            OwnsWorld = true;
+            for (int i = 0; i < SnapshotWindow; i++)
+                snapshots[i].GiBytes = new byte[4096];
+        }
+
+        static byte NewWorld(int gridPower, float gridSize, int stampWidth, int stampHeight, sbyte stampValue, out byte grid, out byte layer, out byte stamp)
+        {
+            byte world = Gi.World.New();
+            grid = Gi.Grid.New(world, gridPower, 0f, 0f, gridSize);
+            layer = Gi.Layer.New(world);
+            stamp = Gi.Stamp.Box(world, (ushort)stampWidth, (ushort)stampHeight, stampValue);
+            Gi.World.Process(world);
+            return world;
+        }
+
         public void SetEntityPosition(int entity, float x, float y)
         {
             if ((uint)entity >= (uint)TrackedEntities) return;
@@ -98,8 +132,16 @@ namespace Sv.Bond
 
         public short QueryEntity(int entity)
         {
-            if ((uint)entity >= (uint)TrackedEntities || !entityTracked[entity]) return 0;
+            if (disposed || (uint)entity >= (uint)TrackedEntities || !entityTracked[entity]) return 0;
             return Gi.World.QueryAt(WorldId, GridId, LayerId, entityX[entity], entityY[entity]);
+        }
+
+        public short QuerySlot(int slot) => QueryEntity(slot);
+
+        public short QueryAt(float x, float y)
+        {
+            if (disposed) return 0;
+            return Gi.World.QueryAt(WorldId, GridId, LayerId, x, y);
         }
 
         public int FindSourceIndex(uint key)
@@ -111,6 +153,7 @@ namespace Sv.Bond
 
         public void PlaceOrUpdate(uint key, float x, float y, sbyte gain)
         {
+            if (disposed) return;
             int idx = FindSourceIndex(key);
             if (idx >= 0)
             {
@@ -146,6 +189,7 @@ namespace Sv.Bond
 
         public void MoveSource(uint key, float x, float y)
         {
+            if (disposed) return;
             int idx = FindSourceIndex(key);
             if (idx < 0) return;
             Gi.World.Move(WorldId, sources[idx].Source, x, y);
@@ -155,6 +199,7 @@ namespace Sv.Bond
 
         public void SetGain(uint key, sbyte gain)
         {
+            if (disposed) return;
             int idx = FindSourceIndex(key);
             if (idx < 0) return;
             Gi.World.SetGain(WorldId, sources[idx].Source, gain);
@@ -163,6 +208,7 @@ namespace Sv.Bond
 
         public void RemoveSource(uint key)
         {
+            if (disposed) return;
             int idx = FindSourceIndex(key);
             if (idx < 0) return;
             Gi.World.Remove(WorldId, sources[idx].Source);
@@ -171,7 +217,24 @@ namespace Sv.Bond
 
         public void CaptureSnapshot(uint frame)
         {
+            if (disposed) return;
             Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            if (OwnsWorld)
+            {
+                snap.Valid = false;
+                int size = Gi.World.SnapshotSize(WorldId);
+                if (size == 0)
+                {
+                    Gi.World.Process(WorldId);
+                    size = Gi.World.SnapshotSize(WorldId);
+                }
+                if (size <= 0) return;
+                if (snap.GiBytes.Length < size)
+                    snap.GiBytes = new byte[Math.Max(size, snap.GiBytes.Length * 2)];
+                if (!Gi.World.TrySnapshot(WorldId, snap.GiBytes, out int written))
+                    return;
+                snap.GiByteCount = written;
+            }
             snap.Frame = frame;
             snap.Valid = true;
             Array.Copy(sources, snap.Sources, MaxSources);
@@ -181,18 +244,40 @@ namespace Sv.Bond
             Array.Copy(inArea, snap.InArea, TrackedEntities);
         }
 
+        public bool CanRestore(uint frame)
+        {
+            if (disposed) return false;
+            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            return snap.Valid && snap.Frame == frame && (!OwnsWorld || snap.GiByteCount > 0);
+        }
+
         public bool RestoreSnapshot(uint frame)
         {
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
-            if (!snap.Valid || snap.Frame != frame)
+            if (!CanRestore(frame))
                 return false;
+            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
 
-            Gi.World.Clear(WorldId);
+            if (OwnsWorld)
+            {
+                byte freshWorld = Gi.World.New();
+                if (!Gi.World.TryRestore(freshWorld, new ReadOnlySpan<byte>(snap.GiBytes, 0, snap.GiByteCount)))
+                {
+                    Gi.World.Free(freshWorld);
+                    return false;
+                }
+                Gi.World.Free(WorldId);
+                WorldId = freshWorld;
+            }
+            else
+                Gi.World.Clear(WorldId);
+
             Array.Copy(snap.Sources, sources, MaxSources);
             Array.Copy(snap.EntityX, entityX, TrackedEntities);
             Array.Copy(snap.EntityY, entityY, TrackedEntities);
             Array.Copy(snap.EntityTracked, entityTracked, TrackedEntities);
             Array.Copy(snap.InArea, inArea, TrackedEntities);
+            if (OwnsWorld)
+                return true;
 
             for (int i = 0; i < MaxSources; i++)
             {
@@ -207,6 +292,7 @@ namespace Sv.Bond
 
         public void Step(List<Edge> outEdges)
         {
+            if (disposed) return;
             Gi.World.Process(WorldId);
             for (int e = 0; e < TrackedEntities; e++)
             {
@@ -220,6 +306,48 @@ namespace Sv.Bond
                     outEdges?.Add(new Edge(kind, AreaId, (uint)e));
                 }
             }
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            if (OwnsWorld)
+                Gi.World.Free(WorldId);
+        }
+    }
+
+    public sealed class GiHostBridge : IHostBridge
+    {
+        public readonly GiBridgeState State;
+        readonly bool ownsState;
+
+        public GiHostBridge(GiBridgeState state, bool ownsState = false)
+        {
+            State = state ?? throw new ArgumentNullException(nameof(state));
+            this.ownsState = ownsState;
+        }
+
+        public string Name => "gi";
+
+        public void Handle(ref BondOp op, uint target)
+        {
+            if (!BondPorts.IsGi((byte)op.Kind)) return;
+            var host = new GiBondBridge(State);
+            host.Handle(ref op, target);
+        }
+
+        public void CaptureSnapshot(uint frame) => State.CaptureSnapshot(frame);
+
+        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Step(outEdges);
+
+        public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
+
+        public bool CanRestore(uint frame) => State.CanRestore(frame);
+
+        public void Dispose()
+        {
+            if (ownsState) State.Dispose();
         }
     }
 

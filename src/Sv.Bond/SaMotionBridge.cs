@@ -5,7 +5,7 @@ using SA.Animation;
 
 namespace Sv.Bond
 {
-    public sealed class SaBridgeState
+    public class SaBridgeState
     {
         public readonly float[] Durations;
         public readonly int TrackedEntities;
@@ -36,7 +36,7 @@ namespace Sv.Bond
         public SaBridgeState(float[] durations, int trackedEntities = 64, int maxStatesPerEntity = 8, int snapshotWindow = 256)
         {
             Durations = durations ?? throw new ArgumentNullException(nameof(durations));
-            TrackedEntities = trackedEntities;
+            TrackedEntities = Math.Max(1, trackedEntities);
             MaxStatesPerEntity = Math.Max(1, maxStatesPerEntity);
             SnapshotWindow = Math.Max(8, snapshotWindow);
 
@@ -85,11 +85,17 @@ namespace Sv.Bond
             Array.Copy(prevPlayingMasks, snap.PrevPlayingMasks, prevPlayingMasks.Length);
         }
 
-        public bool RestoreSnapshot(uint frame)
+        public bool CanRestore(uint frame)
         {
             Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
-            if (!snap.Valid || snap.Frame != frame)
+            return snap.Valid && snap.Frame == frame;
+        }
+
+        public bool RestoreSnapshot(uint frame)
+        {
+            if (!CanRestore(frame))
                 return false;
+            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
 
             Array.Copy(snap.States, states, states.Length);
             Array.Copy(snap.Counts, counts, counts.Length);
@@ -131,6 +137,37 @@ namespace Sv.Bond
                     prevPlayingMasks[e] = curr;
                 }
             }
+        }
+    }
+
+    public sealed class SaHostBridge : IHostBridge
+    {
+        public readonly SaBridgeState State;
+
+        public SaHostBridge(SaBridgeState state)
+        {
+            State = state ?? throw new ArgumentNullException(nameof(state));
+        }
+
+        public string Name => "sa";
+
+        public void Handle(ref BondOp op, uint target)
+        {
+            if (!BondPorts.IsSa((byte)op.Kind)) return;
+            var host = new SaMotionBridge(State);
+            host.Handle(ref op, target);
+        }
+
+        public void CaptureSnapshot(uint frame) => State.CaptureSnapshot(frame);
+
+        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Step(deltaTime, outEdges);
+
+        public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
+
+        public bool CanRestore(uint frame) => State.CanRestore(frame);
+
+        public void Dispose()
+        {
         }
     }
 

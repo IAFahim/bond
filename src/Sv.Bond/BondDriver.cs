@@ -1,0 +1,361 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using Bond;
+using Sv.Host;
+
+namespace Sv.Bond
+{
+    public struct DriverTimes
+    {
+        public int Frames;
+        public long Snapshots;
+        public long Apply;
+        public long SvStep;
+        public long Edges;
+        public long Bridges;
+        public long Observe;
+
+        public long Total => Snapshots + Apply + SvStep + Edges + Bridges + Observe;
+
+        public double MicrosecondsPerFrame(long stage) => Frames == 0 ? 0 : stage * 1e6 / Stopwatch.Frequency / Frames;
+    }
+
+    public unsafe class BondDriver<TKernels, THost> : IDisposable
+        where TKernels : struct, IPackKernels
+        where THost : struct, IHostOpHandler
+    {
+        public readonly BondLoop Bond;
+        public readonly FrameLoop<TKernels> Loop;
+        public THost Host;
+        public float FixedDeltaTime;
+        public ulong PackHash;
+        public DriverTimes Timing;
+
+        public FrameResult LastApply { get; private set; }
+        public FrameResult LastObserve { get; private set; }
+        public int LastEdgeCount { get; private set; }
+        public long LastFired { get; private set; }
+        public string RefusedBy { get; private set; }
+
+        protected bool ForwardOpsToBridges = true;
+
+        readonly List<IHostBridge> bridges = new List<IHostBridge>(4);
+        long[] bridgeTicks = Array.Empty<long>();
+        readonly List<Edge> frameEdges = new List<Edge>(128);
+        readonly List<Edge> pendingInputs = new List<Edge>(16);
+        readonly Dictionary<uint, Edge[]> inputHistory = new Dictionary<uint, Edge[]>();
+        readonly List<uint> forgetting = new List<uint>(16);
+        Edge* edges;
+        Edge* scratch;
+        int edgeCapacity;
+        readonly BondOp* remoteOps;
+        readonly int maxRemoteOps;
+        uint appliedFrame;
+        bool disposed;
+
+        public BondDriver(BondLoop bond, FrameLoop<TKernels> loop, THost host = default, float fixedDeltaTime = 1f / 60f, int maxEdges = 4096, int maxRemoteOps = 4096)
+        {
+            Bond = bond;
+            Loop = loop ?? throw new ArgumentNullException(nameof(loop));
+            Host = host;
+            FixedDeltaTime = fixedDeltaTime;
+            edgeCapacity = Math.Max(64, maxEdges);
+            edges = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
+            scratch = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
+            this.maxRemoteOps = Math.Max(64, maxRemoteOps);
+            remoteOps = (BondOp*)Mem.Alloc((long)this.maxRemoteOps * sizeof(BondOp));
+        }
+
+        protected bool IsDisposed => disposed;
+
+        public int BridgeCount => bridges.Count;
+
+        public IHostBridge BridgeAt(int index) => bridges[index];
+
+        public long BridgeTicks(int index) => bridgeTicks[index];
+
+        public int InputFramesKept => inputHistory.Count;
+
+        public ReadOnlySpan<Edge> ObservedEdges => new ReadOnlySpan<Edge>(edges, LastEdgeCount);
+
+        public void AddBridge(IHostBridge bridge)
+        {
+            if (bridge == null) return;
+            bridges.Add(bridge);
+            Array.Resize(ref bridgeTicks, bridges.Count);
+        }
+
+        public void ResetTiming()
+        {
+            Timing = default;
+            Array.Clear(bridgeTicks, 0, bridgeTicks.Length);
+        }
+
+        public void InjectInput(ushort inputId, uint slot, uint other = BondIds.NoSlot)
+        {
+            pendingInputs.Add(new Edge(EdgeKind.Input, inputId, slot, other));
+        }
+
+        public void Tick()
+        {
+            ApplyNext();
+            long started = Stopwatch.GetTimestamp();
+            Loop.Step();
+            Timing.SvStep += Stopwatch.GetTimestamp() - started;
+            ObserveLast();
+        }
+
+        public void ApplyNext()
+        {
+            uint frame = Bond.NextFrame;
+            appliedFrame = frame;
+            long started = Stopwatch.GetTimestamp();
+            for (int i = 0; i < bridges.Count; i++)
+                bridges[i].CaptureSnapshot(frame);
+            long snapshotted = Stopwatch.GetTimestamp();
+
+            if (!ForwardOpsToBridges || bridges.Count == 0)
+            {
+                var sink = new SvBondSink<TKernels, THost>(Loop, Host);
+                LastApply = Bond.Apply(frame, ref sink);
+                Host = sink.Host;
+            }
+            else
+            {
+                var forward = new ForwardToBridges { Inner = Host, Bridges = bridges };
+                var sink = new SvBondSink<TKernels, ForwardToBridges>(Loop, forward);
+                LastApply = Bond.Apply(frame, ref sink);
+                Host = sink.Host.Inner;
+            }
+
+            Timing.Snapshots += snapshotted - started;
+            Timing.Apply += Stopwatch.GetTimestamp() - snapshotted;
+            Applied(frame);
+        }
+
+        public void ObserveLast()
+        {
+            uint frame = appliedFrame;
+            long started = Stopwatch.GetTimestamp();
+
+            frameEdges.Clear();
+            int svEvents = Loop.EventCount;
+            HostEvent* evs = Loop.Events;
+            for (int i = 0; i < svEvents; i++)
+                frameEdges.Add(new Edge(evs[i].Entered ? EdgeKind.EventEnter : EdgeKind.EventLeave, (ushort)evs[i].Event, (uint)evs[i].Slot));
+
+            inputHistory.TryGetValue(frame, out Edge[] earlier);
+            if (earlier != null)
+                frameEdges.AddRange(earlier);
+            if (pendingInputs.Count > 0)
+            {
+                frameEdges.AddRange(pendingInputs);
+                var all = new Edge[(earlier?.Length ?? 0) + pendingInputs.Count];
+                earlier?.CopyTo(all, 0);
+                pendingInputs.CopyTo(all, earlier?.Length ?? 0);
+                inputHistory[frame] = all;
+                pendingInputs.Clear();
+            }
+            if ((frame & 63) == 0)
+                ForgetInputsBefore(Bond.Input.BaseFrame);
+            long edged = Stopwatch.GetTimestamp();
+
+            long bridgeStarted = edged;
+            for (int i = 0; i < bridges.Count; i++)
+            {
+                bridges[i].Step(frame, FixedDeltaTime, frameEdges);
+                long now = Stopwatch.GetTimestamp();
+                bridgeTicks[i] += now - bridgeStarted;
+                bridgeStarted = now;
+            }
+            long bridged = bridgeStarted;
+
+            int count = frameEdges.Count;
+            Room(count);
+            for (int i = 0; i < count; i++)
+                edges[i] = frameEdges[i];
+            if (count > 1)
+                global::Bond.Edges.Sort(edges, count, scratch);
+            LastEdgeCount = count;
+
+            long firesBefore = Bond.Stats.Fires;
+            var reader = new SvStateReader<TKernels>(Loop);
+            LastObserve = Bond.Observe(frame, edges, count, ref reader);
+            LastFired = Bond.Stats.Fires - firesBefore;
+            long observed = Stopwatch.GetTimestamp();
+
+            Timing.Frames++;
+            Timing.Edges += edged - started;
+            Timing.Bridges += bridged - edged;
+            Timing.Observe += observed - bridged;
+            Observed(frame);
+        }
+
+        protected virtual void Applied(uint frame)
+        {
+        }
+
+        protected virtual void Observed(uint frame)
+        {
+        }
+
+        public bool TryGoBack(uint targetFrame, out uint at)
+        {
+            RefusedBy = null;
+            at = Bond.NextFrame;
+            if (targetFrame > at)
+            {
+                RefusedBy = "the future";
+                return false;
+            }
+            if (targetFrame == at)
+                return true;
+
+            uint framesPerEpoch = (uint)Math.Max(1, Loop.World.FramesPerEpoch);
+            uint earliest = targetFrame >= framesPerEpoch - 1 ? targetFrame - (framesPerEpoch - 1) : 0;
+            if (earliest < Bond.Input.BaseFrame)
+            {
+                RefusedBy = "Bond";
+                return false;
+            }
+            for (int i = 0; i < bridges.Count; i++)
+                for (uint frame = earliest; frame <= targetFrame; frame++)
+                    if (!bridges[i].CanRestore(frame))
+                    {
+                        RefusedBy = bridges[i].Name;
+                        return false;
+                    }
+
+            uint epoch = Loop.World.EpochAtOrBefore(targetFrame);
+            if (!Loop.Rewind(epoch))
+            {
+                RefusedBy = "sv";
+                return false;
+            }
+            uint svFrame = (uint)Loop.World.Frame;
+            if (!Bond.Rewind(svFrame))
+                throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but Bond refused it; sv is already back there.");
+            for (int i = 0; i < bridges.Count; i++)
+                if (!bridges[i].RestoreSnapshot(svFrame))
+                    throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + bridges[i].Name + " could not restore it; sv and Bond are already back there.");
+            at = svFrame;
+            return true;
+        }
+
+        public bool RewindAndReplay(uint targetFrame, uint replayTo, out uint at)
+        {
+            Edge[] waiting = pendingInputs.Count == 0 ? Array.Empty<Edge>() : pendingInputs.ToArray();
+            pendingInputs.Clear();
+            bool back = TryGoBack(targetFrame, out at);
+            if (back)
+                while (Bond.NextFrame < replayTo)
+                    Tick();
+            pendingInputs.AddRange(waiting);
+            return back;
+        }
+
+        public int ExportFramePacket(uint frame, Span<byte> dst, out int opCount)
+        {
+            return BondWire.WriteFrame(Bond, frame, PackHash, dst, out opCount);
+        }
+
+        public bool ImportFramePacket(ReadOnlySpan<byte> pkt, out uint pktFrame)
+        {
+            var buf = new Span<BondOp>(remoteOps, maxRemoteOps);
+            if (!BondWire.ReadFrame(pkt, out pktFrame, out _, out _, buf, out int count))
+                return false;
+
+            uint resumeTo = Bond.NextFrame;
+            if (count > Bond.Input.Capacity - Bond.Input.Used)
+                return false;
+            for (int i = 0; i < count; i++)
+                if (remoteOps[i].IsMasked && !Bond.Masks.IsLive(remoteOps[i].Mask))
+                    return false;
+            if (count == 0)
+                return true;
+
+            bool needRewind = false, added = true;
+            int start = 0;
+            while (added && start < count)
+            {
+                ushort issuer = remoteOps[start].Issuer;
+                uint seq = remoteOps[start].Seq;
+                uint opFrame = remoteOps[start].Frame;
+                int end = start + 1;
+                while (end < count && remoteOps[end].Issuer == issuer && remoteOps[end].Seq == seq && remoteOps[end].Frame == opFrame)
+                    end++;
+
+                int cmdOps = end - start;
+                while (cmdOps > 0)
+                {
+                    int chunk = Math.Min(cmdOps, BondIds.MaxOpsPerCommand);
+                    JournalAdd add = Bond.AddRemote(remoteOps + start, chunk);
+                    if (add == JournalAdd.Invalid || add == JournalAdd.Full)
+                    {
+                        added = false;
+                        break;
+                    }
+                    if (add == JournalAdd.OkLate)
+                        needRewind = true;
+                    start += chunk;
+                    cmdOps -= chunk;
+                }
+            }
+
+            if (needRewind && pktFrame < resumeTo && !RewindAndReplay(pktFrame, resumeTo, out _))
+                return false;
+            return added;
+        }
+
+        void Room(int needed)
+        {
+            if (needed <= edgeCapacity) return;
+            int capacity = Math.Max(needed, edgeCapacity * 2);
+            Mem.Free(edges);
+            Mem.Free(scratch);
+            edges = (Edge*)Mem.Alloc((long)capacity * sizeof(Edge));
+            scratch = (Edge*)Mem.Alloc((long)capacity * sizeof(Edge));
+            edgeCapacity = capacity;
+        }
+
+        void ForgetInputsBefore(uint frame)
+        {
+            forgetting.Clear();
+            foreach (uint kept in inputHistory.Keys)
+                if (kept < frame) forgetting.Add(kept);
+            for (int i = 0; i < forgetting.Count; i++)
+                inputHistory.Remove(forgetting[i]);
+        }
+
+        protected virtual void Disposing()
+        {
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            Disposing();
+            for (int i = 0; i < bridges.Count; i++)
+                bridges[i].Dispose();
+            bridges.Clear();
+            Mem.Free(edges);
+            Mem.Free(scratch);
+            Mem.Free(remoteOps);
+        }
+
+        struct ForwardToBridges : IHostOpHandler
+        {
+            public THost Inner;
+            public List<IHostBridge> Bridges;
+
+            public void Handle(ref BondOp op, uint target)
+            {
+                Inner.Handle(ref op, target);
+                for (int i = 0; i < Bridges.Count; i++)
+                    Bridges[i].Handle(ref op, target);
+            }
+        }
+    }
+}

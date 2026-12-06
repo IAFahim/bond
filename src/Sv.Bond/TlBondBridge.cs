@@ -50,14 +50,19 @@ namespace Sv.Bond
             snap.Valid = true;
         }
 
-        public bool RestoreSnapshot(uint frame)
+        public bool CanRestore(uint frame)
         {
             if (!CanRewind)
                 return false;
             ref Snapshot snap = ref snapshots[frame % (uint)SnapshotWindow];
-            if (!snap.Valid || snap.Frame != frame)
+            return snap.Valid && snap.Frame == frame;
+        }
+
+        public bool RestoreSnapshot(uint frame)
+        {
+            if (!CanRestore(frame))
                 return false;
-            Players.Restore(snap.Image);
+            Players.Restore(snapshots[frame % (uint)SnapshotWindow].Image);
             return true;
         }
 
@@ -128,6 +133,37 @@ namespace Sv.Bond
                 if (unique == 0 || into[at + unique - 1] != into[at + i])
                     into[at + unique++] = into[at + i];
             return unique;
+        }
+    }
+
+    public sealed class TlHostBridge : IHostBridge
+    {
+        public readonly TlBridgeState State;
+
+        public TlHostBridge(TlBridgeState state)
+        {
+            State = state ?? throw new ArgumentNullException(nameof(state));
+        }
+
+        public string Name => "tl";
+
+        public void Handle(ref BondOp op, uint target)
+        {
+            if (!BondPorts.IsTl((byte)op.Kind)) return;
+            var host = new TlBondBridge(State);
+            host.Handle(ref op, target);
+        }
+
+        public void CaptureSnapshot(uint frame) => State.CaptureSnapshot(frame);
+
+        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Advance(outEdges);
+
+        public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
+
+        public bool CanRestore(uint frame) => State.CanRestore(frame);
+
+        public void Dispose()
+        {
         }
     }
 
