@@ -21,7 +21,6 @@ namespace Bond
         NeverTrue = 12,          // the conditions contradict each other: the rule could never fire
         HoldNeedsAnEnd = 13,     // "while" needs a trigger that ends: an event, a clip, an area
         HoldNeedsAGrant = 14,    // "while" needs effects that can be taken back, with no duration of their own
-        HoldNeedsARevoke = 15,   // "while": the verb table has no revoke verb for one of the effects
         NothingToUndo = 16,
         Malformed = 17,
     }
@@ -32,7 +31,7 @@ namespace Bond
         Unset = 0,       // nothing said: every time the trigger happens
         EveryTime = 1,
         Once = 2,        // the first time only
-        While = 3,       // until the trigger ends (two reactors: one grants, one takes back)
+        While = 3,       // until the trigger ends
         Frames = 4,      // each effect lasts this many frames
     }
 
@@ -47,13 +46,12 @@ namespace Bond
         Hold = 8,        // an effect that stays until revoked, and nothing said about how long
     }
 
-    /// <summary>The result of RuleDraft.Build: one reactor, or two for "while".</summary>
+    /// <summary>The result of RuleDraft.Build.</summary>
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     public struct RuleSet
     {
         public int Count;
         public ReactorDef On;
-        public ReactorDef Off;     // Count == 2: takes the grants back when the trigger ends
         public ulong Hash;         // the same rule said in another order has the same hash
     }
 
@@ -217,11 +215,10 @@ namespace Bond
             if (Def.EffectCount == 0) return RuleReason.NoEffect;
 
             ReactorDef on = Def;
-            ReactorDef off = default;
-            bool pair = false;
             Effect* fx = &on.E0;
 
             if (Hold == Hold.Once) on.Flags |= ReactorFlags.Once;
+            if (Hold == Hold.While) on.Flags |= ReactorFlags.Held;
 
             if (Hold == Hold.Frames)
             {
@@ -238,29 +235,8 @@ namespace Bond
                 if (timed == 0) return RuleReason.BadDuration;
             }
 
-            if (Hold == Hold.While)
-            {
-                EdgeKind end = RuleForm.EndOf(on.Edge);
-                if (end == EdgeKind.None) return RuleReason.HoldNeedsAnEnd;
-                on.Flags |= ReactorFlags.Held;
-                off.Edge = end; off.EdgeId = on.EdgeId;
-                if (on.Class != ClassKind.Holds) { off.Class = on.Class; off.ClassArg = on.ClassArg; }
-                Effect* offFx = &off.E0;
-                for (int i = 0; i < on.EffectCount; i++)
-                {
-                    if (fx[i].Verb >= tables.VerbCount) return RuleReason.BadEffect;
-                    Recipe recipe = tables.Verbs[fx[i].Verb].Recipe;
-                    if (fx[i].Frames != 0 || (recipe != Recipe.StatGrant && recipe != Recipe.FlagGrant && recipe != Recipe.HostGrant))
-                        return RuleReason.HoldNeedsAGrant;
-                    int revoke = RuleForm.FindRevoke(ref tables, fx[i].Verb);
-                    if (revoke < 0) return RuleReason.HoldNeedsARevoke;
-                    Effect undo = new Effect((ushort)revoke, 0, 0, fx[i].To);
-                    bool seen = false;
-                    for (int k = 0; k < off.EffectCount; k++) if (RuleForm.SameBytes(&offFx[k], &undo, sizeof(Effect))) seen = true;
-                    if (!seen) offFx[off.EffectCount++] = undo;
-                }
-                pair = true;
-            }
+            RuleReason held = RuleForm.CheckHeld(ref on, ref tables);
+            if (held != RuleReason.None) return held;
 
             for (int i = 0; i < on.EffectCount; i++)
             {
@@ -269,20 +245,9 @@ namespace Bond
             }
             RuleReason form = RuleForm.Canonical(ref on);
             if (form != RuleReason.None) return form;
-            if (pair)
-            {
-                Effect* offFx = &off.E0;
-                for (int i = 0; i < off.EffectCount; i++)
-                    if (BondLoop.CheckEffect(ref tables, ref offFx[i]) != Reason.None) return RuleReason.HoldNeedsARevoke;
-                form = RuleForm.Canonical(ref off);
-                if (form != RuleReason.None) return form;
-            }
-
-            rules.Count = pair ? 2 : 1;
+            rules.Count = 1;
             rules.On = on;
-            rules.Off = off;
             rules.Hash = RuleForm.Hash(ref on);
-            if (pair) rules.Hash = Hash64.Mix(rules.Hash ^ (RuleForm.Hash(ref off) * Hash64.Prime));
             return RuleReason.None;
         }
     }
@@ -315,25 +280,31 @@ namespace Bond
             }
         }
 
-        /// <summary>
-        /// The verb a rule uses to take back the grants of another verb: a Revoke verb for exactly that verb
-        /// that rules may use. One that closes only the rule issuer's own grants is preferred, so the end of
-        /// a rule does not remove what a player was given by hand. Lowest id wins. -1: none.
-        /// </summary>
-        public static int FindRevoke(ref BondTables tables, ushort verb)
+        internal static EdgeKind StartOf(EdgeKind end)
         {
-            int cls = tables.IssuerClass[BondIds.ReactorIssuer] & 15;
-            int best = -1;
-            bool bestOwn = false;
-            for (int v = 0; v < tables.VerbCount; v++)
+            switch (end)
             {
-                VerbRow* row = tables.Verbs + v;
-                if (row->Recipe != Recipe.Revoke || row->RevokesVerb != verb) continue;
-                if (((row->IssuerClasses >> cls) & 1) == 0) continue;
-                bool own = (row->Flags & VerbFlags.OwnOnly) != 0;
-                if (best < 0 || (own && !bestOwn)) { best = v; bestOwn = own; }
+                case EdgeKind.EventLeave: return EdgeKind.EventEnter;
+                case EdgeKind.ClipEnd: return EdgeKind.ClipStart;
+                case EdgeKind.AreaLeave: return EdgeKind.AreaEnter;
+                default: return EdgeKind.None;
             }
-            return best;
+        }
+
+        internal static RuleReason CheckHeld(ref ReactorDef def, ref BondTables tables)
+        {
+            if ((def.Flags & ReactorFlags.Held) == 0) return RuleReason.None;
+            if (EndOf(def.Edge) == EdgeKind.None) return RuleReason.HoldNeedsAnEnd;
+            fixed (Effect* effects = &def.E0)
+                for (int i = 0; i < def.EffectCount; i++)
+                {
+                    Effect* effect = effects + i;
+                    if (effect->Verb >= tables.VerbCount) return RuleReason.BadEffect;
+                    Recipe recipe = tables.Verbs[effect->Verb].Recipe;
+                    if (effect->Frames != 0 || (recipe != Recipe.StatGrant && recipe != Recipe.FlagGrant && recipe != Recipe.HostGrant))
+                        return RuleReason.HoldNeedsAGrant;
+                }
+            return RuleReason.None;
         }
 
         public static RuleReason FromReason(Reason reason)
@@ -414,11 +385,12 @@ namespace Bond
         /// long as the fire's mark lives. Otherwise: only later, when a timed grant ends after that.
         /// A verb that does not say what it causes counts as "any edge, soon".
         /// </summary>
-        public static ulong CausesOf(ref BondTables tables, ref Effect fx, int depthFrames, bool soon)
+        public static ulong CausesOf(ref BondTables tables, ref Effect fx, int depthFrames, bool soon, bool held = false)
         {
             if (fx.Verb >= tables.VerbCount) return soon ? ulong.MaxValue : 0;
             VerbRow* row = tables.Verbs + fx.Verb;
             if ((row->Flags & VerbFlags.CausesKnown) == 0) return soon ? ulong.MaxValue : 0;
+            if (held) return soon ? row->Causes : row->CausesAtClose;
             int frames = fx.Frames != 0 ? fx.Frames : row->DefaultFrames;
             bool timed = frames > 0 && IsGrant(row->Recipe);
             bool endsSoon = timed && frames < depthFrames;
@@ -436,7 +408,7 @@ namespace Bond
                 for (int i = 0; i < a.EffectCount && i < 4; i++)
                 {
                     // "Any" (all bits) also reaches an edge that has no class: that is how the marks work too.
-                    ulong causes = CausesOf(ref tables, ref effects[i], depthFrames, soon);
+                    ulong causes = CausesOf(ref tables, ref effects[i], depthFrames, soon, (a.Flags & ReactorFlags.Held) != 0);
                     if (causes != ulong.MaxValue && (causes & trigger) == 0) continue;
                     if (effects[i].To == EffectTo.Self && apart) continue;
                     return true;

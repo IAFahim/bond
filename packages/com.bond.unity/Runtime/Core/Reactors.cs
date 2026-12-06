@@ -53,6 +53,7 @@ namespace Bond
             public byte ActiveKindMask;
             public byte HotDirty;
             public fixed int KindCount[(int)EdgeKind.Count];
+            public fixed int HeldEndCount[(int)EdgeKind.Count];
             public fixed ulong EdgeBits[DirectEdgeKinds * 4];
             public fixed ushort OverflowCount[DirectEdgeKinds];
         }
@@ -99,6 +100,7 @@ namespace Bond
         public int ArmedCount { get { return h->ArmCount; } }
         public int DefCapacity { get { return h->DefCapacity; } }
         public byte KindMask { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->ActiveKindMask; } }
+        internal bool ListensForHeldEnd(EdgeKind kind) => h->HeldEndCount[(int)kind] != 0;
         public ulong* EdgeBitsPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->EdgeBits; } }
         public int* DirectStartPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectStart; } }
         public ushort* DirectCountPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectCount; } }
@@ -115,6 +117,7 @@ namespace Bond
         {
             if (d.Edge == EdgeKind.None || d.Edge >= EdgeKind.Count) return false;
             if (d.Class > ClassKind.Holds) return false;
+            if ((d.Flags & ReactorFlags.Held) != 0 && RuleForm.EndOf(d.Edge) == EdgeKind.None) return false;
             if (d.CondCount > 4 || d.EffectCount < 1 || d.EffectCount > 4) return false;
             fixed (Cond* c = &d.C0)
                 for (int i = 0; i < d.CondCount; i++)
@@ -208,6 +211,7 @@ namespace Bond
             h->DefArms[def]++;
             int kind = (int)d->Edge;
             h->KindCount[kind]++;
+            if ((d->Flags & ReactorFlags.Held) != 0) h->HeldEndCount[(int)RuleForm.EndOf(d->Edge)]++;
             h->ActiveKindMask |= (byte)(1 << kind);
             if (d->EdgeId < DirectEdgeIds)
             {
@@ -237,6 +241,7 @@ namespace Bond
             h->ArmCount--;
             h->DefArms[def]--;
             int kind = (int)d->Edge;
+            if ((d->Flags & ReactorFlags.Held) != 0) h->HeldEndCount[(int)RuleForm.EndOf(d->Edge)]--;
             if (--h->KindCount[kind] == 0)
                 h->ActiveKindMask &= (byte)~(1 << kind);
             if (d->EdgeId < DirectEdgeIds)
@@ -266,6 +271,7 @@ namespace Bond
             for (int i = 0; i < (int)EdgeKind.Count; i++)
             {
                 h->KindCount[i] = 0;
+                h->HeldEndCount[i] = 0;
                 h->OverflowCount[i] = 0;
                 h->EdgeBits[i * 4 + 0] = 0;
                 h->EdgeBits[i * 4 + 1] = 0;
@@ -331,7 +337,7 @@ namespace Bond
 
         /// <summary>True when at least one armed reactor listens to this kind of edge.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool Listens(EdgeKind kind) { return h->KindCount[(int)kind] != 0; }
+        public bool Listens(EdgeKind kind) { return h->KindCount[(int)kind] != 0 || ListensForHeldEnd(kind); }
 
         /// <summary>First armed reactor in the bucket of a key, or -1. Walk with NextArm and filter with ArmKey.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -5,6 +5,14 @@ using Gi;
 
 namespace Sv.Bond
 {
+    public interface IGiWorldHistory
+    {
+        bool Capture(uint frame, byte world);
+        bool PrepareRestore(uint frame, out byte restoredWorld);
+        void CommitRestore();
+        void CancelRestore();
+    }
+
     public class GiBridgeState : IDisposable
     {
         public byte WorldId { get; private set; }
@@ -18,7 +26,14 @@ namespace Sv.Bond
         public readonly int MaxSources;
         public readonly int SnapshotWindow;
         public readonly bool OwnsWorld;
-        byte spareWorld;
+        readonly IGiWorldHistory ownerHistory;
+        byte? spareWorld;
+        byte preparedWorld;
+        Snapshot preparedSnapshot;
+
+        internal string RestoreRefusal => !OwnsWorld && ownerHistory == null
+            ? "gi (borrowed world requires an owner snapshot hook)"
+            : "gi";
 
         public struct ActiveSource
         {
@@ -70,9 +85,11 @@ namespace Sv.Bond
             sbyte defaultGain = 10,
             int trackedEntities = 64,
             int maxSources = 256,
-            int snapshotWindow = 256)
+            int snapshotWindow = 256,
+            IGiWorldHistory ownerHistory = null)
         {
             WorldId = worldId;
+            this.ownerHistory = ownerHistory;
             GridId = gridId;
             LayerId = layerId;
             StampId = stampId;
@@ -253,9 +270,9 @@ namespace Sv.Bond
         {
             if (disposed) return;
             Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            snap.Valid = false;
             if (OwnsWorld)
             {
-                snap.Valid = false;
                 int size = Gi.World.SnapshotSize(WorldId);
                 if (size == 0)
                 {
@@ -268,6 +285,10 @@ namespace Sv.Bond
                 if (!Gi.World.TrySnapshot(WorldId, snap.GiBytes, out int written))
                     return;
                 snap.GiByteCount = written;
+            }
+            else if (ownerHistory == null || !ownerHistory.Capture(frame, WorldId))
+            {
+                return;
             }
             snap.Frame = frame;
             snap.Valid = true;
@@ -287,39 +308,69 @@ namespace Sv.Bond
 
         public bool RestoreSnapshot(uint frame)
         {
-            if (!CanRestore(frame))
-                return false;
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            return PrepareRestore(frame) && CommitRestore(frame);
+        }
 
+        internal bool PrepareRestore(uint frame)
+        {
+            if (preparedSnapshot != null || !CanRestore(frame)) return false;
+            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
             if (OwnsWorld)
             {
-                if (!Gi.World.TryRestore(spareWorld, new ReadOnlySpan<byte>(snap.GiBytes, 0, snap.GiByteCount)))
+                if (!spareWorld.HasValue)
+                {
+                    try { spareWorld = Gi.World.New(); }
+                    catch (InvalidOperationException) { return false; }
+                }
+                preparedWorld = spareWorld.Value;
+                if (!Gi.World.TryRestore(preparedWorld, new ReadOnlySpan<byte>(snap.GiBytes, 0, snap.GiByteCount)))
                     return false;
-                byte restored = spareWorld;
+            }
+            else if (!ownerHistory.PrepareRestore(frame, out preparedWorld))
+            {
+                return false;
+            }
+            preparedSnapshot = snap;
+            return true;
+        }
+
+        internal bool CommitRestore(uint frame)
+        {
+            Snapshot snap = preparedSnapshot;
+            if (snap == null || snap.Frame != frame) return false;
+            if (OwnsWorld)
+            {
                 Gi.World.Free(WorldId);
-                spareWorld = Gi.World.New();
-                WorldId = restored;
+                spareWorld = null;
             }
             else
-                Gi.World.Clear(WorldId);
+            {
+                ownerHistory.CommitRestore();
+            }
+            WorldId = preparedWorld;
 
             Array.Copy(snap.Sources, sources, MaxSources);
             Array.Copy(snap.EntityX, entityX, TrackedEntities);
             Array.Copy(snap.EntityY, entityY, TrackedEntities);
             Array.Copy(snap.EntityTracked, entityTracked, TrackedEntities);
             Array.Copy(snap.InArea, inArea, TrackedEntities);
-            if (OwnsWorld)
-                return true;
-
-            for (int i = 0; i < MaxSources; i++)
-            {
-                if (!sources[i].Active) continue;
-                sources[i].Source = Gi.World.Place(WorldId, LayerId, sources[i].X, sources[i].Y, StampId, sources[i].Gain, out Gi.World.WriteStatus status);
-                if (status != Gi.World.WriteStatus.Applied)
-                    sources[i].Active = false;
-            }
-            Gi.World.Process(WorldId);
+            preparedSnapshot = null;
             return true;
+        }
+
+        internal void CancelRestore()
+        {
+            if (preparedSnapshot == null) return;
+            if (OwnsWorld)
+            {
+                Gi.World.Free(preparedWorld);
+                spareWorld = null;
+            }
+            else
+            {
+                ownerHistory.CancelRestore();
+            }
+            preparedSnapshot = null;
         }
 
         public void Step(List<Edge> outEdges)
@@ -344,9 +395,10 @@ namespace Sv.Bond
         {
             if (disposed) return;
             disposed = true;
+            CancelRestore();
             if (!OwnsWorld) return;
             Gi.World.Free(WorldId);
-            Gi.World.Free(spareWorld);
+            if (spareWorld.HasValue) Gi.World.Free(spareWorld.Value);
         }
     }
 
@@ -377,6 +429,14 @@ namespace Sv.Bond
         public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
 
         public bool CanRestore(uint frame) => State.CanRestore(frame);
+
+        public string RestoreRefusal => State.RestoreRefusal;
+
+        public bool PrepareRestore(uint frame) => State.PrepareRestore(frame);
+
+        public bool CommitRestore(uint frame) => State.CommitRestore(frame);
+
+        public void CancelRestore() => State.CancelRestore();
 
         public void Dispose()
         {

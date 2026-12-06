@@ -256,7 +256,7 @@ namespace Sv.Bond
             for (int i = 0; i < bridges.Count; i++)
                 if (!bridges[i].CanRestore(start))
                 {
-                    RefusedBy = bridges[i].Name;
+                    RefusedBy = bridges[i].RestoreRefusal;
                     return false;
                 }
             return true;
@@ -269,21 +269,47 @@ namespace Sv.Bond
             if (at == Bond.NextFrame)
                 return true;
 
-            uint epoch = Loop.World.EpochAtOrBefore(targetFrame);
-            if (!Loop.Rewind(epoch))
+            frameOpen = true;
+            int prepared = 0;
+            try
             {
-                RefusedBy = "sv";
-                return false;
+                for (; prepared < bridges.Count; prepared++)
+                    if (!bridges[prepared].PrepareRestore(at))
+                    {
+                        RefusedBy = bridges[prepared].RestoreRefusal;
+                        return false;
+                    }
+
+                uint epoch = Loop.World.EpochAtOrBefore(targetFrame);
+                if (!Loop.Rewind(epoch))
+                {
+                    RefusedBy = "sv";
+                    return false;
+                }
+                uint svFrame = (uint)Loop.World.Frame;
+                if (svFrame != at)
+                    throw new InvalidOperationException("sv went back to " + svFrame + ", not to the start of its epoch " + at + "; Bond and the bridges were not moved.");
+                if (!Bond.Rewind(svFrame))
+                    throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but Bond refused it; sv is already back there.");
+                for (int i = 0; i < prepared; i++)
+                    if (!bridges[i].CommitRestore(svFrame))
+                        throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + bridges[i].Name + " could not restore it; sv and Bond are already back there.");
+                prepared = 0;
+                RefusedBy = null;
+                return true;
             }
-            uint svFrame = (uint)Loop.World.Frame;
-            if (svFrame != at)
-                throw new InvalidOperationException("sv went back to " + svFrame + ", not to the start of its epoch " + at + "; Bond and the bridges were not moved.");
-            if (!Bond.Rewind(svFrame))
-                throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but Bond refused it; sv is already back there.");
-            for (int i = 0; i < bridges.Count; i++)
-                if (!bridges[i].RestoreSnapshot(svFrame))
-                    throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + bridges[i].Name + " could not restore it; sv and Bond are already back there.");
-            return true;
+            finally
+            {
+                try
+                {
+                    while (prepared > 0)
+                        bridges[--prepared].CancelRestore();
+                }
+                finally
+                {
+                    frameOpen = false;
+                }
+            }
         }
 
         public bool RewindAndReplay(uint targetFrame, uint replayTo, out uint at)

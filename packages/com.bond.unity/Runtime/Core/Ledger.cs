@@ -21,6 +21,9 @@ namespace Bond
         public ushort Mask;
         public GrantKind Kind;
         public byte Depth;
+        public uint OwnerArmGrant;
+        public uint TriggerSlot;
+        internal uint HeldOnceAt;
         internal int HashNext;
         internal int WheelPrev, WheelNext;
 

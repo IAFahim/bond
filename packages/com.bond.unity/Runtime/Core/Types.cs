@@ -18,7 +18,8 @@ namespace Bond
 
         // Bond-internal. They never reach the sink.
         GrantOpen = 16,        // A = GrantKind, Target, Source, Amount = expire frame (0: none), B = kind data, Grant
-        GrantClose = 17,       // Grant
+        GrantClose = 17,       // Grant, B = weight
+        HeldEnd = 18,
 
         // 64..255 are host-defined and forwarded as they are (spawn, kill, clip start, space request ...).
         HostFirst = 64,
@@ -58,10 +59,10 @@ namespace Bond
     }
 
     /// <summary>
-    /// One op. 40 bytes, blittable, little-endian. This is also the wire and file format.
+    /// One op. 48 bytes, blittable, little-endian. This is also the wire and file format.
     /// Order inside a frame is the key (Issuer, Seq, Sub). It never depends on arrival order.
     /// </summary>
-    [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 40)]
+    [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 48)]
     public struct BondOp
     {
         public uint Frame;      // the frame it applies at
@@ -79,6 +80,9 @@ namespace Bond
         public uint Grant;
         public ushort Verb;     // the verb table row that made it
         public ushort Mask;     // mask id when Flags has Masked
+
+        public uint OwnerArmGrant;
+        public uint TriggerSlot;
 
         public ulong Key { get { return MakeKey(Issuer, Seq, Sub); } }
 
@@ -409,8 +413,6 @@ namespace Bond
             Slot = slot; Other = other; Id = id; Kind = kind; Reserved = 0;
         }
 
-        /// <summary>The canonical order. Other is not part of it (ties keep host order, which must be stable).</summary>
-        public ulong SortKey { get { return ((ulong)Slot << 24) | ((ulong)Kind << 16) | Id; } }
     }
 
     public enum Cmp : byte { Lt = 0, Le = 1, Gt = 2, Ge = 3, Eq = 4, Ne = 5 }
@@ -483,7 +485,7 @@ namespace Bond
     {
         None = 0,
         Once = 1,   // the reactor closes itself after its first fire
-        Held = 2,   // its grants have no duration of their own: the other reactor of a "while" rule takes them back
+        Held = 2,
     }
 
     /// <summary>One when / if / then, as data. One edge, a class, up to 4 conditions, up to 4 effects. No loops.</summary>
