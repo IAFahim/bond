@@ -164,6 +164,138 @@ namespace Bond.Integration.Tests
             }
         }
 
+        [Fact]
+        public void AnImportBetweenApplyAndObserveIsRefusedAndTheClocksStayTogether()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            using var live = LiveTables.Build(plan, BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson()));
+            byte[] packet = HitPacket(live, pack, 4, out int length);
+            var bond = BondLoop.Create(LockstepConfig(), live.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var session = new BondSession<HostKernels, NoHostOpHandler>(bond, loop, default, packHash: live.Output.PackHash);
+                loop.Spawn(0);
+                loop.Spawn(0);
+                while (bond.NextFrame < 4)
+                    session.Tick();
+                long gap = loop.World.Frame - bond.NextFrame;
+                int used = bond.Input.Used;
+
+                session.ApplyNext();
+                Assert.False(session.ImportFramePacket(packet.AsSpan(0, length), out _), "frame 4 is applied but sv has not stepped it");
+                Assert.Equal("the frame in progress", session.RefusedBy);
+                Assert.Equal(used, bond.Input.Used);
+                loop.Step();
+                session.ObserveLast();
+                Assert.Equal(gap, loop.World.Frame - bond.NextFrame);
+
+                Assert.True(session.ImportFramePacket(packet.AsSpan(0, length), out _), "once the frame is observed the packet replays");
+                Assert.Equal(gap, loop.World.Frame - bond.NextFrame);
+                Assert.Equal(5u, bond.NextFrame);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        [Fact]
+        public void APacketWithACommandLongerThanAPeerCanSayAddsNothing()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            using var live = LiveTables.Build(plan, BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson()));
+            var sender = BondLoop.Create(LockstepConfig(), live.Tables);
+            var receiver = BondLoop.Create(LockstepConfig(), live.Tables);
+            try
+            {
+                using var senderLoop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var receiverLoop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var senderSession = new BondSession<HostKernels, NoHostOpHandler>(sender, senderLoop, default, packHash: live.Output.PackHash);
+                using var receiverSession = new BondSession<HostKernels, NoHostOpHandler>(receiver, receiverLoop, default, packHash: live.Output.PackHash);
+                const int Long = BondIds.MaxOpsPerCommand + 1;
+                BondOp* ops = stackalloc BondOp[Long];
+                for (int i = 0; i < Long; i++)
+                    ops[i] = new BondOp { Frame = 2, Issuer = 1, Seq = 7, Kind = OpKind.Send, Target = (uint)i, Amount = 1 };
+                Assert.Equal(JournalAdd.Ok, sender.Input.AddCommand(ops, Long, null));
+                byte[] packet = new byte[16384];
+                int length = senderSession.ExportFramePacket(2, packet, out int opCount);
+                Assert.Equal(Long, opCount);
+
+                Assert.False(receiverSession.ImportFramePacket(packet.AsSpan(0, length), out _));
+                Assert.Equal(0, receiver.Input.Used);
+            }
+            finally
+            {
+                sender.Dispose();
+                receiver.Dispose();
+            }
+        }
+
+        [Fact]
+        public void ARetransmittedPacketIsADuplicateEvenWhenTheJournalIsFull()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            using var live = LiveTables.Build(plan, BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson()));
+            byte[] packet = HitPacket(live, pack, 2, out int length);
+            BondConfig tight = LockstepConfig();
+            tight.JournalOps = 1;
+            var bond = BondLoop.Create(tight, live.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var session = new BondSession<HostKernels, NoHostOpHandler>(bond, loop, default, packHash: live.Output.PackHash);
+                loop.Spawn(0);
+                loop.Spawn(0);
+                while (bond.NextFrame < 2)
+                    session.Tick();
+                Assert.True(session.ImportFramePacket(packet.AsSpan(0, length), out _));
+                Assert.Equal(bond.Input.Capacity, bond.Input.Used);
+                Assert.True(session.ImportFramePacket(packet.AsSpan(0, length), out _), "the same packet again adds nothing, so it fits");
+                Assert.Equal(bond.Input.Capacity, bond.Input.Used);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        struct IgnoreOps : IOpVisitor
+        {
+            public void Visit(ref BondOp op) { }
+        }
+
+        [Fact]
+        public void TakingBackAnOverweightCommandLeavesTheFrameBudgetWhole()
+        {
+            Journal journal = Journal.Create(16, 16, 4, 100);
+            try
+            {
+                BondOp* ops = stackalloc BondOp[2];
+                int* weights = stackalloc int[2];
+                for (int i = 0; i < 2; i++)
+                {
+                    ops[i] = new BondOp { Frame = 3, Issuer = 1, Seq = 1, Kind = OpKind.Send };
+                    weights[i] = int.MaxValue;
+                }
+                Assert.Equal(JournalAdd.Ok, journal.AddCommand(ops, 2, weights, false));
+                Assert.Equal(int.MaxValue, journal.WeightAt(3));
+                var ignore = new IgnoreOps();
+                Assert.True(journal.RemoveCommand(3, 1, 1, ref ignore));
+                Assert.Equal(0, journal.WeightAt(3));
+
+                ops[0].Seq = 2;
+                weights[0] = 101;
+                Assert.Equal(JournalAdd.FrameFull, journal.AddCommand(ops, 1, weights));
+                weights[0] = 100;
+                Assert.Equal(JournalAdd.Ok, journal.AddCommand(ops, 1, weights));
+            }
+            finally
+            {
+                journal.Dispose();
+            }
+        }
+
         sealed class ClearingBridge : IHostBridge
         {
             public string Name => "clears its output";

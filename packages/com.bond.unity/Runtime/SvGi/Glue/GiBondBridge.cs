@@ -18,6 +18,7 @@ namespace Sv.Bond
         public readonly int MaxSources;
         public readonly int SnapshotWindow;
         public readonly bool OwnsWorld;
+        byte spareWorld;
 
         public struct ActiveSource
         {
@@ -124,6 +125,7 @@ namespace Sv.Bond
                 areaId, threshold, defaultGain, Math.Max(1, trackedEntities), Math.Max(1, maxSources), snapshotWindow)
         {
             OwnsWorld = true;
+            spareWorld = Gi.World.New();
             for (int i = 0; i < SnapshotWindow; i++)
                 snapshots[i].GiBytes = new byte[4096];
         }
@@ -275,14 +277,12 @@ namespace Sv.Bond
 
             if (OwnsWorld)
             {
-                byte freshWorld = Gi.World.New();
-                if (!Gi.World.TryRestore(freshWorld, new ReadOnlySpan<byte>(snap.GiBytes, 0, snap.GiByteCount)))
-                {
-                    Gi.World.Free(freshWorld);
+                if (!Gi.World.TryRestore(spareWorld, new ReadOnlySpan<byte>(snap.GiBytes, 0, snap.GiByteCount)))
                     return false;
-                }
+                byte restored = spareWorld;
                 Gi.World.Free(WorldId);
-                WorldId = freshWorld;
+                spareWorld = Gi.World.New();
+                WorldId = restored;
             }
             else
                 Gi.World.Clear(WorldId);
@@ -328,8 +328,9 @@ namespace Sv.Bond
         {
             if (disposed) return;
             disposed = true;
-            if (OwnsWorld)
-                Gi.World.Free(WorldId);
+            if (!OwnsWorld) return;
+            Gi.World.Free(WorldId);
+            Gi.World.Free(spareWorld);
         }
     }
 

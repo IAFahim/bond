@@ -56,6 +56,7 @@ namespace Sv.Bond
         readonly int maxRemoteOps;
         readonly ImportedCommand[] imported;
         uint appliedFrame;
+        bool frameOpen;
         bool disposed;
 
         public BondDriver(BondLoop bond, FrameLoop<TKernels> loop, THost host = default, float fixedDeltaTime = 1f / 60f, int maxEdges = 4096, int maxRemoteOps = 4096)
@@ -139,6 +140,7 @@ namespace Sv.Bond
                 Host = sink.Host.Inner;
             }
 
+            frameOpen = true;
             LastFrameTiming = default;
             LastFrameTiming.Snapshots = snapshotted - started;
             LastFrameTiming.Apply = Stopwatch.GetTimestamp() - snapshotted;
@@ -148,6 +150,7 @@ namespace Sv.Bond
         public void ObserveLast()
         {
             uint frame = appliedFrame;
+            frameOpen = false;
             long started = Stopwatch.GetTimestamp();
 
             frameEdges.Clear();
@@ -225,6 +228,11 @@ namespace Sv.Bond
         {
             RefusedBy = null;
             start = Bond.NextFrame;
+            if (frameOpen)
+            {
+                RefusedBy = "the frame in progress";
+                return false;
+            }
             if (targetFrame > start)
             {
                 RefusedBy = "the future";
@@ -302,12 +310,6 @@ namespace Sv.Bond
                 return false;
 
             uint resumeTo = Bond.NextFrame;
-            if (count > Bond.Input.Capacity - Bond.Input.Used)
-                return false;
-            for (int i = 0; i < count; i++)
-                if (remoteOps[i].IsMasked && !Bond.Masks.IsLive(remoteOps[i].Mask))
-                    return false;
-
             int added = 0;
             uint earliestLate = uint.MaxValue;
             int start = 0;
@@ -320,25 +322,19 @@ namespace Sv.Bond
                 while (end < count && remoteOps[end].Issuer == issuer && remoteOps[end].Seq == seq && remoteOps[end].Frame == opFrame)
                     end++;
 
-                int cmdOps = end - start;
-                while (cmdOps > 0)
+                JournalAdd add = Bond.AddRemote(remoteOps + start, end - start);
+                if (add == JournalAdd.Ok || add == JournalAdd.OkLate)
                 {
-                    int chunk = Math.Min(cmdOps, BondIds.MaxOpsPerCommand);
-                    JournalAdd add = Bond.AddRemote(remoteOps + start, chunk);
-                    if (add == JournalAdd.Ok || add == JournalAdd.OkLate)
-                    {
-                        imported[added++] = new ImportedCommand { Frame = opFrame, Issuer = issuer, Seq = seq };
-                        if (opFrame < resumeTo && opFrame < earliestLate)
-                            earliestLate = opFrame;
-                    }
-                    else if (add != JournalAdd.Duplicate)
-                    {
-                        TakeBack(added);
-                        return false;
-                    }
-                    start += chunk;
-                    cmdOps -= chunk;
+                    imported[added++] = new ImportedCommand { Frame = opFrame, Issuer = issuer, Seq = seq };
+                    if (opFrame < resumeTo && opFrame < earliestLate)
+                        earliestLate = opFrame;
                 }
+                else if (add != JournalAdd.Duplicate)
+                {
+                    TakeBack(added);
+                    return false;
+                }
+                start = end;
             }
 
             if (earliestLate != uint.MaxValue && !RewindAndReplay(earliestLate, resumeTo, out _))

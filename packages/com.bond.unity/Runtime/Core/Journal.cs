@@ -42,7 +42,8 @@ namespace Bond
         [StructLayout(LayoutKind.Sequential)]
         struct Bucket
         {
-            public int Head, Tail, Ops, Weight;
+            public int Head, Tail, Ops;
+            public long Weight;
         }
 
         struct Header
@@ -129,10 +130,8 @@ namespace Bond
             }
             if (frame < h->Base) return JournalAdd.TooOld;
             if (frame - h->Base >= (uint)h->Window) return JournalAdd.TooFar;
-            if (h->Capacity - h->Used < count) return JournalAdd.Full;
 
             Bucket* b = h->Buckets + (frame & (uint)h->Mask);
-            if (enforceBudget && b->Weight + weight > h->MaxWeight) return JournalAdd.FrameFull;
 
             // Find the place. Commands mostly arrive in key order, so try the tail first.
             ulong key0 = BondOp.MakeKey(issuer, seq, 0);
@@ -147,6 +146,8 @@ namespace Bond
                 while (cur >= 0 && h->Nodes[cur].Op.Key < key0) { prev = cur; cur = h->Nodes[cur].Next; }
                 if (cur >= 0 && h->Nodes[cur].Op.Issuer == issuer && h->Nodes[cur].Op.Seq == seq) return JournalAdd.Duplicate;
             }
+            if (h->Capacity - h->Used < count) return JournalAdd.Full;
+            if (enforceBudget && b->Weight + weight > h->MaxWeight) return JournalAdd.FrameFull;
 
             // Nothing can fail from here on.
             int first = -1, last = -1;
@@ -166,8 +167,7 @@ namespace Bond
             if (prev < 0) b->Head = first; else h->Nodes[prev].Next = first;
             if (cur < 0) b->Tail = last;
             b->Ops += count;
-            long total = b->Weight + weight;
-            b->Weight = total > int.MaxValue ? int.MaxValue : (int)total;
+            b->Weight += weight;
             h->Used += count;
             return frame < h->Current ? JournalAdd.OkLate : JournalAdd.Ok;
         }
@@ -277,7 +277,12 @@ namespace Bond
         public int CountAt(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Ops : 0; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public int WeightAt(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Weight : 0; }
+        public int WeightAt(uint frame)
+        {
+            if (!InWindow(frame)) return 0;
+            long weight = h->Buckets[frame & (uint)h->Mask].Weight;
+            return weight > int.MaxValue ? int.MaxValue : (int)weight;
+        }
 
         /// <summary>Copies a frame's ops in canonical order (for the network or a file). Returns the count copied.</summary>
         public int CopyFrame(uint frame, BondOp* destination, int max)

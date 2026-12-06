@@ -62,11 +62,11 @@ namespace Bond.Tests
                 uint frame = ops[0].Frame;
                 if (frame < Base) return JournalAdd.TooOld;
                 if (frame - Base >= (uint)Window) return JournalAdd.TooFar;
-                if (Capacity - Used < ops.Length) return JournalAdd.Full;
                 List<(BondOp op, int weight)> list;
                 if (!Frames.TryGetValue(frame, out list)) Frames[frame] = list = new List<(BondOp, int)>();
-                if (list.Sum(x => (long)x.weight) + weight > MaxWeight) return JournalAdd.FrameFull;
                 if (list.Any(x => x.op.Issuer == ops[0].Issuer && x.op.Seq == ops[0].Seq)) return JournalAdd.Duplicate;
+                if (Capacity - Used < ops.Length) return JournalAdd.Full;
+                if (list.Sum(x => (long)x.weight) + weight > MaxWeight) return JournalAdd.FrameFull;
                 for (int i = 0; i < ops.Length; i++)
                 {
                     BondOp op = ops[i];
