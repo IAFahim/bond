@@ -33,10 +33,11 @@ namespace Bond.Unity.Timeline
             switch ((byte)op.Kind)
             {
                 case BondPorts.TlStart:
-                    if (tl != 0) buf.Add(TimelineRequest.Start(-1, tl, 0));
+                    if (tl != 0) buf.Add(TimelineRequest.Start(-1, tl, 0, op.Grant));
                     break;
                 case BondPorts.TlStop:
-                    if (tl != 0) buf.Add(TimelineRequest.Stop(-1, tl));
+                    if (op.Grant != 0 && (op.Flags & OpFlags.Undo) != 0) buf.Add(TimelineRequest.StopInstance(-1, op.Grant));
+                    else if (tl != 0) buf.Add(TimelineRequest.Stop(-1, tl));
                     else buf.Add(TimelineRequest.StopAll(-1));
                     break;
                 case BondPorts.TlPause:

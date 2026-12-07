@@ -186,10 +186,11 @@ namespace Sv.Bond
             switch ((byte)op.Kind)
             {
                 case BondPorts.TlStart:
-                    if (tl != 0) State.Players.Start(entity, tl, 0);
+                    if (tl != 0) State.Players.Start(entity, tl, 0, op.Grant);
                     break;
                 case BondPorts.TlStop:
-                    if (tl != 0) State.Players.Stop(entity, tl);
+                    if (op.Grant != 0 && (op.Flags & OpFlags.Undo) != 0) State.Players.StopInstance(entity, op.Grant);
+                    else if (tl != 0) State.Players.Stop(entity, tl);
                     else State.Players.StopAll(entity);
                     break;
                 case BondPorts.TlPause:

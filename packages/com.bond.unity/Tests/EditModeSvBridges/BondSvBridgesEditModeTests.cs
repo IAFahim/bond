@@ -1,12 +1,16 @@
+using System.Collections.Generic;
 using Bond.Lego;
 using Bond.Unity.Sv;
 using Bond.Unity.SvLego;
 using Bond.Unity.Sv.Gi;
 using Bond.Unity.Sv.Sa;
 using Bond.Unity.Sv.Tl;
+using Bond.Unity.Timeline;
 using LegoPackSv;
 using NUnit.Framework;
 using Sv.Unity;
+using Tl;
+using Tl.Unity;
 using Unity.Entities;
 using UnityEngine;
 
@@ -18,6 +22,80 @@ namespace Bond.Unity.SvBridges.Tests.EditMode
         {
             var settings = ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();
             return new BondSvLegoSession(settings);
+        }
+
+        private static void AssertPlaying(BondTlWorld world, uint slot, params (ushort Timeline, uint Key)[] expected)
+        {
+            Entity entity = world.SlotToEntity[slot];
+            EntityManager manager = world.EcsWorld.EntityManager;
+            var playbacks = manager.GetBuffer<global::Tl.Unity.Playback>(entity, true);
+            var side = manager.GetBuffer<PlaybackSideState>(entity, true);
+            var playing = new List<(ushort Timeline, uint Key)>();
+            for (int i = 0; i < playbacks.Length; i++)
+            {
+                var playback = playbacks[i];
+                if (playback.Timeline == 0 || (playback.Flags & (PlaybackFlags.Stopping | PlaybackFlags.Ended)) != 0)
+                    continue;
+                uint key = 0;
+                for (int j = 0; j < side.Length; j++)
+                    if (side[j].Slot == i) key = side[j].InstanceKey;
+                playing.Add((playback.Timeline, key));
+            }
+            CollectionAssert.AreEquivalent(expected, playing);
+        }
+
+        [Test]
+        public void GrantCloseStopsOnlyItsInstanceAndRewindRestoresBothKeys()
+        {
+            using var s = NewSession();
+            var tl = s.Driver.FindBridge<BondSvTlBridge>().World;
+            const int unit = 1;
+            uint slot = (uint)s.Units[unit].Slot;
+
+            AdmitResult first = s.Say("play_tl", unit, 1, 60, BondSvLegoSession.Designer, 10000);
+            AdmitResult second = s.Say("play_tl", unit, 1, 60, BondSvLegoSession.Designer, 10000);
+            Assert.That((first.Verdict, first.FirstGrant), Is.EqualTo((Verdict.Accepted, 1u)));
+            Assert.That((second.Verdict, second.FirstGrant), Is.EqualTo((Verdict.Accepted, 2u)));
+            s.Step();
+            AssertPlaying(tl, slot, (1, 1u), (1, 2u));
+
+            Assert.That(s.Revoke(first.FirstGrant).Verdict, Is.EqualTo(Verdict.Accepted));
+            s.Step();
+            AssertPlaying(tl, slot, (1, 2u));
+
+            Assert.That(s.GoBack(1), Is.True);
+            Assert.That(s.Frame, Is.EqualTo(1u));
+            AssertPlaying(tl, slot, (1, 1u), (1, 2u));
+            s.Step();
+            AssertPlaying(tl, slot, (1, 2u));
+        }
+
+        [TestCase(0u, OpFlags.None)]
+        [TestCase(0u, OpFlags.Undo)]
+        [TestCase(17u, OpFlags.None)]
+        public void StopWithoutGrantUndoStopsEveryInstanceOfTheTimeline(uint grant, OpFlags flags)
+        {
+            const uint slot = 1;
+            using var tl = new BondTlWorld(new[] { (int)slot });
+            var start = new BondOp { Kind = (OpKind)BondPorts.TlStart, A = 1 };
+            tl.Handle(ref start, slot);
+            start.Grant = 17;
+            tl.Handle(ref start, slot);
+            start.Grant = 0;
+            start.A = 2;
+            tl.Handle(ref start, slot);
+            tl.Step(null);
+            AssertPlaying(tl, slot, (1, 0u), (1, 17u), (2, 0u));
+
+            var stop = new BondOp { Kind = (OpKind)BondPorts.TlStop, A = 1, Grant = grant, Flags = flags };
+            tl.Handle(ref stop, slot);
+            tl.Step(null);
+            AssertPlaying(tl, slot, (2, 0u));
+
+            stop.A = 0;
+            tl.Handle(ref stop, slot);
+            tl.Step(null);
+            AssertPlaying(tl, slot);
         }
 
         [Test]

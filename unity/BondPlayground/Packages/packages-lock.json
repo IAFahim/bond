@@ -64,7 +64,7 @@
       "hash": "e01c37d797009d012be80b756fcda916e0a4a0fd"
     },
     "com.tl.unity": {
-      "version": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#6a9afe94371ba71da6de38202bc904f98abe778e",
+      "version": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#e730e0c30de537e282096041649452f3c8b30fc9",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -73,7 +73,7 @@
         "com.unity.nuget.mono-cecil": "1.11.6",
         "com.unity.timeline": "6.7.0"
       },
-      "hash": "6a9afe94371ba71da6de38202bc904f98abe778e"
+      "hash": "e730e0c30de537e282096041649452f3c8b30fc9"
     },
     "com.unity.burst": {
       "version": "2.0.0",

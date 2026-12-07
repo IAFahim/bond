@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
 using Bond;
+using Bond.Gen;
 using Sv.Bond;
+using Sv.Host;
+using Sv.Kernels.Lego;
 using Tl;
 using Xunit;
 
@@ -39,6 +42,97 @@ namespace Bond.Integration.Tests
                     text.Add(e + "/" + run[s].Timeline + "@" + run[s].Tick + "f" + (int)run[s].Flags + "r" + run[s].Rate + "p" + run[s].Phase + "c" + run[s].Channel);
             }
             return string.Join(" ", text);
+        }
+
+        static void AssertPlaying(PlaybackTable players, int entity, params (ushort Timeline, uint Key)[] expected)
+        {
+            PlaybackView view = players.View;
+            Playback* run = view.RunOf(entity);
+            var playing = new List<(ushort Timeline, uint Key)>();
+            for (int slot = 0; slot < view.CountOf(entity); slot++)
+            {
+                Playback playback = run[slot];
+                if (playback.Timeline != 0 && (playback.Flags & (PlaybackFlags.Stopping | PlaybackFlags.Ended)) == 0)
+                    playing.Add((playback.Timeline, players.InstanceKeyOf(entity, slot)));
+            }
+            playing.Sort();
+            Assert.Equal(expected, playing);
+        }
+
+        [Fact]
+        public void GrantCloseStopsOnlyItsInstanceAndRewindRestoresBothKeys()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            using var tables = LiveTables.Build(plan, BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson()));
+            using var loop = new FrameLoop<HostKernels>(pack, new HostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+            using var world = new TimelineWorld(Library(1, 60, loop: true));
+            using var players = new PlaybackTable(64, 4);
+            using var tl = new TlBridgeState(world, players);
+            BondConfig config = BondConfig.Default;
+            config.InputDelay = 0;
+            var bond = BondLoop.Create(config, tables.Tables);
+            try
+            {
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                driver.AddBridge(new TlHostBridge(tl));
+
+                int entity = loop.Spawn(0);
+                BondContext context = BondContext.Empty(0);
+                context.Speaker = (uint)entity;
+                var play = new BondCommand { Verb = (ushort)tables.VerbIndex("play_tl"), Who = Who.Me };
+                AdmitResult first = bond.Admit(ref play, ref context, 0, 10000, 0);
+                AdmitResult second = bond.Admit(ref play, ref context, 0, 10000, 0);
+                Assert.Equal((Verdict.Accepted, 1u), (first.Verdict, first.FirstGrant));
+                Assert.Equal((Verdict.Accepted, 2u), (second.Verdict, second.FirstGrant));
+                driver.Tick();
+                AssertPlaying(players, entity, (1, 1u), (1, 2u));
+
+                Assert.Equal(Verdict.Accepted, bond.Close(first.FirstGrant, 0, 1).Verdict);
+                driver.Tick();
+                AssertPlaying(players, entity, (1, 2u));
+
+                Assert.True(driver.TryGoBack(1, out uint restoredFrame), driver.RefusedBy);
+                Assert.Equal(1u, restoredFrame);
+                AssertPlaying(players, entity, (1, 1u), (1, 2u));
+                driver.Tick();
+                AssertPlaying(players, entity, (1, 2u));
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        [Theory]
+        [InlineData(0u, OpFlags.None)]
+        [InlineData(0u, OpFlags.Undo)]
+        [InlineData(17u, OpFlags.None)]
+        public void StopWithoutGrantUndoStopsEveryInstanceOfTheTimeline(uint grant, OpFlags flags)
+        {
+            using var world = new TimelineWorld(Library(2, 60, loop: true));
+            using var players = new PlaybackTable(4, 4);
+            using var tl = new TlBridgeState(world, players);
+            var host = new TlBondBridge(tl);
+            const int entity = 1;
+            var start = new BondOp { Kind = (OpKind)BondPorts.TlStart, A = 1 };
+            host.Handle(ref start, entity);
+            start.Grant = 17;
+            host.Handle(ref start, entity);
+            start.Grant = 0;
+            start.A = 2;
+            host.Handle(ref start, entity);
+            tl.Advance(null);
+            AssertPlaying(players, entity, (1, 0u), (1, 17u), (2, 0u));
+
+            var stop = new BondOp { Kind = (OpKind)BondPorts.TlStop, A = 1, Grant = grant, Flags = flags };
+            host.Handle(ref stop, entity);
+            tl.Advance(null);
+            AssertPlaying(players, entity, (2, 0u));
+
+            stop.A = 0;
+            host.Handle(ref stop, entity);
+            tl.Advance(null);
+            AssertPlaying(players, entity);
         }
 
         [Fact]
