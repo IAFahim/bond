@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using System.Threading;
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+using System.Runtime.Intrinsics.X86;
+#endif
 using Bond;
 using SA.Animation;
 
@@ -15,9 +19,13 @@ namespace Sv.Bond
 
         readonly ClipState[] states;
         readonly int[] counts;
-        readonly ulong[] prevPlayingMasks;
+        readonly ulong[] previousPlaying;
         readonly ulong[] playingScratch;
+        readonly bool compactPlaying;
         readonly Snapshot[] snapshots;
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+        readonly bool streamDenseStates;
+#endif
 
         int firstTouched, endTouched;
 
@@ -28,7 +36,7 @@ namespace Sv.Bond
             public int First, Count;
             public ClipState[] States;
             public int[] Counts;
-            public ulong[] PrevPlayingMasks;
+            public ulong[] PreviousPlaying;
         }
 
         public SaBridgeState(float[] durations, int trackedEntities = 64, int maxStatesPerEntity = 8, int snapshotWindow = 256)
@@ -41,9 +49,15 @@ namespace Sv.Bond
             states = new ClipState[TrackedEntities * MaxStatesPerEntity];
             counts = new int[TrackedEntities];
             int clips = Math.Min(Durations.Length, ushort.MaxValue);
-            playingScratch = new ulong[(clips + 63) / 64];
-            prevPlayingMasks = new ulong[checked(TrackedEntities * playingScratch.Length)];
+            int catalogWords = (clips + 63) / 64;
+            int compactWords = (Math.Min(32, MaxStatesPerEntity) + 3) / 4;
+            compactPlaying = MaxStatesPerEntity <= 32 && catalogWords >= Math.Max(8, compactWords * 3);
+            playingScratch = new ulong[compactPlaying ? compactWords : catalogWords];
+            previousPlaying = new ulong[checked(TrackedEntities * playingScratch.Length)];
             snapshots = new Snapshot[SnapshotWindow];
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+            streamDenseStates = UseStreamingDenseSnapshots(states.Length, SnapshotWindow);
+#endif
             firstTouched = TrackedEntities;
         }
 
@@ -112,20 +126,53 @@ namespace Sv.Bond
                     int capacity = Math.Max(rows, previous > TrackedEntities / 2 ? TrackedEntities : 2 * previous);
                     var newStates = new ClipState[capacity * MaxStatesPerEntity];
                     var newCounts = new int[capacity];
-                    var newMasks = new ulong[capacity * words];
+                    var newPlaying = new ulong[capacity * words];
                     snap.States = newStates;
                     snap.Counts = newCounts;
-                    snap.PrevPlayingMasks = newMasks;
+                    snap.PreviousPlaying = newPlaying;
                 }
-                Array.Copy(states, first * MaxStatesPerEntity, snap.States, 0, rows * MaxStatesPerEntity);
-                Array.Copy(counts, first, snap.Counts, 0, rows);
-                Array.Copy(prevPlayingMasks, first * words, snap.PrevPlayingMasks, 0, rows * words);
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+                if (streamDenseStates && rows == TrackedEntities)
+                    StoreDenseHistory(states, snap.States);
+                else
+#endif
+                    states.AsSpan(first * MaxStatesPerEntity, rows * MaxStatesPerEntity).CopyTo(snap.States);
+                counts.AsSpan(first, rows).CopyTo(snap.Counts);
+                previousPlaying.AsSpan(first * words, rows * words).CopyTo(snap.PreviousPlaying);
             }
             snap.Frame = frame;
             snap.First = first;
             snap.Count = rows;
             snap.Valid = true;
         }
+
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+        static unsafe bool UseStreamingDenseSnapshots(int states, int window)
+        {
+            const long largeRingBytes = 48L * 1024 * 1024;
+            long bytes = (long)states * sizeof(ClipState);
+            return Avx.IsSupported && bytes >= 512L * 1024 && bytes >= (largeRingBytes + window - 1) / window;
+        }
+
+        static unsafe void StoreDenseHistory(ClipState[] source, ClipState[] destination)
+        {
+            long bytes = (long)source.Length * sizeof(ClipState);
+            fixed (ClipState* s = source, d = destination)
+            {
+                byte* input = (byte*)s, output = (byte*)d;
+                int prefix = (64 - (int)((nuint)output & 63)) & 63;
+                if (prefix != 0) Buffer.MemoryCopy(input, output, bytes, prefix);
+                long i = prefix;
+                for (; i <= bytes - 64; i += 64)
+                {
+                    Avx.StoreAlignedNonTemporal((float*)(output + i), Avx.LoadVector256((float*)(input + i)));
+                    Avx.StoreAlignedNonTemporal((float*)(output + i + 32), Avx.LoadVector256((float*)(input + i + 32)));
+                }
+                if (i != bytes) Buffer.MemoryCopy(input + i, output + i, bytes - i, bytes - i);
+                Sse.StoreFence();
+            }
+        }
+#endif
 
         public bool CanRestore(uint frame)
         {
@@ -135,21 +182,23 @@ namespace Sv.Bond
 
         public bool RestoreSnapshot(uint frame)
         {
-            if (!CanRestore(frame)) return false;
             ref Snapshot snap = ref snapshots[frame % (uint)SnapshotWindow];
-            int first = snap.First, rows = snap.Count, words = playingScratch.Length;
+            if (!snap.Valid || snap.Frame != frame) return false;
+            int rows = snap.Count;
             if (rows == 0)
             {
                 ClearRows(firstTouched, endTouched - firstTouched);
+                return true;
             }
-            else
-            {
-                ClearRows(firstTouched, first - firstTouched);
-                ClearRows(first + rows, endTouched - (first + rows));
-                Array.Copy(snap.States, 0, states, first * MaxStatesPerEntity, rows * MaxStatesPerEntity);
-                Array.Copy(snap.Counts, 0, counts, first, rows);
-                Array.Copy(snap.PrevPlayingMasks, 0, prevPlayingMasks, first * words, rows * words);
-            }
+
+            int first = snap.First, end = first + rows;
+            if (first != firstTouched) ClearRows(firstTouched, first - firstTouched);
+            if (end != endTouched) ClearRows(end, endTouched - end);
+
+            int words = playingScratch.Length;
+            snap.States.AsSpan(0, rows * MaxStatesPerEntity).CopyTo(states.AsSpan(first * MaxStatesPerEntity));
+            snap.Counts.AsSpan(0, rows).CopyTo(counts.AsSpan(first));
+            snap.PreviousPlaying.AsSpan(0, rows * words).CopyTo(previousPlaying.AsSpan(first * words));
             return true;
         }
 
@@ -158,24 +207,30 @@ namespace Sv.Bond
             if (rows <= 0) return;
             Array.Clear(states, first * MaxStatesPerEntity, rows * MaxStatesPerEntity);
             Array.Clear(counts, first, rows);
-            Array.Clear(prevPlayingMasks, first * playingScratch.Length, rows * playingScratch.Length);
+            Array.Clear(previousPlaying, first * playingScratch.Length, rows * playingScratch.Length);
         }
 
         public void Step(float deltaTime, List<Edge> outEdges)
         {
+            if (compactPlaying)
+            {
+                StepCompact(deltaTime, outEdges);
+                return;
+            }
+
             int words = playingScratch.Length;
             for (int entity = firstTouched; entity < endTouched; entity++)
             {
-                if (counts[entity] > 0)
+                ref int count = ref counts[entity];
+                if (count > 0)
                 {
                     Span<ClipState> entityStates = Row(entity);
-                    Playback.Step(entityStates, ref counts[entity], Durations, deltaTime);
+                    Playback.Step(entityStates, ref count, Durations, deltaTime);
                     Array.Clear(playingScratch, 0, words);
-                    int count = counts[entity];
                     for (int i = 0; i < count; i++)
                     {
                         ClipState state = entityStates[i];
-                        if (!state.Clip.IsNone && state.FadeRate >= 0f && !Playback.HasFinished(entityStates, count, state.Layer, state.Clip))
+                        if (IsActive(in state, entityStates, count))
                         {
                             int clip = state.Clip.Value;
                             playingScratch[clip >> 6] |= 1UL << (clip & 63);
@@ -186,8 +241,8 @@ namespace Sv.Bond
                 int offset = entity * words;
                 for (int word = 0; word < words; word++)
                 {
-                    ulong current = counts[entity] > 0 ? playingScratch[word] : 0;
-                    ulong changed = current ^ prevPlayingMasks[offset + word];
+                    ulong current = count > 0 ? playingScratch[word] : 0;
+                    ulong changed = current ^ previousPlaying[offset + word];
                     while (changed != 0)
                     {
                         int bit = Bits.Tzcnt(changed);
@@ -195,8 +250,65 @@ namespace Sv.Bond
                         EdgeKind kind = (current & (1UL << bit)) != 0 ? EdgeKind.ClipStart : EdgeKind.ClipEnd;
                         outEdges?.Add(new Edge(kind, (ushort)(word * 64 + bit), (uint)entity));
                     }
-                    prevPlayingMasks[offset + word] = current;
+                    previousPlaying[offset + word] = current;
                 }
+            }
+        }
+
+        void StepCompact(float deltaTime, List<Edge> outEdges)
+        {
+            Span<ushort> scratch = MemoryMarshal.Cast<ulong, ushort>(playingScratch.AsSpan());
+            int words = playingScratch.Length;
+            for (int entity = firstTouched; entity < endTouched; entity++)
+            {
+                ref int count = ref counts[entity];
+                int live = 0;
+                if (count > 0)
+                {
+                    Span<ClipState> row = Row(entity);
+                    Playback.Step(row, ref count, Durations, deltaTime);
+                    for (int i = 0; i < count; i++)
+                        if (IsActive(in row[i], row, count))
+                            live = InsertClipCode(scratch, live, (ushort)(row[i].Clip.Value + 1));
+                }
+
+                Span<ushort> prior = MemoryMarshal.Cast<ulong, ushort>(previousPlaying.AsSpan(entity * words, words));
+                if ((live == 0 && prior[0] == 0) || (live == 1 && prior[0] == scratch[0] && prior[1] == 0)) continue;
+                int priorCount = prior.IndexOf((ushort)0);
+                if (priorCount < 0) priorCount = prior.Length;
+                ReadOnlySpan<ushort> before = prior.Slice(0, priorCount), current = scratch.Slice(0, live);
+                if (before.SequenceEqual(current)) continue;
+                if (outEdges != null) EmitClipChanges((uint)entity, before, current, outEdges);
+                current.CopyTo(prior);
+                if (live < priorCount) prior.Slice(live, priorCount - live).Clear();
+            }
+        }
+
+        static bool IsActive(in ClipState state, ReadOnlySpan<ClipState> row, int count)
+            => !state.Clip.IsNone && state.FadeRate >= 0f && (count == 1
+                ? state.Wrap != Wrap.Clamp || !(state.Speed >= 0f ? state.Phase >= 1f : state.Phase <= 0f)
+                : !Playback.HasFinished(row, count, state.Layer, state.Clip));
+
+        static int InsertClipCode(Span<ushort> codes, int count, ushort code)
+        {
+            int slot = count;
+            while (slot > 0 && codes[slot - 1] > code) slot--;
+            if (slot > 0 && codes[slot - 1] == code) return count;
+            if (slot < count) codes.Slice(slot, count - slot).CopyTo(codes.Slice(slot + 1));
+            codes[slot] = code;
+            return count + 1;
+        }
+
+        static void EmitClipChanges(uint entity, ReadOnlySpan<ushort> before, ReadOnlySpan<ushort> after, List<Edge> output)
+        {
+            int i = 0, j = 0;
+            while (i < before.Length || j < after.Length)
+            {
+                int oldCode = i < before.Length ? before[i] : int.MaxValue;
+                int newCode = j < after.Length ? after[j] : int.MaxValue;
+                if (oldCode == newCode) { i++; j++; }
+                else if (oldCode < newCode) { output.Add(new Edge(EdgeKind.ClipEnd, (ushort)(oldCode - 1), entity)); i++; }
+                else { output.Add(new Edge(EdgeKind.ClipStart, (ushort)(newCode - 1), entity)); j++; }
             }
         }
     }

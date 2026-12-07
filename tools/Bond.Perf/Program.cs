@@ -1,14 +1,49 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Bond;
 using SA.Animation;
 using Sv.Bond;
 
-static class Program
+static partial class Program
 {
     static double Ns(long ticks, int n) => ticks * (1e9 / Stopwatch.Frequency) / n;
 
-    static void Main()
+    [DllImport("libc", EntryPoint = "clock_gettime")]
+    static extern int ClockGetTime(int clock, out Timespec stamp);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct Timespec { public nint Seconds, Nanoseconds; }
+
+    static long LinuxThreadCpuNanoseconds()
     {
+        const int ClockThreadCpuTimeId = 3;
+        if (ClockGetTime(ClockThreadCpuTimeId, out var stamp) != 0)
+            throw new InvalidOperationException("thread CPU clock unavailable");
+        return (long)stamp.Seconds * 1_000_000_000L + stamp.Nanoseconds;
+    }
+
+    static void Main(string[] args)
+    {
+        if (args is ["--catalog-control"])
+        {
+            CatalogControl(4, 4096, false);
+            CatalogControl(512, 4096, true);
+            CatalogControl(4096, 4096, true);
+            CatalogControl(4096, 64, true);
+            return;
+        }
+        if (args is ["--snapshot-control"])
+        {
+            SnapshotControl(dense: true, window: 64);
+            SnapshotControl(dense: true, window: 8);
+            SnapshotControl(dense: false, window: 64);
+            return;
+        }
+        if (args is ["--dense-replay-control"])
+        {
+            DenseReplayControl();
+            return;
+        }
         Snapshots(512, 32, true, false);
         Snapshots(4096, 64, false, true);
         Snapshots(4096, 64, true, true);
@@ -45,6 +80,114 @@ static class Program
         if (bridge.CountOf(entities - 1) != 1 || bridge.NormalizedTime(entities - 1, 0) <= 0 || warm != 0)
             throw new InvalidOperationException("snapshot parity/allocation failure");
         if (print) Console.WriteLine(FormattableString.Invariant($"snapshot entities={entities} touched={(dense ? entities : 1)} ring={window} setup_fill_bytes={allocated} capture_ns={Ns(capture, repeats):F1} restore_ns={Ns(restore, repeats):F1} warm_bytes={warm} phase={bridge.NormalizedTime(entities - 1, 0):R}"));
+    }
+
+    static void SnapshotControl(bool dense, int window)
+    {
+        const int entities = 4096, blocks = 5;
+        int iterations = dense ? 1024 : 8192;
+        int first = dense ? 0 : entities - 1;
+        var durations = new[] { 2f, 3f, 4f };
+        var bridge = new SaBridgeState(durations, entities, 8, window);
+        for (int e = first; e < entities; e++)
+            Playback.Play(bridge.StatesOf(e), ref bridge.CountRef(e), ClipIndex.At(e % 3, 3), PlayOptions.Default);
+        Span<ClipState> last = bridge.StatesOf(entities - 1);
+        Span<float> expected = stackalloc float[window];
+        for (uint frame = 0; frame < window; frame++)
+        {
+            bridge.Step(1f / 60f, null);
+            bridge.CaptureSnapshot(frame);
+        }
+
+        bool cpuClock = OperatingSystem.IsLinux() && Environment.Is64BitProcess;
+        long CpuStamp() => cpuClock ? LinuxThreadCpuNanoseconds() : 0;
+        for (int block = -1; block < blocks; block++)
+        {
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            long cpuStart = CpuStamp(), wallStart = Stopwatch.GetTimestamp();
+            for (int i = 0; i < iterations; i++)
+            {
+                int slot = i % window;
+                last[0].Phase = expected[slot] = 0.125f + (slot + block + 1) / 128f;
+                bridge.CaptureSnapshot((uint)slot);
+            }
+            double captureWall = Ns(Stopwatch.GetTimestamp() - wallStart, iterations);
+            double captureCpu = cpuClock ? (CpuStamp() - cpuStart) / (double)iterations : double.NaN;
+            cpuStart = CpuStamp(); wallStart = Stopwatch.GetTimestamp();
+            for (int i = 0; i < iterations; i++)
+                if (!bridge.RestoreSnapshot((uint)(i * 17 % window))) throw new InvalidOperationException("snapshot missing");
+            double restoreWall = Ns(Stopwatch.GetTimestamp() - wallStart, iterations);
+            double restoreCpu = cpuClock ? (CpuStamp() - cpuStart) / (double)iterations : double.NaN;
+            long warm = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            if (last[0].Phase != expected[(iterations - 1) * 17 % window] || bridge.CountOf(first) != 1 || (block >= 0 && warm != 0))
+                throw new InvalidOperationException("snapshot parity/allocation failure");
+            if (block >= 0)
+                Console.WriteLine(FormattableString.Invariant($"control active={entities - first} window={window} block={block} capture_wall_ns={captureWall:F1} capture_cpu_ns={captureCpu:F1} restore_wall_ns={restoreWall:F1} restore_cpu_ns={restoreCpu:F1} warm_bytes={warm}"));
+        }
+    }
+
+    static void DenseReplayControl()
+    {
+        const int entities = 4096, window = 64, depth = 30, samples = 15;
+        const uint rewind = 39, end = rewind + depth;
+        static SaBridgeState NewBridge()
+        {
+            var bridge = new SaBridgeState(new[] { 2f, 3f }, entities, snapshotWindow: window);
+            for (int row = 0; row < entities; row++)
+                Playback.Play(bridge.StatesOf(row), ref bridge.CountRef(row), ClipIndex.At(0, 2), PlayOptions.Default);
+            return bridge;
+        }
+        static void Frame(SaBridgeState bridge, uint frame, bool corrected, List<Edge> edges)
+        {
+            bridge.CaptureSnapshot(frame);
+            if (corrected && frame == rewind + 5)
+            {
+                for (int row = 0; row < entities; row += 65)
+                    Playback.Play(bridge.StatesOf(row), ref bridge.CountRef(row), ClipIndex.At(1, 2), PlayOptions.Default);
+            }
+            bridge.Step(1f / 60f, edges);
+        }
+        var prediction = NewBridge();
+        var authoritative = NewBridge();
+        var expected = new List<Edge>(256);
+        var replayed = new List<Edge>(256);
+        for (uint frame = 0; frame < end; frame++)
+        {
+            Frame(prediction, frame, false, null);
+            Frame(authoritative, frame, true, frame < rewind ? null : expected);
+        }
+        if (expected.Count == 0 || prediction.IsPlaying(0, 1) || !authoritative.IsPlaying(0, 1))
+            throw new InvalidOperationException("correction did not affect the timeline");
+        bool cpuClock = OperatingSystem.IsLinux() && Environment.Is64BitProcess;
+        var wall = new double[samples];
+        var cpu = new double[samples];
+        for (int i = -1; i < samples; i++)
+        {
+            replayed.Clear();
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            long cpuStart = cpuClock ? LinuxThreadCpuNanoseconds() : 0;
+            long wallStart = Stopwatch.GetTimestamp();
+            if (!prediction.RestoreSnapshot(rewind)) throw new InvalidOperationException("rewind missed");
+            for (uint frame = rewind; frame < end; frame++) Frame(prediction, frame, true, replayed);
+            double elapsed = Ns(Stopwatch.GetTimestamp() - wallStart, 1);
+            double cpuElapsed = cpuClock ? LinuxThreadCpuNanoseconds() - cpuStart : double.NaN;
+            if (i >= 0 && GC.GetAllocatedBytesForCurrentThread() != allocated)
+                throw new InvalidOperationException("warm replay allocated");
+            if (!replayed.SequenceEqual(expected)) throw new InvalidOperationException("replay edges diverged");
+            for (int row = 0; row < entities; row++)
+            {
+                if (prediction.CountOf(row) != authoritative.CountOf(row) ||
+                    prediction.IsPlaying(row, 1) != authoritative.IsPlaying(row, 1))
+                    throw new InvalidOperationException("replay counts or clips diverged");
+                ushort clip = (ushort)(row % 65 == 0 ? 1 : 0);
+                if (prediction.NormalizedTime(row, clip) != authoritative.NormalizedTime(row, clip))
+                    throw new InvalidOperationException("replay phase diverged");
+            }
+            if (i >= 0) { wall[i] = elapsed; cpu[i] = cpuElapsed; }
+        }
+        Array.Sort(wall);
+        Array.Sort(cpu);
+        Console.WriteLine(FormattableString.Invariant($"dense_replay active={entities} window={window} depth={depth} samples={samples} replay_wall_ns={wall[samples / 2]:F1} replay_cpu_ns={cpu[samples / 2]:F1} warm_bytes=0 edges={expected.Count}"));
     }
 
     static void SparseReplay()

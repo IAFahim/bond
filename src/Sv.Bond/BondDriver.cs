@@ -41,13 +41,16 @@ namespace Sv.Bond
 
         protected bool ForwardOpsToBridges = true;
 
+        const int InputForgetInterval = 64;
+        const int MaxPooledInputs = 256;
         readonly List<IHostBridge> bridges = new List<IHostBridge>(4);
         long[] bridgeTicks = Array.Empty<long>();
         long[] lastBridgeTicks = Array.Empty<long>();
         readonly List<Edge> frameEdges = new List<Edge>(128);
         readonly List<Edge> bridgeEdges = new List<Edge>(64);
         readonly List<Edge> pendingInputs = new List<Edge>(16);
-        readonly Dictionary<uint, Edge[]> inputHistory = new Dictionary<uint, Edge[]>();
+        readonly Dictionary<uint, InputFrame> inputHistory = new Dictionary<uint, InputFrame>();
+        Stack<Edge[]>[] freeInputFrames;
         readonly List<uint> forgetting = new List<uint>(16);
         Edge* edges;
         Edge* scratch;
@@ -158,19 +161,29 @@ namespace Sv.Bond
             for (int i = 0; i < svEvents; i++)
                 frameEdges.Add(new Edge(evs[i].Entered ? EdgeKind.EventEnter : EdgeKind.EventLeave, (ushort)evs[i].Event, (uint)evs[i].Slot));
 
-            inputHistory.TryGetValue(frame, out Edge[] earlier);
-            if (earlier != null)
-                frameEdges.AddRange(earlier);
+            inputHistory.TryGetValue(frame, out InputFrame earlier);
+            if (earlier.Count != 0)
+                AppendInputFrame(frameEdges, earlier.Edges, earlier.Count);
             if (pendingInputs.Count > 0)
             {
                 frameEdges.AddRange(pendingInputs);
-                var all = new Edge[(earlier?.Length ?? 0) + pendingInputs.Count];
-                earlier?.CopyTo(all, 0);
-                pendingInputs.CopyTo(all, earlier?.Length ?? 0);
-                inputHistory[frame] = all;
+                int total = earlier.Count + pendingInputs.Count;
+                if (earlier.Edges == null || total > earlier.Edges.Length)
+                {
+                    Edge[] old = earlier.Edges;
+                    earlier.Edges = RentInputFrame(total);
+                    if (old != null)
+                    {
+                        Array.Copy(old, earlier.Edges, earlier.Count);
+                        RecycleInputFrame(old);
+                    }
+                }
+                pendingInputs.CopyTo(earlier.Edges, earlier.Count);
+                earlier.Count = total;
+                inputHistory[frame] = earlier;
                 pendingInputs.Clear();
             }
-            if ((frame & 63) == 0)
+            if ((frame & (InputForgetInterval - 1)) == 0)
                 ForgetInputsBefore(Bond.Input.BaseFrame);
             long edged = Stopwatch.GetTimestamp();
 
@@ -314,14 +327,29 @@ namespace Sv.Bond
 
         public bool RewindAndReplay(uint targetFrame, uint replayTo, out uint at)
         {
-            Edge[] waiting = pendingInputs.Count == 0 ? Array.Empty<Edge>() : pendingInputs.ToArray();
-            pendingInputs.Clear();
-            bool back = TryGoBack(targetFrame, out at);
-            if (back)
-                while (Bond.NextFrame < replayTo)
-                    Tick();
-            pendingInputs.AddRange(waiting);
-            return back;
+            int count = pendingInputs.Count;
+            Edge[] waiting = null;
+            if (count != 0)
+            {
+                waiting = RentInputFrame(count);
+                pendingInputs.CopyTo(waiting);
+                pendingInputs.Clear();
+            }
+            try
+            {
+                bool back = TryGoBack(targetFrame, out at);
+                if (back)
+                    while (Bond.NextFrame < replayTo)
+                        Tick();
+                if (waiting != null)
+                    AppendInputFrame(pendingInputs, waiting, count);
+                return back;
+            }
+            finally
+            {
+                if (waiting != null)
+                    RecycleInputFrame(waiting);
+            }
         }
 
         public int ExportFramePacket(uint frame, Span<byte> dst, out int opCount)
@@ -394,7 +422,60 @@ namespace Sv.Bond
             foreach (uint kept in inputHistory.Keys)
                 if (kept < frame) forgetting.Add(kept);
             for (int i = 0; i < forgetting.Count; i++)
-                inputHistory.Remove(forgetting[i]);
+            {
+                uint expired = forgetting[i];
+                RecycleInputFrame(inputHistory[expired].Edges);
+                inputHistory.Remove(expired);
+            }
+        }
+
+        static int InputBucket(int count, out int capacity)
+        {
+            if (count <= 8)
+            {
+                capacity = count;
+                return count - 1;
+            }
+            int bucket = 8;
+            for (capacity = 16; capacity < count; capacity *= 2)
+                bucket++;
+            return bucket;
+        }
+
+        static void AppendInputFrame(List<Edge> dst, Edge[] edges, int count)
+        {
+            if (count == edges.Length)
+                dst.AddRange(edges);
+            else
+                for (int i = 0; i < count; i++)
+                    dst.Add(edges[i]);
+        }
+
+        Edge[] RentInputFrame(int count)
+        {
+            if (count > MaxPooledInputs) return new Edge[count];
+            int bucket = InputBucket(count, out int capacity);
+            Stack<Edge[]> free = freeInputFrames?[bucket];
+            return free != null && free.Count != 0 ? free.Pop() : new Edge[capacity];
+        }
+
+        void RecycleInputFrame(Edge[] edges)
+        {
+            if (edges.Length > MaxPooledInputs) return;
+            int bucket = InputBucket(edges.Length, out _);
+            if (freeInputFrames == null)
+                freeInputFrames = new Stack<Edge[]>[InputBucket(MaxPooledInputs, out _) + 1];
+            Stack<Edge[]> free = freeInputFrames[bucket];
+            if (free == null)
+                freeInputFrames[bucket] = free = new Stack<Edge[]>();
+            if (free.Count < InputForgetInterval)
+                free.Push(edges);
+        }
+
+        struct InputFrame
+        {
+            public Edge[] Edges;
+            public int Count;
         }
 
         protected virtual void Disposing()
@@ -409,6 +490,7 @@ namespace Sv.Bond
             for (int i = 0; i < bridges.Count; i++)
                 bridges[i].Dispose();
             bridges.Clear();
+            freeInputFrames = null;
             Mem.Free(edges);
             Mem.Free(scratch);
             Mem.Free(remoteOps);

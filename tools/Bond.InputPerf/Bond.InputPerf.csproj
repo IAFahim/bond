@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Bond.Gen/Bond.Gen.csproj" />
+    <ProjectReference Include="../../src/Sv.Bond/Sv.Bond.csproj" />
+    <ProjectReference Include="../../../sv/tests/Sv.Kernels.Lego/Sv.Kernels.Lego.csproj" />
+    <Compile Include="../../tests/Bond.Integration.Tests/TestArenaHelper.cs" Link="TestArenaHelper.cs" />
+  </ItemGroup>
+</Project>
