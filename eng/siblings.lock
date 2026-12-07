@@ -3,8 +3,8 @@
 # fails when a checkout is missing, dirty, or not at the pinned commit (unless BOND_SIBLINGS=any).
 # Re-pin after a green run against newer commits: bash eng/bond-verify.sh pin
 # name             remote                                        commit
-sv               https://github.com/IAFahim/sv.git             543621d23f0dc9b6b1d0903f107c8cca25281b1a
-tl               https://github.com/IAFahim/tl.git             6604e4aa9dd0757d6bf5ce355f0b703af0815834
-grid-influence   https://github.com/IAFahim/grid-influence     bb143adf823ce9e4bb6d83be5ee2e3f34f337fed
-sa-motion        https://github.com/IAFahim/sa-motion.git      849304c1763e6870700a3c2ef2f59bf5678963e3
-needle-cs        https://github.com/iafahim/needle-cs          7fb19288ff0db862c90bbcd60d727d55ab21c200
+sv               https://github.com/IAFahim/sv.git             0dbaf6e0a73ad45c3c1aa8d7d9ec7813e69a8a9d
+tl               https://github.com/IAFahim/tl.git             c39e92cefab44818f190ff0d0fecdb3c8193deb3
+grid-influence   https://github.com/IAFahim/grid-influence     bc3fc6835bd5dc59e7e914f234b6dd5f8e2f6074
+sa-motion        https://github.com/IAFahim/sa-motion.git      735e64dfdfe64106d6f12470f896cfd657bb2fa7
+needle-cs        https://github.com/iafahim/needle-cs          4f845bde48c6f3c6967f3271546a18d1c84ce296
