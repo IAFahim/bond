@@ -493,6 +493,57 @@ namespace Bond.Tests
             T.Equal(TextError.BadName, RuleWords.Parse("When \"Hit is pressed, then Xyz.", ref names, out _).Error, "an open quote");
         }
 
+        struct MaxReadBackNames : IRuleNames
+        {
+            public int NameOf(NameKind kind, uint id, Span<byte> destination)
+            {
+                destination.Fill((byte)('a' + (int)kind));
+                destination[0] = 0xC3;
+                destination[1] = 0xA9;
+                destination[2] = (byte)('A' + id);
+                return destination.Length;
+            }
+
+            public bool Find(NameKind kind, ReadOnlySpan<byte> name, out uint id)
+            {
+                id = name.Length < 3 ? uint.MaxValue : (uint)(name[2] - 'A');
+                return id < 16;
+            }
+        }
+
+        public static void Rule_words_bounds_and_failure_allocation()
+        {
+            T.Begin("rule words scratch");
+            MaxReadBackNames names = default;
+            ReactorDef crowded = new ReactorDef { Edge = EdgeKind.ClipStart, EdgeId = 11, Class = ClassKind.Holds, ClassArg = 9, CondCount = 4, EffectCount = 4 };
+            Cond* cond = &crowded.C0;
+            Effect* effect = &crowded.E0;
+            for (ushort i = 0; i < 4; i++)
+            {
+                cond[i] = Cond.Ratio(i, Cmp.Le, 13 + i, 7, (ushort)(i + 4));
+                effect[i] = new Effect(i, int.MinValue + i, int.MaxValue - i, EffectTo.Other, uint.MaxValue - i);
+            }
+
+            Span<byte> exact = stackalloc byte[4096];
+            TextResult canonical = RuleText.Write(ref crowded, exact, ref names);
+            TextResult display = RuleWords.Write(ref crowded, ref names, out string words);
+            T.Check(canonical.Ok && canonical.Position > 3500, "bounded read-back exercises nearly all of the scratch");
+            T.Equal(canonical.Error, display.Error, "the same status");
+            T.Equal(canonical.Position, display.Position, "the same exact UTF-8 length");
+            T.Equal(RuleWords.FromExact(Encoding.UTF8.GetString(exact.Slice(0, canonical.Position))), words, "long UTF-8 names are unchanged");
+            T.Equal("When \"pressed\" is pressed, then \"EXACTLY\".", RuleWords.FromExact("WHEN input pressed THEN EXACTLY"), "maximum-length keywords still need quotes");
+
+            ReactorDef malformed = default;
+            for (int i = 0; i < 100; i++) RuleWords.Write(ref malformed, ref names, out _);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            TextResult invalid = RuleWords.Write(ref malformed, ref names, out string missing);
+            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            T.Equal(TextError.Malformed, invalid.Error, "empty definition refused");
+            T.Equal(0, invalid.Position, "empty definition starts at zero");
+            T.Check(missing == null, "no words on failure");
+            T.Equal(0L, allocated, "the malformed read-back allocates nothing");
+        }
+
         static string FromText(string exact)
         {
             T.Check(Parse(exact, out ReactorDef d).Ok, "parse " + exact);
