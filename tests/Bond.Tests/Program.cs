@@ -76,6 +76,7 @@ namespace Bond.Tests
             Run("canonical form (brute force)", RuleTests.Canonical_form_matches_brute_force);
             Run("rule text round trips", RuleTests.Rule_text_round_trips);
             Run("rule words round trip", RuleTests.Rule_words_round_trip);
+            Run("rule words scratch", RuleTests.Rule_words_bounds_and_failure_allocation);
             Run("spoken targets: a name the sentence says", SpokenTargetTests.A_name_the_sentence_says_beats_a_generic_my_target);
             Run("spoken targets against their slow form", SpokenTargetTests.Spoken_targets_match_their_slow_form);
             Run("spoken targets allocate nothing", SpokenTargetTests.Spoken_targets_allocate_nothing);

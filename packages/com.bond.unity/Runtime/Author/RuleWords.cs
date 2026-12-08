@@ -25,8 +25,11 @@ namespace Bond.Author
     /// </summary>
     public static class RuleWords
     {
+        const int MaxKeywordLength = 7;
+
         static bool IsKeyword(string word)
         {
+            if (word.Length > MaxKeywordLength) return false;
             switch (word.ToUpperInvariant())
             {
                 case "WHEN": case "IS": case "PRESSED": case "THE": case "EVENT": case "CLIP": case "STARTS": case "ENDS":
@@ -45,10 +48,10 @@ namespace Bond.Author
             where TNames : struct, IRuleNames
         {
             words = null;
-            byte[] buffer = new byte[4096];
+            Span<byte> buffer = stackalloc byte[4096];
             TextResult w = RuleText.Write(ref d, buffer, ref names);
             if (!w.Ok) return w;
-            words = FromExact(Encoding.UTF8.GetString(buffer, 0, w.Position));
+            words = FromExact(Encoding.UTF8.GetString(buffer.Slice(0, w.Position)));
             if (words == null) { w.Error = TextError.Malformed; w.Position = 0; }
             return w;
         }
@@ -89,23 +92,23 @@ namespace Bond.Author
                 {
                     string kind = t[i - 1].Text;
                     if (i + 1 >= t.Count) return null;
-                    string name = Name(t[i++]);
+                    Token name = t[i++];
                     string edge = t[i++].Text;
                     if (edge != "starts" && edge != "ends") return null;
-                    sb.Append("the ").Append(name).Append(' ').Append(kind).Append(' ').Append(edge);
+                    AppendName(sb.Append("the "), name).Append(' ').Append(kind).Append(' ').Append(edge);
                     break;
                 }
                 case "input":
                     if (i >= t.Count) return null;
-                    sb.Append(Name(t[i++])).Append(" is pressed");
+                    AppendName(sb, t[i++]).Append(" is pressed");
                     break;
                 case "area":
                 {
                     if (i + 1 >= t.Count) return null;
-                    string name = Name(t[i++]);
+                    Token name = t[i++];
                     string edge = t[i++].Text;
-                    if (edge == "entered") sb.Append("a unit enters ").Append(name);
-                    else if (edge == "left") sb.Append("a unit leaves ").Append(name);
+                    if (edge == "entered") AppendName(sb.Append("a unit enters "), name);
+                    else if (edge == "left") AppendName(sb.Append("a unit leaves "), name);
                     else return null;
                     break;
                 }
@@ -119,8 +122,8 @@ namespace Bond.Author
                 sb.Append(", for ");
                 string cls = t[i++].Text;
                 if (cls == "unit") sb.Append("unit ").Append(t[i++].Text);
-                else if (cls == "template") sb.Append("every ").Append(Name(t[i++]));
-                else if (cls == "holders" && Is(t, i, "of", exactCase: true) && i + 1 < t.Count) { i++; sb.Append("holders of ").Append(Name(t[i++])); }
+                else if (cls == "template") AppendName(sb.Append("every "), t[i++]);
+                else if (cls == "holders" && Is(t, i, "of", exactCase: true) && i + 1 < t.Count) { i++; AppendName(sb.Append("holders of "), t[i++]); }
                 else return null;
             }
 
@@ -133,25 +136,25 @@ namespace Bond.Author
                     if (i >= t.Count) return null;
                     if (Is(t, i, "not", exactCase: true) && Is(t, i + 1, "in", exactCase: true) && i + 2 < t.Count)
                     {
-                        sb.Append("it is not in ").Append(Name(t[i + 2]));
+                        AppendName(sb.Append("it is not in "), t[i + 2]);
                         i += 3;
                     }
                     else if (Is(t, i, "in", exactCase: true) && i + 1 < t.Count)
                     {
-                        sb.Append("it is in ").Append(Name(t[i + 1]));
+                        AppendName(sb.Append("it is in "), t[i + 1]);
                         i += 2;
                     }
                     else
                     {
                         if (i + 2 >= t.Count) return null;
-                        string lane = Name(t[i++]);
+                        Token lane = t[i++];
                         string cmp = CmpWords(t[i++].Text);
                         if (cmp == null) return null;
-                        sb.Append(lane).Append(" is ").Append(cmp).Append(' ').Append(t[i++].Text);
+                        AppendName(sb, lane).Append(" is ").Append(cmp).Append(' ').Append(t[i++].Text);
                         if (Is(t, i, "of", exactCase: true))
                         {
                             if (i + 1 >= t.Count) return null;
-                            sb.Append(" of ").Append(Name(t[i + 1]));
+                            AppendName(sb.Append(" of "), t[i + 1]);
                             i += 2;
                         }
                     }
@@ -166,7 +169,7 @@ namespace Bond.Author
             while (true)
             {
                 if (i >= t.Count) return null;
-                sb.Append(Name(t[i++]));
+                AppendName(sb, t[i++]);
                 if (i < t.Count && IsNumber(t[i])) sb.Append(' ').Append(t[i++].Text);
                 if (Is(t, i, "for", exactCase: true))
                 {
@@ -463,10 +466,10 @@ namespace Bond.Author
         }
 
         /// <summary>A name from the exact text, quoted again when the words would read it as a keyword.</summary>
-        static string Name(Token t)
+        static StringBuilder AppendName(StringBuilder target, Token t)
         {
-            if (t.Quoted || IsKeyword(t.Text)) return "\"" + t.Text + "\"";
-            return t.Text;
+            if (t.Quoted || IsKeyword(t.Text)) return target.Append('"').Append(t.Text).Append('"');
+            return target.Append(t.Text);
         }
 
         static string CmpWords(string cmp)
