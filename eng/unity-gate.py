@@ -80,28 +80,39 @@ def editor():
 
 def evidence(phase, xml):
     root = ET.parse(xml).getroot()
-    require(root.tag == "test-run" and root.get("result") == "Passed", f"{phase}: no passing test-run")
-    total, passed, failed = (int(root.attrib[k]) for k in ("total", "passed", "failed"))
-    all_cases = list(root.iter("test-case"))
-    require(total > 0 and 0 < passed <= total and failed == 0 and len(all_cases) == total
-            and sum(c.get("result") == "Passed" for c in all_cases) == passed, f"{phase}: test counts disagree")
+    require(root.tag == "test-run", f"{phase}: missing NUnit test-run")
+    total, passed, failed, skipped, inconclusive = (
+        int(root.attrib[k]) for k in ("total", "passed", "failed", "skipped", "inconclusive"))
+    cases = list(root.iter("test-case"))
+    passed_cases = [case for case in cases if case.get("result") == "Passed"]
+    exceptional = [case for case in cases if case.get("result") != "Passed"]
+    screenshot_skipped = phase == "PlayMode" and len(exceptional) == 1 and (
+        exceptional[0].get("fullname"), exceptional[0].get("result"), exceptional[0].get("label")
+    ) == (SCREENSHOT, "Skipped", "Ignored")
+    require(total == len(cases) == passed + skipped and passed == len(passed_cases) > 0 and
+            failed == inconclusive == 0 and skipped == len(exceptional) and
+            (not exceptional or screenshot_skipped), f"{phase}: unexpected failed, skipped or unreported tests")
+    require(root.get("result") == "Passed" or (screenshot_skipped and root.get("result") == "Skipped:Ignored"),
+            f"{phase}: unexpected run result {root.get('result')}")
     deps = read(PACKAGES / "manifest.json")["dependencies"]
     expected = set()
     for path in (OWN / "Tests").glob(f"{phase}*/*.asmdef"):
         asm = read(path)
         if all(d["name"] in deps for d in asm["versionDefines"]):
-            expected.add(asm["name"] + ".dll")
+            expected.add(asm["name"])
     require(expected, f"{phase}: no expected Bond test assemblies")
-    assemblies = {Path(s.get("name", "").replace("\\", "/")).name: s for s in root.iter("test-suite")
-                  if s.get("type") == "Assembly"}
+    assemblies = {}
+    for suite in root.iter("test-suite"):
+        if suite.get("type") == "Assembly":
+            name = suite.get("name")
+            require(name and name not in assemblies, f"{phase}: missing or duplicate assembly name {name}")
+            assemblies[name] = suite
     for name in sorted(expected):
         require(name in assemblies, f"{phase}: missing {name}")
-        cases = list(assemblies[name].iter("test-case"))
-        require(any(c.get("result") == "Passed" for c in cases), f"{name}: no passing test cases")
-        for c in cases:
-            require(c.get("result") == "Passed" or (c.get("fullname") == SCREENSHOT and c.get("result") == "Skipped"),
-                    f"{name}: unexpected {c.get('result')} in {c.get('fullname')}")
-    print(f"{phase}: {passed}/{total} passed, {failed} failed; {len(expected)} Bond assemblies", flush=True)
+        require(any(case.get("result") == "Passed" for case in assemblies[name].iter("test-case")),
+                f"{name}: no passing test cases")
+    print(f"{phase}: {passed}/{total} passed, {failed} failed, {skipped} skipped; {len(expected)} Bond assemblies",
+          flush=True)
 
 
 def test():
