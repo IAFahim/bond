@@ -121,8 +121,8 @@ def test():
             require(re.search(r"(?m)^Initialize engine version: 7\d+\.", output), f"{phase}: missing Unity 7 startup")
             for line in output.splitlines():
                 normalized = line.replace("\\", "/")
-                require(not re.search(r"\berror (CS|BC)\d+\b", line), line)
-                if re.search(r"\bwarning CS\d+\b", line):
+                require(not re.search(r"\berror [A-Z][A-Z0-9-]*\d+\b", line), line)
+                if re.search(r"\bwarning [A-Z][A-Z0-9-]*\d+\b", line):
                     require(not re.search(r"(?:com\.bond\.unity\b|\bAssets/)", normalized), line)
             if phase != "compile":
                 evidence(phase, xml)
