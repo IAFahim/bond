@@ -105,9 +105,19 @@ namespace Sv.Bond
             entityY = new float[TrackedEntities];
             entityTracked = new bool[TrackedEntities];
             inArea = new bool[TrackedEntities];
-            snapshots = new Snapshot[SnapshotWindow];
-            for (int i = 0; i < SnapshotWindow; i++)
-                snapshots[i] = new Snapshot(MaxSources, TrackedEntities);
+            if (ownerHistory != null)
+                snapshots = NewSnapshots(false);
+        }
+
+        Snapshot[] NewSnapshots(bool withWorld)
+        {
+            var ring = new Snapshot[SnapshotWindow];
+            for (int i = 0; i < ring.Length; i++)
+            {
+                ring[i] = new Snapshot(MaxSources, TrackedEntities);
+                if (withWorld) ring[i].GiBytes = new byte[4096];
+            }
+            return ring;
         }
 
         public static GiBridgeState WithOwnWorld(
@@ -144,6 +154,7 @@ namespace Sv.Bond
             OwnsWorld = true;
             try
             {
+                snapshots = NewSnapshots(true);
                 spareWorld = Gi.World.New();
             }
             catch
@@ -151,8 +162,6 @@ namespace Sv.Bond
                 Gi.World.Free(WorldId);
                 throw;
             }
-            for (int i = 0; i < SnapshotWindow; i++)
-                snapshots[i].GiBytes = new byte[4096];
         }
 
         static byte NewWorld(int gridPower, float gridSize, int stampWidth, int stampHeight, sbyte stampValue, out byte grid, out byte layer, out byte stamp)
@@ -268,7 +277,7 @@ namespace Sv.Bond
 
         public void CaptureSnapshot(uint frame)
         {
-            if (disposed) return;
+            if (disposed || snapshots == null) return;
             Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
             snap.Valid = false;
             if (OwnsWorld)
@@ -286,7 +295,7 @@ namespace Sv.Bond
                     return;
                 snap.GiByteCount = written;
             }
-            else if (ownerHistory == null || !ownerHistory.Capture(frame, WorldId))
+            else if (!ownerHistory.Capture(frame, WorldId))
             {
                 return;
             }
@@ -301,7 +310,7 @@ namespace Sv.Bond
 
         public bool CanRestore(uint frame)
         {
-            if (disposed) return false;
+            if (disposed || snapshots == null) return false;
             Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
             return snap.Valid && snap.Frame == frame && (!OwnsWorld || snap.GiByteCount > 0);
         }

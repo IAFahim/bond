@@ -92,6 +92,31 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void BorrowedGiWithoutOwnerKeepsAllocationIndependentOfWindow()
+        {
+            static long Cost(int window)
+            {
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                using var bridge = new GiBridgeState(0, 0, 0, 0, snapshotWindow: window);
+                long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+                Assert.Equal(window, bridge.SnapshotWindow);
+                foreach (uint frame in new uint[] { 0, 1, 256, uint.MaxValue })
+                {
+                    bridge.CaptureSnapshot(frame);
+                    Assert.False(bridge.CanRestore(frame));
+                    Assert.False(bridge.RestoreSnapshot(frame));
+                }
+                bridge.Dispose();
+                bridge.CaptureSnapshot(0);
+                Assert.False(bridge.CanRestore(0));
+                return bytes;
+            }
+
+            Cost(8);
+            Assert.InRange(Math.Abs(Cost(256) - Cost(8)), 0, 256);
+        }
+
+        [Fact]
         public void BorrowedGiRestoreDoesNotDeleteAnExternalSource()
         {
             byte world = Gi.World.New();
