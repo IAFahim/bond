@@ -309,6 +309,8 @@ MonoBehaviour:
       data:
         Gain: 0
         Ticks: 0
+        Gain_Param: 
+        Ticks_Param: 
 --- !u!114 &-8491374804530765638
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -331,6 +333,8 @@ MonoBehaviour:
       data:
         Gain: 16
         Ticks: 600
+        Gain_Param: 
+        Ticks_Param: 
 --- !u!114 &-5462908991636404026
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -369,6 +373,8 @@ MonoBehaviour:
       data:
         Gain: 16
         Ticks: 600
+        Gain_Param: 
+        Ticks_Param: 
 --- !u!114 &-4507202112557164029
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -422,6 +428,7 @@ MonoBehaviour:
           m_PostInfinity: 2
           m_RotationOrder: 4
         Priority: 0
+        Priority_Param: 
 --- !u!114 &-2702196179775605649
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -444,6 +451,8 @@ MonoBehaviour:
       data:
         Gain: 16
         Ticks: 600
+        Gain_Param: 
+        Ticks_Param: 
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -592,6 +601,7 @@ MonoBehaviour:
           m_PreInfinity: 2
           m_PostInfinity: 2
           m_RotationOrder: 4
+        Gain_Param: 
 --- !u!114 &2327301631652443770
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -932,6 +942,7 @@ MonoBehaviour:
           m_PostInfinity: 2
           m_RotationOrder: 4
         Priority: 0
+        Priority_Param: 
 --- !u!114 &2879424194556565685
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -985,6 +996,7 @@ MonoBehaviour:
           m_PostInfinity: 2
           m_RotationOrder: 4
         Priority: 0
+        Priority_Param: 
 --- !u!114 &3831015339700789069
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1038,6 +1050,7 @@ MonoBehaviour:
           m_PostInfinity: 2
           m_RotationOrder: 4
         Priority: 0
+        Priority_Param: 
 --- !u!114 &5047346769972995885
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1060,6 +1073,8 @@ MonoBehaviour:
       data:
         Gain: 16
         Ticks: 600
+        Gain_Param: 
+        Ticks_Param: 
 --- !u!114 &5625689813930351677
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1147,6 +1162,7 @@ MonoBehaviour:
           m_PreInfinity: 2
           m_PostInfinity: 2
           m_RotationOrder: 4
+        Gain_Param: 
 --- !u!114 &7089105686700036982
 MonoBehaviour:
   m_ObjectHideFlags: 1
@@ -1200,3 +1216,4 @@ MonoBehaviour:
           m_PostInfinity: 2
           m_RotationOrder: 4
         Priority: 0
+        Priority_Param: 

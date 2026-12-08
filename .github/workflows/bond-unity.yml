@@ -1,0 +1,60 @@
+name: Bond Unity
+
+on:
+  push:
+    branches: ['**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bond-unity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unity:
+    name: Bond Unity (${{ matrix.os }})
+    if: github.repository == 'IAFahim/bond' && !github.event.deleted
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: Linux
+            labels: '["self-hosted","unity"]'
+          - os: Windows
+            labels: '["self-hosted","Windows","X64","unity-win"]'
+    runs-on: ${{ fromJSON(matrix.labels) }}
+    timeout-minutes: 90
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      EXPECTED_OS: ${{ matrix.os }}
+      BOND_REPORTS: artifacts/bond-ci/${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.os }}
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Verify checkout, package pins and mirrored C# sources
+        shell: bash
+        run: |
+          test "$RUNNER_OS" = "$EXPECTED_OS"
+          python eng/unity-gate.py pins
+          bash eng/unity-sync.sh --check
+      - name: Compile and run Bond EditMode and PlayMode suites
+        run: python eng/unity-gate.py test
+      - name: Verify Unity did not change the pinned project
+        if: ${{ !cancelled() }}
+        run: git diff --exit-code HEAD -- unity/BondPlayground packages/com.bond.unity
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: bond-unity-${{ matrix.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.BOND_REPORTS }}
+          if-no-files-found: warn
+          retention-days: 7
