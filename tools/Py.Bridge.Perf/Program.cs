@@ -157,7 +157,7 @@ namespace Py.Bridge.Perf
             var edges = new List<Edge>(crates * 4);
             for (int i = 0; i < 5; i++) { edges.Clear(); state.Step(1f / 60f, edges); }
             PyWorld* w = state.World;
-            long bytes = (long)w->Bodies.Length * (sizeof(Body) + sizeof(Motion)) + (long)w->WarmContacts.Length * sizeof(WarmContact) + (long)w->Touching.Length * sizeof(TouchPair);
+            long bytes = w->SnapshotSize;
             var cap = new List<double>();
             var res = new List<double>();
             for (int r = 0; r < 41; r++)

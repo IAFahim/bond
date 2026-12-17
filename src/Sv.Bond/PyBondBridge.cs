@@ -110,6 +110,7 @@ namespace Sv.Bond
         public readonly int SnapshotWindow;
         public readonly bool OwnsWorld;
         public bool DrivesWorld;
+        public int Workers = 1;
         public int TimeScalePermille { get; private set; }
         public int IgnoredOps { get; private set; }
 
@@ -120,20 +121,13 @@ namespace Sv.Bond
         int linkCapacity;
         int triggerMaterial = -1;
         readonly Frame[] frames;
-        int staticEpoch;
         bool disposed;
 
         sealed class Frame
         {
             public uint Number;
             public bool Valid;
-            public int Bodies;
-            public int Joints;
-            public int Warm;
-            public int Touching;
-            public long Tick;
             public int TimeScale;
-            public int StaticEpoch;
             public byte* Data;
             public nuint Capacity;
         }
@@ -315,6 +309,7 @@ namespace Sv.Bond
             if (axis > 2) { IgnoredOps++; return; }
             ref Motion m = ref world->Motions.Ptr[body];
             if (m.InvMass <= 0f) return;
+            world->Wake(body);
             float dv = amount * m.InvMass;
             if (axis == 0) m.Linear.x += dv;
             else if (axis == 1) m.Linear.y += dv;
@@ -324,28 +319,30 @@ namespace Sv.Bond
         void SetEnabled(int body, bool enable)
         {
             ref Body b = ref world->Bodies.Ptr[body];
-            if (enable)
-            {
-                b.BaseMode &= ~Modes.NoCollide;
-                b.Mode &= ~Modes.NoCollide;
-            }
-            else
-            {
-                b.BaseMode |= Modes.NoCollide;
-                b.Mode |= Modes.NoCollide;
-            }
+            uint mode = enable ? b.BaseMode & ~Modes.NoCollide : b.BaseMode | Modes.NoCollide;
+            if (mode == b.BaseMode) return;
+            world->Wake(body);
+            b.BaseMode = mode;
+            b.Mode = enable ? b.Mode & ~Modes.NoCollide : b.Mode | Modes.NoCollide;
+            world->MarkSpansDirty();
         }
 
         void SetLayer(int body, uint bit, bool on)
         {
             ref Body b = ref world->Bodies.Ptr[body];
-            b.BaseFilter.BelongsTo = on ? b.BaseFilter.BelongsTo | bit : b.BaseFilter.BelongsTo & ~bit;
+            uint belongs = on ? b.BaseFilter.BelongsTo | bit : b.BaseFilter.BelongsTo & ~bit;
+            if (belongs == b.BaseFilter.BelongsTo) return;
+            world->Wake(body);
+            b.BaseFilter.BelongsTo = belongs;
             b.Filter.BelongsTo = on ? b.Filter.BelongsTo | bit : b.Filter.BelongsTo & ~bit;
+            world->MarkSpansDirty();
         }
 
         void SetJoint(int joint, bool closed)
         {
             ref Joint j = ref world->Joints.Ptr[joint];
+            world->Wake(j.BodyA);
+            world->Wake(j.BodyB);
             j.Enabled = closed ? (byte)1 : (byte)0;
             if (closed) j.Broken = 0;
         }
@@ -356,9 +353,9 @@ namespace Sv.Bond
             if (!b.IsDynamic && (b.Flags & BodyFlags.Kinematic) == 0)
             {
                 world->SetStaticPose(body, pose);
-                staticEpoch++;
                 return;
             }
+            world->Wake(body);
             b.Pose = pose;
             ref Motion m = ref world->Motions.Ptr[body];
             m.Linear = default;
@@ -372,7 +369,7 @@ namespace Sv.Bond
             {
                 if (TimeScalePermille == 0 || !(deltaTime > 0f)) return;
                 world->FixedDelta = TimeScalePermille == 1000 ? deltaTime : deltaTime * (TimeScalePermille / 1000f);
-                world->Step();
+                world->Step(Workers);
             }
             PyEdges.Translate(world->Events.Ptr, world->Events.Length, links, linkCapacity, outEdges);
         }
@@ -381,11 +378,7 @@ namespace Sv.Bond
         {
             if (disposed) return;
             Frame f = frames[frame % (uint)SnapshotWindow];
-            int n = world->Bodies.Length;
-            int j = world->Joints.Length;
-            int w = world->WarmContacts.Length;
-            int t = world->Touching.Length;
-            nuint bytes = (nuint)n * (nuint)(sizeof(Body) + sizeof(Motion)) + (nuint)j * (nuint)sizeof(Joint) + (nuint)w * (nuint)sizeof(WarmContact) + (nuint)t * (nuint)sizeof(TouchPair);
+            nuint bytes = (nuint)world->SnapshotSize;
             if (bytes > f.Capacity)
             {
                 nuint cap = f.Capacity == 0 ? bytes : bytes + (bytes >> 3);
@@ -393,78 +386,26 @@ namespace Sv.Bond
                 f.Data = (byte*)NativeMemory.AlignedAlloc(cap, 64);
                 f.Capacity = cap;
             }
-            byte* p = f.Data;
-            p = Put(p, world->Bodies.Ptr, n);
-            p = Put(p, world->Motions.Ptr, n);
-            p = Put(p, world->Joints.Ptr, j);
-            p = Put(p, world->WarmContacts.Ptr, w);
-            Put(p, world->Touching.Ptr, t);
-            f.Bodies = n;
-            f.Joints = j;
-            f.Warm = w;
-            f.Touching = t;
-            f.Tick = world->Tick;
+            world->Capture(f.Data);
             f.TimeScale = TimeScalePermille;
-            f.StaticEpoch = staticEpoch;
             f.Number = frame;
             f.Valid = true;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static byte* Put<T>(byte* p, T* src, int count) where T : unmanaged
-        {
-            uint bytes = (uint)(count * sizeof(T));
-            Unsafe.CopyBlockUnaligned(p, src, bytes);
-            return p + bytes;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static byte* Take<T>(byte* p, ref Buf<T> dst, int count) where T : unmanaged
-        {
-            dst.Resize(count);
-            uint bytes = (uint)(count * sizeof(T));
-            Unsafe.CopyBlockUnaligned(dst.Ptr, p, bytes);
-            return p + bytes;
         }
 
         public bool CanRestore(uint frame)
         {
             if (disposed) return false;
             Frame f = frames[frame % (uint)SnapshotWindow];
-            if (!f.Valid || f.Number != frame || f.Bodies != world->Bodies.Length) return false;
-            var now = world->Bodies.Ptr;
-            var then = (Body*)f.Data;
-            for (int i = 0; i < f.Bodies; i++)
-                if (((now[i].Flags ^ then[i].Flags) & BodyFlags.Alive) != 0) return false;
-            return true;
+            return f.Valid && f.Number == frame;
         }
 
-        public string RestoreRefusal => "py (bodies were added or removed since the snapshot)";
+        public string RestoreRefusal => "py (no snapshot of that frame in the window)";
 
         public bool RestoreSnapshot(uint frame)
         {
             if (!CanRestore(frame)) return false;
             Frame f = frames[frame % (uint)SnapshotWindow];
-            byte* p = f.Data;
-            p = Take(p, ref world->Bodies, f.Bodies);
-            p = Take(p, ref world->Motions, f.Bodies);
-            p = Take(p, ref world->Joints, f.Joints);
-            p = Take(p, ref world->WarmContacts, f.Warm);
-            Take(p, ref world->Touching, f.Touching);
-            world->Pushes.Clear();
-            world->Events.Clear();
-            world->Tick = f.Tick;
-            if (f.StaticEpoch != staticEpoch)
-            {
-                var bodies = world->Bodies.Ptr;
-                for (int i = 0; i < f.Bodies; i++)
-                    if (bodies[i].IsAlive && !bodies[i].IsDynamic)
-                    {
-                        world->SetStaticPose(i, bodies[i].Pose);
-                        break;
-                    }
-                staticEpoch = f.StaticEpoch;
-            }
+            world->Restore(f.Data);
             TimeScalePermille = f.TimeScale;
             return true;
         }
