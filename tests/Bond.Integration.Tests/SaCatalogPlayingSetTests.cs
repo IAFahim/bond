@@ -93,6 +93,10 @@ namespace Bond.Integration.Tests
         }
 
         [Theory]
+        [InlineData(1)]
+        [InlineData(2)]
+        [InlineData(3)]
+        [InlineData(4)]
         [InlineData(5)]
         [InlineData(8)]
         [InlineData(32)]
