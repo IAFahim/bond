@@ -219,6 +219,11 @@ namespace Sv.Bond
             }
 
             int words = playingScratch.Length;
+            if (words == 1)
+            {
+                StepSingleWord(deltaTime, outEdges);
+                return;
+            }
             for (int entity = firstTouched; entity < endTouched; entity++)
             {
                 ref int count = ref counts[entity];
@@ -255,10 +260,71 @@ namespace Sv.Bond
             }
         }
 
+        void StepSingleWord(float deltaTime, List<Edge> outEdges)
+        {
+            ClipState[] stateArr = states;
+            int[] countArr = counts;
+            ulong[] prevArr = previousPlaying;
+            float[] durations = Durations;
+            int stride = MaxStatesPerEntity;
+            int first = firstTouched;
+            int end = endTouched;
+            for (int entity = first; entity < end; entity++)
+            {
+                ref int count = ref countArr[entity];
+                ulong current = 0;
+                if (count > 0)
+                {
+                    int rowBase = entity * stride;
+                    Span<ClipState> entityStates = stateArr.AsSpan(rowBase, stride);
+                    Playback.Step(entityStates, ref count, durations, deltaTime);
+                    int n = count;
+                    if (n == 1)
+                    {
+                        ref ClipState st = ref stateArr[rowBase];
+                        if (!st.Clip.IsNone && st.FadeRate >= 0f
+                            && (st.Wrap != Wrap.Clamp || !(st.Speed >= 0f ? st.Phase >= 1f : st.Phase <= 0f)))
+                            current = 1UL << st.Clip.Value;
+                    }
+                    else
+                    {
+                        for (int i = 0; i < n; i++)
+                        {
+                            ref ClipState st = ref stateArr[rowBase + i];
+                            if (IsActive(in st, entityStates, n))
+                                current |= 1UL << st.Clip.Value;
+                        }
+                    }
+                }
+
+                ulong prev = prevArr[entity];
+                ulong changed = current ^ prev;
+                if (changed != 0)
+                {
+                    if (outEdges != null)
+                    {
+                        while (changed != 0)
+                        {
+                            int bit = Bits.Tzcnt(changed);
+                            changed &= changed - 1;
+                            EdgeKind kind = (current & (1UL << bit)) != 0 ? EdgeKind.ClipStart : EdgeKind.ClipEnd;
+                            outEdges.Add(new Edge(kind, (ushort)bit, (uint)entity));
+                        }
+                    }
+                    prevArr[entity] = current;
+                }
+            }
+        }
+
         void StepCompact(float deltaTime, List<Edge> outEdges)
         {
             Span<ushort> scratch = MemoryMarshal.Cast<ulong, ushort>(playingScratch.AsSpan());
             int words = playingScratch.Length;
+            if (words == 1)
+            {
+                StepSingleWord(deltaTime, outEdges);
+                return;
+            }
             for (int entity = firstTouched; entity < endTouched; entity++)
             {
                 ref int count = ref counts[entity];

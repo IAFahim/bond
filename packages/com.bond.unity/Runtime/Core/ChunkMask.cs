@@ -2,6 +2,7 @@ using System;
 using System.Runtime.CompilerServices;
 #if NET10_0_OR_GREATER && !BOND_PORTABLE
 using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
 #endif
 
@@ -30,6 +31,17 @@ namespace Bond
                 {
                     Vector256.Store(ones, m + i);
                     Vector256.Store(ones, m + i + 4);
+                }
+            }
+            else if (AdvSimd.IsSupported && words >= 8)
+            {
+                Vector128<ulong> ones = Vector128<ulong>.AllBitsSet;
+                for (; i <= words - 8; i += 8)
+                {
+                    Vector128.Store(ones, m + i);
+                    Vector128.Store(ones, m + i + 2);
+                    Vector128.Store(ones, m + i + 4);
+                    Vector128.Store(ones, m + i + 6);
                 }
             }
 #endif
@@ -62,6 +74,16 @@ namespace Bond
                     Vector256.Store(Vector256.Load(a + i + 12) & Vector256.Load(b + i + 12), dst + i + 12);
                 }
             }
+            else if (AdvSimd.IsSupported && words >= 8)
+            {
+                for (; i <= words - 8; i += 8)
+                {
+                    Vector128.Store(Vector128.Load(a + i) & Vector128.Load(b + i), dst + i);
+                    Vector128.Store(Vector128.Load(a + i + 2) & Vector128.Load(b + i + 2), dst + i + 2);
+                    Vector128.Store(Vector128.Load(a + i + 4) & Vector128.Load(b + i + 4), dst + i + 4);
+                    Vector128.Store(Vector128.Load(a + i + 6) & Vector128.Load(b + i + 6), dst + i + 6);
+                }
+            }
 #endif
             for (; i <= words - 4; i += 4)
             {
@@ -88,6 +110,16 @@ namespace Bond
                     Vector256.Store(Vector256.Load(a + i + 4) | Vector256.Load(b + i + 4), dst + i + 4);
                     Vector256.Store(Vector256.Load(a + i + 8) | Vector256.Load(b + i + 8), dst + i + 8);
                     Vector256.Store(Vector256.Load(a + i + 12) | Vector256.Load(b + i + 12), dst + i + 12);
+                }
+            }
+            else if (AdvSimd.IsSupported && words >= 8)
+            {
+                for (; i <= words - 8; i += 8)
+                {
+                    Vector128.Store(Vector128.Load(a + i) | Vector128.Load(b + i), dst + i);
+                    Vector128.Store(Vector128.Load(a + i + 2) | Vector128.Load(b + i + 2), dst + i + 2);
+                    Vector128.Store(Vector128.Load(a + i + 4) | Vector128.Load(b + i + 4), dst + i + 4);
+                    Vector128.Store(Vector128.Load(a + i + 6) | Vector128.Load(b + i + 6), dst + i + 6);
                 }
             }
 #endif
@@ -119,6 +151,16 @@ namespace Bond
                     Vector256.Store(Avx2.AndNot(Vector256.Load(b + i + 12), Vector256.Load(a + i + 12)), dst + i + 12);
                 }
             }
+            else if (AdvSimd.IsSupported && words >= 8)
+            {
+                for (; i <= words - 8; i += 8)
+                {
+                    Vector128.Store(AdvSimd.BitwiseClear(Vector128.Load(a + i), Vector128.Load(b + i)), dst + i);
+                    Vector128.Store(AdvSimd.BitwiseClear(Vector128.Load(a + i + 2), Vector128.Load(b + i + 2)), dst + i + 2);
+                    Vector128.Store(AdvSimd.BitwiseClear(Vector128.Load(a + i + 4), Vector128.Load(b + i + 4)), dst + i + 4);
+                    Vector128.Store(AdvSimd.BitwiseClear(Vector128.Load(a + i + 6), Vector128.Load(b + i + 6)), dst + i + 6);
+                }
+            }
 #endif
             for (; i <= words - 4; i += 4)
             {
@@ -146,6 +188,15 @@ namespace Bond
                     if (!Vector256.EqualsAll(acc, Vector256<ulong>.Zero)) return true;
                 }
             }
+            else if (AdvSimd.Arm64.IsSupported && words >= 8)
+            {
+                for (; i <= words - 8; i += 8)
+                {
+                    Vector128<ulong> acc = (Vector128.Load(m + i) | Vector128.Load(m + i + 2))
+                        | (Vector128.Load(m + i + 4) | Vector128.Load(m + i + 6));
+                    if (AdvSimd.Arm64.MaxAcross(acc.AsUInt32()).ToScalar() != 0) return true;
+                }
+            }
 #endif
             for (; i < words; i++)
                 if (m[i] != 0) return true;
@@ -159,6 +210,29 @@ namespace Bond
         {
             long a0 = 0, a1 = 0, a2 = 0, a3 = 0, a4 = 0, a5 = 0, a6 = 0, a7 = 0;
             int i = 0;
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+            if (AdvSimd.Arm64.IsSupported && words >= 8)
+            {
+                byte* bp = (byte*)m;
+                int byteEnd = words * 8;
+                int b = 0;
+                while (b <= byteEnd - 16)
+                {
+                    int chunks = Math.Min(30, (byteEnd - b) >> 4);
+                    Vector128<byte> acc = AdvSimd.PopCount(Vector128.Load(bp + b));
+                    for (int c = 1; c < chunks; c++)
+                        acc += AdvSimd.PopCount(Vector128.Load(bp + b + c * 16));
+                    Vector128<ushort> s16 = AdvSimd.AddPairwiseWidening(acc);
+                    Vector128<uint> s32 = AdvSimd.AddPairwiseWidening(s16);
+                    Vector128<ulong> s64 = AdvSimd.AddPairwiseWidening(s32);
+                    a0 += (long)(s64.GetElement(0) + s64.GetElement(1));
+                    b += chunks * 16;
+                }
+                i = b >> 3;
+                for (; i < words; i++) a0 += Bits.PopCount(m[i]);
+                return a0;
+            }
+#endif
             for (; i <= words - 8; i += 8)
             {
                 a0 += Bits.PopCount(m[i]);
@@ -277,6 +351,17 @@ namespace Bond
                         return op == Cmp.Ne ? ~m : m;
                 }
             }
+            else if (AdvSimd.Arm64.IsSupported && BitConverter.IsLittleEndian)
+            {
+                Vector128<int> vr = Vector128.Create(rhs);
+                Vector128<byte> w = Vector128.Create(0x8040201008040201UL).AsByte();
+                ulong m0 = Pack16(lane64, vr, op, w);
+                ulong m1 = Pack16(lane64 + 16, vr, op, w);
+                ulong m2 = Pack16(lane64 + 32, vr, op, w);
+                ulong m3 = Pack16(lane64 + 48, vr, op, w);
+                ulong m = m0 | (m1 << 16) | (m2 << 32) | (m3 << 48);
+                return op == Cmp.Le || op == Cmp.Ge || op == Cmp.Ne ? ~m : m;
+            }
 #endif
             ulong res = 0;
             switch (op)
@@ -290,6 +375,46 @@ namespace Bond
             }
             return res;
         }
+#if NET10_0_OR_GREATER && !BOND_PORTABLE
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static ulong Pack16(int* p, Vector128<int> vr, Cmp op, Vector128<byte> w)
+        {
+            Vector128<int> v0 = Vector128.Load(p);
+            Vector128<int> v1 = Vector128.Load(p + 4);
+            Vector128<int> v2 = Vector128.Load(p + 8);
+            Vector128<int> v3 = Vector128.Load(p + 12);
+            Vector128<int> c0, c1, c2, c3;
+            switch (op)
+            {
+                case Cmp.Gt:
+                case Cmp.Le:
+                    c0 = AdvSimd.CompareGreaterThan(v0, vr);
+                    c1 = AdvSimd.CompareGreaterThan(v1, vr);
+                    c2 = AdvSimd.CompareGreaterThan(v2, vr);
+                    c3 = AdvSimd.CompareGreaterThan(v3, vr);
+                    break;
+                case Cmp.Lt:
+                case Cmp.Ge:
+                    c0 = AdvSimd.CompareGreaterThan(vr, v0);
+                    c1 = AdvSimd.CompareGreaterThan(vr, v1);
+                    c2 = AdvSimd.CompareGreaterThan(vr, v2);
+                    c3 = AdvSimd.CompareGreaterThan(vr, v3);
+                    break;
+                default:
+                    c0 = AdvSimd.CompareEqual(v0, vr);
+                    c1 = AdvSimd.CompareEqual(v1, vr);
+                    c2 = AdvSimd.CompareEqual(v2, vr);
+                    c3 = AdvSimd.CompareEqual(v3, vr);
+                    break;
+            }
+            Vector128<ushort> s0 = AdvSimd.ExtractNarrowingUpper(AdvSimd.ExtractNarrowingLower(c0.AsUInt32()), c1.AsUInt32());
+            Vector128<ushort> s1 = AdvSimd.ExtractNarrowingUpper(AdvSimd.ExtractNarrowingLower(c2.AsUInt32()), c3.AsUInt32());
+            Vector128<byte> b = AdvSimd.ExtractNarrowingUpper(AdvSimd.ExtractNarrowingLower(s0), s1) & w;
+            b = AdvSimd.Arm64.AddPairwise(b, b);
+            b = AdvSimd.Arm64.AddPairwise(b, b);
+            return AdvSimd.Arm64.AddPairwise(b, b).AsUInt16().ToScalar();
+        }
+#endif
     }
 
     /// <summary>
