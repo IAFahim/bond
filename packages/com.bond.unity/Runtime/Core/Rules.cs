@@ -461,7 +461,7 @@ namespace Bond
                 Effect* dfx = &d->E0;
                 for (int e = 0; e < d->EffectCount; e++)
                 {
-                    ulong c = CausesOf(ref tables, ref dfx[e], depthFrames, true);
+                    ulong c = CausesOf(ref tables, ref dfx[e], depthFrames, true, (d->Flags & ReactorFlags.Held) != 0);
                     if (dfx[e].To == EffectTo.Self)
                     {
                         dSs |= c;
@@ -496,7 +496,7 @@ namespace Bond
                     Effect* rfx = &r->E0;
                     for (int e = 0; e < r->EffectCount; e++)
                     {
-                        ulong c = CausesOf(ref tables, ref rfx[e], depthFrames, true);
+                        ulong c = CausesOf(ref tables, ref rfx[e], depthFrames, true, (r->Flags & ReactorFlags.Held) != 0);
                         if (rfx[e].To == EffectTo.Self)
                         {
                             ss |= c;
