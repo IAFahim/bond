@@ -41,16 +41,31 @@ namespace Bond.Integration.Tests
             };
         }
 
+        sealed class Layout
+        {
+            public bool CoarseGridFirst;
+            public ushort StampWidth, StampHeight;
+            public const sbyte StampValue = 25;
+
+            public byte Build(out byte grid, out byte layer, out byte stamp)
+            {
+                byte world = GiWorld.New();
+                if (CoarseGridFirst) GiGrid.New(world, GridPower - 1, 0f, 0f, GridSize);
+                grid = GiGrid.New(world, GridPower, 0f, 0f, GridSize);
+                layer = GiLayer.New(world);
+                stamp = GiStamp.Box(world, StampWidth, StampHeight, StampValue);
+                GiWorld.Process(world);
+                return world;
+            }
+        }
+
         sealed class Rebuilt : IDisposable
         {
             readonly byte world, grid, layer;
 
-            public Rebuilt(Model model, ushort stampWidth, ushort stampHeight, sbyte stampValue)
+            public Rebuilt(Model model, Layout layout)
             {
-                world = GiWorld.New();
-                grid = GiGrid.New(world, GridPower, 0f, 0f, GridSize);
-                layer = GiLayer.New(world);
-                byte stamp = GiStamp.Box(world, stampWidth, stampHeight, stampValue);
+                world = layout.Build(out grid, out layer, out byte stamp);
                 foreach (var source in model.Sources.Values)
                     GiWorld.Place(world, layer, source.X, source.Y, stamp, source.Gain);
                 GiWorld.Process(world);
@@ -61,29 +76,49 @@ namespace Bond.Integration.Tests
             public void Dispose() => GiWorld.Free(world);
         }
 
-        [Fact]
-        public void StepEdgesFieldsAndRestoresMatchAWorldRebuiltFromTheSourceList()
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void StepEdgesFieldsAndRestoresMatchAWorldRebuiltFromTheSourceList(bool hostOwnsTheWorld, bool coarseGridFirst)
         {
             int checkedSteps = 0;
             for (int seed = 1; seed <= 160; seed++)
-                checkedSteps += Play(seed);
+                checkedSteps += Play(seed, hostOwnsTheWorld, coarseGridFirst);
             Assert.True(checkedSteps > 14000, checkedSteps + " checked steps");
         }
 
-        static int Play(int seed)
+        static GiBridgeState Bridge(bool hostOwnsTheWorld, Layout layout, short threshold, int tracked, int maxSources, int window, out BorrowedGiHistory host)
+        {
+            host = null;
+            if (!hostOwnsTheWorld)
+                return GiBridgeState.WithOwnWorld(AreaId, threshold, 10, tracked, maxSources, window, GridPower, GridSize, layout.StampWidth, layout.StampHeight, Layout.StampValue);
+            byte world = layout.Build(out byte grid, out byte layer, out byte stamp);
+            host = new BorrowedGiHistory(world, Math.Max(8, window));
+            return new GiBridgeState(world, grid, layer, stamp, AreaId, threshold, 10, tracked, maxSources, window, host);
+        }
+
+        static int Play(int seed, bool hostOwnsTheWorld, bool coarseGridFirst)
         {
             var random = new Random(seed);
             int tracked = new[] { 1, 3, 17, 64 }[random.Next(4)];
             int maxSources = new[] { 1, 2, 4, 9 }[random.Next(4)];
             int window = 8 << random.Next(2);
             short threshold = new short[] { 1, 10, 30, 400 }[random.Next(4)];
-            ushort stampWidth = (ushort)(1 + 2 * random.Next(3));
-            ushort stampHeight = (ushort)(1 + 2 * random.Next(3));
-            const sbyte StampValue = 25;
+            var layout = new Layout
+            {
+                CoarseGridFirst = coarseGridFirst,
+                StampWidth = (ushort)(1 + 2 * random.Next(3)),
+                StampHeight = (ushort)(1 + 2 * random.Next(3)),
+            };
             uint keySpan = (uint)(2 * maxSources + 2);
 
-            using var bridge = GiBridgeState.WithOwnWorld(AreaId, threshold, 10, tracked, maxSources, window, GridPower, GridSize, stampWidth, stampHeight, StampValue);
-            using var silent = GiBridgeState.WithOwnWorld(AreaId, threshold, 10, tracked, maxSources, window, GridPower, GridSize, stampWidth, stampHeight, StampValue);
+            using var bridge = Bridge(hostOwnsTheWorld, layout, threshold, tracked, maxSources, window, out BorrowedGiHistory host);
+            using var silent = Bridge(hostOwnsTheWorld, layout, threshold, tracked, maxSources, window, out BorrowedGiHistory silentHost);
+            using var ownedByHost = host;
+            using var silentOwnedByHost = silentHost;
+            Assert.Equal(hostOwnsTheWorld, !bridge.OwnsWorld);
+            Assert.Equal(coarseGridFirst, bridge.GridId != 0);
             var model = new Model(tracked);
             var history = new Dictionary<uint, Model>();
             var edges = new List<Edge>();
@@ -94,7 +129,7 @@ namespace Bond.Integration.Tests
 
             for (int turn = 0; turn < 200; turn++)
             {
-                string where = "seed " + seed + " turn " + turn + " tracked " + tracked + " sources " + maxSources + " threshold " + threshold + " stamp " + stampWidth + "x" + stampHeight;
+                string where = "seed " + seed + " turn " + turn + " tracked " + tracked + " sources " + maxSources + " threshold " + threshold + " stamp " + layout.StampWidth + "x" + layout.StampHeight;
                 int action = random.Next(100);
                 if (action < 28)
                 {
@@ -160,7 +195,7 @@ namespace Bond.Integration.Tests
                     bridge.Step(edges);
                     silent.Step(null);
                     var expected = new List<(EdgeKind, ushort, uint)>();
-                    using (var rebuilt = new Rebuilt(model, stampWidth, stampHeight, StampValue))
+                    using (var rebuilt = new Rebuilt(model, layout))
                     {
                         for (int e = 0; e < tracked; e++)
                         {
