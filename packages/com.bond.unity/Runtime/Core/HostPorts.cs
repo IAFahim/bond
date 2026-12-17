@@ -31,6 +31,15 @@ namespace Bond
 
         public const byte WireControl = 96;
 
+        public const byte PyImpulse = 104;
+        public const byte PySetEnable = 105;
+        public const byte PySetLayer = 106;
+        public const byte PyJointOpen = 107;
+        public const byte PyJointClose = 108;
+        public const byte PySetTimeScale = 109;
+        public const byte PyTeleport = 110;
+        public const byte PyLast = 119;
+
         public const byte CustomFirst = 128;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -44,6 +53,9 @@ namespace Bond
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsKernel(byte kind) { return kind >= KernelSetParam && kind < WireControl; }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsPy(byte kind) { return kind >= PyImpulse && kind <= PyLast; }
     }
 
     public unsafe interface IHostOpHandler

@@ -218,6 +218,8 @@ namespace Bond.Tests
         static readonly string[] Inputs = { "Hit", "Jump", "Slide Start", "AND", "3rd-button", "of", "Épée", "Jump.Double" };
         static readonly string[] Clips = { "Dash", "Shield Up", "HELD" };
         static readonly string[] Areas = { "Arena", "in" };
+        static readonly string[] Touches = { "Ground", "Spikes", "starts" };
+        static readonly string[] Triggers = { "Lava", "Goal Line" };
         static readonly string[] Lanes = { "Health", "Invisible", "Vulnerable", "FireSword", "CanXyz", "PosX", "PosY", "Aura" };
         static readonly string[] Stats = { "MaxHealth", "MoveSpeed" };
         static readonly string[] Verbs = { "Hit", "Heal", "Speed", "Invisible", "RevokeInvisible", "Undo", "Arm", "MoveTo", "Aura", "RevokeAll",
@@ -233,6 +235,8 @@ namespace Bond.Tests
                 case NameKind.Input: list = Inputs; break;
                 case NameKind.Clip: list = Clips; break;
                 case NameKind.Area: list = Areas; break;
+                case NameKind.Touch: list = Touches; break;
+                case NameKind.Trigger: list = Triggers; break;
                 case NameKind.Verb: list = Verbs; break;
                 case NameKind.Template: list = Templates; break;
                 default:
@@ -251,6 +255,8 @@ namespace Bond.Tests
                 case NameKind.Input: return (uint)Inputs.Length;
                 case NameKind.Clip: return (uint)Clips.Length;
                 case NameKind.Area: return (uint)Areas.Length;
+                case NameKind.Touch: return (uint)Touches.Length;
+                case NameKind.Trigger: return (uint)Triggers.Length;
                 case NameKind.Verb: return (uint)Verbs.Length;
                 case NameKind.Template: return (uint)Templates.Length;
                 default: return (uint)Lanes.Length;

@@ -417,6 +417,67 @@ namespace Bond.Tests
             T.Equal(hash, rig.Digest(), "once state replays exactly");
         }
 
+        public static void PhysicsEdgesFireAndCloseHeldGrants()
+        {
+            T.Begin(nameof(PhysicsEdgesFireAndCloseHeldGrants));
+            using var rig = new Rig(4, BondConfig.Default);
+            var onTouch = new ReactorDef
+            {
+                Edge = EdgeKind.ContactEnter, EdgeId = 2, Flags = ReactorFlags.Held,
+                EffectCount = 1, E0 = new Effect { Verb = Rig.VInvisible },
+            };
+            var inTrigger = new ReactorDef
+            {
+                Edge = EdgeKind.TriggerEnter, EdgeId = 300, Flags = ReactorFlags.Held,
+                EffectCount = 1, E0 = new Effect { Verb = Rig.VInvisible },
+            };
+            var onTriggerLeave = new ReactorDef
+            {
+                Edge = EdgeKind.TriggerLeave, EdgeId = 300,
+                EffectCount = 1, E0 = new Effect { Verb = Rig.VInvisible },
+            };
+            T.Equal(EdgeKind.ContactLeave, RuleForm.EndOf(EdgeKind.ContactEnter), "a touch ends when contact leaves");
+            T.Equal(EdgeKind.TriggerLeave, RuleForm.EndOf(EdgeKind.TriggerEnter), "a trigger ends when the body leaves");
+            Arm(rig, rig.Bond.DefineReactor(ref onTouch));
+            Arm(rig, rig.Bond.DefineReactor(ref inTrigger));
+            Arm(rig, rig.Bond.DefineReactor(ref onTriggerLeave));
+            rig.InputEdges.Add(new Edge(EdgeKind.ContactEnter, 2, 1, 3));
+            rig.InputEdges.Add(new Edge(EdgeKind.TriggerEnter, 300, 2, 3));
+            rig.Frames(2);
+            T.Check((rig.Bond.Reactors.KindMask & (1 << (int)EdgeKind.TriggerLeave)) != 0, "the kind mask holds kinds past the eighth");
+            T.Equal(1, rig.Lane(1, MiniSv.Invisible), "touching opens the held grant");
+            T.Equal(1, rig.Lane(2, MiniSv.Invisible), "entering a trigger with an id past the direct table opens its grant");
+
+            rig.InputEdges.Add(new Edge(EdgeKind.ContactLeave, 2, 1, 3));
+            rig.Frames(2);
+            T.Equal(0, rig.Lane(1, MiniSv.Invisible), "contact leaving closes the touch grant");
+            T.Equal(1, rig.Lane(2, MiniSv.Invisible), "the trigger grant stays open");
+
+            rig.InputEdges.Add(new Edge(EdgeKind.TriggerLeave, 300, 2, 3));
+            rig.Frames(2);
+            T.Equal(1, rig.Lane(2, MiniSv.Invisible), "leaving closes the held grant and fires the leave rule once");
+            T.Equal(0L, rig.Bond.Stats.BadEdges, "no physics edge counts as bad");
+
+            rig.InputEdges.Add(new Edge((EdgeKind)((int)EdgeKind.Count), 1, 3));
+            rig.Frames(1);
+            T.Equal(1L, rig.Bond.Stats.BadEdges, "a kind past the last is still refused");
+        }
+
+        public static void PyPortsHaveTheirOwnRange()
+        {
+            T.Begin(nameof(PyPortsHaveTheirOwnRange));
+            for (int k = 0; k < 256; k++)
+            {
+                byte kind = (byte)k;
+                int owners = (BondPorts.IsTl(kind) ? 1 : 0) + (BondPorts.IsGi(kind) ? 1 : 0) + (BondPorts.IsSa(kind) ? 1 : 0)
+                           + (BondPorts.IsKernel(kind) ? 1 : 0) + (BondPorts.IsPy(kind) ? 1 : 0);
+                T.Check(owners <= 1, "port " + k + " belongs to one library at most");
+                if (k == BondPorts.WireControl || k >= BondPorts.CustomFirst) T.Check(owners == 0, "port " + k + " stays outside the libraries");
+            }
+            T.Check(BondPorts.IsPy(BondPorts.PyImpulse) && BondPorts.IsPy(BondPorts.PyTeleport) && BondPorts.IsPy(BondPorts.PyLast), "py's ports are py's");
+            T.Check(!BondPorts.IsPy(103) && !BondPorts.IsPy(120), "and only those");
+        }
+
         public static void HeldStartAndEndInTheSameFrame()
         {
             T.Begin(nameof(HeldStartAndEndInTheSameFrame));

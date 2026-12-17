@@ -177,6 +177,14 @@ namespace Bond.Gen
                     foreach (var ar in cfg.Areas)
                         if (ar.Id == id) { name = ar.Name; break; }
                     break;
+                case NameKind.Touch:
+                    foreach (var tc in cfg.Touches)
+                        if (tc.Id == id) { name = tc.Name; break; }
+                    break;
+                case NameKind.Trigger:
+                    foreach (var tr in cfg.Triggers)
+                        if (tr.Id == id) { name = tr.Name; break; }
+                    break;
             }
             if (name == null) return -1;
             if (Encoding.UTF8.GetByteCount(name) > destination.Length) return -2;
@@ -216,6 +224,14 @@ namespace Bond.Gen
                 case NameKind.Area:
                     foreach (var ar in cfg.Areas)
                         if (ar.Name == s) { id = ar.Id; return true; }
+                    return false;
+                case NameKind.Touch:
+                    foreach (var tc in cfg.Touches)
+                        if (tc.Name == s) { id = tc.Id; return true; }
+                    return false;
+                case NameKind.Trigger:
+                    foreach (var tr in cfg.Triggers)
+                        if (tr.Name == s) { id = tr.Id; return true; }
                     return false;
             }
             return false;

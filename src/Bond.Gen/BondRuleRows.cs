@@ -72,7 +72,9 @@ namespace Bond.Gen
             else if ((triggerName = Str(when, "event")) != null) { nameKind = NameKind.Event; kind = edge == null || edge == "starts" ? EdgeKind.EventEnter : edge == "ends" ? EdgeKind.EventLeave : EdgeKind.None; }
             else if ((triggerName = Str(when, "clip")) != null) { nameKind = NameKind.Clip; kind = edge == null || edge == "starts" ? EdgeKind.ClipStart : edge == "ends" ? EdgeKind.ClipEnd : EdgeKind.None; }
             else if ((triggerName = Str(when, "area")) != null) { nameKind = NameKind.Area; kind = edge == null || edge == "entered" ? EdgeKind.AreaEnter : edge == "left" ? EdgeKind.AreaLeave : EdgeKind.None; }
-            else { error = "\"when\" needs input, event, clip or area"; return RuleReason.BadTrigger; }
+            else if ((triggerName = Str(when, "touch")) != null) { nameKind = NameKind.Touch; kind = edge == null || edge == "starts" ? EdgeKind.ContactEnter : edge == "ends" ? EdgeKind.ContactLeave : EdgeKind.None; }
+            else if ((triggerName = Str(when, "trigger")) != null) { nameKind = NameKind.Trigger; kind = edge == null || edge == "entered" ? EdgeKind.TriggerEnter : edge == "left" ? EdgeKind.TriggerLeave : EdgeKind.None; }
+            else { error = "\"when\" needs input, event, clip, area, touch or trigger"; return RuleReason.BadTrigger; }
             if (kind == EdgeKind.None) { error = "\"edge\": \"" + edge + "\" does not fit this trigger"; return RuleReason.BadTrigger; }
             if (!Find(ref names, nameKind, triggerName, out ushort triggerId, out error)) return RuleReason.BadTrigger;
             if ((why = draft.When(kind, triggerId)) != RuleReason.None) return why;
@@ -194,6 +196,16 @@ namespace Bond.Gen
                         case EdgeKind.ClipEnd:
                             json.WriteString("clip", NameOf(ref names, NameKind.Clip, d.EdgeId));
                             json.WriteString("edge", d.Edge == EdgeKind.ClipStart ? "starts" : "ends");
+                            break;
+                        case EdgeKind.ContactEnter:
+                        case EdgeKind.ContactLeave:
+                            json.WriteString("touch", NameOf(ref names, NameKind.Touch, d.EdgeId));
+                            json.WriteString("edge", d.Edge == EdgeKind.ContactEnter ? "starts" : "ends");
+                            break;
+                        case EdgeKind.TriggerEnter:
+                        case EdgeKind.TriggerLeave:
+                            json.WriteString("trigger", NameOf(ref names, NameKind.Trigger, d.EdgeId));
+                            json.WriteString("edge", d.Edge == EdgeKind.TriggerEnter ? "entered" : "left");
                             break;
                         default:
                             json.WriteString("area", NameOf(ref names, NameKind.Area, d.EdgeId));

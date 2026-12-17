@@ -236,6 +236,8 @@ namespace Bond
                 case EdgeKind.EventEnter: return EdgeKind.EventLeave;
                 case EdgeKind.ClipStart: return EdgeKind.ClipEnd;
                 case EdgeKind.AreaEnter: return EdgeKind.AreaLeave;
+                case EdgeKind.ContactEnter: return EdgeKind.ContactLeave;
+                case EdgeKind.TriggerEnter: return EdgeKind.TriggerLeave;
                 default: return EdgeKind.None;
             }
         }
@@ -247,6 +249,8 @@ namespace Bond
                 case EdgeKind.EventLeave: return EdgeKind.EventEnter;
                 case EdgeKind.ClipEnd: return EdgeKind.ClipStart;
                 case EdgeKind.AreaLeave: return EdgeKind.AreaEnter;
+                case EdgeKind.ContactLeave: return EdgeKind.ContactEnter;
+                case EdgeKind.TriggerLeave: return EdgeKind.TriggerEnter;
                 default: return EdgeKind.None;
             }
         }

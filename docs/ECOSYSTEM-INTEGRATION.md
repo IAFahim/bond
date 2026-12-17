@@ -15,7 +15,9 @@ Bond is structured as a zero-allocation, deterministic control & rule-authoring 
 | `72..79` | `Gi` (`grid-influence` / `gi-unity`) | `GiPlace (72)`, `GiMove (73)`, `GiRemove (74)`, `GiStamp (75)`, `GiSetGain (76)` | `AreaEnter`, `AreaLeave` |
 | `80..87` | `SA` (`sa-motion` / `com.sa.unity`) | `SaPlayClip (80)`, `SaTransition (81)`, `SaStop (82)`, `SaSetSpeed (83)` | `ClipStart`, `ClipEnd`, `EventEnter` |
 | `88..95` | `ecs-kernels` | `KernelSetParam (88)`, `KernelTrigger (89)` | `EventEnter` |
-| `96..127` | Transport (`BondWire` / `Pinhole.Net`) | Lockstep frame / snapshot / rewind sync control | — |
+| `96..103` | Transport (`BondWire` / `Pinhole.Net`) | Lockstep frame / snapshot / rewind sync control | — |
+| `104..119` | `py` physics | `PyImpulse (104)`, `PySetEnable (105)`, `PySetLayer (106)`, `PyJointOpen (107)`, `PyJointClose (108)`, `PySetTimeScale (109)`, `PyTeleport (110)` | `ContactEnter`, `ContactLeave`, `TriggerEnter`, `TriggerLeave` |
+| `120..127` | Reserved | — | — |
 | `128..255` | Open extension | Custom game verbs (`HostOp` / `HostGrant`) | Any `EdgeKind` |
 
 ---

@@ -17,7 +17,7 @@ namespace Bond.Author
                 case "A": case "UNIT": case "ENTERS": case "LEAVES": case "FOR": case "EVERY": case "HOLDERS": case "OF":
                 case "IF": case "AND": case "IT": case "IN": case "NOT": case "BELOW": case "ABOVE": case "AT":
                 case "MOST": case "LEAST": case "EXACTLY": case "THEN": case "FRAMES": case "TO": case "OTHER": case "WITH":
-                case "ONLY": case "ONCE":
+                case "ONLY": case "ONCE": case "TOUCH": case "TRIGGER":
                     return true;
                 default:
                     return false;
@@ -66,6 +66,7 @@ namespace Bond.Author
             {
                 case "event":
                 case "clip":
+                case "touch":
                 {
                     string kind = t[i - 1].Text;
                     if (i + 1 >= t.Count) return null;
@@ -86,6 +87,16 @@ namespace Bond.Author
                     string edge = t[i++].Text;
                     if (edge == "entered") AppendName(sb.Append("a unit enters "), name);
                     else if (edge == "left") AppendName(sb.Append("a unit leaves "), name);
+                    else return null;
+                    break;
+                }
+                case "trigger":
+                {
+                    if (i + 1 >= t.Count) return null;
+                    Token name = t[i++];
+                    string edge = t[i++].Text;
+                    if (edge == "entered") AppendName(sb.Append("a unit enters trigger "), name);
+                    else if (edge == "left") AppendName(sb.Append("a unit leaves trigger "), name);
                     else return null;
                     break;
                 }
@@ -224,7 +235,7 @@ namespace Bond.Author
             if (Word("the"))
             {
                 if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
-                string kind = Is(t, i, "event", false) ? "event" : Is(t, i, "clip", false) ? "clip" : null;
+                string kind = Is(t, i, "event", false) ? "event" : Is(t, i, "clip", false) ? "clip" : Is(t, i, "touch", false) ? "touch" : null;
                 if (kind == null) { Fail(TextError.Expected, i); return r; }
                 i++;
                 string edge = Is(t, i, "starts", false) ? "starts" : Is(t, i, "ends", false) ? "ends" : null;
@@ -238,8 +249,9 @@ namespace Bond.Author
                 string edge = Is(t, i, "enters", false) ? "entered" : Is(t, i, "leaves", false) ? "left" : null;
                 if (edge == null) { Fail(TextError.Expected, i); return r; }
                 i++;
+                string place = Word("trigger") ? "trigger" : "area";
                 if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
-                w.Key("area", n.Start).Name(n).Key(edge, n.Start);
+                w.Key(place, n.Start).Name(n).Key(edge, n.Start);
             }
             else
             {

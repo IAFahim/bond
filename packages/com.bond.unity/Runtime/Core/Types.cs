@@ -352,7 +352,11 @@ namespace Bond
         ClipEnd = 5,
         AreaEnter = 6,
         AreaLeave = 7,
-        Count = 8,
+        ContactEnter = 8,
+        ContactLeave = 9,
+        TriggerEnter = 10,
+        TriggerLeave = 11,
+        Count = 12,
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 12)]

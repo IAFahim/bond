@@ -107,6 +107,8 @@ namespace Bond.Tests
             Run(nameof(CorrectnessTests.HeldRuleClosesOnlyItsOwnGrant), CorrectnessTests.HeldRuleClosesOnlyItsOwnGrant);
             Run(nameof(CorrectnessTests.HeldOnceWaitsForItsOwnEnd), CorrectnessTests.HeldOnceWaitsForItsOwnEnd);
             Run(nameof(CorrectnessTests.HeldStartAndEndInTheSameFrame), CorrectnessTests.HeldStartAndEndInTheSameFrame);
+            Run(nameof(CorrectnessTests.PhysicsEdgesFireAndCloseHeldGrants), CorrectnessTests.PhysicsEdgesFireAndCloseHeldGrants);
+            Run(nameof(CorrectnessTests.PyPortsHaveTheirOwnRange), CorrectnessTests.PyPortsHaveTheirOwnRange);
             Run(nameof(CorrectnessTests.ImportedMaskedCloseKeepsFrameWeight), CorrectnessTests.ImportedMaskedCloseKeepsFrameWeight);
             Run(nameof(CorrectnessTests.InvalidSetupDoesNotAllocateJournals), CorrectnessTests.InvalidSetupDoesNotAllocateJournals);
             Run(nameof(CorrectnessTests.ASetupIsTakenExactlyWhenItsFramesFitTheWindow), CorrectnessTests.ASetupIsTakenExactlyWhenItsFramesFitTheWindow);

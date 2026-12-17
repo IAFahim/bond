@@ -22,7 +22,7 @@ The second part (section 3b, and the second table of section 4) is the road of a
   - a Send verb aimed at the unit becomes an `emit`.
 
   Rules an sv row cannot say are refused, with the reason in words:
-  - input, clip and area triggers (sv rows have no edge for them);
+  - input, clip, area, touch and trigger triggers (sv rows have no edge for them);
   - grants such as `boost_power` (a row only sends records, so the pack would need a card or a channel);
   - `once`, `while`, `for` a unit or a template, and effects on the other unit.
 
@@ -138,6 +138,7 @@ bond.Admit(ref armCommand, ref context, issuer, confidenceBp, f); // arming is a
 ```text
 rule    :=  WHEN trigger [ON class] [IF cond {AND cond}] THEN effect {AND effect} [ONCE] [HELD]
 trigger :=  event NAME (starts|ends)  |  input NAME  |  clip NAME (starts|ends)  |  area NAME (entered|left)
+        |   touch NAME (starts|ends)  |  trigger NAME (entered|left)
 class   :=  unit NUMBER  |  template NAME  |  holders of NAME
 cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME          cmp: <  <=  >  >=  =  !=
 effect  :=  NAME [NUMBER] [for NUMBER frames] [to other] [with NUMBER]             RATIO: 20%  or  3/7
@@ -376,7 +377,7 @@ I changed these while writing it. Each is deliberate.
 9. **The depth cap is per slot and looks back 4 frames.** A loop that takes 4 frames or more per hop is not cut. It is a pulse, bounded in rate; `Loops.Check` calls it slow and shows it.
 10. **The safe-pair matrix of the plan became a cause list.** The plan asked the sv compiler, for each (trigger, effect) pair, whether it can loop, and stored one bit. Here the generator gives the Bond a list of "this verb can raise this edge", and the Bond answers the question for the rules that actually exist: `Loops.Check` at authoring time, `bond.ChainWith` at run time. That is sharper than a fixed matrix (two rules for different units do not feed each other), and the same list makes the run-time cap precise.
 11. **The read-back is a strict small language**, not the sentence form of the plan ("WHEN a unit is hit, IF its Health is below..."). Strict text can be parsed back, which gives the round-trip proof and a typed door. The friendlier wording for players (`RuleWords`, Bond.Author) is a display layer on top: it is turned into the exact text before it is parsed, and it must not replace the exact text in the confirm step.
-12. **"While" is tied to the trigger.** The matching event, clip or area end closes grants owned by the arm for that slot. Conditions are evaluated on the start edge. The read-back uses `HELD`. The full meaning ("while all of it stays true") needs tier 3, where sv recomputes.
+12. **"While" is tied to the trigger.** The matching event, clip, area, touch or trigger end closes grants owned by the arm for that slot. Conditions are evaluated on the start edge. The read-back uses `HELD`. The full meaning ("while all of it stays true") needs tier 3, where sv recomputes.
 
 ## 9. What is left for your AI
 

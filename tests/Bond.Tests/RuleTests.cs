@@ -31,6 +31,10 @@ namespace Bond.Tests
                 case EdgeKind.Input: return ToyNames.CountOf(NameKind.Input);
                 case EdgeKind.ClipStart:
                 case EdgeKind.ClipEnd: return ToyNames.CountOf(NameKind.Clip);
+                case EdgeKind.ContactEnter:
+                case EdgeKind.ContactLeave: return ToyNames.CountOf(NameKind.Touch);
+                case EdgeKind.TriggerEnter:
+                case EdgeKind.TriggerLeave: return ToyNames.CountOf(NameKind.Trigger);
                 default: return ToyNames.CountOf(NameKind.Area);
             }
         }
@@ -40,7 +44,7 @@ namespace Bond.Tests
             ushort[] lanes = small ? new ushort[] { 0, 1 } : new ushort[] { MiniSv.Health, MiniSv.Rage, MiniSv.MaxHealth, MiniSv.MoveSpeed };
             int events = small ? 2 : 4;
             ReactorDef d = default;
-            d.Edge = (EdgeKind)(1 + rng.Below(7));
+            d.Edge = (EdgeKind)(1 + rng.Below((int)EdgeKind.Count - 1));
             d.EdgeId = (ushort)rng.Below((int)NamesFor(d.Edge));
             switch (rng.Below(5))
             {
@@ -391,6 +395,15 @@ namespace Bond.Tests
             T.Check(Parse("WHEN input Épée ON unit 4000000000 THEN Arm with 3", out d1).Ok && d1.ClassArg == 4000000000u && d1.E0.Arg0 == 3, "non-ASCII names, large unit numbers, arguments");
             T.Check(Parse("WHEN area \"in\" left ON holders of FireSword IF Health >= 3/7 of MaxHealth THEN Heal 5", out d1).Ok && d1.C0.Num == 3 && d1.C0.Den == 7, "a fraction that is not a percent");
             T.Equal("WHEN area \"in\" left ON holders of FireSword IF Health >= 3/7 of MaxHealth THEN Heal 5", Text(ref d1), "is written as a fraction");
+            T.Check(Parse("WHEN touch Spikes starts ON holders of FireSword THEN Hit 5", out d1).Ok && d1.Edge == EdgeKind.ContactEnter && d1.EdgeId == 1, "a touch start parses");
+            T.Equal("WHEN touch Spikes starts ON holders of FireSword THEN Hit 5", Text(ref d1), "and is written the same way");
+            T.Check(Parse("WHEN touch \"starts\" ends THEN Heal 1", out d1).Ok && d1.Edge == EdgeKind.ContactLeave && d1.EdgeId == 2, "a touch named like a grammar word is quoted");
+            T.Check(Parse("WHEN trigger \"Goal Line\" entered THEN Heal 1", out d1).Ok && d1.Edge == EdgeKind.TriggerEnter && d1.EdgeId == 1, "a trigger enter parses");
+            T.Check(Parse("WHEN trigger Lava left THEN Heal 1", out d1).Ok && d1.Edge == EdgeKind.TriggerLeave && d1.EdgeId == 0, "a trigger leave parses");
+            T.Equal("WHEN trigger Lava left THEN Heal 1", Text(ref d1), "and is written the same way");
+            T.Equal(TextError.Expected, Parse("WHEN touch Ground entered THEN Heal 1", out d1).Error, "a touch starts or ends; it is not entered");
+            T.Equal(TextError.Expected, Parse("WHEN trigger Lava starts THEN Heal 1", out d1).Error, "a trigger is entered or left; it does not start");
+            T.Equal(TextError.UnknownName, Parse("WHEN trigger Arena entered THEN Heal 1", out d1).Error, "trigger names are their own list, apart from areas");
             T.Equal(TextError.UnknownName, Parse("WHEN input Nope THEN Xyz", out d1).Error, "a name the pack does not have");
             T.Equal(TextError.Expected, Parse("WHEN input Hit THEN", out d1).Error, "the effect is missing");
             T.Equal(TextError.Expected, Parse("WHEN input Hit IF Health < 20% THEN Xyz", out d1).Error, "20% of what?");
@@ -456,6 +469,9 @@ namespace Bond.Tests
                     FromText("WHEN area \"in\" left ON unit 7 IF in Raging AND Health = 0 THEN Undo"), "areas, units, levels, and a verb named like nothing in particular");
             T.Equal("When \"AND\" is pressed, then Rage.", FromText("WHEN input \"AND\" THEN Rage"), "a grammar word stays quoted");
             T.Equal("When the \"Shield Up\" clip starts, then Heal 5.", FromText("WHEN clip \"Shield Up\" starts THEN Heal 5"), "clips");
+            T.Equal("When the Spikes touch starts, for holders of FireSword, then Hit 5.", FromText("WHEN touch Spikes starts ON holders of FireSword THEN Hit 5"), "touches");
+            T.Equal("When a unit enters trigger \"Goal Line\", then Heal 1.", FromText("WHEN trigger \"Goal Line\" entered THEN Heal 1"), "triggers");
+            T.Equal("When a unit leaves trigger Lava, then Heal 1.", FromText("WHEN trigger Lava left THEN Heal 1"), "leaving a trigger");
             T.Equal(TextError.UnknownName, RuleWords.Parse("When Nope is pressed, then Xyz.", ref names, out _).Error, "a name the pack does not have");
             T.Equal(5, RuleWords.Parse("When Nope is pressed, then Xyz.", ref names, out _).Position, "the error points at the word");
             T.Equal(TextError.Expected, RuleWords.Parse("When Hit is pressed, if Health is under 5, then Xyz.", ref names, out _).Error, "an operator the wording does not have");

@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 
 namespace Bond
 {
-    public enum NameKind : byte { Event = 0, Input = 1, Clip = 2, Area = 3, Lane = 4, Verb = 5, Template = 6 }
+    public enum NameKind : byte { Event = 0, Input = 1, Clip = 2, Area = 3, Lane = 4, Verb = 5, Template = 6, Touch = 7, Trigger = 8 }
 
     public interface IRuleNames
     {
@@ -61,6 +61,8 @@ namespace Bond
         static ReadOnlySpan<byte> KwInput => new byte[] { (byte)'i', (byte)'n', (byte)'p', (byte)'u', (byte)'t' };
         static ReadOnlySpan<byte> KwClip => new byte[] { (byte)'c', (byte)'l', (byte)'i', (byte)'p' };
         static ReadOnlySpan<byte> KwArea => new byte[] { (byte)'a', (byte)'r', (byte)'e', (byte)'a' };
+        static ReadOnlySpan<byte> KwTouch => new byte[] { (byte)'t', (byte)'o', (byte)'u', (byte)'c', (byte)'h' };
+        static ReadOnlySpan<byte> KwTrigger => new byte[] { (byte)'t', (byte)'r', (byte)'i', (byte)'g', (byte)'g', (byte)'e', (byte)'r' };
         static ReadOnlySpan<byte> KwStarts => new byte[] { (byte)'s', (byte)'t', (byte)'a', (byte)'r', (byte)'t', (byte)'s' };
         static ReadOnlySpan<byte> KwEnds => new byte[] { (byte)'e', (byte)'n', (byte)'d', (byte)'s' };
         static ReadOnlySpan<byte> KwEntered => new byte[] { (byte)'e', (byte)'n', (byte)'t', (byte)'e', (byte)'r', (byte)'e', (byte)'d' };
@@ -242,6 +244,7 @@ namespace Bond
                         case (byte)'e': return token.SequenceEqual(KwEvent);
                         case (byte)'i': return token.SequenceEqual(KwInput);
                         case (byte)'o': return token.SequenceEqual(KwOther);
+                        case (byte)'t': return token.SequenceEqual(KwTouch);
                         default: return false;
                     }
                 case 6:
@@ -256,6 +259,7 @@ namespace Bond
                     {
                         case (byte)'h': return token.SequenceEqual(KwHolders);
                         case (byte)'e': return token.SequenceEqual(KwEntered);
+                        case (byte)'t': return token.SequenceEqual(KwTrigger);
                         default: return false;
                     }
                 case 8:
@@ -288,6 +292,10 @@ namespace Bond
                 case EdgeKind.Input: return NameKind.Input;
                 case EdgeKind.ClipStart:
                 case EdgeKind.ClipEnd: return NameKind.Clip;
+                case EdgeKind.ContactEnter:
+                case EdgeKind.ContactLeave: return NameKind.Touch;
+                case EdgeKind.TriggerEnter:
+                case EdgeKind.TriggerLeave: return NameKind.Trigger;
                 default: return NameKind.Area;
             }
         }
@@ -308,7 +316,11 @@ namespace Bond
                 case EdgeKind.ClipStart: w.Word(KwClip); w.Name(NameKind.Clip, d.EdgeId, ref names); w.Word(KwStarts); break;
                 case EdgeKind.ClipEnd: w.Word(KwClip); w.Name(NameKind.Clip, d.EdgeId, ref names); w.Word(KwEnds); break;
                 case EdgeKind.AreaEnter: w.Word(KwArea); w.Name(NameKind.Area, d.EdgeId, ref names); w.Word(KwEntered); break;
-                default: w.Word(KwArea); w.Name(NameKind.Area, d.EdgeId, ref names); w.Word(KwLeft); break;
+                case EdgeKind.AreaLeave: w.Word(KwArea); w.Name(NameKind.Area, d.EdgeId, ref names); w.Word(KwLeft); break;
+                case EdgeKind.ContactEnter: w.Word(KwTouch); w.Name(NameKind.Touch, d.EdgeId, ref names); w.Word(KwStarts); break;
+                case EdgeKind.ContactLeave: w.Word(KwTouch); w.Name(NameKind.Touch, d.EdgeId, ref names); w.Word(KwEnds); break;
+                case EdgeKind.TriggerEnter: w.Word(KwTrigger); w.Name(NameKind.Trigger, d.EdgeId, ref names); w.Word(KwEntered); break;
+                default: w.Word(KwTrigger); w.Name(NameKind.Trigger, d.EdgeId, ref names); w.Word(KwLeft); break;
             }
             switch (d.Class)
             {
@@ -590,6 +602,24 @@ namespace Bond
                 if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
                 if (dirTok.SequenceEqual(KwEntered)) { r.Take(dirAfter); d.Edge = EdgeKind.AreaEnter; }
                 else if (dirTok.SequenceEqual(KwLeft)) { r.Take(dirAfter); d.Edge = EdgeKind.AreaLeave; }
+                else return TextError.Expected;
+            }
+            else if (trigTok.SequenceEqual(KwTouch))
+            {
+                r.Take(trigAfter);
+                if ((e = Name(ref r, NameKind.Touch, ref names, out id)) != TextError.None) return e;
+                if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
+                if (dirTok.SequenceEqual(KwStarts)) { r.Take(dirAfter); d.Edge = EdgeKind.ContactEnter; }
+                else if (dirTok.SequenceEqual(KwEnds)) { r.Take(dirAfter); d.Edge = EdgeKind.ContactLeave; }
+                else return TextError.Expected;
+            }
+            else if (trigTok.SequenceEqual(KwTrigger))
+            {
+                r.Take(trigAfter);
+                if ((e = Name(ref r, NameKind.Trigger, ref names, out id)) != TextError.None) return e;
+                if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
+                if (dirTok.SequenceEqual(KwEntered)) { r.Take(dirAfter); d.Edge = EdgeKind.TriggerEnter; }
+                else if (dirTok.SequenceEqual(KwLeft)) { r.Take(dirAfter); d.Edge = EdgeKind.TriggerLeave; }
                 else return TextError.Expected;
             }
             else return TextError.Expected;
