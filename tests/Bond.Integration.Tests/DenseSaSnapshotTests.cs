@@ -8,8 +8,130 @@ using Xunit;
 
 namespace Bond.Integration.Tests
 {
+    [Collection(AllocationCollection.Name)]
     public class DenseSaSnapshotTests
     {
+        [Fact]
+        public void AUniformCrowdUsesLessThanOnePercentOfDenseHistoryAndReusesItsRing()
+        {
+            const int entities = 4096, slots = 8, frames = 64;
+            var bridge = new SaBridgeState(new[] { 1f }, entities, slots, frames);
+            for (int e = 0; e < entities; e++)
+                Playback.Play(bridge.StatesOf(e), ref bridge.CountRef(e), new ClipIndex(0), PlayOptions.Default);
+            bridge.Step(0.125f, null);
+            long start = GC.GetAllocatedBytesForCurrentThread();
+            for (uint frame = 0; frame < frames; frame++) bridge.CaptureSnapshot(frame);
+            long stored = GC.GetAllocatedBytesForCurrentThread() - start;
+            int rowBytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(bridge.StatesOf(0)).Length;
+            Assert.True(stored * 100 < (long)entities * rowBytes * frames, stored + " history bytes");
+            start = GC.GetAllocatedBytesForCurrentThread();
+            for (uint frame = frames; frame < 2 * frames; frame++) bridge.CaptureSnapshot(frame);
+            Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - start);
+            bridge.StatesOf(entities - 1)[slots - 1].Speed = -1f;
+            bridge.CaptureSnapshot(2 * frames);
+            Assert.True(bridge.RestoreSnapshot(2 * frames - 1));
+            Assert.Equal(0f, bridge.StatesOf(entities - 1)[slots - 1].Speed);
+            Assert.True(bridge.RestoreSnapshot(2 * frames));
+            Assert.Equal(-1f, bridge.StatesOf(entities - 1)[slots - 1].Speed);
+        }
+
+        [Fact]
+        public void SharedRowsRestoreInactiveBytesCountsAndPlayingHistoryThroughRingReuse()
+        {
+            const int first = 2, last = 66;
+            var bridge = new SaBridgeState(new[] { 2f }, last + 2, 8, 8);
+            var edges = new List<Edge>();
+            for (int e = first; e <= last; e++)
+            {
+                Span<ClipState> state = bridge.StatesOf(e);
+                Playback.Play(state, ref bridge.CountRef(e), new ClipIndex(0), PlayOptions.Default);
+                state[^1].Weight = -0f;
+            }
+            bridge.Step(0.25f, edges);
+            Assert.Equal(last - first + 1, edges.Count);
+            bridge.CaptureSnapshot(0);
+            Span<ClipState> middle = bridge.StatesOf(34);
+            ref int count = ref bridge.CountRef(34);
+            middle[^1].Weight = 0f;
+            bridge.CaptureSnapshot(1);
+            middle[^1].Weight = -0f;
+            count = 0;
+            bridge.CaptureSnapshot(2);
+            bridge.Step(0f, null);
+            count = 1;
+            bridge.CaptureSnapshot(3);
+            Assert.True(bridge.RestoreSnapshot(0));
+            Assert.Equal(1, count);
+            Assert.Equal(0.125f, middle[0].Phase);
+            Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(middle[^1].Weight));
+            edges.Clear();
+            bridge.Step(0f, edges);
+            Assert.Empty(edges);
+            Assert.True(bridge.RestoreSnapshot(1));
+            Assert.Equal(0, BitConverter.SingleToInt32Bits(middle[^1].Weight));
+            Assert.True(bridge.RestoreSnapshot(2));
+            Assert.Equal(0, count);
+            Assert.True(bridge.RestoreSnapshot(3));
+            bridge.Step(0f, edges);
+            Assert.Equal(34u, Assert.Single(edges).Slot);
+            Assert.Equal(EdgeKind.ClipStart, edges[0].Kind);
+            bridge.CaptureSnapshot(9);
+            middle[0].Speed = -3f;
+            bridge.CaptureSnapshot(8);
+            Assert.False(bridge.RestoreSnapshot(0));
+            Assert.True(bridge.RestoreSnapshot(9));
+            Assert.Equal(1f, middle[0].Speed);
+            Assert.True(bridge.RestoreSnapshot(8));
+            Assert.Equal(-3f, middle[0].Speed);
+        }
+
+        [Fact]
+        public void RepeatedSingleClipStepsMatchIndependentStepsIncludingFadesAndChangedSpeeds()
+        {
+            const int entities = 97;
+            var durations = new[] { 1f, 0.5f };
+            var bridge = new SaBridgeState(durations, entities);
+            var edges = new List<Edge>();
+            var reference = new ClipState[entities];
+            for (int e = 0; e < entities; e++)
+            {
+                var row = bridge.StatesOf(e);
+                Playback.Play(row, ref bridge.CountRef(e), new ClipIndex((ushort)(e / 50)), PlayOptions.Default);
+                if (e >= 4 && e < 20) row[0].FadeRate = -8f;
+                if (e > 0 && e % 17 == 0) row[0].Speed = -2f;
+                reference[e] = row[0];
+            }
+            bridge.Step(0.25f, edges);
+            int expectedEdges = 0;
+            for (int e = 0; e < entities; e++)
+            {
+                int count = 1;
+                Playback.Step(reference.AsSpan(e, 1), ref count, durations, 0.25f);
+                Assert.Equal(count, bridge.CountOf(e));
+                Assert.Equal(reference[e], bridge.StatesOf(e)[0]);
+                if (count == 0) continue;
+                Assert.Equal((uint)e, edges[expectedEdges].Slot);
+                Assert.Equal(reference[e].Clip.Value, edges[expectedEdges++].Id);
+            }
+            Assert.Equal(expectedEdges, edges.Count);
+
+            edges.Clear();
+            bridge.StatesOf(1)[1].Speed = -9f;
+            bridge.StatesOf(3)[0].Speed = reference[3].Speed = 0.5f;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            bridge.Step(0.25f, edges);
+            Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Empty(edges);
+            Assert.Equal(-9f, bridge.StatesOf(1)[1].Speed);
+            for (int e = 0; e < entities; e++)
+            {
+                int count = e >= 4 && e < 20 ? 0 : 1;
+                Playback.Step(reference.AsSpan(e, 1), ref count, durations, 0.25f);
+                Assert.Equal(count, bridge.CountOf(e));
+                Assert.Equal(reference[e], bridge.StatesOf(e)[0]);
+            }
+        }
+
         [Fact]
         public void ScrambledRewindPreservesDenseAndOlderPartialImagesThroughBorrowedHandles()
         {

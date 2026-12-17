@@ -69,6 +69,8 @@ namespace Bond.Integration.Tests
 
         void Report(Run run)
         {
+            output.WriteLine("sv={0:X16} bond={1:X16} gi={2:X16} tl={3:X16} sa={4:X16} health={5} power={6}",
+                run.SvDigest, run.BondHash, run.GiLayer, run.TlTicks, BitConverter.DoubleToInt64Bits(run.SaTime), run.Health, run.Power);
             SessionTimes t = run.Times;
             output.WriteLine(
                 "synergy units={0} frames={1} total={2:F1} us/frame: snapshots {3:F1}, bond apply {4:F1}, sv step {5:F1}, sv edges {6:F1}, tl {7:F1}, gi {8:F1}, sa {9:F1}, bond observe {10:F1}; warm alloc {11} B; fires {12}",

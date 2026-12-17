@@ -491,6 +491,29 @@ namespace Bond.Tests
         public static void Edges_sort_is_stable()
         {
             T.Begin("edge sort");
+            Edge* halves = stackalloc Edge[257];
+            Edge* work = stackalloc Edge[257];
+            for (int split = 1; split < 257; split++)
+            {
+                for (int i = 0; i < 257; i++)
+                    halves[i] = new Edge(EdgeKind.ClipStart, 4, (uint)(i < split ? i : i - split))
+                        { Reserved = (byte)(i < split ? 1 : 2) };
+                Edges.Sort(halves, 257, work);
+                int at = 0;
+                for (int slot = 0; slot < 257; slot++)
+                {
+                    if (slot < split)
+                    {
+                        Edge left = halves[at++];
+                        T.Check(left.Slot == slot && left.Reserved == 1, "left tie first");
+                    }
+                    if (slot < 257 - split)
+                    {
+                        Edge right = halves[at++];
+                        T.Check(right.Slot == slot && right.Reserved == 2, "right tie second");
+                    }
+                }
+            }
             Rng rng = new Rng(5);
             for (int round = 0; round < 300; round++)
             {

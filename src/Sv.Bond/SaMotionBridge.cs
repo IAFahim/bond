@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 #if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.Arm;
 using System.Runtime.Intrinsics.X86;
 #endif
 using Bond;
@@ -32,7 +34,7 @@ namespace Sv.Bond
         struct Snapshot
         {
             public uint Frame;
-            public bool Valid;
+            public bool Valid, Uniform;
             public int First, Count;
             public ClipState[] States;
             public int[] Counts;
@@ -112,6 +114,41 @@ namespace Sv.Bond
             return Playback.NormalizedTime(Row(entity), counts[entity], 0, ClipIndex.At(clipIndex, Durations.Length));
         }
 
+        static bool IdenticalRows<T>(Span<T> values, int stride) where T : unmanaged
+        {
+            var first = MemoryMarshal.AsBytes(values.Slice(0, values.Length - stride));
+            var next = MemoryMarshal.AsBytes(values.Slice(stride));
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+            if (AdvSimd.IsSupported && first.Length >= 256) return EqualBlocks(first, next);
+#endif
+            return first.SequenceEqual(next);
+        }
+
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+        static unsafe bool EqualBlocks(ReadOnlySpan<byte> first, ReadOnlySpan<byte> next)
+        {
+            int offset = 0;
+            fixed (byte* a = first, b = next)
+            {
+                while (offset <= first.Length - 256)
+                {
+                    var changed = Vector128<byte>.Zero;
+                    int end = offset + 256;
+                    for (; offset < end; offset += 64)
+                    {
+                        var x = Vector128.Load(a + offset) ^ Vector128.Load(b + offset);
+                        var y = Vector128.Load(a + offset + 16) ^ Vector128.Load(b + offset + 16);
+                        var z = Vector128.Load(a + offset + 32) ^ Vector128.Load(b + offset + 32);
+                        var w = Vector128.Load(a + offset + 48) ^ Vector128.Load(b + offset + 48);
+                        changed |= (x | y) | (z | w);
+                    }
+                    if (changed != Vector128<byte>.Zero) return false;
+                }
+            }
+            return first.Slice(offset).SequenceEqual(next.Slice(offset));
+        }
+#endif
+
         public void CaptureSnapshot(uint frame)
         {
             ref Snapshot snap = ref snapshots[frame % (uint)SnapshotWindow];
@@ -120,10 +157,16 @@ namespace Sv.Bond
             int words = playingScratch.Length;
             if (rows != 0)
             {
-                if (snap.Counts == null || snap.Counts.Length < rows)
+                var liveCounts = counts.AsSpan(first, rows);
+                var liveStates = states.AsSpan(first * MaxStatesPerEntity, rows * MaxStatesPerEntity);
+                var livePlaying = previousPlaying.AsSpan(first * words, rows * words);
+                bool uniform = rows > 1 && IdenticalRows(liveCounts, 1) && IdenticalRows(livePlaying, words)
+                    && IdenticalRows(liveStates, MaxStatesPerEntity);
+                int stored = uniform ? 1 : rows;
+                if (snap.Counts == null || snap.Counts.Length < stored)
                 {
                     int previous = snap.Counts?.Length ?? 0;
-                    int capacity = Math.Max(rows, previous > TrackedEntities / 2 ? TrackedEntities : 2 * previous);
+                    int capacity = Math.Max(stored, previous > TrackedEntities / 2 ? TrackedEntities : 2 * previous);
                     var newStates = new ClipState[capacity * MaxStatesPerEntity];
                     var newCounts = new int[capacity];
                     var newPlaying = new ulong[capacity * words];
@@ -132,13 +175,14 @@ namespace Sv.Bond
                     snap.PreviousPlaying = newPlaying;
                 }
 #if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
-                if (streamDenseStates && rows == TrackedEntities)
+                if (streamDenseStates && stored == TrackedEntities)
                     StoreDenseHistory(states, snap.States);
                 else
 #endif
-                    states.AsSpan(first * MaxStatesPerEntity, rows * MaxStatesPerEntity).CopyTo(snap.States);
-                counts.AsSpan(first, rows).CopyTo(snap.Counts);
-                previousPlaying.AsSpan(first * words, rows * words).CopyTo(snap.PreviousPlaying);
+                    liveStates.Slice(0, stored * MaxStatesPerEntity).CopyTo(snap.States);
+                liveCounts.Slice(0, stored).CopyTo(snap.Counts);
+                livePlaying.Slice(0, stored * words).CopyTo(snap.PreviousPlaying);
+                snap.Uniform = uniform;
             }
             snap.Frame = frame;
             snap.First = first;
@@ -196,10 +240,22 @@ namespace Sv.Bond
             if (end != endTouched) ClearRows(end, endTouched - end);
 
             int words = playingScratch.Length;
-            snap.States.AsSpan(0, rows * MaxStatesPerEntity).CopyTo(states.AsSpan(first * MaxStatesPerEntity));
-            snap.Counts.AsSpan(0, rows).CopyTo(counts.AsSpan(first));
-            snap.PreviousPlaying.AsSpan(0, rows * words).CopyTo(previousPlaying.AsSpan(first * words));
+            int stored = snap.Uniform ? 1 : rows;
+            RestoreRows(snap.States, stored * MaxStatesPerEntity, states.AsSpan(first * MaxStatesPerEntity, rows * MaxStatesPerEntity));
+            RestoreRows(snap.Counts, stored, counts.AsSpan(first, rows));
+            RestoreRows(snap.PreviousPlaying, stored * words, previousPlaying.AsSpan(first * words, rows * words));
             return true;
+        }
+
+        static void RestoreRows<T>(T[] source, int stored, Span<T> destination)
+        {
+            source.AsSpan(0, stored).CopyTo(destination);
+            while (stored < destination.Length)
+            {
+                int next = Math.Min(stored, destination.Length - stored);
+                destination.Slice(0, next).CopyTo(destination.Slice(stored));
+                stored += next;
+            }
         }
 
         void ClearRows(int first, int rows)
@@ -260,6 +316,30 @@ namespace Sv.Bond
             }
         }
 
+        int StepMatchingClips(int first, int end, float deltaTime)
+        {
+            if (end - first < 2 || counts[first] != 1 || counts[first + 1] != 1) return first;
+            int stride = MaxStatesPerEntity;
+            Span<ClipState> initial = stackalloc ClipState[1];
+            initial[0] = states[first * stride];
+            if (!MemoryMarshal.AsBytes(initial).SequenceEqual(MemoryMarshal.AsBytes(states.AsSpan((first + 1) * stride, 1))))
+                return first;
+
+            Span<ClipState> result = stackalloc ClipState[1];
+            result[0] = initial[0];
+            int count = 1;
+            Playback.Step(result, ref count, Durations, deltaTime);
+            if (count != 1) return first;
+            ulong playing = IsActive(in result[0], result, count) ? 1UL << result[0].Clip.Value : 0;
+            for (; first < end && counts[first] == 1 && previousPlaying[first] == playing; first++)
+            {
+                var clip = states.AsSpan(first * stride, 1);
+                if (!MemoryMarshal.AsBytes(clip).SequenceEqual(MemoryMarshal.AsBytes(initial))) break;
+                clip[0] = result[0];
+            }
+            return first;
+        }
+
         void StepSingleWord(float deltaTime, List<Edge> outEdges)
         {
             ClipState[] stateArr = states;
@@ -267,8 +347,8 @@ namespace Sv.Bond
             ulong[] prevArr = previousPlaying;
             float[] durations = Durations;
             int stride = MaxStatesPerEntity;
-            int first = firstTouched;
             int end = endTouched;
+            int first = StepMatchingClips(firstTouched, end, deltaTime);
             for (int entity = first; entity < end; entity++)
             {
                 ref int count = ref countArr[entity];
@@ -320,11 +400,6 @@ namespace Sv.Bond
         {
             Span<ushort> scratch = MemoryMarshal.Cast<ulong, ushort>(playingScratch.AsSpan());
             int words = playingScratch.Length;
-            if (words == 1)
-            {
-                StepSingleWord(deltaTime, outEdges);
-                return;
-            }
             for (int entity = firstTouched; entity < endTouched; entity++)
             {
                 ref int count = ref counts[entity];

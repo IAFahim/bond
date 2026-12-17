@@ -1887,7 +1887,15 @@ namespace Bond
         /// </summary>
         public static void Sort(Edge* edges, int count, Edge* scratch)
         {
-            if (count < 2 || IsSorted(edges, count)) return;
+            if (count < 2) return;
+            int split = SortedEnd(edges, 0, count);
+            if (split == count) return;
+            if (SortedEnd(edges, split, count) == count)
+            {
+                Merge(edges, scratch, 0, split, count);
+                Mem.Copy(edges, scratch, (long)count * sizeof(Edge));
+                return;
+            }
             Edge* from = edges;
             Edge* to = scratch;
             for (int width = 1; width < count; width *= 2)
@@ -1896,14 +1904,19 @@ namespace Bond
                 {
                     int mid = lo + width < count ? lo + width : count;
                     int hi = lo + 2 * width < count ? lo + 2 * width : count;
-                    int a = lo, b = mid, o = lo;
-                    while (a < mid && b < hi) to[o++] = Compare(in from[b], in from[a]) < 0 ? from[b++] : from[a++];
-                    while (a < mid) to[o++] = from[a++];
-                    while (b < hi) to[o++] = from[b++];
+                    Merge(from, to, lo, mid, hi);
                 }
                 Edge* swap = from; from = to; to = swap;
             }
             if (from != edges) Mem.Copy(edges, from, (long)count * sizeof(Edge));
+        }
+
+        static void Merge(Edge* from, Edge* to, int lo, int mid, int hi)
+        {
+            int a = lo, b = mid, o = lo;
+            while (a < mid && b < hi) to[o++] = Compare(in from[b], in from[a]) < 0 ? from[b++] : from[a++];
+            while (a < mid) to[o++] = from[a++];
+            while (b < hi) to[o++] = from[b++];
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1917,10 +1930,13 @@ namespace Bond
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsSorted(Edge* edges, int count)
+            => SortedEnd(edges, 0, count) == count;
+
+        static int SortedEnd(Edge* edges, int start, int count)
         {
-            for (int i = 1; i < count; i++)
-                if (Compare(in edges[i], in edges[i - 1]) < 0) return false;
-            return true;
+            for (int i = start + 1; i < count; i++)
+                if (Compare(in edges[i], in edges[i - 1]) < 0) return i;
+            return count;
         }
     }
 }
