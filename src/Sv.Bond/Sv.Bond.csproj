@@ -19,5 +19,6 @@
     <ProjectReference Include="../../../grid-influence/src/Gi/Gi.csproj" />
     <ProjectReference Include="../../../sa-motion/src/SA.Animation/SA.Animation.csproj" />
     <ProjectReference Include="../../../needle-cs/src/Needle/Needle.csproj" />
+    <ProjectReference Include="../../../py/src/Py/Py.csproj" />
   </ItemGroup>
 </Project>
