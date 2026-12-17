@@ -3,7 +3,6 @@ using System.Collections.Generic;
 
 namespace Bond.Tests
 {
-    /// <summary>Small stories with numbers worked out by hand. They pin down what each piece means.</summary>
     static unsafe class ScenarioTests
     {
         static ReactorDef Reactor(EdgeKind edge, ushort edgeId, Effect effect, ClassKind cls = ClassKind.Any, uint classArg = 0,
@@ -24,8 +23,6 @@ namespace Bond.Tests
             return r.FirstGrant;
         }
 
-        // ------------------------------------------------------------------
-
         public static void Stat_grant_lasts_exactly_its_frames()
         {
             T.Begin("stat grant with a duration");
@@ -33,24 +30,23 @@ namespace Bond.Tests
             {
                 rig.Frames(3);
                 T.Equal(500, rig.Speed(5), "base speed");
-                AdmitResult r = rig.SayTo(Rig.Dev, Rig.VSpeed, 5, amount: 2000, frames: 10);     // "+20% movement speed for 10 frames"
+                AdmitResult r = rig.SayTo(Rig.Dev, Rig.VSpeed, 5, amount: 2000, frames: 10);
                 T.Equal(Verdict.Accepted, r.Verdict, "accepted");
                 T.Equal(3u, r.Frame, "stamped with the frame about to run");
                 T.Equal(1, r.Grants, "one grant");
                 T.Equal(500, rig.Speed(5), "nothing happens before the frame runs");
-                rig.Frame();                                    // frame 3
+                rig.Frame();
                 T.Equal(600, rig.Speed(5), "500 + 20% = 600");
                 T.Equal(500, rig.Speed(6), "other units untouched");
                 T.Equal(1, rig.Bond.Ledger.LiveCount, "one live grant");
-                rig.Frames(9);                                  // frames 4..12
+                rig.Frames(9);
                 T.Equal(600, rig.Speed(5), "still on in its 10th frame");
-                rig.Frame();                                    // frame 13: it closes by itself
+                rig.Frame();
                 T.Equal(500, rig.Speed(5), "back to base after exactly 10 frames");
                 T.Equal(0, rig.Bond.Ledger.LiveCount, "no live grant");
                 T.Equal(0, rig.World.ActiveStatOps, "the stat op is gone from the world");
                 T.Equal(1L, rig.Bond.Stats.GrantsExpired, "one expiry");
 
-                // The grant id is the stat source id, so two grants on one unit stack and come off one by one.
                 rig.SayTo(Rig.Dev, Rig.VSpeed, 5, amount: 2000);
                 rig.SayTo(Rig.Dev, Rig.VSpeed, 5, amount: 1000, frames: 2);
                 rig.Frame();
@@ -69,19 +65,18 @@ namespace Bond.Tests
             using (Rig rig = new Rig(128, BondConfig.Default))
             {
                 rig.Frames(2);
-                AdmitResult r = rig.Say(Rig.Player, Rig.Cmd(Rig.VInvisible, Who.Me, frames: 5), rig.Ctx(speaker: 7));   // "be invisible" for 5 frames
+                AdmitResult r = rig.Say(Rig.Player, Rig.Cmd(Rig.VInvisible, Who.Me, frames: 5), rig.Ctx(speaker: 7));
                 T.Equal(Verdict.Accepted, r.Verdict, "accepted");
                 T.Equal(7u, r.Target0, "'me' is the speaker");
-                rig.Frame();                                            // frame 2
+                rig.Frame();
                 T.Equal(1, rig.Lane(7, MiniSv.Invisible), "counter is 1");
                 T.Check(rig.World.Level(7, MiniSv.EvInvisible), "the event level is on");
-                rig.Frames(4);                                          // frames 3..6
+                rig.Frames(4);
                 T.Equal(1, rig.Lane(7, MiniSv.Invisible), "on for 5 frames");
-                rig.Frame();                                            // frame 7: the off record
+                rig.Frame();
                 T.Equal(0, rig.Lane(7, MiniSv.Invisible), "counter back to 0");
                 T.Check(!rig.World.Level(7, MiniSv.EvInvisible), "the event level is off");
 
-                // Two grants are two counts. Closing one leaves the unit invisible.
                 rig.Say(Rig.Player, Rig.Cmd(Rig.VInvisible, Who.Me), rig.Ctx(speaker: 7));
                 rig.Say(Rig.Player2, Rig.Cmd(Rig.VInvisible, Who.MyTarget, frames: 3), rig.Ctx(speaker: 8, target: 7));
                 rig.Frame();
@@ -109,7 +104,6 @@ namespace Bond.Tests
                 T.Equal(0, rig.Lane(7, MiniSv.Invisible), "revoked");
                 T.Equal(Reason.NothingToRevoke, rig.SayTo(Rig.Player2, Rig.VRevokeInvisible, 7).Reason, "nothing left to revoke");
 
-                // Undo takes back the grants of the issuer's last command that still has any.
                 BondContext selection = rig.Ctx();
                 selection.SelectionCount = 3;
                 selection.Selection[0] = 20; selection.Selection[1] = 21; selection.Selection[2] = 22;
@@ -119,7 +113,7 @@ namespace Bond.Tests
                 rig.Frame();
                 T.Equal(600, rig.Speed(21), "selection buffed");
                 T.Equal(550, rig.Speed(30), "single buffed");
-                rig.SayTo(Rig.Dev, Rig.VHeal, 30, amount: 5);            // an instant verb in between: nothing to undo there
+                rig.SayTo(Rig.Dev, Rig.VHeal, 30, amount: 5);
                 rig.Frame();
                 rig.Say(Rig.Dev, Rig.Cmd(Rig.VUndo, Who.None), rig.Ctx());
                 rig.Frame();
@@ -130,7 +124,6 @@ namespace Bond.Tests
                 T.Equal(500, rig.Speed(20), "second undo took all three");
                 T.Equal(500, rig.Speed(22), "second undo took all three");
 
-                // Closing one grant by its id (what tl does when a clip ends, or a UI button).
                 AdmitResult timed = rig.SayTo(Rig.Dev, Rig.VSpeed, 33, amount: 3000);
                 rig.Frame();
                 T.Equal(650, rig.Speed(33), "granted");
@@ -140,7 +133,6 @@ namespace Bond.Tests
                 T.Equal(500, rig.Speed(33), "taken back");
                 T.Equal(Reason.NothingToRevoke, rig.Bond.Close(timed.FirstGrant, Rig.Script, rig.World.Frame).Reason, "a grant closes once");
 
-                // Own-only revoke; then the stop switch for one issuer.
                 rig.SayTo(Rig.Dev, Rig.VSpeed, 40, amount: 1000);
                 rig.SayTo(Rig.Player, Rig.VVulnerable, 40);
                 rig.Frame();
@@ -157,15 +149,11 @@ namespace Bond.Tests
             }
         }
 
-        /// <summary>
-        /// A command holds at most 64 ops. A bigger "revoke all" works in chunks, oldest grants first. What it
-        /// closes must not depend on where the grants sit in memory, so this test scrambles the memory first.
-        /// </summary>
         public static void Revoke_all_goes_oldest_first()
         {
             T.Begin("revoke all in chunks");
             BondConfig config = BondConfig.Default;
-            config.KeepBack = 2;                              // closed grants leave the rewind window quickly: their slots get reused
+            config.KeepBack = 2;
             using (Rig rig = new Rig(256, config))
             {
                 rig.Frame();
@@ -173,9 +161,9 @@ namespace Bond.Tests
                 for (uint i = 0; i < 80; i++) ids.Add(rig.SayTo(Rig.Dev, Rig.VSpeed, i, amount: 1000).FirstGrant);
                 rig.Frame();
                 for (int i = 0; i < 30; i++) rig.Bond.Close(ids[i], Rig.Script, rig.World.Frame);
-                rig.Frames(6);                                // the 30 oldest are closed and purged
+                rig.Frames(6);
                 for (uint i = 80; i < 130; i++) ids.Add(rig.SayTo(Rig.Dev, Rig.VSpeed, i, amount: 1000).FirstGrant);
-                rig.Frame();                                  // the 50 new ones took the freed slots first: memory order is not age order now
+                rig.Frame();
                 T.Equal(100, rig.Bond.Ledger.LiveCount, "100 live grants");
 
                 AdmitResult chunk = rig.Say(Rig.Designer, Rig.Cmd(Rig.VRevokeAll, Who.None, arg0: Rig.Dev), rig.Ctx());
@@ -196,16 +184,14 @@ namespace Bond.Tests
             }
         }
 
-        /// <summary>"If I space-jump while sliding, activate this power."  An edge (the jump) plus a level (sliding).</summary>
         public static void Jump_while_sliding()
         {
             T.Begin("jump while sliding");
             using (Rig rig = new Rig(128, BondConfig.Default))
             {
-                const ushort Jump = 7;                        // an input symbol; the host sends it as an edge when the key goes down
-                const ushort Sliding = MiniSv.Vulnerable;     // the toy world keeps "is sliding" as a counter the movement code raises and lowers
+                const ushort Jump = 7;
+                const ushort Sliding = MiniSv.Vulnerable;
 
-                // WHEN Jump is pressed, IF the unit is sliding, THEN activate the power (here: can do XYZ for 12 frames).
                 ReactorDef rule = default;
                 rule.Edge = EdgeKind.Input; rule.EdgeId = Jump;
                 rule.CondCount = 1; rule.C0 = Cond.Value(Sliding, Cmp.Gt, 0);
@@ -217,10 +203,10 @@ namespace Bond.Tests
                 rig.Frames(2);
                 T.Equal(0, rig.Lane(5, MiniSv.CanXyz), "a jump while not sliding does nothing");
 
-                AdmitResult slide = rig.SayTo(Rig.Script, Rig.VVulnerable, 5);      // the movement code: "unit 5 starts to slide"
+                AdmitResult slide = rig.SayTo(Rig.Script, Rig.VVulnerable, 5);
                 rig.Frame();
-                rig.InputEdges.Add(new Edge(EdgeKind.Input, Jump, 5));              // a jump while sliding
-                rig.InputEdges.Add(new Edge(EdgeKind.Input, Jump, 6));              // someone else jumps, not sliding
+                rig.InputEdges.Add(new Edge(EdgeKind.Input, Jump, 5));
+                rig.InputEdges.Add(new Edge(EdgeKind.Input, Jump, 6));
                 rig.Frame();
                 rig.Frame();
                 T.Equal(1, rig.Lane(5, MiniSv.CanXyz), "the power is on, one frame after the jump");
@@ -239,7 +225,6 @@ namespace Bond.Tests
             }
         }
 
-        /// <summary>One stat change on every unit of a chunk: one grant, one source id, one op each way.</summary>
         public static void A_stat_change_on_a_whole_chunk()
         {
             T.Begin("masked stat grant");
@@ -252,7 +237,7 @@ namespace Bond.Tests
                 rig.Frame();
                 MaskStore masks = rig.Bond.Masks;
                 ushort set = masks.Acquire();
-                ChunkMask.SetChunks(masks.Words(set), 1, 1);                         // chunk 1: slots 64..127
+                ChunkMask.SetChunks(masks.Words(set), 1, 1);
                 BondContext ctx = rig.Ctx();
                 ctx.SetMask = set;
                 AdmitResult r = rig.Say(Rig.Script, Rig.Cmd(Rig.VSpeed, Who.Set, 2000, frames: 3), ctx);
@@ -275,16 +260,14 @@ namespace Bond.Tests
             }
         }
 
-        /// <summary>"If he gets hit while his health is below 20% and he has this weapon, he can do XYZ."</summary>
         public static void The_low_health_rule_as_a_reactor()
         {
             T.Begin("the low-health rule");
             using (Rig rig = new Rig(128, BondConfig.Default))
             {
                 const ushort HitSymbol = 0;
-                const ushort Weapon = MiniSv.Rage;       // the toy world has no cards; a counter stands for "holds the weapon"
+                const ushort Weapon = MiniSv.Rage;
 
-                // WHEN a unit is hit, IF Health is below 20% of MaxHealth AND it holds the weapon, THEN it can use XYZ for 30 frames.
                 ReactorDef rule = default;
                 rule.Edge = EdgeKind.Input; rule.EdgeId = HitSymbol;
                 rule.Class = ClassKind.Holds; rule.ClassArg = Weapon;
@@ -292,19 +275,18 @@ namespace Bond.Tests
                 rule.EffectCount = 1; rule.E0 = new Effect(Rig.VXyz, frames: 30);
                 Arm(rig, ref rule);
 
-                rig.SayTo(Rig.Designer, Rig.VRage, 10);          // units 10 and 11 hold the weapon; 12 does not
+                rig.SayTo(Rig.Designer, Rig.VRage, 10);
                 rig.SayTo(Rig.Designer, Rig.VRage, 11);
                 rig.Frame();
 
-                // The host sends hits, and tells the Bond "this unit was hit" as an edge of the same frame.
                 Action<uint, int> hit = (unit, amount) =>
                 {
                     rig.SayTo(Rig.Script, Rig.VHit, unit, amount: amount);
                     rig.InputEdges.Add(new Edge(EdgeKind.Input, HitSymbol, unit));
                 };
-                hit(10, 85);    // to 15: below 20%, has the weapon
-                hit(11, 75);    // to 25: not below 20%
-                hit(12, 85);    // to 15: below 20%, no weapon
+                hit(10, 85);
+                hit(11, 75);
+                hit(12, 85);
                 rig.Frame();
                 T.Equal(15, rig.Health(10), "unit 10 at 15");
                 T.Equal(0, rig.Lane(10, MiniSv.CanXyz), "a reaction lands on the next frame, like an sv edge rule");
@@ -314,7 +296,7 @@ namespace Bond.Tests
                 T.Equal(0, rig.Lane(12, MiniSv.CanXyz), "unit 12: no weapon");
                 T.Equal(1L, rig.Bond.Stats.Fires, "exactly one fire");
 
-                hit(11, 10);    // to 15: now it qualifies
+                hit(11, 10);
                 rig.Frames(2);
                 T.Equal(1, rig.Lane(11, MiniSv.CanXyz), "unit 11 qualifies on its next hit");
 
@@ -324,14 +306,13 @@ namespace Bond.Tests
                 T.Equal(0, rig.Lane(10, MiniSv.CanXyz), "the unlock ended by itself");
                 T.Equal(1, rig.Lane(11, MiniSv.CanXyz), "the later one is still on");
 
-                // The other reading: "WHEN health DROPS below the threshold". That is an event edge, not a hit.
                 ReactorDef drops = Reactor(EdgeKind.EventEnter, MiniSv.EvLowHealth, new Effect(Rig.VVulnerable, frames: 4));
                 Arm(rig, ref drops);
                 rig.Frame();
-                rig.SayTo(Rig.Script, Rig.VHit, 50, amount: 71);         // 100 to 29: enters LowHealth (below 30%)
+                rig.SayTo(Rig.Script, Rig.VHit, 50, amount: 71);
                 rig.Frames(2);
                 T.Equal(1, rig.Lane(50, MiniSv.Vulnerable), "the edge reading fired");
-                rig.SayTo(Rig.Script, Rig.VHit, 50, amount: 5);          // already low: no new edge, so no second fire
+                rig.SayTo(Rig.Script, Rig.VHit, 50, amount: 5);
                 rig.Frames(2);
                 T.Equal(1, rig.Lane(50, MiniSv.Vulnerable), "no second fire while it stays low");
             }
@@ -368,7 +349,6 @@ namespace Bond.Tests
                 T.Equal(Reason.BadArgument, rig.Say(Rig.Dev, Rig.Cmd(Rig.VArm, Who.None, arg0: 55), rig.Ctx()).Reason, "no such reactor definition");
                 T.Equal(0, rig.Bond.Input.Used, "nothing was journaled by any of these");
 
-                // Clamp instead of reject, when the verb says so.
                 rig.SayTo(Rig.Dev, Rig.VHit, 2, amount: 60);
                 rig.Frame();
                 T.Equal(40, rig.Health(2), "hit for 60");
@@ -376,7 +356,6 @@ namespace Bond.Tests
                 rig.Frame();
                 T.Equal(100, rig.Health(2), "healed by the clamped 500, capped at MaxHealth by the world");
 
-                // Too many targets.
                 BondContext many = rig.Ctx();
                 many.SelectionCount = 16;
                 for (int i = 0; i < 16; i++) many.Selection[i] = (uint)(60 + i);
@@ -388,12 +367,10 @@ namespace Bond.Tests
                 many.SelectionCount = 9999;
                 T.Equal(Reason.TooManyTargets, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHeal, Who.Selection, 5), many).Reason, "a corrupt selection count is refused");
 
-                // Stale commands: the sentence was spoken too long ago.
                 BondContext old = rig.Ctx(target: 3);
                 rig.Frames(121);
                 T.Equal(Reason.Stale, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHit, Who.MyTarget, 5), old).Reason, "121 frames old, limit 120");
 
-                // Names.
                 ulong lyra = Hash64.Name(System.Text.Encoding.UTF8.GetBytes("Lyra"));
                 T.Equal(Reason.NoTarget, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHeal, Who.Named, 5, name: lyra), rig.Ctx()).Reason, "unknown name");
                 rig.Bond.Names.Add(lyra, 64);
@@ -403,7 +380,6 @@ namespace Bond.Tests
                 rig.Bond.Names.Add(lyra, 65);
                 T.Equal(Reason.AmbiguousTarget, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHeal, Who.Named, 5, name: lyra), rig.Ctx()).Reason, "two Lyras: ask, never guess");
 
-                // A question journals nothing and tells the glue who it is about.
                 int used = rig.Bond.Input.Used;
                 AdmitResult q = rig.Say(Rig.Player, Rig.Cmd(Rig.VQuery, Who.MyTarget), rig.Ctx(target: 9), confidenceBp: 100);
                 T.Equal(Verdict.Accepted, q.Verdict, "question accepted at low confidence");
@@ -420,7 +396,6 @@ namespace Bond.Tests
             using (Rig rig = new Rig(128, config))
             {
                 rig.Frame();
-                // Medium risk: accept at 6000, ask at 3000.
                 T.Equal(Reason.LowConfidence, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHit, Who.MyTarget, 10), rig.Ctx(target: 1), 2999).Reason, "too unsure: refused");
                 T.Equal(Verdict.NeedsConfirm, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHit, Who.MyTarget, 10), rig.Ctx(target: 1), 3000).Verdict, "unsure: ask");
                 T.Equal(Verdict.Accepted, rig.Say(Rig.Dev, Rig.Cmd(Rig.VHit, Who.MyTarget, 10), rig.Ctx(target: 2), 6000).Verdict, "sure enough: do it");
@@ -429,7 +404,6 @@ namespace Bond.Tests
                 T.Equal(100, rig.Health(1), "the unconfirmed hit never happened");
                 T.Equal(90, rig.Health(2), "the accepted hit happened");
 
-                // High risk always asks, whatever the confidence. Confirm applies exactly what was read back.
                 AdmitResult nuke = rig.Say(Rig.Dev, Rig.Cmd(Rig.VNuke, Who.MyTarget, 5000), rig.Ctx(target: 3), 10000);
                 T.Equal(Verdict.NeedsConfirm, nuke.Verdict, "high risk asks");
                 rig.Frames(3);
@@ -448,10 +422,8 @@ namespace Bond.Tests
                 T.Equal(Reason.NothingToConfirm, rig.Bond.Confirm(Rig.Dev, rig.World.Frame).Reason, "a confirm does not wait forever");
                 T.Equal(100, rig.Health(4), "expired without effect");
 
-                // A trusted issuer (the exact door: console, script, UI, tests) skips the gate.
                 T.Equal(Verdict.Accepted, rig.Say(Rig.Script, Rig.Cmd(Rig.VNuke, Who.MyTarget, 5000), rig.Ctx(target: 5), 0).Verdict, "trusted");
 
-                // Modes.
                 rig.Bond.Mode = Mode.Off;
                 T.Equal(Reason.Disabled, rig.Say(Rig.Script, Rig.Cmd(Rig.VHeal, Who.MyTarget, 5), rig.Ctx(target: 6)).Reason, "off");
                 rig.Bond.Mode = Mode.Shadow;
@@ -468,7 +440,7 @@ namespace Bond.Tests
 
             config = BondConfig.Default;
             config.RateBurst = 2;
-            config.RatePer1024Frames = 512;      // one command earned back every two frames
+            config.RatePer1024Frames = 512;
             using (Rig rig = new Rig(128, config))
             {
                 rig.Frame();
@@ -511,7 +483,6 @@ namespace Bond.Tests
                 T.Equal(members, rig.Bond.Input.WeightAt(r.Frame), "but it counts its targets against the frame budget");
                 T.Equal(2, masks.RefCount(set), "the journal holds the mask");
 
-                // The budget is 2000 targets per frame. A second command of 1366 does not fit: it moves, whole.
                 AdmitResult second = rig.Say(Rig.Script, Rig.Cmd(Rig.VHit, Who.Set, 10), ctx);
                 T.Equal(Verdict.Accepted, second.Verdict, "a second one is accepted");
                 T.Equal(r.Frame + 1, second.Frame, "for the next frame");
@@ -527,11 +498,10 @@ namespace Bond.Tests
                 rig.Frame();
                 T.Equal(80, rig.Health(0), "the moved command landed one frame later");
 
-                // A masked grant: one grant id for the whole set, and one undo at the end.
                 AdmitResult grant = rig.Say(Rig.Script, Rig.Cmd(Rig.VInvisible, Who.Set, frames: 3), ctx);
                 T.Equal(Verdict.Accepted, grant.Verdict, "masked grant accepted");
                 T.Equal(1, grant.Grants, "one grant for the whole set");
-                masks.Release(set);                                  // the game lets go; the journal and ledger keep it alive
+                masks.Release(set);
                 T.Check(masks.IsLive(set), "still alive");
                 uint g = grant.Frame;
                 while (rig.World.Frame <= g) rig.Frame();
@@ -556,7 +526,6 @@ namespace Bond.Tests
             T.Begin("depth cap");
             using (Rig rig = new Rig(128, BondConfig.Default))
             {
-                // Two reactors that feed each other for ever: invisible -> revoke it -> not invisible -> grant it -> ...
                 ReactorDef ping = Reactor(EdgeKind.EventEnter, MiniSv.EvInvisible, new Effect(Rig.VRevokeInvisible));
                 ReactorDef pong = Reactor(EdgeKind.EventLeave, MiniSv.EvInvisible, new Effect(Rig.VInvisible));
                 Arm(rig, ref ping);
@@ -571,7 +540,6 @@ namespace Bond.Tests
                 T.Equal(0, rig.Lane(3, MiniSv.Invisible), "it ended revoked");
                 T.Equal(0, rig.Lane(4, MiniSv.Invisible), "other units were never involved");
 
-                // The cap is per unit: another unit starts its own chain at depth 0.
                 rig.Say(Rig.Player, Rig.Cmd(Rig.VInvisible, Who.Me), rig.Ctx(speaker: 9));
                 rig.Frames(10);
                 T.Equal(6L, rig.Bond.Stats.Fires, "a second unit gets its own three hops");
@@ -579,10 +547,6 @@ namespace Bond.Tests
             }
         }
 
-        /// <summary>
-        /// The depth marks are read from the derived journal through a cache. When history changes (a command
-        /// is taken back and the frames run again) the cache must not keep marks from the old history.
-        /// </summary>
         public static void Depth_marks_follow_a_changed_history()
         {
             T.Begin("depth marks after a changed history");
@@ -601,18 +565,18 @@ namespace Bond.Tests
                     uint a = rig.World.Frame;
 
                     AdmitResult x = default;
-                    if (pass == 1) x = rig.Say(Rig.Player, Rig.Cmd(Rig.VInvisible, Who.Me), rig.Ctx(speaker: 3));   // only in the first history
+                    if (pass == 1) x = rig.Say(Rig.Player, Rig.Cmd(Rig.VInvisible, Who.Me), rig.Ctx(speaker: 3));
                     rig.Say(Rig.Player2, Rig.Cmd(Rig.VInvisible, Who.Me), rig.Ctx(speaker: 9));
                     if (pass == 1)
                     {
-                        rig.Frames(5);                       // a chain runs on unit 3 and on unit 9; their marks get cached
+                        rig.Frames(5);
                         T.Equal(2L, rig.Bond.Stats.Suppressed, "both chains were cut");
                         T.Check(rig.Bond.CancelCommand(x.Frame, Rig.Player, x.Seq), "the command on unit 3 is taken back");
                         T.Check(rig.Rewind(a), "and the frames run again without it");
                     }
-                    rig.Frame();                                             // frame a
-                    rig.InputEdges.Add(new Edge(EdgeKind.Input, 5, 3));      // a press on unit 3, which has no chain in this history
-                    rig.Frame();                                             // frame a + 1
+                    rig.Frame();
+                    rig.InputEdges.Add(new Edge(EdgeKind.Input, 5, 3));
+                    rig.Frame();
                     rig.Frames(8);
                     T.Equal(1, rig.Lane(3, MiniSv.CanXyz), "the press fired");
                     T.Equal(0, rig.Lane(3, MiniSv.Invisible), "unit 3 was never invisible in this history");
@@ -628,7 +592,6 @@ namespace Bond.Tests
             public void Visit(ref BondOp op) { Ops.Add(op); }
         }
 
-        /// <summary>The replay file: every command op, exactly once, in canonical order, when it can no longer change.</summary>
         public static void The_log_sees_every_command_op_once()
         {
             T.Begin("replay log");
@@ -685,15 +648,15 @@ namespace Bond.Tests
                 {
                     BondContext c = rig.Ctx();
                     c.SelectionCount = 2; c.Selection[0] = a; c.Selection[1] = b;
-                    return rig.Say(Rig.Dev, Rig.Cmd(Rig.VSpeed, Who.Selection, 1000), c);      // weight 2: two stat ops
+                    return rig.Say(Rig.Dev, Rig.Cmd(Rig.VSpeed, Who.Selection, 1000), c);
                 };
                 T.Equal(now, pair(10, 11).Frame, "first: this frame (2 of 4)");
                 T.Equal(now, pair(12, 13).Frame, "second: this frame (4 of 4)");
                 AdmitResult third = pair(14, 15);
                 T.Equal(now + 1, third.Frame, "third: the whole command moves to the next frame");
-                pair(16, 17);                                                                     // fills frame now + 1
+                pair(16, 17);
                 T.Equal(now + 2, pair(18, 19).Frame, "then the one after");
-                pair(20, 21);                                                                     // fills frame now + 2
+                pair(20, 21);
                 T.Equal(Reason.FrameFull, pair(22, 23).Reason, "and when every allowed frame is full it is refused, whole");
 
                 rig.Frame();
@@ -722,7 +685,6 @@ namespace Bond.Tests
                 T.Equal(4, rig.Bond.Ledger.LiveCount, "ledger is full");
                 T.Equal(Reason.LedgerFull, rig.SayTo(Rig.Dev, Rig.VSpeed, 20, 1000).Reason, "admission refuses a grant it could not track");
 
-                // Ops from another machine cannot be refused at admission. At apply the grant is dropped WITH its effect.
                 BondOp* ops = stackalloc BondOp[2];
                 ops[0] = default; ops[1] = default;
                 ops[0].Frame = ops[1].Frame = rig.World.Frame;
@@ -755,8 +717,6 @@ namespace Bond.Tests
                 T.Equal(12, rig.Lane(5, MiniSv.PosX), "the place went to the host op");
                 T.Equal(8, rig.Lane(5, MiniSv.PosY), "the place went to the host op");
 
-                // Two orders for one unit in one frame. Records commute; "set" ops do not. The canonical order
-                // (issuer, seq) decides, so the result is the same whichever arrived first.
                 for (int order = 0; order < 2; order++)
                 {
                     BondContext a = rig.Ctx(target: 6); a.PlaceX = 100;
@@ -782,9 +742,9 @@ namespace Bond.Tests
             {
                 rig.SayTo(Rig.Script, Rig.VHit, 4, 50);
                 rig.SayTo(Rig.Script, Rig.VHit, 5, 30);
-                rig.Frame();                                                   // frame 0: unit 4 at 50, unit 5 at 70
+                rig.Frame();
                 ReactorDef heal = Reactor(EdgeKind.Input, 1, new Effect(Rig.VHeal, amount: 7));
-                uint grant = Arm(rig, ref heal, frames: 5, issuer: Rig.Dev);   // armed at frame 1 for 5 frames: listens in frames 1..5
+                uint grant = Arm(rig, ref heal, frames: 5, issuer: Rig.Dev);
                 T.Check(grant != 0, "arming returns a grant id");
 
                 int[] pressAt = { 1, 3, 5, 6, 8 };
@@ -796,13 +756,12 @@ namespace Bond.Tests
                 T.Equal(50 + 3 * 7, rig.Health(4), "fired for the presses in frames 1, 3 and 5; not after it expired");
                 T.Equal(0, rig.Bond.Reactors.ArmedCount, "disarmed by expiry");
 
-                // Once: the first fire closes it.
                 ReactorDef once = Reactor(EdgeKind.Input, 2, new Effect(Rig.VHeal, amount: 1), flags: ReactorFlags.Once);
                 Arm(rig, ref once);
                 rig.Frame();
                 T.Equal(1, rig.Bond.Reactors.ArmedCount, "armed");
                 int before = rig.Health(4);
-                rig.InputEdges.Add(new Edge(EdgeKind.Input, 2, 4));     // two presses in the same frame, on two units
+                rig.InputEdges.Add(new Edge(EdgeKind.Input, 2, 4));
                 rig.InputEdges.Add(new Edge(EdgeKind.Input, 2, 5));
                 rig.Frame();
                 for (int i = 0; i < 3; i++) { rig.InputEdges.Add(new Edge(EdgeKind.Input, 2, 4)); rig.Frame(); }
@@ -811,7 +770,6 @@ namespace Bond.Tests
                 T.Equal(70, rig.Health(5), "the second press of the same frame did not fire");
                 T.Equal(0, rig.Bond.Reactors.ArmedCount, "then it is gone");
 
-                // Arming is a command like any other: undo takes it back.
                 ReactorDef third = Reactor(EdgeKind.Input, 3, new Effect(Rig.VHeal, amount: 1));
                 Arm(rig, ref third, issuer: Rig.Dev);
                 rig.Frame();
@@ -820,7 +778,6 @@ namespace Bond.Tests
                 rig.Frame();
                 T.Equal(0, rig.Bond.Reactors.ArmedCount, "undo disarmed it");
 
-                // A definition can be freed only when nothing, live or still rewindable, refers to it.
                 ReactorDef spare = Reactor(EdgeKind.Input, 9, new Effect(Rig.VHeal, amount: 1));
                 int spareId = rig.Bond.DefineReactor(ref spare);
                 T.Check(rig.Bond.UndefineReactor(spareId), "a definition nobody armed can be freed");
@@ -834,7 +791,6 @@ namespace Bond.Tests
                 rig.Frames(rig.Bond.Config.KeepBack + 2);
                 T.Check(rig.Bond.UndefineReactor(spareId), "freed once it is out of the rewind window");
 
-                // A reactor may only use verbs its issuer class is allowed: default deny holds for reactors too.
                 ReactorDef nuke = Reactor(EdgeKind.Input, 4, new Effect(Rig.VNuke, amount: 1000));
                 T.Equal(-1, rig.Bond.DefineReactor(ref nuke), "a reactor cannot be given a verb outside its class");
                 ReactorDef undo = Reactor(EdgeKind.Input, 4, new Effect(Rig.VUndo));
@@ -843,7 +799,6 @@ namespace Bond.Tests
                 broken.CondCount = 1; broken.C0 = Cond.Ratio(0, Cmp.Lt, 1, 0, 1);
                 T.Equal(-1, rig.Bond.DefineReactor(ref broken), "or a zero denominator");
 
-                // A reactor effect outside the verb's limits is rejected at fire time, and counted.
                 ReactorDef tooMuch = Reactor(EdgeKind.Input, 5, new Effect(Rig.VSpeed, amount: 6000, arg0: MiniSv.Additive));
                 Arm(rig, ref tooMuch);
                 rig.Frame();
@@ -852,21 +807,19 @@ namespace Bond.Tests
                 T.Equal(500, rig.Speed(4), "limit of the verb table applies to reactors");
                 T.Equal(1L, rig.Bond.Stats.DerivedRejected, "counted");
 
-                // Class filters.
                 ReactorDef onlyTemplate1 = Reactor(EdgeKind.Input, 6, new Effect(Rig.VRage), ClassKind.Template, 1);
                 ReactorDef onlyUnit70 = Reactor(EdgeKind.Input, 6, new Effect(Rig.VXyz), ClassKind.Unit, 70);
                 Arm(rig, ref onlyTemplate1);
                 Arm(rig, ref onlyUnit70);
                 rig.Frame();
-                rig.InputEdges.Add(new Edge(EdgeKind.Input, 6, 10));    // template 0
-                rig.InputEdges.Add(new Edge(EdgeKind.Input, 6, 70));    // template 1
+                rig.InputEdges.Add(new Edge(EdgeKind.Input, 6, 10));
+                rig.InputEdges.Add(new Edge(EdgeKind.Input, 6, 70));
                 rig.Frames(2);
                 T.Equal(0, rig.Lane(10, MiniSv.Rage), "template 0 does not match");
                 T.Equal(1, rig.Lane(70, MiniSv.Rage), "template 1 matches");
                 T.Equal(1, rig.Lane(70, MiniSv.CanXyz), "unit 70 matches");
                 T.Equal(0, rig.Lane(10, MiniSv.CanXyz), "unit 10 does not");
 
-                // Edges must come in canonical order; if not, the call has no effect at all.
                 Edge* bad = stackalloc Edge[2];
                 bad[0] = new Edge(EdgeKind.Input, 6, 71);
                 bad[1] = new Edge(EdgeKind.Input, 6, 70);

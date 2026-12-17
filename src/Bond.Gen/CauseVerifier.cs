@@ -85,7 +85,7 @@ namespace Bond.Gen
                 for (int i = 0; i < testTemplates.Length; i++)
                     slots[i] = loop.Spawn(testTemplates[i]);
                 while (loop.World.Epoch <= 1u)
-                    loop.Step(); // Flush spawn-time events and advance past epoch 1 so Rewind keeps spawned slots live
+                    loop.Step();
 
                 uint baseEpoch = loop.World.Epoch;
 
@@ -131,7 +131,6 @@ namespace Bond.Gen
                         if (kind == EdgeKind.None) return;
                         report.EdgesObserved++;
 
-                        // Check both the exact declared list AND the compiled VerbRow bitmask (when CausesKnown)
                         bool inExactList = declaredSet.Count > 0
                             ? declaredSet.Contains((verbIdx, kind, id, atClose))
                             : true;

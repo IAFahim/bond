@@ -4,7 +4,6 @@ using Bond.Author;
 
 namespace Bond.Tests
 {
-    /// <summary>The static checks on rule conditions, against brute force and against planted solutions.</summary>
     static class ConditionTests
     {
         const int Health = 0, MaxHealth = 1, Flag = 2, Other = 3;
@@ -35,7 +34,6 @@ namespace Bond.Tests
             T.Equal(Truth.False, Conditions.AlwaysTrue(new[] { Atom.Const(Health, Rel.Gt, 5) }, d), "health > 5 is a real condition");
             T.Equal(Truth.False, Conditions.Satisfiable(new[] { Atom.Const(Health, Rel.Lt, 0) }, d), "health below its floor: never");
 
-            // Contradictions through a cycle. A plain descent would need a million steps here; the closure sees them at once.
             T.Equal(Truth.False, Conditions.Satisfiable(new[] { Atom.Ratio(Health, Rel.Lt, 1, 1, Other), Atom.Ratio(Other, Rel.Lt, 1, 1, Health) }, d), "A < B and B < A");
             T.Equal(Truth.False, Conditions.Satisfiable(new[] { Atom.Ratio(Health, Rel.Lt, 1, 1, Other), Atom.Ratio(Other, Rel.Le, 1, 1, MaxHealth), Atom.Ratio(MaxHealth, Rel.Le, 1, 1, Health) }, d), "A < B <= C <= A");
             T.Equal(Truth.False, Conditions.Satisfiable(new[] { Atom.Ratio(Health, Rel.Lt, 9999, 10000, Other), Atom.Ratio(Other, Rel.Lt, 9999, 10000, Health), Atom.Const(Health, Rel.Ge, 1) }, d), "A < 99.99% of B and B < 99.99% of A");
@@ -45,7 +43,6 @@ namespace Bond.Tests
             T.Check(w != null && w[Health] == 500, "witness is 500");
             T.Equal(Truth.False, Conditions.Satisfiable(new[] { Atom.Ratio(Health, Rel.Eq, 1, 2, MaxHealth), Atom.Const(MaxHealth, Rel.Eq, 1001) }, d), "exactly half of 1001: no integer does that");
 
-            // Outside the fragment the answer is Unknown, never a guess.
             T.Equal(Truth.Unknown, Conditions.Satisfiable(new[] { Atom.Ratio(Health, Rel.Lt, -5, 100, MaxHealth) }, d), "a negative ratio is outside the fragment");
         }
 
@@ -102,7 +99,6 @@ namespace Bond.Tests
                 if (round % 3 != 0) continue;
                 var b = new List<Atom>();
                 for (int i = rng.Range(1, 2); i > 0; i--) b.Add(RandomAtom(ref rng, variables, 4, 6));
-                // a implies b  is the same as: no point satisfies a and breaks an atom of b
                 bool holdsEverywhere = true;
                 foreach (Atom atom in b)
                 {
@@ -132,7 +128,6 @@ namespace Bond.Tests
                     d.Set(v, lo, hi);
                     planted[v] = lo + (long)(rng.Next() % (ulong)(hi - lo + 1));
                 }
-                // Every atom is true at the planted point, so the system has a solution by construction.
                 var atoms = new List<Atom>();
                 int wanted = rng.Range(1, 6), guard = 0;
                 while (atoms.Count < wanted && guard++ < 200)
@@ -155,7 +150,6 @@ namespace Bond.Tests
                 }
                 else unknown++;
 
-                // And one extra atom that is false at every point of a tiny box around nothing: add a contradiction.
                 if (round % 4 == 0 && atoms.Count > 0)
                 {
                     var broken = new List<Atom>(atoms) { atoms[0].Negate() };

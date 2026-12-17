@@ -4,19 +4,10 @@ using System.Runtime.InteropServices;
 
 namespace Bond
 {
-    /// <summary>
-    /// Unmanaged memory. Every allocation, clear and copy in Bond.Core goes through this class,
-    /// so a Unity build can map it to UnsafeUtility in one place.
-    /// Alloc and Free are cold path only (create, dispose).
-    ///
-    /// The netstandard2.1 build (Unity) uses the portable branches below. Define BOND_PORTABLE to force
-    /// them on any target; eng/bond-verify.sh runs the whole suite that way too.
-    /// </summary>
     public static unsafe class Mem
     {
         public const int Align = 64;
 
-        /// <summary>Zeroed and 64-byte aligned.</summary>
         public static void* Alloc(long bytes)
         {
             if (bytes < 1) bytes = 1;
@@ -24,7 +15,6 @@ namespace Bond
 #if NET6_0_OR_GREATER && !BOND_PORTABLE
             p = NativeMemory.AlignedAlloc((nuint)bytes, Align);
 #else
-            // Over-allocate and keep the raw pointer just in front of the aligned block.
             IntPtr raw = Marshal.AllocHGlobal(new IntPtr(bytes + Align + sizeof(void*)));
             long aligned = ((long)raw + sizeof(void*) + (Align - 1)) & ~(long)(Align - 1);
             ((void**)aligned)[-1] = (void*)raw;
@@ -67,7 +57,6 @@ namespace Bond
         }
     }
 
-    /// <summary>Bit tricks that also exist on netstandard2.1.</summary>
     public static class Bits
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -83,7 +72,6 @@ namespace Bond
 #endif
         }
 
-        /// <summary>Index of the lowest set bit. 64 when v is 0.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int Tzcnt(ulong v)
         {
@@ -95,7 +83,6 @@ namespace Bond
 #endif
         }
 
-        /// <summary>Smallest power of two that is at least v (and at least 1).</summary>
         public static int CeilPow2(int v)
         {
             if (v <= 1) return 1;
@@ -107,13 +94,11 @@ namespace Bond
         public static bool IsPow2(int v) { return v > 0 && (v & (v - 1)) == 0; }
     }
 
-    /// <summary>Hashes. Not for security: for tables, names and digests.</summary>
     public static unsafe class Hash64
     {
         public const ulong Offset = 14695981039346656037UL;
         public const ulong Prime = 1099511628211UL;
 
-        /// <summary>splitmix64 finalizer: a bijection on 64 bits with good avalanche.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ulong Mix(ulong x)
         {
@@ -123,18 +108,12 @@ namespace Bond
             return x;
         }
 
-        /// <summary>FNV-1a over bytes, continued from h.</summary>
         public static ulong Bytes(byte* p, int count, ulong h)
         {
             for (int i = 0; i < count; i++) { h ^= p[i]; h *= Prime; }
             return h;
         }
 
-        /// <summary>
-        /// The hash of a spoken or registered name. ASCII letters are lower-cased, leading, trailing
-        /// and repeated white space is dropped. "  Orc   Chieftain " and "orc chieftain" hash the same.
-        /// Never returns 0.
-        /// </summary>
         public static ulong Name(ReadOnlySpan<byte> utf8)
         {
             ulong h = Offset;
@@ -153,13 +132,8 @@ namespace Bond
         }
     }
 
-    /// <summary>
-    /// The one place where numbers from a model (floats) become the integers the simulation uses.
-    /// Call these once, when a command is admitted. Only the integers are journaled.
-    /// </summary>
     public static class Fixed
     {
-        /// <summary>Round half away from zero. False for NaN, infinity, or a result outside int.</summary>
         public static bool TryRound(double v, out int result)
         {
             double r = Math.Round(v, MidpointRounding.AwayFromZero);
@@ -173,13 +147,11 @@ namespace Bond
             return TryRound(v * scale, out result);
         }
 
-        /// <summary>20 (percent) becomes 2000 (basis points).</summary>
         public static bool PercentToBasisPoints(double percent, out int basisPoints)
         {
             return TryScale(percent, 100.0, out basisPoints);
         }
 
-        /// <summary>A confidence in 0..1 becomes 0..10000. NaN becomes 0.</summary>
         public static int ConfidenceToBasisPoints(float confidence)
         {
             if (!(confidence > 0f)) return 0;
@@ -187,7 +159,6 @@ namespace Bond
             return (int)(confidence * 10000f + 0.5f);
         }
 
-        /// <summary>Seconds become whole frames, rounded up. False for NaN, negative or too large.</summary>
         public static bool SecondsToFrames(double seconds, int framesPerSecond, out int frames)
         {
             frames = 0;

@@ -6,11 +6,6 @@ using UnityEngine.Rendering.Universal;
 
 namespace Bond.Unity.Editor.Urp
 {
-    /// <summary>
-    /// Makes the project render through URP when it has no render pipeline yet. A project made with
-    /// -createProject is Built-in, and in Unity 7 its cameras drew nothing in the playgrounds, not even the
-    /// clear colour. The playground builders call this; it never replaces a pipeline the project already has.
-    /// </summary>
     public static class BondUrpSetup
     {
         public const string Folder = "Assets/BondPlayground/URP";

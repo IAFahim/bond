@@ -10,7 +10,6 @@ using Sv.Unity;
 
 namespace Bond.Unity.SvLego
 {
-    /// <summary>A unit of the playground cast: an sv slot spawned from a Lego template.</summary>
     public struct LegoUnit
     {
         public int Slot;
@@ -20,12 +19,6 @@ namespace Bond.Unity.SvLego
         public int PlaceY;
     }
 
-    /// <summary>
-    /// Bond driving the real Lego sv pack: the generated Lego kernels (sv's HostEmitter.Unity), the generated Bond
-    /// tables and rule names (Bond.Gen), and a cast of units. Everything a designer does in the playground is a
-    /// method here: say a command, press an input, type and arm a rule, arm a pack rule, confirm, rewind. The
-    /// MonoBehaviour adds the scene and the HUD; tests use this class directly.
-    /// </summary>
     public sealed unsafe class BondSvLegoSession : IDisposable
     {
         public const ushort Designer = 0, Dev = 1, Player = 2, Script = 3;
@@ -127,8 +120,6 @@ namespace Bond.Unity.SvLego
 
         public uint Frame => Driver.Frame;
 
-        // ------------------------------------------------------------------ reading the world
-
         public int Read(int unit, int lane) => World.Read(Units[unit].Slot, lane);
 
         public bool Level(int unit, Event ev) => World.Level(Units[unit].Slot, (int)ev);
@@ -140,7 +131,6 @@ namespace Bond.Unity.SvLego
         public int Thorns(int unit) => Read(unit, (int)Intrinsic.Thorns);
         public int StunTicks(int unit) => Read(unit, (int)Intrinsic.StunTicks);
 
-        /// <summary>The value ranges the rule checks use to make test cases and to prove a rule can fire.</summary>
         public static (long lo, long hi)? LaneRange(ushort lane)
         {
             switch (lane)
@@ -153,8 +143,6 @@ namespace Bond.Unity.SvLego
             }
         }
 
-        // ------------------------------------------------------------------ commands
-
         public bool TryVerb(string name, out ushort verb)
         {
             int i = Verbs.IndexOf(name);
@@ -166,10 +154,6 @@ namespace Bond.Unity.SvLego
         public RiskClass RiskOf(ushort verb) => Tables.Tables.Verbs[verb].Risk;
         public int DefaultAmountOf(ushort verb) => Tables.Tables.Verbs[verb].DefaultAmount;
 
-        /// <summary>
-        /// Says a verb: on the target unit when the verb allows a target, else on the speaker, else on no one.
-        /// amount and frames of 0 mean "not said" (the verb's defaults apply). The verdict goes to the trace.
-        /// </summary>
         public AdmitResult Say(string verbName, int target, int amount, int frames, ushort issuer, int confidenceBp, int speaker = 0)
         {
             AdmitResult r = default;
@@ -237,7 +221,6 @@ namespace Bond.Unity.SvLego
 
         public bool HasPending(ushort issuer) => Bond.HasPending(issuer, Driver.Frame);
 
-        /// <summary>An input edge (HitButton, JumpButton) on a unit, for the frame that runs next.</summary>
         public bool PressInput(string input, int unit)
         {
             if (Units.Count == 0 || !Names.Find(NameKind.Input, Encoding.UTF8.GetBytes(input), out uint id)) return false;
@@ -257,8 +240,6 @@ namespace Bond.Unity.SvLego
             return list;
         }
 
-        // ------------------------------------------------------------------ rules
-
         public BondSvRuleCheck CheckRule(string text)
         {
             return BondSvRules.Check(Bond, ref Tables.Tables, ref Names, text, LaneRange);
@@ -272,7 +253,6 @@ namespace Bond.Unity.SvLego
             return r;
         }
 
-        /// <summary>Arms a rule of the pack's rules.bond.json, and checks that the armed rule has the row's hash.</summary>
         public AdmitResult ArmPackRule(int index, out bool hashMatches)
         {
             hashMatches = PackRuleHash(index, out _) == BondGeneratedRules.Hashes[index];
@@ -281,7 +261,6 @@ namespace Bond.Unity.SvLego
             return r;
         }
 
-        /// <summary>The RuleSet hash of a pack rule as this build parses it.</summary>
         public ulong PackRuleHash(int index, out TextError error)
         {
             error = TextError.None;
@@ -290,7 +269,6 @@ namespace Bond.Unity.SvLego
             return RuleForm.Hash(ref def);
         }
 
-        /// <summary>The rules armed now: the grant that holds each one, and its exact text.</summary>
         public List<(uint Grant, string Text)> ArmedRules()
         {
             var result = new List<(uint, string)>();
@@ -303,7 +281,6 @@ namespace Bond.Unity.SvLego
             return result;
         }
 
-        /// <summary>Takes a grant back (an armed rule, a power): the designer may close any grant.</summary>
         public AdmitResult Revoke(uint grant)
         {
             AdmitResult r = Driver.Close(grant, Designer);
@@ -311,9 +288,6 @@ namespace Bond.Unity.SvLego
             return r;
         }
 
-        // ------------------------------------------------------------------ time
-
-        /// <summary>One frame now, without the ECS systems (Step while paused, and tests).</summary>
         public void Step() => Driver.Tick();
 
         public bool RewindAndReplay(int frames)
@@ -329,8 +303,6 @@ namespace Bond.Unity.SvLego
             if (ok) Driver.Note("went back to frame " + at + "; running on replays what was said");
             return ok;
         }
-
-        // ------------------------------------------------------------------ pieces
 
         public string UnitNameOfSlot(uint slot)
         {

@@ -28,7 +28,6 @@ namespace Bond.Integration.Tests
 
             Assert.Contains("public partial interface IBondGeneratedCommands", out1.SayCommandsCode);
             Assert.Contains("public unsafe struct BondSaySink : IBondGeneratedCommands", out1.SayCommandsCode);
-            // A verb that takes names and Who keywords is one tool with a free-text target (issue #9): no <Verb>Named twin.
             Assert.DoesNotContain("Named(", out1.SayCommandsCode);
             Assert.Contains("void Hit([global::Needle.Arg(Inferred = true), Param(\"me, my_target, aimed, set, or a unit's name\")] Utf8Text32 target", out1.SayCommandsCode);
             Assert.Contains("cmd.Who = WhoOf(target.Span, 0x", out1.SayCommandsCode);
@@ -45,7 +44,6 @@ namespace Bond.Integration.Tests
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();
 
-            // 1. Full cause table (autoExtractSvCauses = true) passes cleanly on Lego dummy template
             BondPackConfig fullCfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(autoExtractSvCauses: true, includeHitCauses: true));
             using (var liveFull = global::Bond.Gen.LiveTables.Build(plan, fullCfg))
             {
@@ -72,11 +70,9 @@ namespace Bond.Integration.Tests
                 Assert.True(probed.IsComplete, "every template, every verb: " + string.Join(", ", probed.MissingCauses.ConvertAll(m => $"v{m.Verb}:{m.Kind}:{m.EdgeId}@{(m.AtClose ? 1 : 0)}")));
             }
 
-            // 2. Intentionally omitting LowHealth/Dead from hit (autoExtractSvCauses = false) is caught by CauseVerifier
             BondPackConfig brokenCfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(autoExtractSvCauses: false, includeHitCauses: false));
             using (var liveBroken = global::Bond.Gen.LiveTables.Build(plan, brokenCfg))
             {
-                // Keep CausesKnown unset? No, mark hit as claiming zero causes so CauseVerifier flags omitted edges
                 int hitIdx = liveBroken.VerbIndex("hit");
                 liveBroken.Tables.Verbs[hitIdx].Flags |= VerbFlags.CausesKnown;
                 liveBroken.Tables.Verbs[hitIdx].Causes = 0UL;

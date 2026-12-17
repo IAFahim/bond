@@ -128,7 +128,6 @@ namespace Bond.Gen
         public static BondPackConfig Parse(string speakJson, string wordsJson = null)
         {
             var cfg = new BondPackConfig();
-            // Default issuer class table: 0 = Designer (trusted), 1 = Dev (trusted), 2 = Player, 3 = Script (trusted), BondIds.ReactorIssuer = Reactor class 7 (trusted), 4..254 = Player
             for (int i = 0; i < 256; i++)
                 cfg.IssuerClassMap[i] = 2;
             cfg.IssuerClassMap[0] = 0 | 0x80;

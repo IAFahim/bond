@@ -3,18 +3,17 @@ using System.Runtime.InteropServices;
 
 namespace Bond
 {
-    /// <summary>One lasting effect. It remembers enough to undo itself.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct Grant
     {
         public uint Id;
-        public uint Born;      // the frame it began
-        public uint End;       // the frame it closed; uint.MaxValue while live
-        public uint Expire;    // the frame it closes by itself; 0: never
-        public uint Seq;       // the command that made it
+        public uint Born;
+        public uint End;
+        public uint Expire;
+        public uint Seq;
         public uint Target;
         public uint Source;
-        public int Amount;     // kind data: flag count, host amount, reactor definition id
+        public int Amount;
         public ushort Issuer;
         public ushort Verb;
         public ushort Mask;
@@ -28,21 +27,6 @@ namespace Bond
 
     public interface IGrantVisitor { void Freed(ref Grant grant); }
 
-    /// <summary>
-    /// The registry of everything that can be taken back: stat grants, flags, host grants, armed reactors.
-    ///
-    /// The ledger is rewindable without a log. A closed grant is not deleted: it keeps the frame it closed
-    /// at (a tombstone). Rewind(f) then is exact:
-    ///     born at or after f      -> never existed at f       -> delete
-    ///     closed at or after f    -> was still live at f      -> live again
-    /// Tombstones are freed once their frame leaves the rewind window (Purge).
-    ///
-    /// Invariants
-    ///   L1  An id is in the ledger at most once (live or tombstone).
-    ///   L2  Tombstones are queued in the order of their End frame.
-    ///   L3  A live grant with Expire != 0 is in the expiry wheel; nothing else is.
-    ///   L4  No allocation after Create.
-    /// </summary>
     public readonly unsafe struct Ledger
     {
         struct Header
@@ -101,7 +85,6 @@ namespace Bond
 
         int HashOf(uint id) { return (int)(Hash64.Mix(id) & (ulong)h->HashMask); }
 
-        /// <summary>The entry of an id (live or tombstone), or -1.</summary>
         public int Find(uint id)
         {
             if (id == 0) return -1;
@@ -116,7 +99,6 @@ namespace Bond
             return e >= 0 && h->G[e].Live;
         }
 
-        /// <summary>The next live entry at or after from, or -1. For the rare scans (undo, revoke).</summary>
         public int NextLive(int from)
         {
             for (int e = from < 0 ? 0 : from; e < h->Capacity; e++)
@@ -124,9 +106,6 @@ namespace Bond
             return -1;
         }
 
-        // ---------------------------------------------------------------------------------
-
-        /// <summary>Adds a live grant. False when the id is 0, already present, or the ledger is full.</summary>
         public bool Open(ref Grant proto, out int entry)
         {
             entry = -1;
@@ -148,7 +127,6 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Closes a live grant at a frame. It stays as a tombstone until Purge.</summary>
         public bool Close(int entry, uint frame)
         {
             Grant* g = h->G + entry;
@@ -161,7 +139,6 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Removes a live grant as if it was never opened (used to roll back a failed open).</summary>
         public void Drop<TVisitor>(int entry, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {
             Grant* g = h->G + entry;
@@ -171,10 +148,6 @@ namespace Bond
             FreeEntry(entry, ref visitor);
         }
 
-        /// <summary>
-        /// The live grants that expire at this frame, sorted by id. Returns how many were written.
-        /// The order is by id, so it does not depend on the order grants were linked in.
-        /// </summary>
         public int Due(uint frame, int* entries, int max)
         {
             int n = 0;
@@ -188,10 +161,8 @@ namespace Bond
             return n;
         }
 
-        /// <summary>Puts the ledger back to the start of a frame. See the type comment for why this is exact.</summary>
         public void Rewind<TVisitor>(uint frame, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {
-            // Tombstones are ordered by End, so the ones closed at or after `frame` are a suffix.
             while (h->TombCount > 0)
             {
                 int e = h->Tomb[(h->TombHead + h->TombCount - 1) & h->TombMask];
@@ -219,7 +190,6 @@ namespace Bond
             }
         }
 
-        /// <summary>Frees tombstones that closed before a frame. They can no longer be rewound to.</summary>
         public void Purge<TVisitor>(uint beforeFrame, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {
             while (h->TombCount > 0)
@@ -231,8 +201,6 @@ namespace Bond
                 FreeEntry(e, ref visitor);
             }
         }
-
-        // ---------------------------------------------------------------------------------
 
         void FreeEntry<TVisitor>(int e, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {

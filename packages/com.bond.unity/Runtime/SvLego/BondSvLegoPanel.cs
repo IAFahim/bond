@@ -8,14 +8,6 @@ using UnityEngine.UIElements;
 
 namespace Bond.Unity.SvLego
 {
-    /// <summary>
-    /// The playground HUD, built in code on the package's stylesheet.
-    ///   top:    frame, sv digest, rule fires, run/pause, one step, speed, rewind and replay, go back, reset
-    ///   left:   the units with their sv values; click one to make it the target
-    ///   middle: say a command (verb buttons, issuer, confidence, amount, frames), press an input, confirm
-    ///   right:  type a rule (exact text or words), check it, arm it; arm a pack rule; armed rules with revoke
-    ///   bottom: the trace: verdicts, fires, rewinds
-    /// </summary>
     public sealed class BondSvLegoPanel
     {
         readonly BondSvLegoPlayground pg;
@@ -40,7 +32,6 @@ namespace Bond.Unity.SvLego
 
         BondSvLegoSession S => pg.Session;
 
-        // Exposed for tests and for anyone driving the HUD from code.
         public VisualElement Root => root;
         public string ResultText => resultLabel?.text ?? "";
         public string ExactText => exactLabel?.text ?? "";
@@ -56,7 +47,6 @@ namespace Bond.Unity.SvLego
             if (style != null) root.styleSheets.Add(style);
             host.Add(root);
 
-            // ---- top bar
             var bar = Row("bond-bar");
             bar.Add(Text("BOND × SV · LEGO PLAYGROUND", "bond-title"));
             frameLabel = Text("FRAME 0", "bond-metric");
@@ -81,7 +71,6 @@ namespace Bond.Unity.SvLego
             bar.Add(SmallButton("Reset", () => pg.ResetWorld()));
             root.Add(bar);
 
-            // ---- body: a left column, the scene in the middle, a right column
             var body = Box("bond-sv-body");
             root.Add(body);
             var left = Box("bond-sv-left");
@@ -91,7 +80,6 @@ namespace Bond.Unity.SvLego
             rightColumn = right;
             body.Add(left); body.Add(gap); body.Add(right);
 
-            // units
             var units = Panel();
             units.Add(Text("UNITS (sv Lego pack) - click to target", "bond-section"));
             unitList = Scroll("bond-sv-units");
@@ -113,7 +101,6 @@ namespace Bond.Unity.SvLego
             units.Add(Field(speaker));
             left.Add(units);
 
-            // commands
             var say = Panel();
             say.Add(Text("SAY A COMMAND (to the target)", "bond-section"));
             issuer = new DropdownField("Issuer", new List<string>(BondSvLegoSession.IssuerNames), pg.Issuer);
@@ -178,7 +165,6 @@ namespace Bond.Unity.SvLego
             grantPanel.Add(grants);
             left.Add(grantPanel);
 
-            // rules
             var rules = Panel();
             rules.Add(Text("RULES (exact text or words)", "bond-section"));
             ruleField = new TextField { multiline = true, value = S.Settings.StarterRule ?? "", name = "rule" };
@@ -212,7 +198,6 @@ namespace Bond.Unity.SvLego
             rules.Add(armedList);
             right.Add(rules);
 
-            // ---- the trace, under the rules
             var bottom = Panel();
             bottom.Add(Text("TRACE", "bond-section"));
             traceList = Scroll("bond-sv-trace");
@@ -239,8 +224,6 @@ namespace Bond.Unity.SvLego
             armedKey = "";
             traceSeen = -1;
         }
-
-        // ------------------------------------------------------------------ actions
 
         public void SayVerb(string verb)
         {
@@ -292,8 +275,6 @@ namespace Bond.Unity.SvLego
             string what = r.Verdict == Verdict.Accepted ? "Accepted" : r.Verdict == Verdict.NeedsConfirm ? "Needs confirm: press Confirm pending" : "Rejected: " + r.Reason;
             resultLabel.text = what + (r.Verdict == Verdict.Accepted && r.Grants > 0 ? " (grant " + r.FirstGrant + ")" : "");
         }
-
-        // ------------------------------------------------------------------ refresh
 
         public void Refresh(float dt)
         {
@@ -350,8 +331,6 @@ namespace Bond.Unity.SvLego
                     traceList.Add(Text("[" + trace[i].Frame + "] " + trace[i].Text, "bond-trace-label"));
             }
         }
-
-        // ------------------------------------------------------------------ pieces
 
         static bool TryReadNumber(string text, out int value)
         {

@@ -6,30 +6,21 @@ using Bond.Author;
 
 namespace Bond.Unity.Sv
 {
-    /// <summary>What a typed rule is, before it is armed.</summary>
     public sealed class BondSvRuleCheck
     {
         public bool Ok;
         public TextError Error;
         public int ErrorPosition;
         public ReactorDef Definition;
-        /// <summary>The exact text: what the person confirms.</summary>
         public string Exact = string.Empty;
-        /// <summary>The same rule in words (RuleWords), shown next to the exact text.</summary>
         public string Words = string.Empty;
         public bool HasLoop;
         public int LongestChain;
         public bool CanFire = true;
         public int Scenarios;
-        /// <summary>One line for the person: the error, the loop, or that it is safe to arm.</summary>
         public string Summary = string.Empty;
     }
 
-    /// <summary>
-    /// The rule tools for any pack: read a rule typed as exact text or in words, check it against the rules
-    /// already armed (loops, chain length), make its test cases, and arm it through Admit like any command.
-    /// Cold path: runs when a rule is typed or armed, never per frame.
-    /// </summary>
     public static unsafe class BondSvRules
     {
         public static BondSvRuleCheck Check<TNames>(BondLoop bond, ref BondTables tables, ref TNames names, string text,
@@ -87,7 +78,6 @@ namespace Bond.Unity.Sv
             return res;
         }
 
-        /// <summary>Arms a checked rule: defines the reactor and admits the pack's arm verb for it.</summary>
         public static AdmitResult Arm<TKernels, THost>(BondSvDriver<TKernels, THost> driver, BondSvRuleCheck rule, ushort armVerb, ushort issuer, int confidenceBp)
             where TKernels : struct, global::Sv.Host.IPackKernels
             where THost : struct, IHostOpHandler
@@ -106,7 +96,6 @@ namespace Bond.Unity.Sv
             return r;
         }
 
-        /// <summary>The reactor definitions armed now, with the grant that holds each one.</summary>
         public static List<ReactorDef> Armed(BondLoop bond, out List<uint> grants)
         {
             var list = new List<ReactorDef>();

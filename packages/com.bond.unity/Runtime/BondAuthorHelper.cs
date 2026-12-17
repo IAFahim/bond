@@ -12,7 +12,6 @@ namespace Bond.Unity
         public TextError ParseError;
         public int ErrorPosition;
         public string CanonicalText = string.Empty;
-        /// <summary>The same rule in friendlier words (RuleWords). Shown next to the exact text, never instead of it.</summary>
         public string Words = string.Empty;
         public ReactorDef Definition;
         public bool HasLoop;
@@ -30,7 +29,7 @@ namespace Bond.Unity
         public uint GrantId;
         public ushort Verb;
         public ushort Target;
-        public int Amount;            // Grant.Amount: flag count, host amount or reactor id
+        public int Amount;
         public uint Expire;
         public GrantKind Kind;
         public string Description = string.Empty;
@@ -47,10 +46,6 @@ namespace Bond.Unity
         public string Text = string.Empty;
     }
 
-    /// <summary>
-    /// Managed authoring bridge wrapping Bond.Core RuleText + Bond.Author Loops & RuleChecks.
-    /// Zero allocation guarantees apply to ECS simulation stepping; authoring runs only when a sentence/rule is edited or armed.
-    /// </summary>
     public static unsafe class BondAuthorHelper
     {
         public static RuleAnalysisResult AnalyzeRule(BondArenaRuntime* rt, string ruleText)
@@ -73,7 +68,6 @@ namespace Bond.Unity
             byte[] utf8 = Encoding.UTF8.GetBytes(trimmed);
             BondArenaRuleNames names = rt->GetRuleNames();
             TextResult tr = RuleText.Parse(utf8, ref names, out ReactorDef def);
-            // The typed door takes the exact text or the friendlier words; the exact text starts with WHEN.
             if (!tr.Ok && !trimmed.StartsWith("WHEN ", StringComparison.Ordinal))
                 tr = RuleWords.Parse(trimmed, ref names, out def);
             res.ParseError = tr.Error;
@@ -111,7 +105,6 @@ namespace Bond.Unity
             {
                 RuleVars vars = BuildArenaVars(rt);
                 res.ScenarioCount = RuleChecks.Scenarios(def, vars, out Truth canFire, out _, out _).Count;
-                // Only False is proof the rule can never fire; Unknown stays "may fire", like the catch below.
                 res.CanFire = canFire != Truth.False;
             }
             catch

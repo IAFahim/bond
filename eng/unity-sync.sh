@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-export LC_ALL=C # byte order, so SHA256SUMS is identical on every machine
+export LC_ALL=C
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 mode=sync
@@ -28,9 +28,7 @@ case "$dest" in
   *) dest="$root/$dest" ;;
 esac
 
-# The sv glue that has no tl, gi or sa in it: the Unity assembly Bond.Unity.Sv compiles these copies.
 sv_glue="SvBondSink.cs SvBondSource.cs SvStateReader.cs IHostBridge.cs BondDriver.cs"
-# The gi and sa bridge states: Bond.Unity.Sv.Gi and Bond.Unity.Sv.Sa compile these, so a project without gi or sa still compiles.
 gi_glue="GiBondBridge.cs"
 sa_glue="SaMotionBridge.cs"
 
@@ -119,8 +117,6 @@ if [ "$mode" = sync ]; then
   rsp_content > "$dest/Runtime/Author/csc.rsp"
 
   printf '%s\n' "$wanted" | sums > "$dest/SHA256SUMS"
-  # The last commit that touched the copied sources, not HEAD: HEAD moves with every commit
-  # (including the one that records this file), so it would never settle.
   (cd "$root" && {
     c=$(git log -1 --format=%H -- src/Bond.Core src/Bond.Author src/Sv.Bond 2>/dev/null) || c=""
     if [ -z "$c" ]; then printf 'uncommitted\n'

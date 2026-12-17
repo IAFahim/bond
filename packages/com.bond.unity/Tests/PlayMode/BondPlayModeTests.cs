@@ -12,7 +12,6 @@ namespace Bond.Unity.Tests.PlayMode
         private GameObject _rig;
         private PanelSettings _panelSettings;
 
-        // C# 9 forbids pointer use inside iterator methods, so [UnityTest] bodies read runtime state through these.
         private static int UnitHealth(BondLockstepController c, int unit) => c.RuntimePtr->Units[unit].Health;
         private static int UnitThorns(BondLockstepController c, int unit) => c.RuntimePtr->Units[unit].Thorns;
         private static int TimeScaleBp(BondLockstepController c) => c.RuntimePtr->TimeScaleBp;
@@ -45,34 +44,28 @@ namespace Bond.Unity.Tests.PlayMode
             yield return null;
             Assert.That(ctrl.IsRuntimeReady, Is.True);
 
-            // Step baseline frames and confirm Burst executed without fallback
             ctrl.StepFrames(20);
             Assert.That(ctrl.CurrentFrame, Is.EqualTo(20u));
             Assert.That(ctrl.LastProbeResult, Is.EqualTo(BondBurstProbe.Burst));
 
             int initialEnemyHp = UnitHealth(ctrl, 1);
 
-            // Preset 1: Fireball Barrage
             Assert.That(ctrl.TriggerPreset("fireball_barrage"), Is.True);
             ctrl.StepFrames(2);
             Assert.That(UnitHealth(ctrl, 1), Is.LessThan(initialEnemyHp));
 
-            // Preset 2: Reactive Thorns (arm rule + trigger Hit)
             Assert.That(ctrl.TriggerPreset("reactive_thorns"), Is.True);
             ctrl.SubmitCommand(BondArenaIds.VerbHit, Who.MyTarget, 10, 0, 10000);
             ctrl.StepFrames(3);
             Assert.That(UnitThorns(ctrl, 0), Is.GreaterThan(0));
 
-            // Preset 3: Low-HP Shield
             Assert.That(ctrl.TriggerPreset("low_hp_shield"), Is.True);
             ctrl.StepFrames(2);
 
-            // Preset 4: Slow-Mo Timeline
             Assert.That(ctrl.TriggerPreset("slowmo_timeline"), Is.True);
             ctrl.StepFrames(2);
             Assert.That(TimeScaleBp(ctrl), Is.EqualTo(250));
 
-            // Preset 5: Loop Trap Demo (Confidence=7500 -> NeedsConfirm + Loop Check)
             Assert.That(ctrl.TriggerPreset("loop_trap_demo"), Is.True);
             Assert.That(ctrl.HasPendingConfirm(), Is.True);
             var loopAnalysis = AnalyzeRule(ctrl,
@@ -80,7 +73,6 @@ namespace Bond.Unity.Tests.PlayMode
             Assert.That(loopAnalysis.HasLoop, Is.True);
             Assert.That(ctrl.CancelPending(), Is.True);
 
-            // Preset 6 / deterministic rewind & replay
             ctrl.StepFrames(35);
             var rewindRes = ctrl.TriggerRewindAndReplay(30);
             Assert.That(rewindRes.Ok, Is.True, $"Rewind parity failed: before=0x{rewindRes.HashBefore:X16} after=0x{rewindRes.HashAfter:X16}");
@@ -90,8 +82,6 @@ namespace Bond.Unity.Tests.PlayMode
         [UnityTest]
         public IEnumerator EcsModeOnlyStepsWhenTheControllerSteps()
         {
-            // ECS path left on (the playground default). Bond's systems run in the player loop, so if the
-            // controller left the world auto-stepping, paused frames would still advance the arena.
             _rig = new GameObject("BondEcsTestRig");
             var ctrl = _rig.AddComponent<BondLockstepController>();
             ctrl.AutoStepInPlayMode = false;
@@ -157,8 +147,6 @@ namespace Bond.Unity.Tests.PlayMode
             Assert.That(panel.WordsText, Does.StartWith("When Hit is pressed"));
         }
 
-        // The owner's walk: open the built playground scene, press Play, see it run.
-        // Nothing is stepped by hand here; the scene's own wiring (ECS mode, auto step, Timeline, HUD) has to do it.
         private const string PlaygroundScenePath = "Assets/BondPlayground/BondPlayground.unity";
         private static int RuntimeUnitCount(BondLockstepController c) => c.RuntimePtr->UnitCount;
 
@@ -220,11 +208,6 @@ namespace Bond.Unity.Tests.PlayMode
             }
         }
 
-        /// <summary>
-        /// The Editor side of the player check (issue #4): the same fixed script a player runs with
-        /// -bondSmokeFrames 600, on the real playground scene. Twice in one Editor, from two resets,
-        /// it must give the same line; the line is logged so a player run can be compared with it.
-        /// </summary>
         [UnityTest]
         public IEnumerator SmokeRunMatchesTheScriptedHash()
         {

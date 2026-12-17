@@ -3,12 +3,6 @@ using System.Collections.Generic;
 
 namespace Bond.Author
 {
-    /// <summary>
-    /// One row of the pack's cause list: "an op of this verb can raise this edge on its target".
-    /// AtClose: the edge comes when the verb's grant ends (invisibility ends when the grant is closed).
-    /// The generator derives these rows from the pack: which events read a value the verb writes. A missing
-    /// row is the one mistake that matters, so when in doubt add the row.
-    /// </summary>
     public readonly struct Cause
     {
         public readonly ushort Verb;
@@ -21,52 +15,28 @@ namespace Bond.Author
 
     public enum LoopKind
     {
-        Fast = 0,      // every hop happens at once: it runs until the depth cap cuts it. Almost always a mistake.
-        Slow = 1,      // a hop waits for a timed effect to end: it repeats for ever, at that pace. Sometimes wanted.
-        Bounded = 2,   // every way round passes through a ONCE rule, so it ends by itself
+        Fast = 0,
+        Slow = 1,
+        Bounded = 2,
     }
 
     public sealed class Loop
     {
         public LoopKind Kind;
-        public int[] Path;     // rule indexes: Path[0] feeds Path[1] ... and the last one feeds Path[0]
+        public int[] Path;
     }
 
     public sealed class LoopReport
     {
         public readonly List<Loop> Loops = new List<Loop>();
 
-        /// <summary>
-        /// The most fires one chain can have, counting the hops the depth cap follows. -1 when such hops
-        /// form a loop (with or without a ONCE rule in it). A slow loop does not count here: each of its
-        /// rounds is a new chain.
-        /// </summary>
         public int LongestChain;
 
-        /// <summary>
-        /// True when the run-time depth cap can never cut a fire of these rules: there is no loop and no
-        /// chain is longer than the cap. Then the cap is only a safety net, and the rules behave exactly
-        /// as written.
-        /// </summary>
         public bool CapNeverCuts(int maxDepth) { return LongestChain >= 0 && LongestChain <= maxDepth; }
     }
 
-    /// <summary>
-    /// Can a set of rules feed itself? Rules are nodes; "a fire of A can lead to a fire of B" is an arc
-    /// (RuleForm.Feeds: the same hop the depth cap follows at run time). A loop is a cycle. Finding all
-    /// cycles is a strongly-connected-components pass (Tarjan), linear in rules plus arcs.
-    ///
-    /// What it proves: every chain of fires the run time can count is a path in this graph. So no cycle and
-    /// a longest path of N means no chain is ever longer than N fires. It cannot miss a loop as long as the
-    /// cause list has no missing row. It can report a loop that never happens in play, because it does not
-    /// look at conditions ("A feeds B" may need a state that never occurs). That is the safe direction.
-    /// </summary>
     public static unsafe class Loops
     {
-        /// <summary>
-        /// The edges of the cause list as sorted keys: the data for BondTables.CausedEdges. Put it in
-        /// memory that lives as long as the tables, and set it before the Bond is created.
-        /// </summary>
         public static uint[] CausedEdges(IReadOnlyList<Cause> causes)
         {
             var keys = new SortedSet<uint>();
@@ -76,11 +46,6 @@ namespace Bond.Author
             return sorted;
         }
 
-        /// <summary>
-        /// Writes VerbRow.Causes and VerbRow.CausesAtClose for every verb and marks them as known. A Revoke
-        /// verb gets, as immediate causes, the close causes of what it revokes; Undo and RevokeAll get every
-        /// close cause. The edge classes are those of CausedEdges for the same list.
-        /// </summary>
         public static void Fill(VerbRow* verbs, int verbCount, IReadOnlyList<Cause> causes)
         {
             ulong[] now = new ulong[verbCount], close = new ulong[verbCount];
@@ -111,7 +76,6 @@ namespace Bond.Author
             }
         }
 
-        /// <summary>depthFrames: BondConfig.DepthFrames of the game (4 by default).</summary>
         public static unsafe LoopReport Check(ReactorDef[] rules, ref BondTables tables, int depthFrames = 4)
         {
             int n = rules.Length;
@@ -184,7 +148,6 @@ namespace Bond.Author
                     wild[i] = w;
                 }
 
-                // arc[i][j]: 0 none, 1 only later (a timed effect ends), 2 at once (the hop the depth cap follows)
                 byte[][] arc = new byte[n][];
                 for (int i = 0; i < n; i++)
                 {
@@ -228,7 +191,6 @@ namespace Bond.Author
             }
         }
 
-        /// <summary>Tarjan's strongly connected components, without recursion.</summary>
         static List<int[]> Components(byte[][] arc, int n)
         {
             var result = new List<int[]>();
@@ -268,7 +230,6 @@ namespace Bond.Author
             return result;
         }
 
-        /// <summary>The shortest cycle inside a component that uses only arcs of at least minKind and skips the nodes in skip.</summary>
         static int[] ShortestCycle(byte[][] arc, int n, bool[] inside, bool[] skip, byte minKind)
         {
             int[] best = null;
@@ -303,11 +264,10 @@ namespace Bond.Author
             return best;
         }
 
-        /// <summary>Longest path over arcs of at least minKind, counted in nodes. Those arcs must have no cycle.</summary>
         static int LongestPath(byte[][] arc, int n, byte minKind)
         {
             int[] length = new int[n];
-            int[] state = new int[n];     // 0 new, 1 open, 2 done
+            int[] state = new int[n];
             int best = 0;
             var work = new Stack<int>();
             for (int root = 0; root < n; root++)

@@ -51,13 +51,11 @@ namespace Bond.Integration.Tests
                 byte[] pktFrame5 = new byte[4096];
                 byte[] pktFrame4FromB = new byte[4096];
 
-                // Step both to frame 2
                 sessionA.Tick();
                 sessionA.Tick();
                 sessionB.Tick();
                 sessionB.Tick();
 
-                // Machine A admits hit at frame 2 and boost_power at frame 5 (issuer 0)
                 var ctxA = BondContext.Empty(2);
                 ctxA.Speaker = (uint)a0;
                 ctxA.Target = (uint)a1;
@@ -78,7 +76,6 @@ namespace Bond.Integration.Tests
                 while (bondA.NextFrame < 8)
                     sessionA.Tick();
 
-                // Machine B runs independently to frame 8 while admitting its own command at frame 4 (issuer 1)
                 while (bondB.NextFrame < 4)
                     sessionB.Tick();
 
@@ -93,13 +90,11 @@ namespace Bond.Integration.Tests
                 while (bondB.NextFrame < 8)
                     sessionB.Tick();
 
-                // Out-of-order delivery: B receives frame 5 BEFORE frame 2!
                 Assert.True(sessionB.ImportFramePacket(pktFrame5.AsSpan(0, len5), out uint f5), $"Import pkt5 failed at B.NextFrame={bondB.NextFrame}");
                 Assert.Equal(5u, f5);
                 Assert.True(sessionB.ImportFramePacket(pktFrame2.AsSpan(0, len2), out uint f2), $"Import pkt2 failed at B.NextFrame={bondB.NextFrame}");
                 Assert.Equal(2u, f2);
 
-                // A receives B's frame 4 packet late
                 Assert.True(sessionA.ImportFramePacket(pktFrame4FromB.AsSpan(0, lenB4), out uint f4), $"Import pkt4 failed at A.NextFrame={bondA.NextFrame}");
                 Assert.Equal(4u, f4);
 
@@ -111,7 +106,6 @@ namespace Bond.Integration.Tests
                 Assert.Equal(loopA.Read(a1, (int)Intrinsic.Health), loopB.Read(b1, (int)Intrinsic.Health));
                 Assert.Equal(loopA.Read(a1, (int)Stat.Power), loopB.Read(b1, (int)Stat.Power));
 
-                // Warm zero-allocation check for BondWire WriteFrame + ReadFrame
                 Span<byte> wireBuf = stackalloc byte[4096];
                 Span<BondOp> opBuf = stackalloc BondOp[64];
                 BondWire.WriteFrame(bondA, 2, live.Output.PackHash, wireBuf, out _);

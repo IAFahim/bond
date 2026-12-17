@@ -48,8 +48,6 @@ namespace Bond.Unity
 
         private void OnEnable()
         {
-            // Unity 7000.0.0a20 saves a UIDocument's panel settings set from an editor script as empty; a document
-            // without panel settings draws nothing, so the builder also gives this component the reference.
             if (Document != null && Document.panelSettings == null && PanelSettings != null) Document.panelSettings = PanelSettings;
             TryBindUi();
             if (Controller != null) Controller.Panel = this;

@@ -8,10 +8,6 @@ using Xunit.Abstractions;
 
 namespace Bond.Integration.Tests
 {
-    /// <summary>
-    /// Rules kept in the pack as rows, and the friendlier wording (issue #10), on the real Lego pack's names.
-    /// A row, its exact text and its words are three spellings of one rule: same RuleForm.Hash, same armed reactor.
-    /// </summary>
     public unsafe class RuleRowsTests
     {
         readonly ITestOutputHelper output;
@@ -35,8 +31,6 @@ namespace Bond.Integration.Tests
                 ReactorDef fromRow = rows[i].Rule.On;
                 Assert.True(RuleText.Parse(Encoding.UTF8.GetBytes(RuleScenarioRunnerTests.Rules[i]), ref names, out ReactorDef fromText).Ok);
 
-                // The text arms a reactor; the row finds that very reactor, because it is the same definition.
-                // A fresh Bond per rule: two of the presets are the loop trap and would refuse each other.
                 var bond = BondLoop.Create(BondConfig.Default, live.Tables);
                 try
                 {
@@ -49,7 +43,6 @@ namespace Bond.Integration.Tests
                 }
                 Assert.Equal(RuleForm.Hash(ref fromText), rows[i].Rule.Hash);
 
-                // Row -> definition -> row is stable, and the written row loads to the same rule.
                 string written = BondRuleRows.Write(rows[i].Name, ref fromRow, ref names);
                 output.WriteLine(written);
                 List<BondRuleRows.Loaded> again = BondRuleRows.Load("{ \"rules\": [ " + written + " ] }", ref names, ref tables);
@@ -58,14 +51,12 @@ namespace Bond.Integration.Tests
                 ReactorDef back = again[0].Rule.On;
                 Assert.Equal(written, BondRuleRows.Write(rows[i].Name, ref back, ref names));
 
-                // The words say the same rule.
                 Assert.True(RuleWords.Write(ref fromRow, ref names, out string words).Ok);
                 output.WriteLine("  " + words);
                 Assert.True(RuleWords.Parse(words, ref names, out ReactorDef fromWords).Ok, words);
                 Assert.Equal(rows[i].Rule.Hash, RuleForm.Hash(ref fromWords));
             }
 
-            // The README example in words, typed by a person.
             TextResult said = RuleWords.Parse("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames.", ref names, out ReactorDef typed);
             Assert.True(said.Ok, said.Error + " at " + said.Position);
             Assert.Equal(rows[4].Rule.Hash, RuleForm.Hash(ref typed));

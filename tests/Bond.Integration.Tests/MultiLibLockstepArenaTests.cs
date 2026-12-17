@@ -64,11 +64,10 @@ namespace Bond.Integration.Tests
                 using var session = new BondSession<HostKernels, CompositeHostHandler<TlBondBridge, GiBondBridge, SaMotionBridge>>(
                     bond, loop, host, tlState, giState, saState, fixedDeltaTime: 1f / 60f, packHash: live.Output.PackHash);
 
-                int slot0 = loop.Spawn(0); // dummy: Health=100, MaxHealth=100
+                int slot0 = loop.Spawn(0);
                 int slot1 = loop.Spawn(0);
                 giState.SetEntityPosition(slot0, 16f, 16f);
 
-                // Verify RuleDraft + RuleText write/parse round-trip and arm a reactive low-health self-heal rule
                 ushort healVerb = (ushort)live.VerbIndex("heal");
                 ushort hitVerb = (ushort)live.VerbIndex("hit");
                 ushort boostVerb = (ushort)live.VerbIndex("boost_power");
@@ -95,7 +94,6 @@ namespace Bond.Integration.Tests
                 int reactorId = bond.DefineReactor(ref rule.On);
                 Assert.True(reactorId >= 0);
 
-                // A second rule on an input edge: inputs are history too, so the rewind below must replay the press.
                 RuleDraft onPress = default;
                 Assert.Equal(RuleReason.None, onPress.When(EdgeKind.Input, 0));
                 Assert.Equal(RuleReason.None, onPress.Then(boostVerb, 7, 20, EffectTo.Self));
@@ -107,15 +105,13 @@ namespace Bond.Integration.Tests
                 ctx.Speaker = (uint)slot1;
                 ctx.Target = (uint)slot0;
 
-                // Frame 0: arm reactor
                 var armCmd = new BondCommand { Verb = armVerb, Who = Who.None, Presence = Has.Arg0, Arg0 = (uint)reactorId };
                 Assert.Equal(Verdict.Accepted, bond.Admit(ref armCmd, ref ctx, 0, 10000, 0).Verdict);
                 var armPress = new BondCommand { Verb = armVerb, Who = Who.None, Presence = Has.Arg0, Arg0 = (uint)pressId };
                 Assert.Equal(Verdict.Accepted, bond.Admit(ref armPress, ref ctx, 0, 10000, 0).Verdict);
                 session.Tick();
-                session.Tick(); // frame 1
+                session.Tick();
 
-                // Frame 2: admit sv stat grant, tl start, gi place, sa play, and physical hit (85 dmg -> Health=15 -> LowHealth)
                 ctx.SubmitFrame = 2;
                 ctx.PlaceX = 16;
                 ctx.PlaceY = 16;
@@ -141,10 +137,9 @@ namespace Bond.Integration.Tests
                     if (bond.NextFrame == 8) midTl = TlRun(players, slot0);
                 }
                 Assert.StartsWith("1x", midTl);
-                Assert.Equal(powerBefore + 7, loop.Read(slot0, (int)Stat.Power));   // the press fired its rule (the +12 boost ran out at frame 10)
+                Assert.Equal(powerBefore + 7, loop.Read(slot0, (int)Stat.Power));
 
-                // Verify all systems responded
-                Assert.Equal(45, loop.Read(slot0, (int)Intrinsic.Health)); // 100 - 85 + 30 reactor heal
+                Assert.Equal(45, loop.Read(slot0, (int)Intrinsic.Health));
                 Assert.True(bond.Stats.Fires >= 2);
                 short giVal = Gi.World.QueryAt(giOwner.World, giGrid, giLayer, 16f, 16f);
                 Assert.True(giVal > 0, $"Expected positive Gi influence at (16,16), got {giVal}");
@@ -157,12 +152,10 @@ namespace Bond.Integration.Tests
                 float expectedSaTime = saState.NormalizedTime(slot0, 0);
                 int expectedTlCount = players.View.CountOf(slot0);
 
-                // Rewind back to frame 2 (undoes frame 2..14 across Bond, Sv, TL, Gi, SA)
                 Assert.True(session.Rewind(2));
                 Assert.Equal(100, loop.Read(slot0, (int)Intrinsic.Health));
                 Assert.Equal(0, Gi.World.QueryAt(giOwner.World, giGrid, giLayer, 16f, 16f));
 
-                // Replay identically to frame 15
                 string replayedMidTl = null;
                 while (bond.NextFrame < 15)
                 {

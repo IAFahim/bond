@@ -24,10 +24,6 @@ namespace Bond.Integration.Tests
     [NeedleTools]
     public partial interface IBondArenaCommands
     {
-        // One tool for a verb that takes names: a free-text target whose doc lists the keywords. Measured on
-        // Needle 3 (issue #7): a split hit(who)/hit_named(named) pair sent "hit my target" to hit_named and
-        // "attack the goblin" to heal; this shape gets every hit/attack sentence of the probe right. Verbs that
-        // take no names keep the enum: a free-text target on every tool collapsed the model's confidence.
         [Tool("Hit or attack a target for damage.")]
         void Hit([Arg(Inferred = true), Param("me, my_target, aimed, last_attacker, selection, or a unit's name")] Utf8Text32 target, [Param("Damage")] int damage = 20);
 
@@ -61,8 +57,6 @@ namespace Bond.Integration.Tests
             LastResult = Bond.Admit(ref cmd, ref Context, Issuer, ConfidenceBp, Now);
         }
 
-        /// <summary>A keyword from the hit tool's target doc maps to its Who; anything else is a unit name.
-        /// ASCII case and '_' versus ' ' are ignored, so "my target" and "My_Target" are the keyword too.</summary>
         public static Who WhoOf(ReadOnlySpan<byte> s)
         {
             if (Keyword(s, "me"u8)) return Who.Me;
@@ -131,7 +125,7 @@ namespace Bond.Integration.Tests
                 bond.Names.Add(Hash64.Name("Orc Boss"u8), (uint)boss);
 
                 Assert.True(BondArenaCommands.Schema.Length > 0);
-                Assert.Equal(3, BondArenaCommands.GrammarToolCount); // hit, heal, boost_power
+                Assert.Equal(3, BondArenaCommands.GrammarToolCount);
 
                 var handler = new ArenaCommandHandler
                 {
@@ -160,7 +154,6 @@ namespace Bond.Integration.Tests
                 loop.Step();
                 Assert.Equal(50, loop.Read(boss, (int)Intrinsic.Health));
 
-                // Warm zero-allocation check using prebuilt FunctionCall + BondArenaCommands.Dispatch
                 var warmCall = new FunctionCall("heal", "{\"who\":\"me\",\"amount\":10}");
                 BondArenaCommands.TryBind(warmCall, out var warmCmd);
                 BondArenaCommands.Dispatch(ref handler, warmCmd);

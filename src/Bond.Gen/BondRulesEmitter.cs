@@ -7,13 +7,8 @@ using Bond.Author;
 
 namespace Bond.Gen
 {
-    /// <summary>
-    /// for a "while" row), its words and its RuleForm hash. A host with no JSON reader at run time (a Unity
-    /// player) arms a row by parsing its text, and the hash proves it armed the rule the row says.
-    /// </summary>
     public static class BondRulesEmitter
     {
-        /// <summary>Null and a list of errors when a row does not build; the generator stops then.</summary>
         public static string Emit<TNames>(string ns, List<BondRuleRows.Loaded> rows, ref TNames names, out List<string> errors)
             where TNames : struct, IRuleNames
         {

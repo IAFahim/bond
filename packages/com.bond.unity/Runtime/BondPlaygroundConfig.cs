@@ -132,8 +132,6 @@ namespace Bond.Unity
         public int VerbMaxFrames;
         public int VerbMaxTargets;
 
-        /// <summary>Most units one command may touch. Covers the default arena's whole enemy team
-        /// (24 units, 23 on team 1) so the set-mask AoE preset is admitted instead of TooManyTargets.</summary>
         public const int DefaultVerbMaxTargets = 32;
 
         public static VerbSpecSettings Default()
@@ -205,7 +203,6 @@ namespace Bond.Unity
         public BondArenaParams ToUnmanagedParams()
         {
             int ring = settings.RingHistoryFrames < 64 ? 64 : settings.RingHistoryFrames;
-            // Round up to power of two for bitmask indexing.
             int pow = 64;
             while (pow < ring && pow < 4096) pow <<= 1;
 

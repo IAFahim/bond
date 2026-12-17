@@ -5,15 +5,12 @@ using Bond.Author;
 
 namespace Bond.Tests
 {
-    /// <summary>A Bond wired to a toy world, with one verb table shared by all tests.</summary>
     sealed unsafe class Rig : IDisposable
     {
-        // verbs
         public const ushort VHit = 0, VHeal = 1, VSpeed = 2, VInvisible = 3, VRevokeInvisible = 4, VUndo = 5, VArm = 6,
                             VMoveTo = 7, VAura = 8, VRevokeAll = 9, VQuery = 10, VVulnerable = 11, VRage = 12, VXyz = 13,
                             VNuke = 14, VRevokeAny = 15, VerbCount = 16;
 
-        // issuers: index -> class
         public const ushort Designer = 0, Dev = 1, Player = 2, Script = 3, Player2 = 4;
         const int ClsDesigner = 0, ClsDev = 1, ClsPlayer = 2, ClsScript = 3, ClsReactor = 7;
         const ushort AllClasses = 1 << ClsDesigner | 1 << ClsDev | 1 << ClsPlayer | 1 << ClsScript | 1 << ClsReactor;
@@ -25,7 +22,7 @@ namespace Bond.Tests
 
         public MiniSv World;
         public BondLoop Bond;
-        public readonly List<Edge> InputEdges = new List<Edge>();   // injected for the frame that is about to step
+        public readonly List<Edge> InputEdges = new List<Edge>();
         public long ObserveErrors;
 
         readonly VerbRow* verbs;
@@ -39,12 +36,12 @@ namespace Bond.Tests
             World = new MiniSv(entities);
             verbs = (VerbRow*)Mem.Alloc((long)VerbCount * sizeof(VerbRow));
             issuerClass = (byte*)Mem.Alloc(BondIds.IssuerSlots);
-            issuerClass[Designer] = ClsDesigner | 0x80;      // trusted
+            issuerClass[Designer] = ClsDesigner | 0x80;
             issuerClass[Dev] = ClsDev;
             issuerClass[Player] = ClsPlayer;
-            issuerClass[Script] = ClsScript | 0x80;          // trusted: the exact door (console, tests, UI)
+            issuerClass[Script] = ClsScript | 0x80;
             issuerClass[Player2] = ClsPlayer;
-            for (int i = 5; i < 255; i++) issuerClass[i] = 15;   // a class nothing allows
+            for (int i = 5; i < 255; i++) issuerClass[i] = 15;
             issuerClass[BondIds.ReactorIssuer] = ClsReactor;
 
             Row(VHit, Recipe.Send, RiskClass.Medium, Staff | 1 << ClsReactor, AnyWho, VerbFlags.NeedsTarget | VerbFlags.SourceIsSpeaker,
@@ -83,8 +80,6 @@ namespace Bond.Tests
             tables.IssuerClass = issuerClass;
             tables.AcceptAt[0] = 0; tables.AcceptAt[1] = 3000; tables.AcceptAt[2] = 6000; tables.AcceptAt[3] = 9000;
             tables.AskAt[0] = 0; tables.AskAt[1] = 1000; tables.AskAt[2] = 3000; tables.AskAt[3] = 5000;
-            // The list of edges that verbs can raise is always there. It changes nothing until FillCauses says
-            // what each verb causes: before that every verb counts as "may cause any edge".
             uint[] keys = Loops.CausedEdges(ToyCauses);
             causedEdges = (uint*)Mem.Alloc((long)keys.Length * 4);
             for (int i = 0; i < keys.Length; i++) causedEdges[i] = keys[i];
@@ -113,11 +108,6 @@ namespace Bond.Tests
 
         public BondTables Tables;
 
-        /// <summary>
-        /// Which edges each verb can raise in the toy world. This is what the generator derives from a real
-        /// pack. RuleTests checks it against the world itself: every edge the world ever reports must be
-        /// explained by a row here.
-        /// </summary>
         public static readonly Cause[] ToyCauses =
         {
             new Cause(VHit, EdgeKind.EventEnter, MiniSv.EvLowHealth),
@@ -131,7 +121,6 @@ namespace Bond.Tests
             new Cause(VRage, EdgeKind.EventLeave, MiniSv.EvRaging, atClose: true),
         };
 
-        /// <summary>Switches this rig from "every verb may cause anything" to the exact cause list.</summary>
         public void FillCauses() { Loops.Fill(verbs, VerbCount, ToyCauses); }
 
         public int ClassOf(ushort issuer) { return issuer < BondIds.IssuerSlots ? issuerClass[issuer] & 15 : 15; }
@@ -143,8 +132,6 @@ namespace Bond.Tests
             Mem.Free(issuerClass);
             Mem.Free(causedEdges);
         }
-
-        // ------------------------------------------------------------------ commands
 
         public static BondCommand Cmd(ushort verb, Who who, int amount = 0, int frames = 0, uint arg0 = uint.MaxValue, ulong name = 0)
         {
@@ -166,7 +153,6 @@ namespace Bond.Tests
             return c;
         }
 
-        /// <summary>Admit on the frame the world is about to run.</summary>
         public AdmitResult Say(ushort issuer, BondCommand cmd, BondContext ctx, int confidenceBp = 10000)
         {
             return Bond.Admit(ref cmd, ref ctx, issuer, confidenceBp, World.Frame);
@@ -177,9 +163,6 @@ namespace Bond.Tests
             return Say(issuer, Cmd(verb, Who.MyTarget, amount, frames, arg0), Ctx(target: target));
         }
 
-        // ------------------------------------------------------------------ one frame
-
-        /// <summary>Apply, step, observe. Returns the op count the sink saw.</summary>
         public long Frame()
         {
             SvSink sink = new SvSink(World);
@@ -216,11 +199,9 @@ namespace Bond.Tests
         public int Speed(uint slot) { return World.Read(slot, MiniSv.MoveSpeed); }
         public int Lane(uint slot, ushort lane) { return World.Read(slot, lane); }
 
-        /// <summary>World digest folded with the Bond's own state hash.</summary>
         public ulong Digest() { return Hash64.Mix(World.Digest() ^ Bond.StateHash()); }
     }
 
-    /// <summary>A small deterministic random source (splitmix64).</summary>
     struct Rng
     {
         ulong state;
@@ -231,7 +212,6 @@ namespace Bond.Tests
         public bool Chance(int percent) { return Below(100) < percent; }
     }
 
-    /// <summary>The names of the toy world, for the rule text. Some are awkward on purpose.</summary>
     struct ToyNames : IRuleNames
     {
         static readonly string[] Events = { "LowHealth", "Invisible", "Vulnerable", "Raging" };
@@ -282,7 +262,7 @@ namespace Bond.Tests
             string text = Text(kind, id);
             if (text == null) return -1;
             int n = 0;
-            foreach (char ch in text)          // the test names are Latin-1; write them as UTF-8 without allocating
+            foreach (char ch in text)
             {
                 if (ch < 0x80) { if (n + 1 > destination.Length) return -1; destination[n++] = (byte)ch; }
                 else { if (n + 2 > destination.Length) return -1; destination[n++] = (byte)(0xC0 | (ch >> 6)); destination[n++] = (byte)(0x80 | (ch & 0x3F)); }

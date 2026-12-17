@@ -6,12 +6,6 @@ using UnityEngine;
 
 namespace Bond.Unity.Editor
 {
-    /// <summary>
-    /// Builds the playground scene as a standalone player from batch mode:
-    /// <c>Unity -batchmode -nographics -quit -projectPath P -executeMethod Bond.Unity.Editor.BondPlayerBuild.BuildLinux -bondBuildOut /abs/BondPlayground.x86_64</c>.
-    /// Run the result with <c>-batchmode -nographics -bondSmokeFrames 600 -logFile /abs/p.log</c>
-    /// (see <see cref="BondPlayerSmoke"/>).
-    /// </summary>
     public static class BondPlayerBuild
     {
         public const string OutArg = "-bondBuildOut";

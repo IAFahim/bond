@@ -5,13 +5,8 @@ using Bond.Author;
 
 namespace Bond.Tests
 {
-    /// <summary>
-    /// From clauses to a live, checked rule: the builder, the canonical form, the exact text, the generated
-    /// test cases, the loop check, and the depth cap that follows real chains only.
-    /// </summary>
     static unsafe class RuleTests
     {
-        // ------------------------------------------------------------------ helpers
 
         static string Text(ref ReactorDef d)
         {
@@ -40,7 +35,6 @@ namespace Bond.Tests
             }
         }
 
-        /// <summary>A random well-formed definition. small: few lanes and tiny numbers, for brute force. dirty: junk in fields that carry no meaning.</summary>
         static ReactorDef RandomDef(ref Rng rng, bool small, bool dirty)
         {
             ushort[] lanes = small ? new ushort[] { 0, 1 } : new ushort[] { MiniSv.Health, MiniSv.Rage, MiniSv.MaxHealth, MiniSv.MoveSpeed };
@@ -104,9 +98,6 @@ namespace Bond.Tests
             return r.FirstGrant;
         }
 
-        // ================================================================== the builder
-
-        /// <summary>"If he gets hit, his health is below 20%, and he has this weapon, he can do XYZ", said clause by clause.</summary>
         public static void A_sentence_becomes_a_live_rule()
         {
             T.Begin("rule from clauses");
@@ -115,9 +106,8 @@ namespace Bond.Tests
                 rig.FillCauses();
                 BondTables tables = rig.Tables;
                 const ushort Hit = 0;
-                const ushort Weapon = MiniSv.Rage;      // the toy world keeps "holds the weapon" as a counter
+                const ushort Weapon = MiniSv.Rage;
 
-                // Needle's four flat calls, as the generated handler would forward them.
                 RuleDraft draft = default;
                 T.Equal(RuleOpen.Trigger | RuleOpen.Effect | RuleOpen.Who, draft.Open(ref tables), "an empty draft: everything is open");
                 T.Equal(RuleReason.None, draft.When(EdgeKind.Input, Hit), "rule_when(is_hit)");
@@ -133,13 +123,11 @@ namespace Bond.Tests
                 const string readBack = "WHEN input Hit IF FireSword > 0 AND Health < 20% of MaxHealth THEN Xyz for 30 frames";
                 T.Equal(readBack, Text(ref set.On), "the read-back, written by code");
 
-                // The read-back is also the typed door: the same text gives the same rule.
                 ReactorDef typed;
                 T.Check(Parse(readBack, out typed).Ok && RuleForm.Same(ref typed, ref set.On), "the text parses back to the same bytes");
                 T.Check(Parse("WHEN  input Hit  IF Health < 1/5 of MaxHealth AND FireSword >= 1 THEN Xyz for 30 frames", out typed).Ok
                         && RuleForm.Hash(ref typed) == set.Hash, "another order and other spellings: the same rule, the same hash");
 
-                // The same rule said in another order is the same rule.
                 RuleDraft again = default;
                 again.Then(Rig.VXyz, frames: 30);
                 again.IfValue(Weapon, Cmp.Ge, 1);
@@ -149,7 +137,6 @@ namespace Bond.Tests
                 T.Equal(RuleReason.None, again.Build(ref tables, out set2), "build again");
                 T.Equal(set.Hash, set2.Hash, "said another way, it has the same identity");
 
-                // Arm it like any other command, and play the story of the hand-built reactor test.
                 T.Equal(1, RuleForm.ChainWith(rig.Bond.Reactors, ref set.On, ref tables, 4), "it feeds nothing and nothing feeds it");
                 T.Equal(-1, RuleForm.Find(rig.Bond.Reactors, ref set.On), "not stored yet");
                 ArmRule(rig, ref set.On);
@@ -165,7 +152,6 @@ namespace Bond.Tests
                 T.Equal(1, rig.Lane(10, MiniSv.CanXyz), "unit 10: hit, at 15%, holds the weapon");
                 T.Equal(0, rig.Lane(12, MiniSv.CanXyz), "unit 12: no weapon");
 
-                // What the builder refuses, and why.
                 RuleDraft bad = default;
                 RuleSet none;
                 T.Equal(RuleReason.NoTrigger, bad.Build(ref tables, out none), "no when");
@@ -201,7 +187,6 @@ namespace Bond.Tests
                 T.Equal(RuleOpen.Trigger | RuleOpen.Effect | RuleOpen.Who, bad.Open(ref tables), "and the draft is empty again");
             }
 
-            // "Be invisible while your health is low": WHILE is two reactors, one grants and one takes back.
             using (Rig rig = new Rig(128, BondConfig.Default))
             {
                 rig.FillCauses();
@@ -218,12 +203,12 @@ namespace Bond.Tests
                 ArmRule(rig, ref set.On);
                 ArmRule(rig, ref set.Off);
                 rig.Frame();
-                rig.SayTo(Rig.Script, Rig.VHit, 20, amount: 75);       // 100 to 25: low health starts
+                rig.SayTo(Rig.Script, Rig.VHit, 20, amount: 75);
                 rig.Frames(2);
                 T.Equal(1, rig.Lane(20, MiniSv.Invisible), "invisible while low");
                 rig.Frames(30);
                 T.Equal(1, rig.Lane(20, MiniSv.Invisible), "for as long as it stays low");
-                rig.SayTo(Rig.Script, Rig.VHeal, 20, amount: 30);      // to 55: low health ends
+                rig.SayTo(Rig.Script, Rig.VHeal, 20, amount: 30);
                 rig.Frames(2);
                 T.Equal(0, rig.Lane(20, MiniSv.Invisible), "visible again when it ends");
                 T.Equal(0L, rig.Bond.Stats.Suppressed, "nothing was cut");
@@ -247,8 +232,6 @@ namespace Bond.Tests
             }
         }
 
-        // ================================================================== canonical form
-
         struct BoxReader : IStateReader
         {
             public int A, B, Ev;
@@ -257,7 +240,6 @@ namespace Bond.Tests
             public int TemplateOf(uint slot) { return 1; }
         }
 
-        /// <summary>Canonical never changes when a rule fires, and it finds exactly the contradictions it claims to.</summary>
         public static void Canonical_form_matches_brute_force()
         {
             T.Begin("canonical form");
@@ -300,7 +282,6 @@ namespace Bond.Tests
             }
             T.Check(never > 500 && merged > 500 && complete > 500, "coverage: " + never + " contradictions, " + merged + " merged, " + complete + " complete");
 
-            // The ends of the number line, by hand.
             ReactorDef e = default;
             e.Edge = EdgeKind.Input; e.EffectCount = 1; e.E0 = new Effect(Rig.VXyz);
             e.CondCount = 1; e.C0 = Cond.Value(0, Cmp.Le, int.MaxValue);
@@ -317,9 +298,6 @@ namespace Bond.Tests
             T.Equal(RuleReason.Malformed, RuleForm.Canonical(ref e), "no effect: malformed");
         }
 
-        // ================================================================== text
-
-        /// <summary>Parse(Write(d)) == Canonical(d), for every well-formed definition. Bad text is an error, never a crash.</summary>
         public static void Rule_text_round_trips()
         {
             T.Begin("rule text");
@@ -343,7 +321,6 @@ namespace Bond.Tests
                 if (why == RuleReason.NeverTrue) { never++; T.Equal(TextError.NeverTrue, p.Error, "a contradiction is reported by the parser too"); continue; }
                 T.Check(p.Ok && RuleForm.Same(ref parsed, ref c), "Parse(Write(d)) != Canonical(d): " + p.Error + " at " + p.Position + " in " + Encoding.UTF8.GetString(text));
 
-                // A destination that is too small is an error, and nothing is written past it.
                 if (round % 50 == 0)
                 {
                     int cut = rng.Below(w.Position);
@@ -359,7 +336,6 @@ namespace Bond.Tests
                     text = new ReadOnlySpan<byte>(buffer, 0, w.Position);
                 }
 
-                // Damage one byte. The parser must answer, and whatever it accepts must be a stable rule.
                 text.CopyTo(damaged);
                 int n = text.Length;
                 int at = rng.Below(n);
@@ -381,7 +357,6 @@ namespace Bond.Tests
             T.Check(never > 100 && quoted > 1000 && stable > 1000 && refused > 5000,
                     "coverage: " + never + " contradictions, " + quoted + " with quoted names, " + stable + " damaged but valid, " + refused + " refused");
 
-            // By hand: names that need quotes, and each kind of error.
             ReactorDef d1;
             T.Check(Parse("WHEN input \"AND\" ON template \"Boss Monster\" IF not in Raging THEN Speed -200 for 60 frames to other ONCE", out d1).Ok, "quoted names parse");
             T.Equal("WHEN input \"AND\" ON template \"Boss Monster\" IF not in Raging THEN Speed -200 for 60 frames to other ONCE", Text(ref d1), "and are written with quotes again");
@@ -401,8 +376,6 @@ namespace Bond.Tests
             T.Equal(TextError.Expected, Parse("", out d1).Error, "empty text");
             T.Equal(25, Parse("WHEN input Hit IF Health << 5 THEN Xyz", out d1).Position, "the error says where: byte 25 is the bad operator");
         }
-
-        // ================================================================== generated test cases
 
         sealed class Witness
         {
@@ -426,7 +399,6 @@ namespace Bond.Tests
             fixed (ReactorDef* p = &d) return Reactors.Matches(p, slot, ref reader);
         }
 
-        /// <summary>The solver's test cases, judged by the code that runs in the game.</summary>
         public static void Generated_cases_agree_with_the_matcher()
         {
             T.Begin("generated cases");
@@ -453,7 +425,6 @@ namespace Bond.Tests
             Console.WriteLine("        " + cases.ToString("N0") + " generated cases replayed in the run-time matcher (" + pairs.ToString("N0") + " boundary pairs), "
                               + idleSeen + " conditions that never decide, " + dead + " dead rules, " + unknownSeen + " unknown");
 
-            // The sentence, with the ranges a pack would give.
             ReactorDef rule;
             T.Check(Parse("WHEN input Hit IF Health < 20% of MaxHealth AND FireSword > 0 THEN Xyz for 30 frames", out rule).Ok, "parse");
             RuleVars world = new RuleVars();
@@ -470,13 +441,11 @@ namespace Bond.Tests
                                   + (s.Fires ? "  -> fires" : "  -> does not fire"));
                 T.Check((s.Values[health] * 5 < s.Values[max] && s.Values[sword] > 0) == s.Fires, "worked by hand");
             }
-            // Condition 0 is the sword (canonical order), condition 1 is the health. Each pair sits on the boundary.
             T.Check(three[1].Condition == 0 && three[1].Fires && three[1].Values[sword] == 1, "one sword is enough");
             T.Check(three[2].Condition == 0 && !three[2].Fires && three[2].Values[sword] == 0, "no sword is not");
             T.Check(three[3].Condition == 1 && three[3].Fires && three[3].Values[health] == 19999, "19.999% is below 20%");
             T.Check(three[4].Condition == 1 && !three[4].Fires && three[4].Values[health] == 20000, "20% is not below 20%");
 
-            // How two rules relate.
             ReactorDef a, b;
             Parse("WHEN input Hit IF Health < 20% of MaxHealth THEN Xyz", out a);
             Parse("WHEN input Hit IF Health < 50% of MaxHealth THEN Rage", out b);
@@ -497,9 +466,6 @@ namespace Bond.Tests
             T.Equal(Truth.False, RuleChecks.CanFire(a, world, out w), "with the pack's floor, 'health below 0' can never fire");
         }
 
-        // ================================================================== loops
-
-        /// <summary>The loop report and the run-time chain test, against plain reachability on small graphs.</summary>
         public static void Loop_check_matches_brute_force()
         {
             T.Begin("loop check");
@@ -510,8 +476,6 @@ namespace Bond.Tests
             BondTables tables = default;
             tables.Verbs = verbs; tables.VerbCount = Verbs; tables.IssuerClass = issuerClass;
 
-            // Eight edges. With a list of caused edges, the first six are on it (a class each) and the last two
-            // are edges that no verb raises. Without a list, classes come from a hash; these eight do not collide.
             var edges = new List<(EdgeKind kind, ushort id)>();
             ulong used = 0;
             for (ushort id = 0; edges.Count < EdgeCount; id++)
@@ -543,7 +507,6 @@ namespace Bond.Tests
                     T.Check(bit[k] == RuleForm.EdgeBit(ref tables, edges[k].kind, edges[k].id), "the class of an edge");
                 }
 
-                // The slow form keeps its own copy of what each verb causes.
                 ulong[] now = new ulong[Verbs], atClose = new ulong[Verbs];
                 bool[] known = new bool[Verbs], grant = new bool[Verbs];
                 int[] defaultFrames = new int[Verbs];
@@ -580,12 +543,11 @@ namespace Bond.Tests
                     if (rng.Chance(15)) rules[i].Flags = ReactorFlags.Once;
                 }
 
-                // Arcs straight from the definition. soon[i, j]: the hop the cap follows. later[i, j]: only when a long effect ends.
                 bool[,] soon = new bool[n, n], any = new bool[n, n];
                 for (int i = 0; i < n; i++)
                 for (int j = 0; j < n; j++)
                 {
-                    ulong wanted = bit[trigger[j]];       // 0: an edge that no verb raises
+                    ulong wanted = bit[trigger[j]];
                     bool apart = rules[i].Class != ClassKind.Any && rules[i].Class == rules[j].Class && rules[i].ClassArg != rules[j].ClassArg;
                     bool later = false;
                     ReactorDef from = rules[i];
@@ -652,7 +614,6 @@ namespace Bond.Tests
                     if (longest >= 3) longChains++;
                 }
 
-                // The run-time form of the same question: may this one rule be added to the others?
                 int added = rng.Below(n);
                 Reactors store = Reactors.Create(8, 8);
                 for (int i = 0; i < n; i++) if (i != added) T.Check(store.Define(ref rules[i]) >= 0, "stored");
@@ -669,7 +630,6 @@ namespace Bond.Tests
             Mem.Free(issuerClass);
             Mem.Free(causedKeys);
 
-            // By hand, with the toy world's cause list.
             using (Rig rig = new Rig(64, BondConfig.Default))
             {
                 rig.FillCauses();
@@ -702,7 +662,6 @@ namespace Bond.Tests
                 r = Loops.Check(new[] { a, b, c, d }, ref toy);
                 T.Check(r.Loops.Count == 0 && r.LongestChain == 2 && r.CapNeverCuts(3), "the sentences of the plan: no loop, longest chain 2 (hit, rage, speed)");
 
-                // The same question at run time, when one more rule is being defined.
                 T.Equal(1, RuleForm.ChainWith(rig.Bond.Reactors, ref c, ref toy, 4), "alone, the hit rule is a chain of 1");
                 T.Check(rig.Bond.DefineReactor(ref d) >= 0, "store the speed rule");
                 T.Equal(2, RuleForm.ChainWith(rig.Bond.Reactors, ref c, ref toy, 4), "with the speed rule stored, a chain of 2");
@@ -711,7 +670,7 @@ namespace Bond.Tests
             }
             using (Rig rig = new Rig(64, BondConfig.Default))
             {
-                BondTables unknown = rig.Tables;       // no cause list: every verb may cause anything
+                BondTables unknown = rig.Tables;
                 ReactorDef a;
                 Parse("WHEN input Jump THEN Xyz", out a);
                 T.Equal(-1, RuleForm.ChainWith(rig.Bond.Reactors, ref a, ref unknown, 4), "without a cause list nothing can be proven safe");

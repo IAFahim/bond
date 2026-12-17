@@ -18,7 +18,7 @@ namespace Bond.Integration.Tests
         public void OneMillionEntityMaskedOpAndHundredThousandEdgeObserveAllocateZeroBytesWarm()
         {
             const int OneMillionEntities = 1_000_000;
-            const int ChunkCount = (OneMillionEntities + 63) / 64; // 15,625 chunks
+            const int ChunkCount = (OneMillionEntities + 63) / 64;
             const int EdgeCount = 100_000;
 
             var (plan, pack) = TestArenaHelper.LoadLegoPack();
@@ -44,18 +44,15 @@ namespace Bond.Integration.Tests
                     EventCapacity = 16384,
                 });
 
-                // Spawn 1,024 live entities across shared chunks
                 for (int i = 0; i < 1024; i++)
                     loop.Spawn(0);
 
-                // Allocate a 1M-entity mask (15,625 words) with 1,024 targets set
                 ushort maskId = bond.Masks.Acquire();
                 Assert.NotEqual(BondIds.NoMask, maskId);
                 ulong* maskWords = bond.Masks.Words(maskId);
                 for (uint s = 0; s < 1024; s++)
                     ChunkMask.Set(maskWords, s);
 
-                // Populate 100,000 sorted non-matching edges for fast Observe benchmark
                 for (int i = 0; i < EdgeCount; i++)
                     edges[i] = new Edge(EdgeKind.Input, 99, (uint)i);
 
@@ -67,7 +64,6 @@ namespace Bond.Integration.Tests
                 var sink = new SvBondSink<HostKernels, NoHostOpHandler>(loop, default);
                 var reader = new SvStateReader<HostKernels>(loop);
 
-                // Warmup pass past one full SV journal ring (64+ frames) so all buffers, epochs, and JIT are steady-state
                 for (uint w = 0; w < 70; w++)
                 {
                     ctx.SubmitFrame = w;
@@ -78,7 +74,6 @@ namespace Bond.Integration.Tests
                     Assert.Equal(FrameResult.Ok, bond.Observe(w, edges, EdgeCount, ref reader));
                 }
 
-                // Measure warm frames: 0 B managed allocation
                 long dAdmit = 0, dApply = 0, dStep = 0, dObserve = 0;
                 var sw = Stopwatch.StartNew();
                 for (uint f = 70; f < 75; f++)

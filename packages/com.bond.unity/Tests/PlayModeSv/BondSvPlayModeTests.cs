@@ -8,10 +8,6 @@ using UnityEngine.UIElements;
 
 namespace Bond.Unity.Sv.Tests.PlayMode
 {
-    /// <summary>
-    /// The designer playground scene, played as a designer would: it runs on its own through the ECS systems, the
-    /// HUD shows the units, a verb button hits a unit in sv, a pack rule armed from the HUD fires on an input.
-    /// </summary>
     public sealed class BondSvPlayModeTests
     {
         const string ScenePath = "Assets/BondSvPlayground/BondSvPlayground.unity";
@@ -69,7 +65,6 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 Assert.That(panel.Root.Q<Button>("verb-undo").text, Is.EqualTo("Remove My Last Active Grant"));
                 Assert.That(panel.Root.Q<Button>("verb-revoke_all").text, Is.EqualTo("Remove All My Active Grants"));
 
-                // Hit the beast from the HUD.
                 pg.Target = 2;
                 int health = s.Health(2);
                 panel.SayVerb("hit");
@@ -77,7 +72,6 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 yield return Wait(0.4f);
                 Assert.That(s.Health(2), Is.LessThan(health), "the hit landed in sv");
 
-                // Arm a rule typed in words, then press the input it waits for.
                 panel.SetRuleText("When HitButton is pressed, then boost_power 35 for 180 frames.");
                 Assert.That(panel.CheckRule().Ok, Is.True);
                 Assert.That(panel.ExactText, Is.EqualTo("WHEN input HitButton THEN boost_power 35 for 180 frames"));
@@ -88,7 +82,6 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 yield return Wait(0.4f);
                 Assert.That(s.Power(1), Is.EqualTo(power + 35), "the rule fired on the input and the boost is in sv");
 
-                // Rewind and replay from the HUD's button: the same world afterwards.
                 s.Driver.Paused = true;
                 ulong digest = s.World.Digest();
                 Assert.That(s.RewindAndReplay(30), Is.True);
@@ -110,11 +103,6 @@ namespace Bond.Unity.Sv.Tests.PlayMode
 #endif
         }
 
-        /// <summary>
-        /// Not a check: renders the playground (camera and HUD) to a PNG for a person to look at. Runs only when
-        /// BOND_SCREENSHOT names the file, and needs a graphics device (run the editor without -nographics).
-        /// </summary>
-        /// <summary>A binary PPM (no image module needed), top row first; convert it to PNG outside Unity.</summary>
         static void WritePpm(string path, Color32[] a, int w, int h)
         {
             var header = System.Text.Encoding.ASCII.GetBytes("P6\n" + w + " " + h + "\n255\n");

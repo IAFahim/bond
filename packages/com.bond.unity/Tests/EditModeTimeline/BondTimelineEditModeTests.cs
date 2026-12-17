@@ -80,7 +80,6 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             Assert.That(tlWorld.TickOf(1, 1), Is.EqualTo(1));
             Assert.That(tlWorld.TickOf(1, 66), Is.EqualTo(1));
 
-            // Frame 1: pause clip 66, change speed on 70
             tlWorld.CaptureSnapshot(1);
             edges.Clear();
             var pause66 = TlOp(BondPorts.TlPause, 66);
@@ -91,7 +90,6 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             Assert.That(tlWorld.TickOf(1, 66), Is.EqualTo(1), "paused timeline holds tick");
             Assert.That(tlWorld.TickOf(2, 70), Is.EqualTo(3), "2x speed advances 2 ticks");
 
-            // Frame 2..4: capture snapshots, seek, resume, reverse, stop
             var tickAtFrame2BeforeRewind = tlWorld.TickOf(2, 70);
             var summaryAtFrame4 = string.Empty;
             for (uint f = 2; f < 5; f++)
@@ -120,7 +118,6 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             summaryAtFrame4 = tlWorld.PlayingSummary(1) + "|" + tlWorld.PlayingSummary(2);
             CollectionAssert.Contains(edges, new Edge(EdgeKind.ClipEnd, 66, 1));
 
-            // Rewind to frame 2 and replay frames 2..4 identically
             Assert.That(tlWorld.RestoreSnapshot(2), Is.True);
             Assert.That(tlWorld.TickOf(2, 70), Is.EqualTo(tickAtFrame2BeforeRewind));
 
@@ -149,7 +146,6 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             Assert.That(tlWorld.PlayingSummary(1) + "|" + tlWorld.PlayingSummary(2), Is.EqualTo(summaryAtFrame4));
             CollectionAssert.Contains(edges, new Edge(EdgeKind.ClipEnd, 66, 1));
 
-            // Reset clears all playbacks on slot 1
             var reset1 = TlOp(BondPorts.TlReset, 0);
             tlWorld.Handle(ref reset1, 1);
             tlWorld.Step(edges);
@@ -353,7 +349,6 @@ namespace Bond.Unity.Timeline.Tests.EditMode
                 em.CompleteAllTrackedJobs();
             }
 
-            // Forward to tick 15: clips at tick 3 (Shield +80) and tick 9 (Arm Reactive Thorns) fire
             for (int i = 0; i < 15; i++)
             {
                 StepTimeline(forward: true);
@@ -368,7 +363,6 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             ulong hashAt15 = rt->LastStateHash;
             Assert.That(frameAt15, Is.EqualTo(15u));
 
-            // Scrub backward 12 ticks (14 -> 2): crosses tick 9 (rewinds to f9) and tick 3 (rewinds to f3), staying alive at tick 2
             for (int i = 0; i < 12; i++)
                 StepTimeline(forward: false);
 
@@ -376,7 +370,6 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             Assert.That(rt->Units[0].Shield, Is.EqualTo(0), "rewinding past clip 1 undid Shield");
             Assert.That(rt->Loop.Reactors.ArmedCount, Is.EqualTo(0), "rewinding past clip 2 disarmed rule");
 
-            // Play forward again from tick 2 / frame 3 back to frame 15: tick 3 aligns with frame 3 and tick 9 with frame 9
             while (rt->CurrentFrame < frameAt15)
             {
                 StepTimeline(forward: true);

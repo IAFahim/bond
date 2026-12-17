@@ -302,7 +302,6 @@ namespace Bond.Unity
                 }
             }
 
-            // Direct Burst job path (still compiles via Burst without managed fallback!)
             _rt->LastApplyProbeResult = BondBurstProbe.Unseen;
             var apply = new BondApplyStepJob { Runtime = _rt };
             JobHandle h = apply.Schedule();
@@ -482,9 +481,6 @@ namespace Bond.Unity
                 case PresetActionKind.Rule:
                 case PresetActionKind.LoopTrap:
                 {
-                    // LoopTrap: the secondary rule is armed first at full confidence, so the primary closes
-                    // a causal cycle. Its confidence sits below AcceptAt for the arm verb, so it waits for
-                    // confirm with the loop shown, instead of arming silently.
                     if (!string.IsNullOrWhiteSpace(entry.SecondaryRuleText))
                     {
                         var secondary = SubmitRuleText(entry.SecondaryRuleText, 10000, analyzeOnly: false);
@@ -495,7 +491,7 @@ namespace Bond.Unity
                     var analysis = SubmitRuleText(entry.RuleText, entry.ConfidenceBp, analyzeOnly: false);
                     if (Panel != null)
                         Panel.SetRuleInputText(entry.RuleText, analysis);
-                    return analysis.Ok;   // false when the preset text does not parse
+                    return analysis.Ok;
                 }
 
                 case PresetActionKind.RewindDemo:
@@ -505,8 +501,6 @@ namespace Bond.Unity
 
                 case PresetActionKind.SlowMoTimeline:
                 {
-                    // A host grant: the SlowMo verb lowers to BondPorts.TlSetSpeed at open and TlReset at
-                    // close, which set and restore the arena's TimeScaleBp (Amount is per mille, 250 = 0.25x).
                     AdmitResult admit = SubmitCommand(entry.VerbId, (Who)entry.TargetWho, entry.Amount, entry.Frames, entry.ConfidenceBp);
                     return admit.Verdict == Verdict.Accepted;
                 }

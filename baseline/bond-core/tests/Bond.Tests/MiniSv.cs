@@ -3,14 +3,6 @@ using System.Collections.Generic;
 
 namespace Bond.Tests
 {
-    /// <summary>
-    /// TEST ONLY. A toy stand-in for sv, small enough to read in one sitting. It is NOT sv and shares no code
-    /// with it. It keeps the laws the Bond relies on:
-    ///   - records are summed per (target, value) and applied once, then clamped (order does not matter)
-    ///   - stat ops carry a source; RemoveSource runs before Add inside a frame
-    ///   - events are levels with enter and stay thresholds; a step reports their edges
-    ///   - a step is a pure function of state and inputs; a frame can be rewound
-    /// </summary>
     sealed unsafe class MiniSv
     {
         public const int Intrinsics = 8, Stats = 2, Events = 4;
@@ -85,8 +77,6 @@ namespace Bond.Tests
             Save();
         }
 
-        // ------------------------------------------------------------------ reads
-
         public int Read(uint slot, ushort lane)
         {
             if (slot >= (uint)Count) return 0;
@@ -98,12 +88,10 @@ namespace Bond.Tests
 
         public int TemplateOf(uint slot) { return (int)(slot / 64 % 3); }
 
-        // ------------------------------------------------------------------ inputs of the current frame
-
         public void Send(uint target, byte channel, int amount, int hits)
         {
             RecordsSeen++;
-            if (target >= (uint)Count || amount == 0 || hits <= 0) return;   // dead or malformed: dropped
+            if (target >= (uint)Count || amount == 0 || hits <= 0) return;
             long v = (long)amount * hits;
             switch (channel)
             {
@@ -144,7 +132,6 @@ namespace Bond.Tests
             else if (op.Kind == HostAuraOff) intrinsic[target * Intrinsics + Aura] -= op.Amount;
         }
 
-        /// <summary>Routes one Bond op to the world. This is what real glue does with sv, tl and Gi.</summary>
         public void Apply(ref BondOp op, uint target)
         {
             switch (op.Kind)
@@ -156,18 +143,14 @@ namespace Bond.Tests
             }
         }
 
-        // ------------------------------------------------------------------ the frame
-
         public void Step()
         {
-            // Stats: every RemoveSource first, then every Add. The fold itself sorts, so order never matters.
             foreach (StatOp r in removeQueue) ops.RemoveAll(o => o.Target == r.Target && o.Source == r.Source);
             foreach (StatOp a in addQueue) ops.Add(a);
             removeQueue.Clear();
             addQueue.Clear();
             RecomputeStats();
 
-            // Commit: sum, then clamp once.
             for (int e = 0; e < Count; e++)
             {
                 for (int l = 0; l < Intrinsics; l++)
@@ -183,13 +166,12 @@ namespace Bond.Tests
                 }
             }
 
-            // Events: levels with hysteresis; edges in the order (slot, kind, id).
             EdgeCount = 0;
             for (int e = 0; e < Count; e++)
             {
                 long health = intrinsic[e * Intrinsics + Health], max = statValue[e * Stats + 0];
                 int start = EdgeCount;
-                for (int pass = 0; pass < 2; pass++)       // enters (kind 1) before leaves (kind 2)
+                for (int pass = 0; pass < 2; pass++)
                 {
                     for (ushort ev = 0; ev < Events; ev++)
                     {
@@ -244,8 +226,6 @@ namespace Bond.Tests
             }
         }
 
-        // ------------------------------------------------------------------ rewind and digest
-
         void Save()
         {
             Snapshot s = ring[Frame % (uint)ring.Length];
@@ -255,7 +235,6 @@ namespace Bond.Tests
             s.Ops = ops.ToArray();
         }
 
-        /// <summary>Back to the start of a frame (before any input of that frame).</summary>
         public bool Rewind(uint frame)
         {
             Snapshot s = ring[frame % (uint)ring.Length];
@@ -287,7 +266,6 @@ namespace Bond.Tests
         public int ActiveStatOps { get { return ops.Count; } }
     }
 
-    /// <summary>The op sink a real host would write against sv. Here it writes into the toy world.</summary>
     unsafe struct SvSink : IOpSink
     {
         public MiniSv World;

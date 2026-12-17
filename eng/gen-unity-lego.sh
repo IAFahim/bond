@@ -1,10 +1,4 @@
 #!/usr/bin/env bash
-# Regenerates the Lego pack code that packages/com.bond.unity/Runtime/SvLego compiles:
-#   Generated/Bond: the verb table, rule names and the checked rule rows (Bond.Gen, from packs/lego/*.bond.json)
-#   Generated/Sv:   sv's kernels, Burst phase jobs and PackWorld for Unity (sv's HostEmitter.Unity, from ../sv/packs/lego)
-#   Needle/Generated: the player and rule tool interfaces (Bond.Gen) and what Needle's generator makes of them at C# 9
-#                   (../needle-cs/src/Needle.Generators); Unity compiles them only when com.needle.inference is installed
-# Run after changing packs/lego or the sv Lego pack; commit the result. A bad rule row stops it.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 sv_pack=${SV_LEGO_PACK:-$root/../sv/packs/lego}

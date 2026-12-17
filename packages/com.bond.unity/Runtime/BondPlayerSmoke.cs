@@ -4,14 +4,6 @@ using UnityEngine;
 
 namespace Bond.Unity
 {
-    /// <summary>
-    /// A fixed, wall-clock-free run of the playground, used to show that a player build steps the
-    /// arena the same way the Editor does. Start a player with <c>-bondSmokeFrames N</c> and it runs
-    /// <see cref="Run"/> on the scene's controller, prints one <c>BOND_SMOKE</c> line and quits
-    /// (exit 0 when the step jobs ran as Burst code, 2 when they fell back to managed code, 3 when
-    /// the scene has no controller). The PlayMode test <c>SmokeRunMatchesTheScriptedHash</c> prints
-    /// the same line from the Editor, so the two lines can be compared directly.
-    /// </summary>
     public sealed class BondPlayerSmoke : MonoBehaviour
     {
         public const string FramesArg = "-bondSmokeFrames";
@@ -49,11 +41,6 @@ namespace Bond.Unity
             enabled = false;
         }
 
-        /// <summary>
-        /// Stops the showcase Timeline and the controller's own stepping, resets the arena and runs a
-        /// fixed script: 30 idle frames, the Reactive Thorns preset, the Fireball Barrage preset, then
-        /// plain steps up to <paramref name="frames"/>. Returns the <c>BOND_SMOKE</c> line.
-        /// </summary>
         public static string Run(BondLockstepController ctrl, int frames)
         {
             var director = FindAnyObjectByType<UnityEngine.Playables.PlayableDirector>();

@@ -3,16 +3,6 @@ using System.Collections.Generic;
 
 namespace Bond.Tests
 {
-    /// <summary>
-    /// The claims of the plan, as machine checks.
-    ///   P1   replay: state depends only on the journal, not on how commands were admitted
-    ///   P1b  arrival order and arrival time do not matter
-    ///   P10  rewind and replay equals the straight run, frame by frame
-    ///   P10b a late command plus a rewind equals the run that had it on time
-    ///   P6   a grant that is revoked leaves no trace
-    ///   P3   lowering is total: any bytes give a verdict, never a crash, never an op outside the limits
-    ///   P4   no allocation on warm frames
-    /// </summary>
     static unsafe class PropertyTests
     {
         const int Entities = 192;
@@ -36,32 +26,25 @@ namespace Bond.Tests
             return c;
         }
 
-        /// <summary>The same reactor definitions, in the same order, in every run (so they get the same ids).</summary>
         static int DefineReactors(Rig rig)
         {
             ReactorDef[] defs = new ReactorDef[9];
 
-            // 0: WHEN health drops low, IF below 30% of max, THEN rage for 5 frames.
             defs[0].Edge = EdgeKind.EventEnter; defs[0].EdgeId = MiniSv.EvLowHealth;
             defs[0].CondCount = 1; defs[0].C0 = Cond.Ratio(MiniSv.Health, Cmp.Lt, 30, 100, MiniSv.MaxHealth);
             defs[0].EffectCount = 1; defs[0].E0 = new Effect(Rig.VRage, frames: 5);
-            // 1: WHEN rage starts THEN +20% speed for 8 frames.
             defs[1].Edge = EdgeKind.EventEnter; defs[1].EdgeId = MiniSv.EvRaging;
             defs[1].EffectCount = 1; defs[1].E0 = new Effect(Rig.VSpeed, amount: 2000, frames: 8, arg0: MiniSv.Additive);
-            // 2: WHEN rage ends THEN heal 10 and become vulnerable for 3 frames.
             defs[2].Edge = EdgeKind.EventLeave; defs[2].EdgeId = MiniSv.EvRaging;
             defs[2].EffectCount = 2; defs[2].E0 = new Effect(Rig.VHeal, amount: 10); defs[2].E1 = new Effect(Rig.VVulnerable, frames: 3);
-            // 3: WHEN input 1, IF not invisible, THEN invisible for 4 frames.
             defs[3].Edge = EdgeKind.Input; defs[3].EdgeId = 1;
             defs[3].CondCount = 1; defs[3].C0 = Cond.Level(MiniSv.EvInvisible, false);
             defs[3].EffectCount = 1; defs[3].E0 = new Effect(Rig.VInvisible, frames: 4);
-            // 4 and 5 feed each other: the depth cap has to cut them.
             defs[4].Edge = EdgeKind.EventEnter; defs[4].EdgeId = MiniSv.EvInvisible;
             defs[4].EffectCount = 1; defs[4].E0 = new Effect(Rig.VRevokeInvisible);
             defs[5].Edge = EdgeKind.EventLeave; defs[5].EdgeId = MiniSv.EvInvisible;
             defs[5].Class = ClassKind.Template; defs[5].ClassArg = 1;
             defs[5].EffectCount = 1; defs[5].E0 = new Effect(Rig.VInvisible, frames: 6);
-            // 6: once: WHEN input 2, IF health above 50, THEN can do XYZ for 20 frames.
             defs[6].Edge = EdgeKind.Input; defs[6].EdgeId = 2; defs[6].Flags = ReactorFlags.Once;
             defs[6].CondCount = 1; defs[6].C0 = Cond.Value(MiniSv.Health, Cmp.Gt, 50);
             defs[6].EffectCount = 1; defs[6].E0 = new Effect(Rig.VXyz, frames: 20);
@@ -74,7 +57,6 @@ namespace Bond.Tests
             return defs.Length;
         }
 
-        /// <summary>Everything that happens "from outside" in one frame, made from (seed, frame) only.</summary>
         static void Script(Rig rig, ulong seed, uint frame, List<Edge> inputs, Session stats, int definitions)
         {
             Rng rng = new Rng(seed * 1000003UL + frame);
@@ -135,7 +117,6 @@ namespace Bond.Tests
             return list;
         }
 
-        /// <summary>The straight run. It records what a replay needs: the journal and the outside edges.</summary>
         static Session Straight(ulong seed, int frames, int inputDelay = 0)
         {
             Session s = new Session { Frames = frames, Ops = new List<BondOp>[frames], Inputs = new List<Edge>[frames],
@@ -162,7 +143,6 @@ namespace Bond.Tests
             return s;
         }
 
-        /// <summary>Splits a frame's ops into commands and stores them as ops from elsewhere, optionally shuffled.</summary>
         static void Feed(Rig rig, List<BondOp> ops, ref Rng rng, bool shuffle, bool expectLate = false)
         {
             var commands = new List<BondOp[]>();
@@ -186,8 +166,6 @@ namespace Bond.Tests
             }
         }
 
-        // ------------------------------------------------------------------ P1
-
         public static void Replay_needs_only_the_journal()
         {
             T.Begin("P1 replay");
@@ -197,7 +175,6 @@ namespace Bond.Tests
                 Session a = Straight(seed, 600);
                 fires += a.Fires; suppressed += a.Suppressed; accepted += a.Accepted; expired += a.Expired;
 
-                // The replay never calls Admit: no model, no context, no confidence. Only ops and outside edges.
                 using (Rig rig = new Rig(Entities, Config()))
                 {
                     DefineReactors(rig);
@@ -212,7 +189,6 @@ namespace Bond.Tests
                     }
                 }
             }
-            // The sessions must really exercise the machinery, or the equalities above mean little.
             T.Check(accepted > 1000, "many commands accepted (" + accepted + ")");
             T.Check(fires > 300, "many reactor fires (" + fires + ")");
             T.Check(suppressed > 0, "the depth cap was hit (" + suppressed + ")");
@@ -229,7 +205,7 @@ namespace Bond.Tests
                 {
                     DefineReactors(rig);
                     Rng rng = new Rng(seed);
-                    const int ahead = 5;                    // commands reach this machine up to 5 frames early, in any order
+                    const int ahead = 5;
                     for (uint f = 0; f < ahead && f < a.Frames; f++) Feed(rig, a.Ops[f], ref rng, true);
                     for (uint f = 0; f < a.Frames; f++)
                     {
@@ -246,8 +222,6 @@ namespace Bond.Tests
         public static void Input_delay_changes_when_not_what()
         {
             T.Begin("input delay");
-            // With an input delay the same script gives a different session (commands land later), but it is
-            // still a pure function of its journal: replay equals straight.
             Session a = Straight(21, 300, inputDelay: 3);
             BondConfig config = Config();
             config.InputDelay = 3;
@@ -265,8 +239,6 @@ namespace Bond.Tests
             }
             T.Check(a.Accepted > 50, "commands accepted");
         }
-
-        // ------------------------------------------------------------------ P10
 
         public static void Rewind_and_replay_equals_straight()
         {
@@ -290,7 +262,7 @@ namespace Bond.Tests
                         if (inputs[f] == null)
                         {
                             inputs[f] = new List<Edge>();
-                            Script(rig, seed, f, inputs[f], unused, definitions);     // admitted once, the first time we get here
+                            Script(rig, seed, f, inputs[f], unused, definitions);
                         }
                         rig.InputEdges.AddRange(inputs[f]);
                         rig.Frame();
@@ -301,7 +273,6 @@ namespace Bond.Tests
                         seen[f] = true;
                         f++;
                         if (f > high) high = f;
-                        // The window is anchored at the furthest frame ever run: 64 frames behind it stay rewindable.
                         uint oldest = high > 65 ? high - 65 : 0;
                         if (f < frames && f > oldest && rng.Chance(5))
                         {
@@ -330,7 +301,6 @@ namespace Bond.Tests
                 Session a = Straight(seed, frames);
                 Rng rng = new Rng(seed);
 
-                // Pick one command; this machine will hear of it up to 30 frames too late.
                 uint at = 0;
                 for (int attempt = 0; attempt < 200; attempt++) { at = (uint)rng.Range(20, frames - 60); if (a.Ops[at].Count > 0) break; }
                 if (a.Ops[at].Count == 0) continue;
@@ -367,8 +337,6 @@ namespace Bond.Tests
             T.Check(tried >= 4, "late commands tried (" + tried + ")");
         }
 
-        // ------------------------------------------------------------------ P6
-
         public static void A_revoked_grant_leaves_no_trace()
         {
             T.Begin("P6 grants reverse");
@@ -382,7 +350,6 @@ namespace Bond.Tests
                         Rng rng = new Rng(seed);
                         for (uint f = 0; f < 80; f++)
                         {
-                            // Background traffic, the same in both passes, from issuers the extra grants never touch.
                             for (int i = rng.Below(3); i > 0; i--)
                             {
                                 uint target = (uint)rng.Below(Entities);
@@ -397,7 +364,6 @@ namespace Bond.Tests
                                 Rng extra = new Rng(seed * 31 + f);
                                 if (f >= 10 && f < 30)
                                 {
-                                    // Extra grants of every kind, some timed, on units that also get background traffic.
                                     uint target = (uint)extra.Below(Entities);
                                     int frames = extra.Chance(50) ? extra.Range(1, 12) : 0;
                                     int kind = extra.Below(4);
@@ -424,8 +390,6 @@ namespace Bond.Tests
             }
         }
 
-        // ------------------------------------------------------------------ P3, P7
-
         public static void Lowering_is_total_and_inside_the_limits()
         {
             T.Begin("P3 totality fuzz");
@@ -443,7 +407,6 @@ namespace Bond.Tests
                     BondContext ctx = *(BondContext*)(raw + sizeof(BondCommand));
                     if (rng.Chance(40))
                     {
-                        // A well-formed command, and three times in ten one byte of it is then damaged.
                         ctx = rig.Ctx(speaker: (uint)rng.Below(Entities), target: (uint)rng.Below(Entities));
                         int frames = rng.Chance(60) ? rng.Range(1, 60) : 0;
                         switch (rng.Below(12))
@@ -470,9 +433,8 @@ namespace Bond.Tests
                             ctx = *(BondContext*)(raw + sizeof(BondCommand));
                         }
                     }
-                    // Random bytes almost never hit a real verb. Steer some fields into range so the deep paths run too.
                     else if (rng.Chance(85)) cmd.Verb = (ushort)rng.Below(Rig.VerbCount + 2);
-                    bool wild = cmd.Reserved != 0 || (uint)cmd.Presence > 15;      // (a cheap way to tell the raw ones apart)
+                    bool wild = cmd.Reserved != 0 || (uint)cmd.Presence > 15;
                     if (wild && rng.Chance(80)) cmd.Who = (Who)rng.Below((int)Who.Count + 1);
                     if (wild && rng.Chance(60)) cmd.Amount = rng.Chance(50) ? rng.Range(1, 100) : rng.Range(-7000, 7000);
                     if (wild && rng.Chance(60)) cmd.Frames = rng.Range(-5, 700);
@@ -491,7 +453,6 @@ namespace Bond.Tests
                     else
                     {
                         accepted++;
-                        // Whatever was journaled must be inside the limits of its verb. Check the ops themselves.
                         VerbRow* row = rig.Verb(r.Verb);
                         int found = 0;
                         Journal input = rig.Bond.Input;
@@ -590,8 +551,6 @@ namespace Bond.Tests
             }
         }
 
-        // ------------------------------------------------------------------ P4
-
         struct CountSink : IOpSink
         {
             public long Ops;
@@ -599,7 +558,6 @@ namespace Bond.Tests
             public void MaskedOp(ref BondOp op, ulong* words, int chunkCount) { Ops++; }
         }
 
-        /// <summary>A reader with no managed state: values are a hash of (slot, lane, frame).</summary>
         struct HashReader : IStateReader
         {
             public uint Frame;
@@ -631,7 +589,7 @@ namespace Bond.Tests
                 uint frame = 0;
                 for (int step = 0; step < 6000; step++)
                 {
-                    bool measure = step >= 1500;      // let the JIT finish its tiering first
+                    bool measure = step >= 1500;
                     long before = GC.GetAllocatedBytesForCurrentThread();
 
                     for (int i = 0; i < 3; i++)

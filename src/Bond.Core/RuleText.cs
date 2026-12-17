@@ -5,10 +5,8 @@ namespace Bond
 {
     public enum NameKind : byte { Event = 0, Input = 1, Clip = 2, Area = 3, Lane = 4, Verb = 5, Template = 6 }
 
-    /// <summary>The names of the pack and the verb table. Generated; the Bond itself never needs names.</summary>
     public interface IRuleNames
     {
-        /// <summary>Writes the UTF-8 name of an id. Returns its length, or -1 (no such id, or no room).</summary>
         int NameOf(NameKind kind, uint id, Span<byte> destination);
 
         bool Find(NameKind kind, ReadOnlySpan<byte> name, out uint id);
@@ -17,63 +15,39 @@ namespace Bond
     public enum TextError : byte
     {
         None = 0,
-        NoRoom = 1,          // the destination is too small
-        UnknownName = 2,     // an id without a name, or a name the pack does not have
-        BadName = 3,         // a name that cannot be written: empty, too long, or with a quote or a control byte
-        Expected = 4,        // a word of the grammar is missing; Position says where
+        NoRoom = 1,
+        UnknownName = 2,
+        BadName = 3,
+        Expected = 4,
         BadNumber = 5,
-        TooMany = 6,         // more than 4 conditions or 4 effects
+        TooMany = 6,
         Malformed = 7,
-        NeverTrue = 8,       // it parsed, but its conditions contradict each other
-        Trailing = 9,        // text after the end of the rule
+        NeverTrue = 8,
+        Trailing = 9,
     }
 
     public struct TextResult
     {
         public TextError Error;
-        public int Position;     // Parse: the byte where it stopped. Write: the bytes written.
+        public int Position;
 
         public bool Ok { get { return Error == TextError.None; } }
     }
 
-    /// <summary>
-    /// A rule as exact text, both ways.
-    ///
-    ///   Write: the read-back. Code writes it from the definition; the model never does. Two different
-    ///          definitions never give the same text, so a person who confirms the text confirms the rule.
-    ///   Parse: the same text back into a definition, in canonical form. So the read-back is also a small
-    ///          rule language: a designer can type or edit a rule with no model involved.
-    ///
-    /// The tested law:  Parse(Write(d)) == Canonical(d)  for every well-formed d.
-    ///
-    ///   rule    :=  WHEN trigger [ON class] [IF cond {AND cond}] THEN effect {AND effect} [ONCE]
-    ///   trigger :=  event NAME (starts|ends)  |  input NAME  |  clip NAME (starts|ends)  |  area NAME (entered|left)
-    ///   class   :=  unit NUMBER  |  template NAME  |  holders of NAME
-    ///   cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME
-    ///   cmp     :=  &lt;  |  &lt;=  |  &gt;  |  &gt;=  |  =  |  !=
-    ///   RATIO   :=  NUMBER%  |  NUMBER/NUMBER
-    ///   effect  :=  NAME [NUMBER] [for NUMBER frames] [to other] [with NUMBER]
-    ///
-    ///   WHEN input Hit ON holders of FireSword IF Health &lt; 20% of MaxHealth THEN Xyz for 30 frames
-    ///
-    /// A name that is not a plain word, or that is a word of the grammar, is written in double quotes.
-    /// Cold path: this runs when a rule is said or shown, never per frame. It allocates nothing.
-    /// </summary>
     public static unsafe class RuleText
     {
         const int MaxName = 255;
 
-        // bit 0 (1): Plain name byte | bit 1 (2): Digit or '-' | bit 2 (4): Invalid in name (< 0x20 or '"')
         static ReadOnlySpan<byte> CharFlags => new byte[256]
         {
-            4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4, // 0x00..0x1F
-            0,0,4,0,0,0,0,0, 0,0,0,0,0,3,0,0, 3,3,3,3,3,3,3,3, 3,3,0,0,0,0,0,0, // 0x20..0x3F ('"'=34->4, '-'=45->3, '0'-'9'=48..57->3)
-            0,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,0,0,0,0,1, // 0x40..0x5F ('A'-'Z'->1, '_'->1)
-            0,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,0,0,0,0,0, // 0x60..0x7F ('a'-'z'->1)
-            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, // 0x80..0x9F
-            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, // 0xA0..0xBF
-            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, // 0xC0..0xDF
-            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, // 0xE0..0xFF
+            4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4, 4,4,4,4,4,4,4,4,
+            0,0,4,0,0,0,0,0, 0,0,0,0,0,3,0,0, 3,3,3,3,3,3,3,3, 3,3,0,0,0,0,0,0,
+            0,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,0,0,0,0,1,
+            0,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,0,0,0,0,0,
+            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1,
+            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1,
+            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1,
+            1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1, 1,1,1,1,1,1,1,1,
         };
 
         static ReadOnlySpan<byte> KwWhen => new byte[] { (byte)'W', (byte)'H', (byte)'E', (byte)'N' };
@@ -110,10 +84,6 @@ namespace Bond
         static ReadOnlySpan<byte> CmpEq => new byte[] { (byte)'=' };
         static ReadOnlySpan<byte> CmpNe => new byte[] { (byte)'!', (byte)'=' };
 
-        // =================================================================================
-        //  Write
-        // =================================================================================
-
         ref struct Writer
         {
             public Span<byte> To;
@@ -128,7 +98,6 @@ namespace Bond
                 To[At++] = b;
             }
 
-            /// <summary>A word of the grammar, with a space in front unless it starts the text.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public void Word(ReadOnlySpan<byte> utf8)
             {
@@ -323,7 +292,6 @@ namespace Bond
             }
         }
 
-        /// <summary>Writes the definition as it is (it does not rewrite it into canonical form first).</summary>
         public static TextResult Write<TNames>(ref ReactorDef d, Span<byte> destination, ref TNames names)
             where TNames : struct, IRuleNames
         {
@@ -387,17 +355,12 @@ namespace Bond
             return result;
         }
 
-        // =================================================================================
-        //  Parse
-        // =================================================================================
-
         ref struct Reader
         {
             public ReadOnlySpan<byte> Text;
-            public int At;           // start of the token that was read last, for error positions
+            public int At;
             int next;
 
-            /// <summary>The next token without taking it. False at the end of the text.</summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool Peek(out ReadOnlySpan<byte> token, out bool quoted, out int after)
             {
@@ -412,7 +375,7 @@ namespace Bond
                 {
                     int close = i + 1;
                     while (close < len && txt[close] != (byte)'"') close++;
-                    if (close >= len) { token = txt.Slice(i); after = len; return true; } // no closing quote: never a name
+                    if (close >= len) { token = txt.Slice(i); after = len; return true; }
                     token = txt.Slice(i + 1, close - i - 1);
                     quoted = true;
                     after = close + 1;
@@ -526,7 +489,6 @@ namespace Bond
             if (op < 0) return TextError.Expected;
             r.Take(cmpAfter);
 
-            // NUMBER, NUMBER% or NUMBER/NUMBER, as one token.
             if (!r.Peek(out ReadOnlySpan<byte> token, out bool quoted, out int after) || quoted || token.Length == 0) return TextError.Expected;
             long num, den = 0;
             bool ratio = false;
@@ -689,7 +651,6 @@ namespace Bond
             return r.AtEnd() ? TextError.None : TextError.Trailing;
         }
 
-        /// <summary>Text into a definition in canonical form. On an error the definition is left empty.</summary>
         public static TextResult Parse<TNames>(ReadOnlySpan<byte> text, ref TNames names, out ReactorDef d)
             where TNames : struct, IRuleNames
         {

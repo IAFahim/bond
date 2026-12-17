@@ -7,11 +7,6 @@ using Sv.Rules;
 
 namespace Bond.Gen
 {
-    /// <summary>
-    /// A pack's Bond tables built in memory from the pack and its speak.bond.json, the same rows the generated
-    /// BondGeneratedTables carries. For tools and tests that need live tables without compiling generated code:
-    /// the rule-row check in Bond.Gen, and the integration tests.
-    /// </summary>
     public sealed unsafe class LiveBondTables : IDisposable
     {
         public BondTables Tables;

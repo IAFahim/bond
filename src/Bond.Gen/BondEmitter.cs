@@ -55,7 +55,6 @@ namespace Bond.Gen
             var output = new CompiledBondOutput();
             PackSchema schema = plan.Schema;
 
-            // Resolve every VerbSpec to schema IDs
             var verbs = new ResolvedVerb[cfg.Verbs.Count];
             for (int i = 0; i < cfg.Verbs.Count; i++)
             {
@@ -75,7 +74,6 @@ namespace Bond.Gen
                 }
             }
 
-            // Collect causes: explicit verb causes + extra global causes + static sv pack causes
             var causeList = new List<Cause>();
             var seenCauses = new HashSet<(int verb, EdgeKind kind, ushort id, bool atClose)>();
 
@@ -106,11 +104,9 @@ namespace Bond.Gen
             if (cfg.AutoExtractSvCauses)
                 ExtractSvCauses(plan, verbs, AddCause);
 
-            // Deduplicate and preserve sorted causes per Bond.Author
             uint[] causedEdges = Loops.CausedEdges(causeList);
             int causedCount = causedEdges.Length;
 
-            // Compute exact Causes and CausesAtClose masks for every VerbRow
             VerbRow[] tempRows = new VerbRow[Math.Max(1, verbs.Length)];
             for (int i = 0; i < verbs.Length; i++)
                 tempRows[i] = verbs[i].ToRow();
@@ -149,7 +145,6 @@ namespace Bond.Gen
             output.PackHash = plan.Hash;
             output.BondHash = bondHash;
 
-            // Collect unified Name entries for IRuleNames
             var nameEntries = BuildNameEntries(schema, cfg, verbs);
 
             output.SayCommandsCode = EmitSayCommands(schema, cfg, verbs);
@@ -304,7 +299,6 @@ namespace Bond.Gen
             PackSchema schema = plan.Schema;
             ContentPack pack = plan.Pack;
 
-            // Build reachability from channel/lane -> event ids via Pack.Events, Flows, Folds, Emits, Edges
             var laneToEvents = new Dictionary<int, HashSet<ushort>>();
             var channelToEvents = new Dictionary<int, HashSet<ushort>>();
             var eventToEvents = new Dictionary<int, HashSet<ushort>>();
@@ -595,7 +589,6 @@ namespace Bond.Gen
             foreach (NamedIdSpec n in cfg.Areas)
                 Add(NameKind.Area, n.Id, n.Name, true);
 
-            // Resolve aliases to ids
             foreach (AliasSpec a in cfg.Aliases)
             {
                 uint id = ResolveAliasTarget(a.Kind, a.Target, schema, cfg, verbs);
@@ -816,7 +809,6 @@ namespace Bond.Gen
             sb.Append("namespace ").AppendLine(cfg.Namespace);
             sb.AppendLine("{");
 
-            // Enum definitions (all strictly PascalCase unique names, compatible with Needle.Generators)
             sb.AppendLine("    public enum SayWho");
             sb.AppendLine("    {");
             sb.AppendLine("        Me = 1,");
@@ -910,7 +902,6 @@ namespace Bond.Gen
             sb.AppendLine("    }");
             sb.AppendLine();
 
-            // [NeedleTools] partial interface ISayCommands
             sb.AppendLine("    [NeedleTools]");
             sb.Append("    public partial interface ").AppendLine(cfg.CommandInterface);
             sb.AppendLine("    {");
@@ -934,7 +925,6 @@ namespace Bond.Gen
             for (int i = 0; i < verbs.Length; i++)
             {
                 VerbSpec v = verbs[i].Spec;
-                // Reactor-only verbs are armed via rule_then rather than direct spoken commands unless player/designer allowed
                 if ((v.IssuerClasses & ~(1 << 7)) == 0 && v.Recipe == Recipe.ArmReactor)
                     continue;
                 if (v.Recipe == Recipe.ArmReactor)
@@ -961,9 +951,6 @@ namespace Bond.Gen
                 else if ((v.WhoMask & (1u << (int)Who.Set)) != 0) defaultWho = "Set";
                 else if ((v.WhoMask & (1u << (int)Who.Named)) != 0) defaultWho = "Named";
 
-                // A verb that takes a unit's name next to Who keywords gets one tool whose target is free text: the doc lists
-                // the keywords, the sink maps a keyword to its Who and anything else to Who.Named (issue #9). A split
-                // <Verb>/<Verb>Named pair made Needle 3 send "my target" to the named tool as a unit name (issue #7).
                 uint textWhoMask = allowsNamed && !onlyNamed ? v.WhoMask & ~((1u << (int)Who.None) | (1u << (int)Who.Named)) : 0u;
 
                 void EmitToolDeclaration(string toolMethodName, string toolDesc, bool emitNamedParam)
@@ -1020,9 +1007,6 @@ namespace Bond.Gen
             sb.AppendLine("    }");
             sb.AppendLine();
 
-            // Rule authoring gets its own [NeedleTools] interface, so its own schema (issue #11).
-            // A player's session is opened on the player schema and never sees rule_* tools;
-            // a designer's session is opened on the rule schema.
             string ruleInterface = RuleInterfaceName(cfg.CommandInterface);
             if (cfg.IncludeRuleVerbs)
             {
@@ -1053,7 +1037,6 @@ namespace Bond.Gen
                 sb.AppendLine();
             }
 
-            // Zero-allocation dispatch sink struct implementing the player interface (and the rule one)
             string sinkName = "BondSaySink";
             sb.Append("    public unsafe struct ").Append(sinkName).Append(" : ").Append(cfg.CommandInterface);
             if (cfg.IncludeRuleVerbs) sb.Append(", ").Append(ruleInterface);
@@ -1314,7 +1297,6 @@ namespace Bond.Gen
             return sb.ToString();
         }
 
-        /// <summary>The spoken keyword for each <see cref="Who"/> a free-text target may name, in <see cref="Who"/> order.</summary>
         static readonly (Who who, string word)[] TargetKeywords =
         {
             (Who.Me, "me"), (Who.MyTarget, "my_target"), (Who.Aimed, "aimed"),
@@ -1328,7 +1310,6 @@ namespace Bond.Gen
               .Append(verbWhoMask.ToString("X")).AppendLine("u);");
         }
 
-        /// <summary>The target doc the model reads, for example "me, my_target, or a unit's name".</summary>
         static string TargetKeywordsDoc(uint whoMask)
         {
             var doc = new StringBuilder();
@@ -1337,9 +1318,6 @@ namespace Bond.Gen
             return doc.Append("or a unit's name").ToString();
         }
 
-        /// <summary>Emits <c>WhoOf(text, allowed)</c>: a keyword the verb allows maps to its Who, anything else is a unit
-        /// name. ASCII case and ' ' versus '_' are ignored, so "my target" is the keyword my_target. No allocation and no
-        /// u8 literals, so the file also compiles under Unity's C# 9.</summary>
         static void EmitWhoOf(StringBuilder sb)
         {
             sb.AppendLine();
@@ -1375,8 +1353,6 @@ namespace Bond.Gen
             sb.AppendLine("        }");
         }
 
-        /// <summary>The rule-authoring interface name for a player interface: <c>ISayCommands</c> becomes
-        /// <c>ISayRuleCommands</c>; a name without the <c>Commands</c> suffix gets <c>Rules</c> appended.</summary>
         public static string RuleInterfaceName(string commandInterface)
         {
             const string suffix = "Commands";

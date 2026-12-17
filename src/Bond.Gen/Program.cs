@@ -84,7 +84,6 @@ namespace Bond.Gen
             int files = 3;
             if (!string.IsNullOrEmpty(rulesPath))
             {
-                // Every row is built against the live tables now, so a bad row stops the build, not the game.
                 using (LiveBondTables live = LiveTables.Build(compiled.Plan, cfg))
                 {
                     var names = new PackRuleNames(compiled.Plan.Schema, cfg, live.Output.VerbIndexByName);
@@ -103,7 +102,6 @@ namespace Bond.Gen
             }
             if (!string.IsNullOrEmpty(unitySvDir))
             {
-                // sv's own Unity emitter: kernels, Burst phase jobs and PackWorld.Create for this pack.
                 Directory.CreateDirectory(unitySvDir);
                 var svWritten = new System.Collections.Generic.List<string>();
                 foreach (var file in HostEmitter.Unity(compiled.Plan, string.IsNullOrEmpty(svNamespace) ? cfg.Namespace + ".Sv" : svNamespace))

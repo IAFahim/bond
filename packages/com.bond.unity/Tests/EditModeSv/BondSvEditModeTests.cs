@@ -6,10 +6,6 @@ using Unity.Entities;
 
 namespace Bond.Unity.Sv.Tests
 {
-    /// <summary>
-    /// Bond driving the real Lego sv pack inside Unity (issue #1): the ECS order (Bond applies before SvStepSystem,
-    /// observes after it), rules from the pack and from typed words, the confirm gate, and rewind and replay.
-    /// </summary>
     public sealed class BondSvEditModeTests
     {
         static BondSvLegoSession NewSession(System.Action<BondSvLegoWorldSettings> change = null)
@@ -35,7 +31,7 @@ namespace Bond.Unity.Sv.Tests
                 Sim.AddSystemToUpdateList(World.GetOrCreateSystem<BondSvObserveSystem>());
                 Sim.SortSystems();
                 S = NewSession();
-                S.Driver.StepsPerSecond = 0f;   // one sv frame per update
+                S.Driver.StepsPerSecond = 0f;
                 sv = SvEntities.Publish(World.EntityManager, S.World);
                 bond = BondSvEntities.Publish(World.EntityManager, S.Driver);
             }
@@ -63,10 +59,9 @@ namespace Bond.Unity.Sv.Tests
             Assert.That(s.World.Frame, Is.EqualTo(5), "sv stepped once per update");
             Assert.That((long)s.Frame, Is.EqualTo(s.World.Frame), "Bond and sv count the same frames");
 
-            // A pack rule: WHEN input HitButton THEN boost_power 35 for 180 frames.
             Assert.That(s.ArmPackRule(0, out bool hashOk).Verdict, Is.EqualTo(Verdict.Accepted));
             Assert.That(hashOk, Is.True, "the armed rule has its row's hash");
-            rig.Run(1);                         // the arm grant opens when its frame is applied; the rule is live from then on
+            rig.Run(1);
             Assert.That(s.ArmedRules().Count, Is.EqualTo(1));
             const int rifleman = 1;
             int power = s.Power(rifleman);
@@ -75,15 +70,12 @@ namespace Bond.Unity.Sv.Tests
             Assert.That(s.Power(rifleman), Is.EqualTo(power + 35), "the input edge reached Observe, the rule fired, and the grant landed in sv\n" + Diagnose(s));
             Assert.That(s.Driver.FiresTotal, Is.EqualTo(1));
 
-            // A command: hit the beast for 30.
             const int beast = 2;
             int health = s.Health(beast);
             Assert.That(s.Say("hit", beast, 30, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
             rig.Run(2);
             Assert.That(s.Health(beast), Is.LessThan(health), "the hit went through sv's rules");
 
-            // Rewind 30 frames and replay: sv and Bond come back to the same state, bit for bit. An input pressed
-            // inside those 30 frames is part of the history and is replayed with it.
             rig.Run(40);
             int shieldedPower = s.Power(3);
             s.PressInput("HitButton", 3);
@@ -97,7 +89,6 @@ namespace Bond.Unity.Sv.Tests
             Assert.That(s.World.Digest(), Is.EqualTo(digest), "sv digest after rewind and replay");
             Assert.That(s.Bond.StateHash(), Is.EqualTo(bondHash), "Bond state after rewind and replay");
 
-            // The boost runs out after its 180 frames, inside sv.
             rig.Run(180);
             Assert.That(s.Power(rifleman), Is.EqualTo(power), "the timed grant closed");
         }
@@ -143,7 +134,6 @@ namespace Bond.Unity.Sv.Tests
             Assert.That(bad.Ok, Is.False);
             Assert.That(bad.Error, Is.EqualTo(TextError.UnknownName));
 
-            // The loop trap: two pack rules that feed each other are reported before the second is armed.
             Assert.That(s.ArmRule(BondGeneratedRules.Texts[2]).Verdict, Is.EqualTo(Verdict.Accepted));
             var second = s.CheckRule(BondGeneratedRules.Texts[3]);
             Assert.That(second.Ok, Is.True);

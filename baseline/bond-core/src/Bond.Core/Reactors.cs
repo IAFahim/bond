@@ -4,16 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace Bond
 {
-    /// <summary>
-    /// Reactor definitions and the set that is switched on.
-    ///
-    /// A reactor is one guarded transition: an edge comes in, levels guard it, verbs go out. It has no
-    /// loops and no memory. Definitions are immutable. Arming one is a grant in the ledger, so a reactor
-    /// can expire, be undone, and rewinds with everything else.
-    ///
-    /// The armed set is indexed by edge (kind, id). Inside one edge the armed reactors are kept sorted by
-    /// grant id, so the order they fire in never depends on the order they were armed in.
-    /// </summary>
     public readonly unsafe struct Reactors
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -23,13 +13,13 @@ namespace Bond
             public uint Key;
             public int Def;
             public int Next;
-            public uint Fired;   // frame + 1 of the last fire of a Once reactor
+            public uint Fired;
         }
 
         struct Header
         {
             public ReactorDef* Defs;
-            public int* DefArms;       // -1: free slot. Otherwise the number of arms that use the definition.
+            public int* DefArms;
             public ArmEntry* Arms;
             public int* Heads;
             public int DefCapacity, ArmCapacity, ArmFree, ArmCount, HeadMask;
@@ -77,11 +67,6 @@ namespace Bond
         public static uint KeyOf(EdgeKind kind, ushort id) { return ((uint)kind << 16) | id; }
 
 
-        // ---------------------------------------------------------------------------------
-        //  Definitions
-        // ---------------------------------------------------------------------------------
-
-        /// <summary>Checks the shape of a definition. Verbs are checked by the loop, which owns the tables.</summary>
         public static bool IsWellFormed(ref ReactorDef d)
         {
             if (d.Edge == EdgeKind.None || d.Edge >= EdgeKind.Count) return false;
@@ -109,7 +94,6 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Stores a definition and returns its id, or -1 (malformed, or no room).</summary>
         public int Define(ref ReactorDef def)
         {
             if (!IsWellFormed(ref def)) return -1;
@@ -123,7 +107,6 @@ namespace Bond
             return -1;
         }
 
-        /// <summary>Stores a definition under a given id (a replica uses the id the issuer chose).</summary>
         public bool DefineAt(int id, ref ReactorDef def)
         {
             if ((uint)id >= (uint)h->DefCapacity || h->DefArms[id] >= 0 || !IsWellFormed(ref def)) return false;
@@ -136,17 +119,12 @@ namespace Bond
 
         public ReactorDef* Def(int id) { return h->Defs + id; }
 
-        /// <summary>Frees a definition that nothing arms. The caller must also know no tombstone refers to it.</summary>
         public bool Undefine(int id)
         {
             if (!IsDefined(id) || h->DefArms[id] != 0) return false;
             h->DefArms[id] = -1;
             return true;
         }
-
-        // ---------------------------------------------------------------------------------
-        //  The armed set
-        // ---------------------------------------------------------------------------------
 
         public bool Arm(int def, uint grant)
         {
@@ -200,11 +178,9 @@ namespace Bond
             for (int i = 0; i < (int)EdgeKind.Count; i++) h->KindCount[i] = 0;
         }
 
-        /// <summary>True when at least one armed reactor listens to this kind of edge.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Listens(EdgeKind kind) { return h->KindCount[(int)kind] != 0; }
 
-        /// <summary>First armed reactor in the bucket of a key, or -1. Walk with NextArm and filter with ArmKey.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int FirstArm(uint key) { return h->Heads[(int)(Hash64.Mix(key) & (ulong)h->HeadMask)]; }
 
@@ -216,10 +192,6 @@ namespace Bond
 
         public uint ArmGrant(int arm) { return h->Arms[arm].Grant; }
 
-        /// <summary>
-        /// For a Once reactor: true the first time in a frame, false after. Its close is scheduled for the
-        /// next frame, so without this mark two edges in one frame would both fire.
-        /// </summary>
         public bool MarkFired(int arm, uint frame)
         {
             if (h->Arms[arm].Fired == frame + 1) return false;
@@ -227,17 +199,12 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Forgets the marks of one frame (used when an Observe call is rolled back).</summary>
         public void ClearFired(uint frame)
         {
             for (int i = 0; i < h->ArmCapacity; i++) if (h->Arms[i].Fired == frame + 1) h->Arms[i].Fired = 0;
         }
 
         public int ArmDef(int arm) { return h->Arms[arm].Def; }
-
-        // ---------------------------------------------------------------------------------
-        //  Conditions. Exact integer math: 32-bit values times 32-bit factors fit in 64 bits.
-        // ---------------------------------------------------------------------------------
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Compare(long left, Cmp op, long right)
@@ -268,7 +235,6 @@ namespace Bond
             }
         }
 
-        /// <summary>Does this definition fire for this slot? Class first, then every condition.</summary>
         public static bool Matches<TReader>(ReactorDef* d, uint slot, ref TReader reader) where TReader : struct, IStateReader
         {
             switch (d->Class)

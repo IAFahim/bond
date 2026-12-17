@@ -5,10 +5,6 @@ using Bond.Author;
 
 namespace Bond.Tests
 {
-    /// <summary>
-    /// Timings. They are indicative: one machine, one run. The point is the shape (what grows with what),
-    /// not the last digit. Run with:  dotnet run -c Release --project tests/Bond.Tests -- bench
-    /// </summary>
     static unsafe class Bench
     {
         struct CountSink : IOpSink
@@ -61,7 +57,6 @@ namespace Bond.Tests
             Console.WriteLine("bench (.NET " + Environment.Version + ", " + Environment.ProcessorCount + " logical cores, single thread)");
             long units;
 
-            // ---- idle
             BondConfig config = BondConfig.Default;
             using (Rig rig = new Rig(64, config))
             {
@@ -77,7 +72,6 @@ namespace Bond.Tests
                 }, out units), "frame");
             }
 
-            // ---- one command end to end
             using (Rig rig = new Rig(4096, config))
             {
                 BondLoop bond = rig.Bond;
@@ -119,7 +113,6 @@ namespace Bond.Tests
                 }, out units), "command");
             }
 
-            // ---- reactors
             config = BondConfig.Default;
             config.MaxDerivedPerFrame = 1 << 16;
             config.DerivedOps = 1 << 18;
@@ -129,7 +122,6 @@ namespace Bond.Tests
             using (Rig rig = new Rig(64, config))
             {
                 BondLoop bond = rig.Bond;
-                // 32 reactors on 32 different events. None ever passes its condition (health is never above 1000).
                 for (ushort ev = 0; ev < 32; ev++)
                 {
                     ReactorDef def = default;
@@ -175,7 +167,7 @@ namespace Bond.Tests
                 BondLoop bond = rig.Bond;
                 ReactorDef def = default;
                 def.Edge = EdgeKind.Input; def.EdgeId = 1;
-                def.CondCount = 1; def.C0 = Cond.Ratio(MiniSv.Health, Cmp.Lt, 200, 100, MiniSv.MaxHealth);     // always true here
+                def.CondCount = 1; def.C0 = Cond.Ratio(MiniSv.Health, Cmp.Lt, 200, 100, MiniSv.MaxHealth);
                 def.EffectCount = 1; def.E0 = new Effect(Rig.VHeal, amount: 1);
                 int id = bond.DefineReactor(ref def);
                 BondCommand arm = Rig.Cmd(Rig.VArm, Who.None, arg0: (uint)id);
@@ -199,7 +191,6 @@ namespace Bond.Tests
                 }
             }
 
-            // ---- masks at a million entities
             const int entities = 1 << 20, words = entities / 64;
             ulong* a = (ulong*)Mem.Alloc(words * 8), b = (ulong*)Mem.Alloc(words * 8), d = (ulong*)Mem.Alloc(words * 8);
             Rng rng = new Rng(1);
@@ -235,7 +226,6 @@ namespace Bond.Tests
             }
             Mem.Free(a); Mem.Free(b); Mem.Free(d);
 
-            // ---- rewind
             config = BondConfig.Default;
             config.Grants = 1 << 15;
             using (Rig rig = new Rig(4096, config))
@@ -262,12 +252,11 @@ namespace Bond.Tests
                     bond.Rewind(frame - 10);
                     w.Stop();
                     best = Math.Min(best, w.Elapsed.TotalMilliseconds * 1e6);
-                    for (uint f = frame - 10; f < frame; f++) bond.Apply(f, ref sink);      // run them again
+                    for (uint f = frame - 10; f < frame; f++) bond.Apply(f, ref sink);
                 }
                 Line("rewind 10 frames with 10,000 live grants", best, "rewind", "2,500 of them were born in those 10 frames");
             }
 
-            // ---- the static checker
             Domain domain = new Domain(4).Set(0, 0, 1000000).Set(1, 1, 1000000).Set(2, 0, 1);
             Atom[] below20 = { Atom.Ratio(0, Rel.Lt, 20, 100, 1), Atom.Const(2, Rel.Gt, 0) };
             Atom[] above50 = { Atom.Ratio(0, Rel.Gt, 50, 100, 1) };
@@ -278,7 +267,6 @@ namespace Bond.Tests
                 return 4000;
             }, out units), "check", "BigInteger, managed: never on the frame path");
 
-            // ---- rules: said, built, read back, checked
             using (Rig rig = new Rig(64, config))
             {
                 rig.FillCauses();
@@ -312,7 +300,6 @@ namespace Bond.Tests
                     return 200000;
                 }, out units), "rule", "names are looked up by a linear scan in this test");
 
-                // 200 stored rules: 100 that start rage, 100 that react to rage. Every one of the first feeds every one of the second.
                 ReactorDef[] many = new ReactorDef[200];
                 for (int i = 0; i < 200; i++)
                 {

@@ -113,7 +113,6 @@ namespace Bond.Unity.Tests.EditMode
                 });
                 em.SetComponentData(singleton, new BondStepRequest());
 
-                // Arm a reactive rule + inject commands so the full hot pipeline executes during warm frames
                 BondAuthorHelper.ArmRule(rt, "WHEN input Hit THEN Thorns 25 for 300 frames",
                     BondArenaIds.IssuerPlayer, 10000, out var analysis);
                 Assert.That(analysis.Ok, Is.True);
@@ -129,7 +128,6 @@ namespace Bond.Unity.Tests.EditMode
                 ctx.Target = 0;
                 rt->Loop.Admit(ref hitCmd, ref ctx, BondArenaIds.IssuerPlayer, 10000, 0);
 
-                // Warmup 120 frames so rings, caches, and Burst pipelines reach steady state
                 for (int i = 0; i < 120; i++)
                     simGroup.Update();
 
@@ -147,7 +145,6 @@ namespace Bond.Unity.Tests.EditMode
             finally
             {
                 UnityEngine.Object.DestroyImmediate(config);
-                // OwnedBySystem=1 -> ecsWorld.Dispose triggers BondPreStepSystem.OnDestroy which destroys rt once.
             }
         }
 
@@ -228,8 +225,6 @@ namespace Bond.Unity.Tests.EditMode
             try
             {
                 string ruleA = "WHEN input Hit IF Health < 50% of MaxHealth THEN Shield 80 for 60 frames";
-                // Same rule spelled as an unreduced fraction; RuleForm.Canonical reduces it to the same bytes.
-                // (The grammar is NAME cmp RATIO of NAME, so a ratio on the left is not a valid spelling.)
                 string ruleB = "WHEN input Hit IF Health < 2/4 of MaxHealth THEN Shield 80 for 60 frames";
 
                 var a1 = BondAuthorHelper.AnalyzeRule(rt, ruleA);
@@ -243,7 +238,6 @@ namespace Bond.Unity.Tests.EditMode
                 ReactorDef def2 = a2.Definition;
                 Assert.That(RuleForm.Hash(ref def1), Is.EqualTo(RuleForm.Hash(ref def2)));
 
-                // Canonical round-trip write -> parse -> same hash
                 byte[] buf = new byte[512];
                 BondArenaRuleNames names = rt->GetRuleNames();
                 TextResult w = RuleText.Write(ref def1, buf, ref names);
@@ -252,13 +246,11 @@ namespace Bond.Unity.Tests.EditMode
                 Assert.That(p.Ok, Is.True);
                 Assert.That(RuleForm.Hash(ref roundTripped), Is.EqualTo(RuleForm.Hash(ref def1)));
 
-                // The friendlier words name the same rule, and the rule box accepts them typed (issue #10).
                 Assert.That(a1.Words, Is.EqualTo("When Hit is pressed, if Health is below 50% of MaxHealth, then Shield 80 for 60 frames."));
                 var a3 = BondAuthorHelper.AnalyzeRule(rt, a1.Words);
                 Assert.That(a3.Ok, Is.True, a3.LoopSummary);
                 Assert.That(a3.CanonicalText, Is.EqualTo(a1.CanonicalText));
 
-                // 2-rule feedback cycle: LowHealth -> Shield -> EventShielded -> DamagePulse -> LowHealth
                 var armRes = BondAuthorHelper.ArmRule(rt, "WHEN event Shielded starts THEN DamagePulse 25",
                     BondArenaIds.IssuerPlayer, 10000, out var firstArm);
                 Assert.That(armRes.Verdict, Is.EqualTo(Verdict.Accepted));

@@ -5,7 +5,6 @@ using System.Numerics;
 
 namespace Bond.Tests
 {
-    /// <summary>The test kit: no framework, so the suite runs anywhere dotnet runs.</summary>
     static class T
     {
         public static int Checks, Failures;
@@ -28,13 +27,8 @@ namespace Bond.Tests
         }
     }
 
-    /// <summary>
-    /// Each layer alone against a slow, simple form of itself. The slow form is written to be obviously
-    /// right, not fast: lists, sorts, dictionaries, BigInteger.
-    /// </summary>
     static unsafe class AloneTests
     {
-        // ================================================================== Journal
 
         sealed class SlowJournal
         {
@@ -121,7 +115,7 @@ namespace Bond.Tests
             for (ulong seed = 1; seed <= 6; seed++)
             {
                 Rng rng = new Rng(seed);
-                int capacity = seed % 2 == 0 ? 12 + rng.Below(20) : 40 + rng.Below(200);     // small ones run out of nodes
+                int capacity = seed % 2 == 0 ? 12 + rng.Below(20) : 40 + rng.Below(200);
                 int window = 16 << rng.Below(3), keepBack = 1 + rng.Below(window - 2), maxWeight = 6 + rng.Below(30);
                 Journal fast = Journal.Create(capacity, window, keepBack, maxWeight);
                 SlowJournal slow = new SlowJournal(capacity, window, keepBack, maxWeight);
@@ -138,7 +132,7 @@ namespace Bond.Tests
                         uint frame = (uint)Math.Max(0, (long)current + rng.Range(-keepBack - 3, window + 2));
                         uint seq;
                         if (known.Count > 0 && rng.Chance(12)) { var k = known[rng.Below(known.Count)]; issuer = k.issuer; seq = k.seq; if (rng.Chance(70)) frame = k.frame; }
-                        else seq = rng.Chance(85) ? nextSeq[issuer]++ : (uint)rng.Below(50);     // mostly in order, sometimes not
+                        else seq = rng.Chance(85) ? nextSeq[issuer]++ : (uint)rng.Below(50);
                         int count = rng.Range(1, 5);
                         BondOp[] ops = new BondOp[count];
                         int[] weights = rng.Chance(50) ? null : new int[count];
@@ -148,7 +142,7 @@ namespace Bond.Tests
                             ops[i].Kind = OpKind.Send; ops[i].Target = (uint)rng.Below(1000); ops[i].Amount = rng.Range(-50, 50);
                             if (weights != null) weights[i] = rng.Below(4);
                         }
-                        if (rng.Chance(2)) ops[count - 1].Seq ^= 1;     // a malformed command
+                        if (rng.Chance(2)) ops[count - 1].Seq ^= 1;
                         JournalAdd a, b = slow.Add(ops, weights);
                         fixed (BondOp* p = ops) fixed (int* w = weights) a = fast.AddCommand(p, count, w);
                         T.Equal(b, a, "add result at step " + step);
@@ -204,8 +198,6 @@ namespace Bond.Tests
                 T.Check(outcomes[i] > 20, "the test met every outcome often: " + (JournalAdd)i + " " + outcomes[i] + " times");
         }
 
-        // ================================================================== Ledger
-
         struct FreedVisitor : IGrantVisitor
         {
             public int Count;
@@ -224,12 +216,11 @@ namespace Bond.Tests
                 Rng rng = new Rng(seed * 77);
                 int capacity = 30 + rng.Below(120), keep = 8 + rng.Below(24);
                 Ledger fast = Ledger.Create(capacity, 16 << rng.Below(4));
-                var slow = new List<SlowGrant>();      // live and tombstones
-                uint nextId = 1, frame = 1, floor = 1; // floor: the oldest frame we may rewind to
+                var slow = new List<SlowGrant>();
+                uint nextId = 1, frame = 1, floor = 1;
 
                 for (int step = 0; step < 4000; step++)
                 {
-                    // A frame: purge, expire, then random opens and closes.
                     FreedVisitor freed = default;
                     uint before = frame > (uint)keep ? frame - (uint)keep : 0;
                     fast.Purge(before, ref freed);
@@ -254,7 +245,7 @@ namespace Bond.Tests
                     for (int i = 0; i < opens; i++)
                     {
                         Grant g = default;
-                        g.Id = rng.Chance(5) && slow.Count > 0 ? slow[rng.Below(slow.Count)].Id : nextId++;   // sometimes a duplicate id
+                        g.Id = rng.Chance(5) && slow.Count > 0 ? slow[rng.Below(slow.Count)].Id : nextId++;
                         g.Born = frame;
                         g.Expire = rng.Chance(60) ? frame + (uint)rng.Range(1, 40) : 0;
                         g.Kind = GrantKind.Stat;
@@ -276,7 +267,6 @@ namespace Bond.Tests
                         pick.End = frame;
                     }
 
-                    // Compare.
                     T.Equal(slow.Count(g => g.End == uint.MaxValue), fast.LiveCount, "live count");
                     T.Equal(slow.Count, fast.UsedCount, "used count");
                     if (step % 5 == 0)
@@ -297,7 +287,6 @@ namespace Bond.Tests
 
                     frame++;
 
-                    // Sometimes go back in time and take another future from there.
                     if (rng.Chance(6) && frame > floor + 1)
                     {
                         uint to = (uint)rng.Range((int)floor, (int)frame);
@@ -318,8 +307,6 @@ namespace Bond.Tests
                     + ", expired " + expiredByWheel + ", purged " + purgedTotal + ")");
         }
 
-        // ================================================================== NameTable
-
         public static void NameTable_matches_slow_form()
         {
             T.Begin("name table vs slow form");
@@ -329,7 +316,7 @@ namespace Bond.Tests
             int count = 0;
             for (int step = 0; step < 60000; step++)
             {
-                ulong hash = (ulong)rng.Below(160) * 0x9E3779B97F4A7C15UL + 1;   // few keys: many collisions and shared names
+                ulong hash = (ulong)rng.Below(160) * 0x9E3779B97F4A7C15UL + 1;
                 uint slot = (uint)rng.Below(6);
                 int action = rng.Below(100);
                 if (action < 45)
@@ -367,8 +354,6 @@ namespace Bond.Tests
             T.Check(Hash64.Name(b) != Hash64.Name(c), "different names differ");
             T.Check(Hash64.Name(ReadOnlySpan<byte>.Empty) != 0, "a name hash is never 0");
         }
-
-        // ================================================================== ChunkMask
 
         struct ListVisitor : ISlotVisitor
         {
@@ -444,8 +429,6 @@ namespace Bond.Tests
             store.Dispose();
         }
 
-        // ================================================================== Conditions of reactors
-
         struct ArrayReader : IStateReader
         {
             public int[] Values;
@@ -486,8 +469,6 @@ namespace Bond.Tests
             }
         }
 
-        // ================================================================== Edges, numbers
-
         public static void Edges_sort_is_stable()
         {
             T.Begin("edge sort");
@@ -497,7 +478,7 @@ namespace Bond.Tests
                 int n = rng.Below(200);
                 Edge[] edges = new Edge[n], scratch = new Edge[n + 1];
                 for (int i = 0; i < n; i++) edges[i] = new Edge((EdgeKind)rng.Range(1, 7), (ushort)rng.Below(3), (uint)rng.Below(12), (uint)i);
-                Edge[] expected = edges.OrderBy(e => e.SortKey).ToArray();     // LINQ OrderBy is stable
+                Edge[] expected = edges.OrderBy(e => e.SortKey).ToArray();
                 fixed (Edge* e = edges) fixed (Edge* s = scratch)
                 {
                     Edges.Sort(e, n, s);

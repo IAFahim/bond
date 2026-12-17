@@ -7,31 +7,10 @@ using System.Text.Json;
 
 namespace Bond.Gen
 {
-    /// <summary>
-    /// Rules kept in the pack as rows (issue #10). A row says the same things as the exact rule text, as JSON
-    /// fields, and is built through the same <see cref="RuleDraft"/> that Needle's rule tools fill. So a row,
-    /// its text and its tool calls give the same <see cref="RuleSet"/>, and <see cref="RuleForm.Hash"/> is the proof.
-    ///
-    /// rules.bond.json, next to speak.bond.json and words.bond.json (sv's pack reader ignores it):
-    /// <code>
-    /// { "rules": [
-    ///   { "name": "low_hp_shield",
-    ///     "when": { "event": "LowHealth", "edge": "starts" },        // or { "input": "Name" } | { "clip": "Name", "edge": "starts|ends" } | { "area": "Name", "edge": "entered|left" }
-    ///     "for":  { "holders": "FireSword" },                        // optional: { "unit": 3 } | { "template": N } | { "holders": N }
-    ///     "if":   [ { "lane": "Health", "cmp": "&lt;", "percent": 20, "of": "MaxHealth" },
-    ///               { "lane": "Shield", "cmp": "=", "value": 0 },     // or "ratio": [3, 7] with "of"
-    ///               { "not_in": "Stunned" } ],                         // or { "in": "Name" }
-    ///     "then": [ { "verb": "boost_power", "amount": 80, "frames": 45, "to": "other", "with": 2 } ],
-    ///     "hold": "once" }                                            // optional: "once" | "while" | a number of frames
-    /// ] }
-    /// </code>
-    /// Build-time and load-time code: managed, allocates. Rows are never read per frame.
-    /// </summary>
     public static class BondRuleRows
     {
         public const string FileName = "rules.bond.json";
 
-        /// <summary>One row, built. When Reason is not None or Error is set, Rule is empty and Error says why in words.</summary>
         public sealed class Loaded
         {
             public string Name;
@@ -48,7 +27,6 @@ namespace Bond.Gen
             return Load(File.ReadAllText(path, Encoding.UTF8), ref names, ref tables);
         }
 
-        /// <summary>Builds every row of a rules.bond.json. One bad row does not stop the others.</summary>
         public static List<Loaded> Load<TNames>(string json, ref TNames names, ref BondTables tables)
             where TNames : struct, IRuleNames
         {
@@ -77,7 +55,6 @@ namespace Bond.Gen
             return list;
         }
 
-        /// <summary>One row into a checked rule, through RuleDraft. Error names the field when the row itself is wrong.</summary>
         public static RuleReason Build<TNames>(JsonElement row, ref TNames names, ref BondTables tables, out RuleSet rule, out string error)
             where TNames : struct, IRuleNames
         {
@@ -192,7 +169,6 @@ namespace Bond.Gen
             return draft.Build(ref tables, out rule);
         }
 
-        /// <summary>A definition as a row (JSON text): the bake step, and the proof that rows round-trip.</summary>
         public static string Write<TNames>(string name, ref ReactorDef d, ref TNames names)
             where TNames : struct, IRuleNames
         {
@@ -298,8 +274,6 @@ namespace Bond.Gen
                 return Encoding.UTF8.GetString(stream.ToArray());
             }
         }
-
-        // ------------------------------------------------------------------ pieces
 
         static string Str(JsonElement e, string property)
         {

@@ -1,6 +1,5 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ui:VisualElement name="bond-root" class="bond-root">
-    <!-- Top Telemetry Bar -->
     <ui:VisualElement name="telemetry-bar" class="bond-bar">
       <ui:Label name="lbl-title" text="BOND // LOCKSTEP STUDIO" class="bond-title" />
       <ui:Label name="lbl-frame" text="FRAME 0" class="bond-metric" />
@@ -10,7 +9,6 @@
       <ui:Label name="lbl-stat" text="HP 100/100 | SHD 0 | THRN 0" class="bond-metric" />
     </ui:VisualElement>
 
-    <!-- Main Split: Left Control & Presets | Right Live Grants & Rules -->
     <ui:VisualElement class="bond-middle">
       <ui:VisualElement class="bond-panel bond-left">
         <ui:Label text="PRESET SCENARIOS" class="bond-section" />
@@ -56,7 +54,6 @@
       </ui:VisualElement>
     </ui:VisualElement>
 
-    <!-- Bottom Time-Travel Scrubber -->
     <ui:VisualElement name="scrubber-bar" class="bond-bar bond-bottom">
       <ui:Button name="btn-play-pause" text="Pause" class="bond-btn-sm" />
       <ui:Button name="btn-step-one" text="+1f" class="bond-btn-sm" />

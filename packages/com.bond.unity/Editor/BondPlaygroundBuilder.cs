@@ -75,7 +75,6 @@ namespace Bond.Unity.Editor
             var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
             var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
 
-            // Camera
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
             var cam = camGo.AddComponent<Camera>();
@@ -84,14 +83,12 @@ namespace Bond.Unity.Editor
             camGo.transform.position = new Vector3(0f, 16f, -18f);
             camGo.transform.LookAt(Vector3.zero);
 
-            // Light
             var lightGo = new GameObject("Directional Light");
             var light = lightGo.AddComponent<Light>();
             light.type = LightType.Directional;
             light.intensity = 1.25f;
             lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
 
-            // Arena Floor
             var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
             floor.name = "ArenaFloor";
             floor.transform.position = new Vector3(0f, -0.25f, 0f);
@@ -113,7 +110,6 @@ namespace Bond.Unity.Editor
                 if (mat != null) floorRenderer.sharedMaterial = mat;
             }
 
-            // Lockstep + Timeline + HUD Rig
             var rigGo = new GameObject("BondPlaygroundRig");
             var unitsRoot = new GameObject("ArenaUnits");
             unitsRoot.transform.SetParent(rigGo.transform, false);
@@ -174,11 +170,6 @@ namespace Bond.Unity.Editor
             return created;
         }
 
-        /// <summary>
-        /// Assigns a UIDocument's panel settings so that it is saved with the scene. In a batch build the plain
-        /// property setter left m_PanelSettings empty in the saved scene, and a document with no panel settings
-        /// draws nothing; writing the serialized field does stick.
-        /// </summary>
         public static void SetPanelSettings(UIDocument doc, PanelSettings panelSettings)
         {
             Undo.RecordObject(doc, "Assign Bond Panel Settings");
@@ -189,7 +180,6 @@ namespace Bond.Unity.Editor
             EditorUtility.SetDirty(doc);
         }
 
-        /// <summary>Sets up URP when the project has it installed but no pipeline yet (Bond.Unity.Editor.Urp compiles only with URP).</summary>
         public static void EnsureUrpIfInstalled()
         {
             var setup = System.Type.GetType("Bond.Unity.Editor.Urp.BondUrpSetup, Bond.Unity.Editor.Urp");

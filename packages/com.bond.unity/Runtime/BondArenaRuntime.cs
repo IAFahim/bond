@@ -7,7 +7,6 @@ using Unity.Burst;
 
 namespace Bond.Unity
 {
-    /// <summary>Stable numeric identifiers shared across Bond runtime, authoring, presets, and HUD.</summary>
     public static class BondArenaIds
     {
         public const ushort VerbHit = 0;
@@ -90,7 +89,6 @@ namespace Bond.Unity
         public const byte EvBitEnraged = 1 << 3;
     }
 
-    /// <summary>Verbatim [BurstDiscard] sentinel proving Burst execution never fell back to managed code.</summary>
     public static unsafe class BondBurstProbe
     {
         public const int Unseen = 0;
@@ -818,7 +816,6 @@ namespace Bond.Unity
                 }
                 else
                 {
-                    // Deterministic bounded gentle patrol sway on non-hero enemies so TimeScale slows visibly.
                     if (i > 0 && (f & 15u) == 0u)
                     {
                         int dir = ((f >> 4) + (uint)i) % 4u < 2u ? 1 : -1;
@@ -830,7 +827,6 @@ namespace Bond.Unity
                     u->VelY = 0;
                 }
 
-                // Evaluate edge threshold transitions deterministically
                 byte prevEv = u->EventMask;
                 byte nextEv = 0;
                 if (u->Health * 100 <= u->MaxHealth * lowHpPct)
@@ -848,7 +844,6 @@ namespace Bond.Unity
                 EmitTransitionEdge(prevEv, nextEv, BondArenaIds.EvBitEnraged, BondArenaIds.EventEnraged, (uint)i);
                 u->EventMask = nextEv;
 
-                // Center zone automatic edge check
                 bool inCenter = u->PosX > -4000 && u->PosX < 4000 && u->PosY > -4000 && u->PosY < 4000;
                 bool wasCenter = (u->AreaMask & (1 << BondArenaIds.AreaCenter)) != 0;
                 if (inCenter && !wasCenter)
@@ -949,8 +944,6 @@ namespace Bond.Unity
 
         private static void InitIssuers(byte* classes)
         {
-            // One class per issuer (low 4 bits). Bit 7 marks a trusted issuer: it skips the confidence gate
-            // and may close grants (BondLoop.Close), which the dev console's revoke button needs.
             classes[BondArenaIds.IssuerDev] = (byte)(BondArenaIds.ClsIdxDev | 0x80);
             classes[BondArenaIds.IssuerPlayer] = BondArenaIds.ClsIdxPlayer;
             classes[BondArenaIds.IssuerTimeline] = BondArenaIds.ClsIdxScript;
@@ -1061,16 +1054,10 @@ namespace Bond.Unity
             r->HostKind = (OpKind)hostKind;
             r->HostUndoKind = (OpKind)hostUndo;
             r->RevokesVerb = revokesVerb;
-            // The arena applies a stat grant as a flat add (AddUnitMod) and never reads the shape, so the
-            // only shape it implements is sv's Added (0). It is the one allowed shape and the default: a
-            // typed command without Arg0 and a rule effect without "with N" (Arg0 0) both lower to it.
             r->ShapeMask = 1 << 0;
             r->DefaultShape = 0;
         }
 
-        /// <summary>Which edges each verb can raise. Bond.Author's Loops.Fill turns the list into
-        /// VerbRow.Causes / CausesAtClose (Revoke, RevokeAll and Undo inherit close causes automatically)
-        /// and returns the sorted edge keys that BondTables.CausedEdges must hold. Managed: Create only.</summary>
         private static uint[] InitCauses(VerbRow* verbs)
         {
             var causes = new List<Cause>
@@ -1206,7 +1193,6 @@ namespace Bond.Unity
                 }
                 else
                 {
-                    // Ring + staggered radial offset inside arena
                     int ring = (i - 1) % 8;
                     int radial = 3500 + ((i - 1) / 8) * 2200 + (int)(rng % 900u);
                     if (radial > extentMm) radial = extentMm;

@@ -5,10 +5,6 @@ using Bond.Author;
 
 namespace Bond.Tests
 {
-    /// <summary>
-    /// The depth cap with a cause list: it cuts real chains and nothing else, a rule set the loop check
-    /// calls safe is never cut, and all of it stays exact under rewind.
-    /// </summary>
     static unsafe class ChainTests
     {
         static ReactorDef Rule(string text)
@@ -27,9 +23,6 @@ namespace Bond.Tests
             if (id < 0 || r.Verdict != Verdict.Accepted) throw new InvalidOperationException("could not arm a test rule");
         }
 
-        // ================================================================== by hand
-
-        /// <summary>A unit that triggers one rule on ten frames in a row. Nothing loops, so nothing should be cut.</summary>
         public static void The_cap_cuts_only_real_chains()
         {
             T.Begin("cap and causes");
@@ -51,21 +44,17 @@ namespace Bond.Tests
                     rig.Frame();
                     if (!causes)
                     {
-                        // No cause list: every reactor op marks its unit for every edge. Three fires, then the
-                        // mark of the third (depth 3) blocks for the four frames it lives, then three more.
                         T.Equal(6L, rig.Bond.Stats.Fires, "without a cause list: fires");
                         T.Equal(4L, rig.Bond.Stats.Suppressed, "without a cause list: cut, although nothing loops");
                         T.Equal(6, rig.Lane(10, MiniSv.CanXyz), "six grants");
                     }
                     else
                     {
-                        // With it: Xyz raises no edge at all, so its ops mark nothing.
                         T.Equal(10L, rig.Bond.Stats.Fires, "with the cause list: every hit fires");
                         T.Equal(0L, rig.Bond.Stats.Suppressed, "with the cause list: nothing is cut");
                         T.Equal(10, rig.Lane(10, MiniSv.CanXyz), "ten grants");
                     }
 
-                    // A real loop is cut exactly as before, in both modes.
                     Arm(rig, Rule("WHEN event Invisible starts THEN RevokeInvisible"));
                     Arm(rig, Rule("WHEN event Invisible ends THEN Invisible"));
                     rig.Frame();
@@ -77,7 +66,6 @@ namespace Bond.Tests
 
                     if (causes)
                     {
-                        // And a loop's marks do not leak onto another rule of the same unit: unit 10 loops and is hit.
                         firesBefore = rig.Bond.Stats.Fires; cutBefore = rig.Bond.Stats.Suppressed;
                         rig.Say(Rig.Player, Rig.Cmd(Rig.VInvisible, Who.Me), rig.Ctx(speaker: 10));
                         for (int i = 0; i < 6; i++)
@@ -92,7 +80,6 @@ namespace Bond.Tests
                 }
             }
 
-            // A timed effect that ends inside the mark's window continues the chain; a longer one starts a new chain.
             foreach (int frames in new[] { 2, 3, 4, 20 })
             {
                 using (Rig rig = new Rig(64, BondConfig.Default))
@@ -113,8 +100,6 @@ namespace Bond.Tests
                 }
             }
         }
-
-        // ================================================================== the claim, under fuzz
 
         static readonly string[] Pool =
         {
@@ -147,7 +132,6 @@ namespace Bond.Tests
             "WHEN event Vulnerable starts THEN RevokeAny",
         };
 
-        /// <summary>Records which edges the ops of a frame can raise on each unit, then passes the op on.</summary>
         struct CauseSink : IOpSink
         {
             public SvSink Inner;
@@ -172,7 +156,6 @@ namespace Bond.Tests
 
         static Edge[] edgeBuffer = new Edge[4096], edgeScratch = new Edge[4096];
 
-        /// <summary>One frame like Rig.Frame, and a check that the toy cause list explains every edge the world reports.</summary>
         static void CheckedFrame(Rig rig, ulong[] marks)
         {
             Array.Clear(marks, 0, marks.Length);
@@ -201,7 +184,6 @@ namespace Bond.Tests
             }
         }
 
-        /// <summary>The commands of one frame of a storm: a pure function of (seed, frame).</summary>
         static void StormSay(Rig rig, ulong seed, uint frame)
         {
             Rng rng = new Rng(seed * 1000003 + frame);
@@ -222,7 +204,6 @@ namespace Bond.Tests
             }
         }
 
-        /// <summary>The input edges of one frame of a storm: also a pure function of (seed, frame).</summary>
         static void StormEdges(Rig rig, ulong seed, uint frame)
         {
             Rng rng = new Rng(seed * 7919 + frame * 31 + 5);
@@ -240,11 +221,6 @@ namespace Bond.Tests
             return rules;
         }
 
-        /// <summary>
-        /// The claim: when Loops.Check says the cap never cuts a rule set, it never does, whatever happens
-        /// in the game. 400 random rule sets, each under 150 frames of random hits, heals, flags and inputs
-        /// on 8 units. The same run checks the toy world's cause list, which the claim rests on.
-        /// </summary>
         public static void A_proven_rule_set_is_never_cut()
         {
             T.Begin("proven rule sets");
@@ -287,7 +263,6 @@ namespace Bond.Tests
                               + cut + " of " + unproven + " unproven sets were cut");
         }
 
-        /// <summary>The marks are a cache over the derived journal. A rewind must leave no trace in them.</summary>
         public static void Rewind_keeps_the_marks_exact()
         {
             T.Begin("marks under rewind");
@@ -296,7 +271,7 @@ namespace Bond.Tests
             {
                 Rng pick = new Rng(seed + 5000);
                 ReactorDef[] rules = PickRules(ref pick, 7);
-                if (seed % 2 == 0)      // half of the runs carry a loop for certain, so the cap is at work
+                if (seed % 2 == 0)
                 {
                     Array.Resize(ref rules, rules.Length + 2);
                     rules[rules.Length - 2] = Rule("WHEN event Raging starts THEN Vulnerable for 2 frames");
@@ -325,8 +300,8 @@ namespace Bond.Tests
                     uint f = 0, said = 0, high = 0;
                     while (f < Frames)
                     {
-                        if (f >= said) { StormSay(b, seed, f); said = f + 1; }      // a command is said once; it stays in the journal
-                        StormEdges(b, seed, f);                                    // the host's own inputs are replayed by the host
+                        if (f >= said) { StormSay(b, seed, f); said = f + 1; }
+                        StormEdges(b, seed, f);
                         b.Frame();
                         f++;
                         if (f > high) high = f;
@@ -343,7 +318,6 @@ namespace Bond.Tests
             T.Check(cutRuns > 15 && rewinds > 400, "coverage: " + cutRuns + " runs where the cap was at work, " + rewinds + " rewinds");
         }
 
-        /// <summary>Building, checking, writing and parsing a rule allocate nothing: they may run in a live game.</summary>
         public static void Rule_code_allocates_nothing()
         {
             T.Begin("rules allocate nothing");
@@ -377,7 +351,7 @@ namespace Bond.Tests
                         sum += (ulong)RuleForm.ChainWith(rig.Bond.Reactors, ref parsed, ref tables, 4);
                         sum += (ulong)RuleForm.Find(rig.Bond.Reactors, ref parsed);
                     }
-                    total = GC.GetAllocatedBytesForCurrentThread() - before;      // the second pass is the warm one
+                    total = GC.GetAllocatedBytesForCurrentThread() - before;
                 }
                 T.Equal(0L, total, "bytes allocated by 2,000 rounds of build, write, parse, hash, chain test, lookup");
                 T.Check(sum != 0, "the work was done");

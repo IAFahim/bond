@@ -14,16 +14,11 @@ using SvHostOptions = Sv.Host.HostOptions;
 
 namespace Bond.Integration.Tests
 {
-    /// <summary>
-    /// A Needle reply, as the host publishes it on a NeedleChannel, carried through Bond:
-    /// confidence -> admit (accept / ask / refuse) -> Confirm -> journal -> sv frame.
-    /// </summary>
     public unsafe class NeedleReplyConfirmTests
     {
         readonly ITestOutputHelper output;
         public NeedleReplyConfirmTests(ITestOutputHelper output) { this.output = output; }
 
-        /// <summary>A ChannelReply filled exactly the way NeedleHost.PublishDrain fills it (calls as the RenderCalls JSON array).</summary>
         static ChannelReply Recorded(float confidence, string callsJson)
         {
             var bytes = Encoding.UTF8.GetBytes(callsJson);
@@ -35,7 +30,6 @@ namespace Bond.Integration.Tests
             return reply;
         }
 
-        /// <summary>The calls in a ChannelReply, decoded from the wire bytes: [{"name":..,"arguments":{..}}, ...].</summary>
         static List<FunctionCall> CallsOf(ref ChannelReply reply)
         {
             var calls = new List<FunctionCall>();
@@ -52,9 +46,7 @@ namespace Bond.Integration.Tests
             public BondLoop Bond;
             public ArenaCommandHandler Handler;
             public readonly int Hero, Boss;
-            /// <summary>Thresholds (basis points) for "hit", a Low-risk verb, as the pack config sets them.</summary>
             public readonly int AskAtLow, AcceptAtLow;
-            /// <summary>The model speaks for the player: issuer 2, class Player, not trusted, so the confidence gate applies.</summary>
             public const ushort Player = 2;
 
             public Arena()
@@ -85,7 +77,6 @@ namespace Bond.Integration.Tests
                 };
             }
 
-            /// <summary>Dispatch every call of a reply at the reply's confidence; returns the last admit result.</summary>
             public AdmitResult Speak(ref ChannelReply reply)
             {
                 Handler.ConfidenceBp = (ushort)Fixed.ConfidenceToBasisPoints(reply.Reply.Confidence);
@@ -114,21 +105,18 @@ namespace Bond.Integration.Tests
             using var a = new Arena();
             int start = a.Loop.Read(a.Boss, (int)Intrinsic.Health);
 
-            // 1. Low confidence (0.005, under AskAt 100 for the Low-risk "hit"): refused, nothing journaled.
             var low = Recorded(0.005f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
             var r = a.Speak(ref low);
             Assert.Equal(Verdict.Rejected, r.Verdict);
             Assert.Equal(Reason.LowConfidence, r.Reason);
             Assert.Equal(0, a.Bond.Input.CountAt(0));
 
-            // 2. Medium confidence (0.62, between AskAt 100 and AcceptAt 7500): read back, waits for Confirm.
             var mid = Recorded(0.62f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"my_target\",\"damage\":35}}]");
             r = a.Speak(ref mid);
             Assert.Equal(Verdict.NeedsConfirm, r.Verdict);
             Assert.True(a.Bond.HasPending(Arena.Player, 0));
             Assert.Equal(0, a.Bond.Input.CountAt(0));
 
-            // The person says yes: exactly the read-back ops are journaled and land on the boss.
             r = a.Bond.Confirm(Arena.Player, 0);
             Assert.Equal(Verdict.Accepted, r.Verdict);
             Assert.Equal((uint)a.Boss, r.Target0);
@@ -138,7 +126,6 @@ namespace Bond.Integration.Tests
             int afterConfirm = a.Loop.Read(a.Boss, (int)Intrinsic.Health);
             Assert.Equal(start - 35, afterConfirm);
 
-            // 3. A second ask that the person declines: cancelled, nothing applied.
             a.Handler.Now = 1; a.Handler.Context.SubmitFrame = 1;
             var declined = Recorded(0.62f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"orc boss\",\"damage\":15}}]");
             Assert.Equal(Verdict.NeedsConfirm, a.Speak(ref declined).Verdict);
@@ -148,7 +135,6 @@ namespace Bond.Integration.Tests
             Assert.Equal(FrameResult.Ok, a.ApplyAndStep(1));
             Assert.Equal(afterConfirm, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
 
-            // 4. High confidence (0.93 >= AcceptAt 7500): accepted without asking.
             a.Handler.Now = 2; a.Handler.Context.SubmitFrame = 2;
             var high = Recorded(0.93f, "[{\"name\":\"hit\",\"arguments\":{\"target\":\"orc   boss\",\"damage\":15}}]");
             r = a.Speak(ref high);
@@ -159,10 +145,6 @@ namespace Bond.Integration.Tests
             Assert.Equal(afterConfirm - 15, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
         }
 
-        /// <summary>
-        /// The real model in the loop when the needle-cs checkout has it (ref/hf/needle3.cact, not in git).
-        /// Without the file this prints why and passes: the recorded-reply test above is the gate.
-        /// </summary>
         [Fact]
         public void RealNeedleModelReplyFlowsThroughBondWhenTheModelIsPresent()
         {
@@ -171,14 +153,13 @@ namespace Bond.Integration.Tests
 
             using var m = Model.Open(model);
             using var session = new NeedleSession(m, Encoding.UTF8.GetString(BondArenaCommands.Schema));
-            // "my target" is a keyword, not a unit name (issue #7): one hit call whose target maps to MyTarget.
             var mine = session.Complete("hit my target for 35 damage");
             output.WriteLine("needle3 (my target): " + string.Join("; ", mine.FunctionCalls.Select(c => c.Name + " " + c.ArgumentsJson)));
             var mineCall = Assert.Single(mine.FunctionCalls);
             Assert.Equal("hit", mineCall.Name);
             using (var args = JsonDocument.Parse(mineCall.ArgumentsJson))
                 Assert.Equal(Who.MyTarget, ArenaCommandHandler.WhoOf(Encoding.UTF8.GetBytes(args.RootElement.GetProperty("target").GetString() ?? "")));
-            session.Reset(); // each sentence on its own: a kept "my target" turn pulled the next answer to my_target
+            session.Reset();
             var result = session.Complete("hit the orc boss for 35 damage");
             float conf = result.Confidence ?? 0f;
             output.WriteLine($"needle3: confidence {conf:0.000}, calls {result.FunctionCalls.Count}: " +
@@ -201,7 +182,6 @@ namespace Bond.Integration.Tests
             var r = a.Handler.LastResult;
             output.WriteLine($"bond: {bp} bp (ask at {a.AskAtLow}, accept at {a.AcceptAtLow}) -> verdict {r.Verdict}, reason {r.Reason}");
 
-            // Whatever the model's confidence, Bond must give the verdict its thresholds say, and the arena must match it.
             if (bp < a.AskAtLow)
             {
                 Assert.Equal(Verdict.Rejected, r.Verdict);
@@ -221,16 +201,6 @@ namespace Bond.Integration.Tests
             Assert.Equal(start - damage, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
         }
 
-        /// <summary>
-        /// Needle 3 calibration set for the Low-risk ask threshold (issues #8, #12), each sentence in a fresh session.
-        /// Asked = confidence at or over AskAt[Low] (read back to the player), else refused. #12 measured right and wrong
-        /// calls overlapping from under 100 to over 5000 bp on two sentence sets, so no threshold separates them: the
-        /// pack asks for everything from 100 bp up and lets the read-back and Confirm catch a wrong verb or target. Every
-        /// call of this set is therefore asked, the three wrong ones included; neither out-of-domain sentence of this set
-        /// makes a call (others can: #19's "speed of sound" clip made one at 188 bp, so it is read back too), and no
-        /// Needle 3 call reaches AcceptAt 7500. If the model, the schema or the thresholds change, this fails and the set
-        /// is measured again.
-        /// </summary>
         [Fact]
         public void Needle3CalibrationSetLandsOnTheMeasuredSideOfTheAskThreshold()
         {
@@ -245,11 +215,11 @@ namespace Bond.Integration.Tests
                 ("hit me for 5", "hit {\"target\":\"me\",\"damage\":5}", true),
                 ("heal me for 40", "heal {\"who\":\"me\",\"amount\":40}", true),
                 ("hit the selected units for 25", "hit {\"target\":\"selection\",\"damage\":25}", true),
-                ("attack my target for 15", "hit {\"target\":\"my_target\",\"damage\":15}", true),                // right
+                ("attack my target for 15", "hit {\"target\":\"my_target\",\"damage\":15}", true),
                 ("hit whoever I'm aiming at for 20", "hit {\"target\":\"my_target\",\"damage\":20}", true),
-                ("hit the last one who attacked me for 30", "hit {\"target\":\"my_target\",\"damage\":30}", true),  // wrong, read back
-                ("strike the goblin for 50", "hit {\"target\":\"my_target\",\"damage\":50}", true),                 // wrong, read back
-                ("boost my power by 15 for 200 frames", "boost_power {\"who\":\"my_target\",\"amount\":15,\"frames\":200}", true), // wrong, read back
+                ("hit the last one who attacked me for 30", "hit {\"target\":\"my_target\",\"damage\":30}", true),
+                ("strike the goblin for 50", "hit {\"target\":\"my_target\",\"damage\":50}", true),
+                ("boost my power by 15 for 200 frames", "boost_power {\"who\":\"my_target\",\"amount\":15,\"frames\":200}", true),
                 ("what time is it", "", false),
                 ("tell me a joke", "", false),
             };
@@ -271,17 +241,6 @@ namespace Bond.Integration.Tests
             }
         }
 
-        /// <summary>
-        /// The Lego pack's generated player schema (issue #11): 11 tools, and no rule_* tools, which live on their own
-        /// schema. A host opens the player session with RetrievalTopK = BondGeneratedCommands.ToolCount: with Needle's
-        /// default of 5 the shortlist dropped the right verb on 10 of these 18 sentences. At the tool count Needle 3 picks
-        /// the right verb on 14 of 18 with needle-cs 7fb1928 ("hit the orc boss" and "hit me" become heal, "attack the goblin"
-        /// place_aura, "attack my target" play_tl). needle-cs 8e3f83c picked 17: since fba36ad its attention sums a long row
-        /// in one fixed order at every thread count, which moved three picks (needle-cs#88). Targets are weaker: a named unit
-        /// ("the orc boss", "the goblin") usually becomes my_target, and head confidence does not tell those calls from
-        /// the right ones (#11 has the numbers), so the pack keeps askAt[Low] at 3000 and the read-back catches them.
-        /// Nothing out of domain reaches askAt. If the model or the schema changes, this fails and the set is measured again.
-        /// </summary>
         [Fact]
         public void LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb()
         {

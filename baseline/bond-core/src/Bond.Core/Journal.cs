@@ -6,28 +6,15 @@ namespace Bond
     public enum JournalAdd : byte
     {
         Ok = 0,
-        OkLate = 1,     // stored, but for a frame that already ran: the host must rewind to it
-        Duplicate = 2,  // this (issuer, seq) is already in that frame; nothing changed
-        TooOld = 3,     // the frame left the window
-        TooFar = 4,     // the frame is beyond the window
-        Full = 5,       // no free nodes
-        FrameFull = 6,  // the frame's budget is used up
+        OkLate = 1,
+        Duplicate = 2,
+        TooOld = 3,
+        TooFar = 4,
+        Full = 5,
+        FrameFull = 6,
         Invalid = 7,
     }
 
-    /// <summary>
-    /// The frame-indexed log of ops.
-    ///
-    /// Invariants
-    ///   J1  Inside a frame, ops are kept in the order of their key (Issuer, Seq, Sub).
-    ///       The order never depends on when or in what order the ops arrived.
-    ///   J2  A command is stored whole or not at all (AddCommand is atomic).
-    ///   J3  A command is stored at most once per frame (the same issuer and seq is a Duplicate).
-    ///   J4  It keeps the frames [Base, Base + Window). Advance moves Base forward; nothing moves it back.
-    ///   J5  No allocation after Create. Every loop is bounded by the window or by a frame's op count.
-    ///
-    /// Storage is a slab of nodes with a free list, and one sorted singly-linked list per frame.
-    /// </summary>
     public readonly unsafe struct Journal
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -56,10 +43,6 @@ namespace Bond
 
         Journal(Header* header) { h = header; }
 
-        /// <param name="ops">node capacity</param>
-        /// <param name="window">frames kept; a power of two</param>
-        /// <param name="keepBack">frames behind Current that stay (the rewind distance)</param>
-        /// <param name="maxWeightPerFrame">budget per frame; an op weighs 1 unless the caller says otherwise</param>
         public static Journal Create(int ops, int window, int keepBack, int maxWeightPerFrame)
         {
             if (ops < 1) throw new ArgumentOutOfRangeException(nameof(ops));
@@ -98,20 +81,8 @@ namespace Bond
 
         public bool InWindow(uint frame) { return frame >= h->Base && frame - h->Base < (uint)h->Window; }
 
-        // ---------------------------------------------------------------------------------
-        //  Writing
-        // ---------------------------------------------------------------------------------
-
-        /// <summary>
-        /// Stores one command. All ops must share Frame, Issuer and Seq; Sub is assigned here.
-        /// weights may be null (every op weighs 1). All or nothing.
-        /// </summary>
         public JournalAdd AddCommand(BondOp* ops, int count, int* weights) { return AddCommand(ops, count, weights, true); }
 
-        /// <summary>
-        /// The same, with a choice about the frame budget. A machine that only replays what another machine
-        /// already accepted passes enforceBudget = false: the weight is still counted, but never refused.
-        /// </summary>
         public JournalAdd AddCommand(BondOp* ops, int count, int* weights, bool enforceBudget)
         {
             if (count < 1 || count > 256) return JournalAdd.Invalid;
@@ -133,7 +104,6 @@ namespace Bond
             Bucket* b = h->Buckets + (frame & (uint)h->Mask);
             if (enforceBudget && b->Weight + weight > h->MaxWeight) return JournalAdd.FrameFull;
 
-            // Find the place. Commands mostly arrive in key order, so try the tail first.
             ulong key0 = BondOp.MakeKey(issuer, seq, 0);
             int prev = -1, cur = b->Head;
             if (b->Tail >= 0 && h->Nodes[b->Tail].Op.Key < key0)
@@ -147,7 +117,6 @@ namespace Bond
                 if (cur >= 0 && h->Nodes[cur].Op.Issuer == issuer && h->Nodes[cur].Op.Seq == seq) return JournalAdd.Duplicate;
             }
 
-            // Nothing can fail from here on.
             int first = -1, last = -1;
             for (int i = 0; i < count; i++)
             {
@@ -171,7 +140,6 @@ namespace Bond
             return frame < h->Current ? JournalAdd.OkLate : JournalAdd.Ok;
         }
 
-        /// <summary>Removes one command from a frame. The visitor sees each op as it leaves.</summary>
         public bool RemoveCommand<TVisitor>(uint frame, ushort issuer, uint seq, ref TVisitor removed)
             where TVisitor : struct, IOpVisitor
         {
@@ -218,11 +186,6 @@ namespace Bond
             b->Head = -1; b->Tail = -1; b->Ops = 0; b->Weight = 0;
         }
 
-        /// <summary>
-        /// Tells the journal which frame the simulation is about to run, and lets frames older than
-        /// current - keepBack go. The visitor sees every op that leaves, oldest frame first, in canonical
-        /// order: that is the place to write a replay file.
-        /// </summary>
         public void Advance<TVisitor>(uint current, ref TVisitor evicted) where TVisitor : struct, IOpVisitor
         {
             h->Current = current;
@@ -234,10 +197,8 @@ namespace Bond
             h->Base = newBase;
         }
 
-        /// <summary>After a rewind: the frame the simulation will run next. Nothing is removed.</summary>
         public void SetCurrent(uint frame) { h->Current = frame; }
 
-        /// <summary>Removes every op at or after fromFrame.</summary>
         public void Truncate<TVisitor>(uint fromFrame, ref TVisitor removed) where TVisitor : struct, IOpVisitor
         {
             uint start = fromFrame > h->Base ? fromFrame : h->Base;
@@ -245,11 +206,6 @@ namespace Bond
             for (uint i = offset; i < (uint)h->Window; i++) FreeFrame(h->Base + i, ref removed);
         }
 
-        // ---------------------------------------------------------------------------------
-        //  Reading
-        // ---------------------------------------------------------------------------------
-
-        /// <summary>First node of a frame, or -1. Walk with Next. Order is canonical.</summary>
         public int First(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Head : -1; }
 
         public int Next(int node) { return h->Nodes[node].Next; }
@@ -260,7 +216,6 @@ namespace Bond
 
         public int WeightAt(uint frame) { return InWindow(frame) ? h->Buckets[frame & (uint)h->Mask].Weight : 0; }
 
-        /// <summary>Copies a frame's ops in canonical order (for the network or a file). Returns the count copied.</summary>
         public int CopyFrame(uint frame, BondOp* destination, int max)
         {
             int n = 0;
@@ -268,7 +223,6 @@ namespace Bond
             return n;
         }
 
-        /// <summary>A hash of a frame's ops in canonical order. Equal on every machine that holds the same ops.</summary>
         public ulong FrameHash(uint frame)
         {
             ulong hash = Hash64.Offset;

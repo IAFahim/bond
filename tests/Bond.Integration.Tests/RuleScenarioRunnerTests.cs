@@ -12,40 +12,20 @@ using Ref = Sv.Rules.Reference;
 
 namespace Bond.Integration.Tests
 {
-    /// <summary>
-    /// Every test case that <c>RuleChecks.Scenarios</c> makes for a rule, played through a real sv world
-    /// (the compiled Lego pack) and a live BondLoop. The case's values are written into sv's lanes and
-    /// event bits, the trigger edge goes through <c>Observe</c>, Bond reads the conditions back through
-    /// <c>SvStateReader</c>, and the effect has to land in sv (Power goes up) exactly when the case says
-    /// the rule fires. This checks what the plain-array check in Bond.Tests cannot: that names resolve to
-    /// sv's lanes and events, that Bond reads sv's values the way sv stores them, and that a fire reaches
-    /// sv through Apply.
-    /// Every case is then played a second time through sv's reference interpreter (<c>Sv.Rules.Reference</c>,
-    /// the oracle sv's own diff tests check the compiled world against): Bond reads the reference state
-    /// through <see cref="RefStateReader"/>, its ops become the interpreter's stat ops, and the fire and the
-    /// Power change have to agree with the case there too.
-    /// </summary>
     public unsafe class RuleScenarioRunnerTests
     {
         readonly ITestOutputHelper output;
         public RuleScenarioRunnerTests(ITestOutputHelper output) { this.output = output; }
 
-        /// <summary>
-        /// The playground's preset rules (packages/com.bond.unity BondPresetLibrary and the package
-        /// README), with the trigger and the conditions kept as written. The Lego pack has no arena verbs
-        /// and inputs, so: input Hit is HitButton, the effect verbs (Thorns, Shield, Nuke) are boost_power
-        /// with the same amount and duration, and the arena-only event Shielded is Stunned. The last rule
-        /// adds an event-level condition, which the presets do not use.
-        /// </summary>
         public static readonly string[] Rules =
         {
-            "WHEN input HitButton THEN boost_power 35 for 180 frames",                                   // Reactive Thorns
-            "WHEN event LowHealth starts IF Shield = 0 THEN boost_power 80 for 45 frames",              // Low-HP Shield
-            "WHEN event LowHealth starts THEN boost_power 80 for 30 frames",                             // Loop Trap, first rule
-            "WHEN event Stunned starts THEN boost_power 25",                                             // Loop Trap, second rule
-            "WHEN input HitButton IF Health < 50% of MaxHealth THEN boost_power 80 for 60 frames",        // README example
+            "WHEN input HitButton THEN boost_power 35 for 180 frames",
+            "WHEN event LowHealth starts IF Shield = 0 THEN boost_power 80 for 45 frames",
+            "WHEN event LowHealth starts THEN boost_power 80 for 30 frames",
+            "WHEN event Stunned starts THEN boost_power 25",
+            "WHEN input HitButton IF Health < 50% of MaxHealth THEN boost_power 80 for 60 frames",
             "WHEN input HitButton IF Health < 20% of MaxHealth AND Shield > 5 AND not in Stunned THEN boost_power 12 for 8 frames",
-            "WHEN event LowHealth starts IF Health > 5% of MaxHealth THEN heal 20",                       // Second Wind (bakes to an sv row)
+            "WHEN event LowHealth starts IF Health > 5% of MaxHealth THEN heal 20",
         };
 
         [Fact]
@@ -65,15 +45,10 @@ namespace Bond.Integration.Tests
                 RunCases(text, ref def, plan, pack, live, ref total, ref fires);
             }
             output.WriteLine(total + " cases, " + fires + " fire");
-            // The generator is deterministic: the seven rules give 19 cases, 13 that fire and 6 that do not.
             Assert.Equal(19, total);
             Assert.Equal(13, fires);
         }
 
-        /// <summary>
-        /// The same rules, arriving as rows of the pack's rules.bond.json instead of text (issue #10). Each row
-        /// builds the same definition as its text (same RuleForm.Hash) and plays the same cases.
-        /// </summary>
         [Fact]
         public void EveryGeneratedCaseOfTheRuleRowsFiresOrNotInTheSvWorld()
         {
@@ -112,7 +87,6 @@ namespace Bond.Integration.Tests
             Assert.Equal(Truth.True, canFire);
             Assert.Equal(0, unknown);
             Assert.True(vars.UnitVar < 0 && vars.TemplateVar < 0, label + ": unit and template conditions are not covered by this runner");
-            // A rule with n conditions gets a firing case plus, per condition, a case just outside it.
             Assert.True(cases.Count >= 1 + def.CondCount - idle.Count, label + ": " + cases.Count + " cases");
 
             foreach (Scenario s in cases)
@@ -129,7 +103,6 @@ namespace Bond.Integration.Tests
             }
         }
 
-        /// <summary>One case in a fresh world: arm the rule, write the case into sv, send the trigger, see if Power moved.</summary>
         static bool Play(HostPack pack, global::Bond.Gen.LiveBondTables live, ref ReactorDef def, RuleVars vars, Scenario s, out string state)
         {
             BondConfig bondCfg = BondConfig.Default;
@@ -154,7 +127,6 @@ namespace Bond.Integration.Tests
                 var reader = new Sv.Bond.SvStateReader<HostKernels>(loop);
                 Frame(bond, loop, 0, edges, 0, ref reader);
 
-                // Frame 1: sv steps, then the case's values go into sv's lanes and event bits, then the trigger.
                 var sink = new Sv.Bond.SvBondSink<HostKernels, NoHostOpHandler>(loop, default);
                 bond.Apply(1, ref sink);
                 loop.Step();
@@ -193,10 +165,6 @@ namespace Bond.Integration.Tests
             }
         }
 
-        /// <summary>
-        /// The same case in sv's reference interpreter: spawn the unit, arm the rule, write the case into the
-        /// reference state, send the trigger, step the interpreter with Bond's ops, see if Power moved.
-        /// </summary>
         static bool PlayReference(Sv.Rules.PackPlan plan, global::Bond.Gen.LiveBondTables live, ref ReactorDef def, RuleVars vars, Scenario s)
         {
             BondConfig bondCfg = BondConfig.Default;
@@ -208,8 +176,6 @@ namespace Bond.Integration.Tests
             {
                 var interpreter = new Ref.Interpreter(plan);
                 var spawn = new Ref.FrameInputs();
-                // The live world counts templates by position (loop.Spawn(0) is the first one); the
-                // reference looks a template up by its pack id, so give it the first template's id.
                 spawn.Spawn(0, plan.Schema.Templates[0].Id);
                 var reader = new RefStateReader { State = interpreter.Step(interpreter.NewWorld(64), spawn).State };
                 Assert.Equal(Ref.SlotStatus.Live, reader.State.Slots[0].Status);
@@ -227,7 +193,6 @@ namespace Bond.Integration.Tests
                 RefStep(bond, interpreter, 0, ref reader);
                 Assert.Equal(FrameResult.Ok, bond.Observe(0, edges, 0, ref reader));
 
-                // Frame 1: the interpreter steps, then the case's values go into the reference state, then the trigger.
                 RefStep(bond, interpreter, 1, ref reader);
                 var schema = plan.Schema;
                 var entity = reader.State.Slots[unit];
@@ -278,7 +243,6 @@ namespace Bond.Integration.Tests
             return Math.Max(0, Math.Min(before + amount, maxHealth));
         }
 
-        /// <summary>Bond's ops for the frame become the interpreter's stat ops, then the interpreter steps.</summary>
         static void RefStep(BondLoop bond, Ref.Interpreter interpreter, uint frame, ref RefStateReader reader)
         {
             var inputs = new Ref.FrameInputs();
@@ -289,10 +253,6 @@ namespace Bond.Integration.Tests
             reader.State = result.State;
         }
 
-        /// <summary>
-        /// Bond's state reader over sv's reference state. A lane is an intrinsic or a stat id, an event id is
-        /// the raised id; both are what the compiled world uses.
-        /// </summary>
         struct RefStateReader : IStateReader
         {
             public Ref.RefState State;
@@ -305,7 +265,6 @@ namespace Bond.Integration.Tests
             public int TemplateOf(uint slot) => State.IsSlot(slot) ? State.Slots[slot].Template : -1;
         }
 
-        /// <summary>The reference twin of SvBondSink for single-target stat ops, with the same grant-to-source mapping.</summary>
         struct RefOpSink : IOpSink
         {
             public Ref.FrameInputs Inputs;

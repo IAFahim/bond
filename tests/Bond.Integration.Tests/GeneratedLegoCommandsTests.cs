@@ -14,19 +14,11 @@ using SvHostOptions = Sv.Host.HostOptions;
 
 namespace Bond.Integration.Tests
 {
-    /// <summary>
-    /// The Lego pack's spoken commands as <c>Bond.Gen</c> emits them, checked in under <c>Generated/</c> so this project
-    /// compiles them for real: Needle's generator reads the <c>[NeedleTools]</c> interface and makes the schema the model
-    /// sees, and the generated sink is the code that turns a model call into a <c>BondCommand</c>.
-    /// </summary>
     public class GeneratedLegoCommandsTests
     {
         static string GoldenPath() =>
             Path.Combine(TestArenaHelper.BondRoot(), "tests", "Bond.Integration.Tests", "Generated", "LegoSayCommands.g.cs");
 
-        /// <summary>The checked-in file is what the emitter makes today. After changing <c>BondEmitter</c>, rewrite it with
-        /// <c>BOND_REGEN=1 dotnet test tests/Bond.Integration.Tests --filter CheckedInLegoCommandsMatchTheEmitter</c>,
-        /// then build again so the new file is compiled.</summary>
         [Fact]
         public void CheckedInLegoCommandsMatchTheEmitter()
         {
@@ -122,9 +114,6 @@ namespace Bond.Integration.Tests
             Assert.Equal(invariant.BondHash, swedish.BondHash);
         }
 
-        /// <summary>The generated sink, driven through Needle's generated bind and dispatch (issue #9). The four Lego verbs
-        /// that take names have one tool with a free-text target: a keyword the verb allows picks its Who, anything else
-        /// is looked up as a unit's name, and an empty target is no target. Warm dispatch allocates nothing.</summary>
         [Fact]
         public unsafe void GeneratedSinkMapsTargetKeywordsAndUnitNamesWithZeroWarmAlloc()
         {
@@ -163,7 +152,6 @@ namespace Bond.Integration.Tests
                     return sink.LastResult;
                 }
 
-                // A keyword, in the spelling a model or a person uses: the verb's Who, not a unit called "my target".
                 AdmitResult r = Say("hit", "{\"target\":\"my target\",\"amount\":35}");
                 Assert.Equal(Verdict.Accepted, r.Verdict);
                 Assert.Equal((uint)goblin, r.Target0);
@@ -171,7 +159,6 @@ namespace Bond.Integration.Tests
                 Assert.Equal(Verdict.Accepted, r.Verdict);
                 Assert.Equal((uint)hero, r.Target0);
 
-                // Anything else is a unit's name, looked up in the name table.
                 r = Say("hit", "{\"target\":\"Orc Boss\",\"amount\":15}");
                 Assert.Equal(Verdict.Accepted, r.Verdict);
                 Assert.Equal((uint)boss, r.Target0);
@@ -179,7 +166,6 @@ namespace Bond.Integration.Tests
                 Assert.Equal(Verdict.Rejected, r.Verdict);
                 Assert.Equal(Reason.NoTarget, r.Reason);
 
-                // stun allows my_target and names only, so "me" is a name nobody has, never the speaker.
                 r = Say("stun", "{\"target\":\"me\"}");
                 Assert.Equal(Verdict.Rejected, r.Verdict);
                 Assert.Equal(Reason.NoTarget, r.Reason);
@@ -193,7 +179,6 @@ namespace Bond.Integration.Tests
                 Assert.Equal((byte)Channel.StunTime, stun.RecordChannel);
                 Assert.Equal(50, stun.Amount);
 
-                // An empty target is no target at all.
                 r = Say("hit", "{\"target\":\"\"}");
                 Assert.Equal(Verdict.Rejected, r.Verdict);
 
@@ -216,9 +201,6 @@ namespace Bond.Integration.Tests
             }
         }
 
-        /// <summary>Rule authoring has its own schema (issue #11). A player's session sees only the command tools, an
-        /// authoring session only the rule tools, and neither binds the other's calls. A rule said through the rule
-        /// tools builds the same definition as the preset's exact text, and confirming it arms it.</summary>
         [Fact]
         public unsafe void RuleToolsHaveTheirOwnSchemaAndBuildTheSameRuleAsTheText()
         {

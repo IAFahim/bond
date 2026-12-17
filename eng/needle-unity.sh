@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Adds Needle (commands typed or spoken in words) to bond's Unity project, unity/BondPlayground.
-#   bash eng/needle-unity.sh          build needle-cs's Unity plugin, fetch the model if missing, copy it into
-#                                     StreamingAssets, and add com.needle.inference to the project's manifest
-#   bash eng/needle-unity.sh remove   take com.needle.inference out of the manifest again (the model file stays)
-# needle-cs must sit next to bond (../needle-cs). Its Unity package cannot come from a Git URL: the plugin dll it
-# compiles against is made by its tools/pack-unity.sh and is not in git; the tracked plugin files it rewrites are put back
-# so needle-cs stays clean. Do not commit the manifest while Needle is in. The words scene and its Needle settings live in
-# Assets/BondSvPlaygroundWords, which git ignores.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 project=$root/unity/BondPlayground
