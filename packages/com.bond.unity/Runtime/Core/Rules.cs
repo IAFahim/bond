@@ -7,60 +7,51 @@ namespace Bond
     public enum RuleReason : byte
     {
         None = 0,
-        NoTrigger = 1,           // nothing said "when"
-        TwoTriggers = 2,         // a rule has one trigger; "or" is two rules
+        NoTrigger = 1,
+        TwoTriggers = 2,
         NoEffect = 3,
         TooManyConditions = 4,
         TooManyEffects = 5,
         BadTrigger = 6,
         BadCondition = 7,
-        BadEffect = 8,           // unknown verb, or a verb a rule may not use
+        BadEffect = 8,
         BadClass = 9,
-        BadAmount = 10,          // outside the verb's limits
+        BadAmount = 10,
         BadDuration = 11,
-        NeverTrue = 12,          // the conditions contradict each other: the rule could never fire
-        HoldNeedsAnEnd = 13,     // "while" needs a trigger that ends: an event, a clip, an area
-        HoldNeedsAGrant = 14,    // "while" needs effects that can be taken back, with no duration of their own
+        NeverTrue = 12,
+        HoldNeedsAnEnd = 13,
+        HoldNeedsAGrant = 14,
         NothingToUndo = 16,
         Malformed = 17,
     }
 
-    /// <summary>How long, or how often.</summary>
     public enum Hold : byte
     {
-        Unset = 0,       // nothing said: every time the trigger happens
+        Unset = 0,
         EveryTime = 1,
-        Once = 2,        // the first time only
-        While = 3,       // until the trigger ends
-        Frames = 4,      // each effect lasts this many frames
+        Once = 2,
+        While = 3,
+        Frames = 4,
     }
 
-    /// <summary>What the sentences so far left open. The read-back shows it; a person or a default closes it.</summary>
     [Flags]
     public enum RuleOpen : byte
     {
         None = 0,
-        Trigger = 1,     // no "when" yet
-        Effect = 2,      // no "then" yet
-        Who = 4,         // nothing said about who: it applies to every unit
-        Hold = 8,        // an effect that stays until revoked, and nothing said about how long
+        Trigger = 1,
+        Effect = 2,
+        Who = 4,
+        Hold = 8,
     }
 
-    /// <summary>The result of RuleDraft.Build.</summary>
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     public struct RuleSet
     {
         public int Count;
         public ReactorDef On;
-        public ulong Hash;         // the same rule said in another order has the same hash
+        public ulong Hash;
     }
 
-    /// <summary>
-    /// A rule being said, one clause at a time. Needle emits flat calls (rule_when, rule_if_value,
-    /// rule_if_has, rule_then, rule_for); the generated handler turns each into one method call here.
-    /// The draft is a plain value: keep one per speaker. Nothing here touches the simulation. A rule goes
-    /// live only when the built definition is armed through Admit, like any other command.
-    /// </summary>
     [StructLayout(LayoutKind.Sequential, Pack = 4)]
     public unsafe struct RuleDraft
     {
@@ -88,8 +79,6 @@ namespace Bond
             history[Steps - 1] = step;
         }
 
-        // ------------------------------------------------------------------ rule_when
-
         public RuleReason When(EdgeKind kind, ushort id)
         {
             if (kind == EdgeKind.None || kind >= EdgeKind.Count) return RuleReason.BadTrigger;
@@ -99,8 +88,6 @@ namespace Bond
             return RuleReason.None;
         }
 
-        // ------------------------------------------------------------------ rule_if_*
-
         public RuleReason If(Cond c)
         {
             if (c.Op > Cmp.Ne) return RuleReason.BadCondition;
@@ -109,7 +96,7 @@ namespace Bond
             fixed (Cond* conds = &Def.C0)
             {
                 for (int i = 0; i < Def.CondCount; i++)
-                    if (RuleForm.SameBytes(&conds[i], &c, sizeof(Cond))) return RuleReason.None;      // said twice
+                    if (RuleForm.SameBytes(&conds[i], &c, sizeof(Cond))) return RuleReason.None;
                 if (Def.CondCount >= 4) return RuleReason.TooManyConditions;
                 conds[Def.CondCount++] = c;
             }
@@ -117,21 +104,15 @@ namespace Bond
             return RuleReason.None;
         }
 
-        /// <summary>"Health below 20".</summary>
         public RuleReason IfValue(ushort lane, Cmp op, int value) { return If(Cond.Value(lane, op, value)); }
 
-        /// <summary>"Health below 20 percent of MaxHealth".</summary>
         public RuleReason IfPercent(ushort lane, Cmp op, int percent, ushort ofLane) { return If(Cond.Ratio(lane, op, percent, 100, ofLane)); }
 
         public RuleReason IfRatio(ushort lane, Cmp op, int num, int den, ushort ofLane) { return If(Cond.Ratio(lane, op, num, den, ofLane)); }
 
-        /// <summary>"is sliding", "is in the area": a level the simulation keeps.</summary>
         public RuleReason IfLevel(ushort eventId, bool on = true) { return If(Cond.Level(eventId, on)); }
 
-        /// <summary>"has this weapon": a card or flag kept as a counter.</summary>
         public RuleReason IfHas(ushort lane, bool has = true) { return If(Cond.Value(lane, has ? Cmp.Gt : Cmp.Le, 0)); }
-
-        // ------------------------------------------------------------------ rule_then
 
         public RuleReason Then(ushort verb, int amount = 0, int frames = 0, EffectTo to = EffectTo.Self, uint arg0 = 0)
         {
@@ -143,9 +124,6 @@ namespace Bond
             return RuleReason.None;
         }
 
-        // ------------------------------------------------------------------ rule_for
-
-        /// <summary>Who the rule is for: one unit, a template, or the holders of a card or flag.</summary>
         public RuleReason For(ClassKind cls, uint arg = 0)
         {
             if (cls > ClassKind.Holds) return RuleReason.BadClass;
@@ -165,7 +143,6 @@ namespace Bond
             return RuleReason.None;
         }
 
-        /// <summary>"No, not that": takes back the last clause.</summary>
         public RuleReason UndoLast()
         {
             if (Steps == 0) return RuleReason.NothingToUndo;
@@ -180,7 +157,6 @@ namespace Bond
             return RuleReason.None;
         }
 
-        /// <summary>What is still open. Trigger and Effect must be closed before Build; the others have defaults.</summary>
         public RuleOpen Open(ref BondTables tables)
         {
             RuleOpen open = RuleOpen.None;
@@ -202,12 +178,6 @@ namespace Bond
             return open;
         }
 
-        // ------------------------------------------------------------------ build
-
-        /// <summary>
-        /// Checks the draft against the verb table and writes it in canonical form. The draft is not changed,
-        /// so on an error the speaker can fix one clause and build again.
-        /// </summary>
         public RuleReason Build(ref BondTables tables, out RuleSet rules)
         {
             rules = default;
@@ -228,7 +198,7 @@ namespace Bond
                     if (fx[i].Verb >= tables.VerbCount) return RuleReason.BadEffect;
                     VerbRow* row = tables.Verbs + fx[i].Verb;
                     if (fx[i].Frames != 0) { timed++; continue; }
-                    if (!RuleForm.IsGrant(row->Recipe) || row->MaxFrames <= 0) continue;     // an instant effect: nothing to time
+                    if (!RuleForm.IsGrant(row->Recipe) || row->MaxFrames <= 0) continue;
                     fx[i].Frames = HoldFrames;
                     timed++;
                 }
@@ -252,15 +222,6 @@ namespace Bond
         }
     }
 
-    /// <summary>
-    /// The canonical form of a rule. Two definitions that say the same thing in a different order, with an
-    /// unreduced fraction, or with "at most 4" for "below 5", come out as the same bytes. That gives a rule
-    /// an identity: "you already have this rule" is a hash compare, and a replica can check that it holds
-    /// the same rule as the machine that sent it.
-    ///
-    /// Canonical never changes which states a rule fires in (tested against brute force), and it finds the
-    /// contradictions that need no solver: "below 5 and above 7", "in X and not in X".
-    /// </summary>
     public static unsafe class RuleForm
     {
         public static bool IsGrant(Recipe recipe)
@@ -268,7 +229,6 @@ namespace Bond
             return recipe == Recipe.StatGrant || recipe == Recipe.FlagGrant || recipe == Recipe.HostGrant || recipe == Recipe.ArmReactor;
         }
 
-        /// <summary>The edge that ends what this edge starts, or None.</summary>
         public static EdgeKind EndOf(EdgeKind start)
         {
             switch (start)
@@ -327,13 +287,11 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Equal canonical forms. Call Canonical on both first.</summary>
         public static bool Same(ref ReactorDef a, ref ReactorDef b)
         {
             fixed (ReactorDef* x = &a) fixed (ReactorDef* y = &b) return SameBytes(x, y, sizeof(ReactorDef));
         }
 
-        /// <summary>The identity of a canonical definition. Never 0.</summary>
         public static ulong Hash(ref ReactorDef canonical)
         {
             fixed (ReactorDef* d = &canonical)
@@ -343,7 +301,6 @@ namespace Bond
             }
         }
 
-        /// <summary>The id of a stored definition with exactly these bytes, or -1.</summary>
         public static int Find(Reactors reactors, ref ReactorDef canonical)
         {
             fixed (ReactorDef* d = &canonical)
@@ -354,10 +311,6 @@ namespace Bond
             return -1;
         }
 
-        /// <summary>
-        /// One of 64 classes for an edge, or -1 for an edge that no verb raises. VerbRow.Causes is a set of
-        /// these. Two edges may share a class; that only makes the depth cap more careful, never less.
-        /// </summary>
         public static int EdgeClass(ref BondTables tables, EdgeKind kind, ushort id)
         {
             uint key = Reactors.KeyOf(kind, id);
@@ -373,18 +326,12 @@ namespace Bond
             return -1;
         }
 
-        /// <summary>The class as a bit. 0 for an edge that no verb raises.</summary>
         public static ulong EdgeBit(ref BondTables tables, EdgeKind kind, ushort id)
         {
             int cls = EdgeClass(ref tables, kind, id);
             return cls < 0 ? 0 : 1UL << cls;
         }
 
-        /// <summary>
-        /// The edge classes one effect can raise. soon: within depthFrames frames of the fire, which is as
-        /// long as the fire's mark lives. Otherwise: only later, when a timed grant ends after that.
-        /// A verb that does not say what it causes counts as "any edge, soon".
-        /// </summary>
         public static ulong CausesOf(ref BondTables tables, ref Effect fx, int depthFrames, bool soon, bool held = false)
         {
             if (fx.Verb >= tables.VerbCount) return soon ? ulong.MaxValue : 0;
@@ -407,7 +354,6 @@ namespace Bond
             {
                 for (int i = 0; i < a.EffectCount && i < 4; i++)
                 {
-                    // "Any" (all bits) also reaches an edge that has no class: that is how the marks work too.
                     ulong causes = CausesOf(ref tables, ref effects[i], depthFrames, soon, (a.Flags & ReactorFlags.Held) != 0);
                     if (causes != ulong.MaxValue && (causes & trigger) == 0) continue;
                     if (effects[i].To == EffectTo.Self && apart) continue;
@@ -417,33 +363,16 @@ namespace Bond
             return false;
         }
 
-        /// <summary>
-        /// Can a fire of rule a lead to a fire of rule b while a's mark still lives? True when one of a's
-        /// effects is a verb that can raise b's trigger, unless the effect lands on the unit itself and the
-        /// two rules are for different units or templates. This is the hop the depth cap follows at run
-        /// time, so every chain the cap can count is a path of Feeds hops. depthFrames: BondConfig.DepthFrames.
-        /// </summary>
         public static bool Feeds(ref ReactorDef a, ref ReactorDef b, ref BondTables tables, int depthFrames)
         {
             return Hop(ref a, ref b, ref tables, depthFrames, true);
         }
 
-        /// <summary>
-        /// Can a fire of a lead to a fire of b only later: when a timed effect of a ends, depthFrames or
-        /// more frames on? The cap does not follow this hop. A loop through one is a pulse that repeats.
-        /// </summary>
         public static bool FeedsLater(ref ReactorDef a, ref ReactorDef b, ref BondTables tables, int depthFrames)
         {
             return Hop(ref a, ref b, ref tables, depthFrames, false);
         }
 
-        /// <summary>
-        /// The longest chain of fires that goes through a new rule, if it were added to the stored ones:
-        /// 1 when it neither feeds nor is fed. -1 when it would close a loop, or when a loop is already on
-        /// its chain. A chain of at most MaxDepth fires is never cut by the depth cap. Cold path (a rule is
-        /// being defined): about n * n hop tests for n stored rules, no allocation. Also -1 for a rule
-        /// table of more than 2048 definitions (the work arrays live on the stack).
-        /// </summary>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [SkipLocalsInit]
 #endif
@@ -546,7 +475,6 @@ namespace Bond
                     if (len < 0) return -1;
                     if (len > after) after = len;
                 }
-                // A loop through the new rule: something it feeds (directly or not) feeds it back.
                 for (int i = 0; i < m; i++)
                 {
                     if (down[i] == 0) continue;
@@ -643,7 +571,6 @@ namespace Bond
             }
         }
 
-        /// <summary>One condition alone. Returns 1: keep, 0: always true (drop it), -1: never true.</summary>
         static int Simplify(ref Cond c)
         {
             c.Reserved = 0;
@@ -654,17 +581,16 @@ namespace Bond
             }
             if (c.Form == CondForm.ValueRatio)
             {
-                long g = Gcd(c.Num, c.Den);                      // Den > 0, so g > 0
+                long g = Gcd(c.Num, c.Den);
                 long num = c.Num / g, den = c.Den / g;
                 if (c.A == c.B)
                 {
-                    // x * den  op  num * x   is   x * (den - num)  op  0
                     long k = den - num;
                     if (k == 0) return c.Op == Cmp.Le || c.Op == Cmp.Ge || c.Op == Cmp.Eq ? 0 : -1;
                     c = Cond.Value(c.A, k > 0 ? c.Op : Mirror(c.Op), 0);
                     return 1;
                 }
-                if (num == 0) { c = Cond.Value(c.A, c.Op, 0); return 1; }     // x * den op 0   is   x op 0
+                if (num == 0) { c = Cond.Value(c.A, c.Op, 0); return 1; }
                 c.Num = (int)num; c.Den = (int)den;
                 return 1;
             }
@@ -683,10 +609,6 @@ namespace Bond
             return 0;
         }
 
-        /// <summary>
-        /// Rewrites a definition into its canonical form. Returns NeverTrue when its conditions contradict
-        /// each other, Malformed when its shape is wrong. Idempotent.
-        /// </summary>
         public static RuleReason Canonical(ref ReactorDef d)
         {
             if (!Reactors.IsWellFormed(ref d)) return RuleReason.Malformed;
@@ -715,7 +637,6 @@ namespace Bond
                 done[i] = true;
                 if (input[i].Form == CondForm.ValueConst)
                 {
-                    // Every plain comparison of one value becomes one interval with holes.
                     long lo = int.MinValue, hi = int.MaxValue;
                     int holeCount = 0;
                     for (int j = i; j < n; j++)
@@ -766,7 +687,7 @@ namespace Bond
                     for (int j = i + 1; j < n; j++)
                     {
                         if (done[j] || input[j].Form != CondForm.Level || input[j].A != input[i].A) continue;
-                        if (input[j].Num != input[i].Num) return RuleReason.NeverTrue;      // in X and not in X
+                        if (input[j].Num != input[i].Num) return RuleReason.NeverTrue;
                         done[j] = true;
                     }
                     output[m++] = input[i];

@@ -8,11 +8,6 @@ using System.Runtime.Intrinsics.X86;
 
 namespace Bond
 {
-    /// <summary>
-    /// Sets of entities. An sv chunk is 64 rows, so a set is one 64-bit word per chunk:
-    /// bit i of word c is slot c * 64 + i. A Million entities are 15,625 words (125 KB).
-    /// Vectorized on .NET 10 (AVX-512 / AVX2), 4x unrolled scalar on netstandard2.1 / Burst / BOND_PORTABLE.
-    /// </summary>
     public static unsafe class ChunkMask
     {
         public static void Clear(ulong* m, int words) { Mem.Clear(m, (long)words * 8); }
@@ -133,7 +128,6 @@ namespace Bond
             for (; i < words; i++) dst[i] = a[i] | b[i];
         }
 
-        /// <summary>dst = a and not b.</summary>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
@@ -257,16 +251,11 @@ namespace Bond
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Reset(ulong* m, uint slot) { m[slot >> 6] &= ~(1UL << (int)(slot & 63)); }
 
-        /// <summary>Sets every row of a run of chunks. A template fills its own chunks, so this selects a template.</summary>
         public static void SetChunks(ulong* m, int firstChunk, int chunkCount)
         {
             for (int i = 0; i < chunkCount; i++) m[firstChunk + i] = ulong.MaxValue;
         }
 
-        /// <summary>
-        /// Visits every member in ascending slot order. That is chunk order, which is sv's fastest load shape.
-        /// Returns the number visited.
-        /// </summary>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
@@ -295,7 +284,6 @@ namespace Bond
             return n;
         }
 
-        /// <summary>One chunk of a 32-bit lane (64 values) against a constant: the rows where "value op rhs" holds.</summary>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
 #endif
@@ -417,11 +405,6 @@ namespace Bond
 #endif
     }
 
-    /// <summary>
-    /// A fixed pool of masks with reference counts. A command on a big set carries one mask id instead of
-    /// one op per unit. The journal and the ledger hold references, so a mask lives as long as something
-    /// that can still be replayed or revoked needs it.
-    /// </summary>
     public readonly unsafe struct MaskStore
     {
         struct Header
@@ -458,7 +441,6 @@ namespace Bond
         public int ChunkCount { get { return h->ChunkCount; } }
         public int Capacity { get { return h->Masks; } }
 
-        /// <summary>A cleared mask with one reference, or NoMask when the pool is empty.</summary>
         public ushort Acquire()
         {
             for (int i = 0; i < h->Masks; i++)

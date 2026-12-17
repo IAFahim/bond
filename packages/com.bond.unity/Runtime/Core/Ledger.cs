@@ -4,7 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace Bond
 {
-    /// <summary>One lasting effect. It remembers enough to undo itself.</summary>
     [StructLayout(LayoutKind.Sequential)]
     public struct Grant
     {
@@ -32,15 +31,6 @@ namespace Bond
 
     public interface IGrantVisitor { void Freed(ref Grant grant); }
 
-    /// <summary>
-    /// The registry of everything that can be taken back: stat grants, flags, host grants, armed reactors.
-    /// The ledger is rewindable without a log. A closed grant is not deleted: it keeps the frame it closed
-    /// (at a tombstone). Rewind(f) then is exact:
-    ///   - born at or after f   -&gt; never existed at f     -&gt; delete
-    ///   - closed at or after f -&gt; was still live at f     -&gt; live again
-    /// Tombstones are queued in the order of End, so the suffix with Expire != 0 is the expiry wheel; nothing else is.
-    /// No allocation after Create.
-    /// </summary>
     public readonly unsafe struct Ledger
     {
         struct Header
@@ -108,7 +98,6 @@ namespace Bond
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         int HashOf(uint id) { return (int)(Hash64.Mix(id) & (ulong)h->HashMask); }
 
-        /// <summary>The entry of an id (live or tombstone), or -1.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Find(uint id)
         {
@@ -120,7 +109,6 @@ namespace Bond
 
         public bool IsLive(uint id) { int e = Find(id); return e >= 0 && h->G[e].Live; }
 
-        /// <summary>The next live entry at or after from, or -1. Uses the 64-bit LiveBits bitmap.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int NextLive(int from)
         {
@@ -150,7 +138,6 @@ namespace Bond
             h->LiveBits[e >> 6] &= ~(1UL << (e & 63));
         }
 
-        /// <summary>Adds a live grant. False when the id is 0, already present, or the ledger is full.</summary>
         public bool Open(ref Grant proto, out int entry)
         {
             entry = -1;
@@ -174,7 +161,6 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Closes a live grant at a frame. It stays as a tombstone until Purge.</summary>
         public bool Close(int entry, uint frame)
         {
             Grant* g = h->G + entry;
@@ -189,7 +175,6 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Removes a live grant as if it was never opened (used to roll back a failed open).</summary>
         public void Drop<TVisitor>(int entry, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {
             Grant* g = h->G + entry;
@@ -204,10 +189,6 @@ namespace Bond
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool HasDueAt(uint frame) { return h->WheelHeads[frame & (uint)h->WheelMask] >= 0; }
 
-        /// <summary>
-        /// The live grants that expire at this frame, sorted by id. Returns how many were written.
-        /// The order is by id, so it does not depend on the order grants were linked in.
-        /// </summary>
         public int Due(uint frame, int* entries, int max)
         {
             int head = h->WheelHeads[frame & (uint)h->WheelMask];
@@ -275,10 +256,8 @@ namespace Bond
             entries[i] = entry;
         }
 
-        /// <summary>Puts the ledger back to the start of a frame. See the type comment for why this is exact.</summary>
         public void Rewind<TVisitor>(uint frame, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {
-            // Tombstones are ordered by End, so the ones closed at or after `frame` are a suffix.
             while (h->TombCount > 0)
             {
                 int e = h->Tomb[(h->TombHead + h->TombCount - 1) & h->TombMask];
@@ -329,7 +308,6 @@ namespace Bond
             }
         }
 
-        /// <summary>Frees tombstones that closed before a frame. They can no longer be rewound to.</summary>
         public void Purge<TVisitor>(uint beforeFrame, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {
             while (h->TombCount > 0)
@@ -341,8 +319,6 @@ namespace Bond
                 FreeEntry(e, ref visitor);
             }
         }
-
-        // ---------------------------------------------------------------------------------
 
         void FreeEntry<TVisitor>(int e, ref TVisitor visitor) where TVisitor : struct, IGrantVisitor
         {

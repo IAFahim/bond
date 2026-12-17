@@ -7,34 +7,12 @@ namespace Bond
     public enum FrameResult : byte
     {
         Ok = 0,
-        WrongFrame = 1,      // Apply and Observe must be called for consecutive frames (or after Rewind)
-        EdgesNotSorted = 2,  // Observe needs the edges in canonical order; nothing was scheduled
+        WrongFrame = 1,
+        EdgesNotSorted = 2,
     }
 
-    /// <summary>
-    /// The Bond. One frame is:
-    ///
-    ///     Admit ...            any number of commands (from Needle, a console, a script, the network)
-    ///     Apply(f, sink)       hands the host every op of frame f, in canonical order
-    ///     (the host steps sv)
-    ///     Observe(f, edges)    reactors look at the edges of frame f and schedule ops for frame f + 1
-    ///
-    /// What is input and what is derived
-    ///   Input   : commands. They live in the input journal and survive a rewind.
-    ///   Derived : reactor ops and expiries. They are recomputed, so a rewind throws away the ones after
-    ///             the rewound frame and the replay makes them again.
-    ///   State   : the ledger (grants, armed reactors). Rewound exactly by frame stamps.
-    ///
-    /// Order inside Apply(f): expiries by grant id, then commands by (issuer, seq, sub), then reactor ops
-    /// by (seq, sub). None of it depends on arrival order, thread timing or which machine runs it.
-    ///
-    /// The struct is a handle (one pointer). Copying it is safe.
-    /// </summary>
     public readonly unsafe struct BondLoop
     {
-        // ---------------------------------------------------------------------------------
-        //  State
-        // ---------------------------------------------------------------------------------
 
         [StructLayout(LayoutKind.Sequential)]
         struct PendingSlot
@@ -45,13 +23,12 @@ namespace Bond
             public int Count, Grants, Targets, More;
         }
 
-        /// <summary>The marks on one slot in one frame: for each of the 64 edge classes, the deepest op that can raise it.</summary>
         [StructLayout(LayoutKind.Sequential)]
         struct TaintEntry
         {
             public uint SlotPlus1;
-            public byte Any;               // the deepest op whose verb says nothing about its causes
-            public fixed byte Level[32];   // one nibble per edge class
+            public byte Any;
+            public fixed byte Level[32];
 
             public void Mark(ulong causes, int depth)
             {
@@ -67,7 +44,6 @@ namespace Bond
                 }
             }
 
-            /// <summary>cls -1: an edge no verb raises. Only the ops that say nothing about their causes count for it.</summary>
             public int DepthFor(int cls)
             {
                 if (cls < 0) return Any;
@@ -93,22 +69,22 @@ namespace Bond
             public BondStats Stats;
             public Mode Mode;
             public byte Started;
-            public uint First;               // the first frame ever applied
-            public uint Next;                // the frame Apply expects
+            public uint First;
+            public uint Next;
             public uint DerivedSeq;
             public int PendingCount;
-            public uint* IssuerSeq;          // [256] next command seq per issuer
-            public uint* GrantCounter;       // [256] last grant counter per issuer
-            public long* RateTokens;         // [256] in 1/1024 of a command
-            public uint* RateFrame;          // [256]
-            public uint* ReactorCounterAt;   // [Window] the reactor grant counter at the start of each frame
-            public PendingSlot* Pending;     // [PendingConfirms]
-            public BondOp* PendingOps;       // [PendingConfirms * MaxOpsPerCommand]
+            public uint* IssuerSeq;
+            public uint* GrantCounter;
+            public long* RateTokens;
+            public uint* RateFrame;
+            public uint* ReactorCounterAt;
+            public PendingSlot* Pending;
+            public BondOp* PendingOps;
             public int* PendingWeights;
             public int* PendingRel;
-            public TaintEntry* Taint;        // [TaintFrames * TaintCap] a cache over the derived journal
-            public uint* TaintTag;           // [TaintFrames] frame + 1; 0: not built
-            public TaintEntry* TaintWide;    // [TaintFrames] marks that count for every slot of the frame
+            public TaintEntry* Taint;
+            public uint* TaintTag;
+            public TaintEntry* TaintWide;
             public int TaintFrames, TaintCap;
             public int* Scratch;
             public FrameReleases* Releases;
@@ -130,7 +106,7 @@ namespace Bond
                 throw new ArgumentException("KeepBack + InputDelay + MaxDefer + 2 must fit in Window");
             if (tables.Verbs == null || tables.VerbCount < 1 || tables.VerbCount > 65535 || tables.IssuerClass == null)
                 throw new ArgumentException("tables are missing");
-            if (config.MaxDepth > 15) config.MaxDepth = 15;      // a depth mark is four bits
+            if (config.MaxDepth > 15) config.MaxDepth = 15;
             if (config.MaxDepth < 1 || config.DepthFrames < 1 || config.PendingConfirms < 1 || config.Grants < 1)
                 throw new ArgumentException("MaxDepth, DepthFrames, PendingConfirms and Grants must be 1 or more");
 
@@ -208,12 +184,7 @@ namespace Bond
         public BondStats Stats { get { return s->Stats; } }
         public BondConfig Config { get { return s->Config; } }
 
-        /// <summary>The frame the next Apply must be called with (after the first Apply).</summary>
         public uint NextFrame { get { return s->Next; } }
-
-        // ---------------------------------------------------------------------------------
-        //  Small visitors
-        // ---------------------------------------------------------------------------------
 
         struct ReleaseOpMasks : IOpVisitor
         {
@@ -258,7 +229,7 @@ namespace Bond
         {
             public BondOp* Ops;
             public int* Weights;
-            public int* Rel;       // for GrantOpen: the duration in frames, until Insert knows the frame
+            public int* Rel;
             public int Count;
 
             public bool Push(ref BondOp op, int weight, int rel)
@@ -271,10 +242,6 @@ namespace Bond
                 return true;
             }
         }
-
-        // ---------------------------------------------------------------------------------
-        //  Reactor definitions
-        // ---------------------------------------------------------------------------------
 
         public static bool ReactorMayUse(Recipe recipe)
         {
@@ -301,12 +268,6 @@ namespace Bond
             return ReactorMayUse(row->Recipe) && ((row->IssuerClasses >> cls) & 1) != 0;
         }
 
-        /// <summary>
-        /// Would a rule be allowed to run this effect? These are the checks a fire makes that do not depend
-        /// on the state of the game: the verb exists, a rule may use it, and the amount and the duration are
-        /// inside the verb's limits. The rule builder calls this, so a bad rule is refused when it is said,
-        /// not when it first fires.
-        /// </summary>
         public static Reason CheckEffect(ref BondTables tables, ref Effect fx)
         {
             if (fx.Verb >= tables.VerbCount) return Reason.UnknownVerb;
@@ -323,12 +284,6 @@ namespace Bond
             return Limits(row, fx.Amount != 0, fx.Amount, fx.Frames != 0, fx.Frames, out amount, out frames);
         }
 
-        /// <summary>
-        /// Stores a reactor definition. It is rejected (-1) when it is malformed, or when one of its effects
-        /// is a verb that the reactor issuer class may not use. Default deny holds for reactors too.
-        /// </summary>
-        /// <summary>The id of a definition with the same bytes that is stored already, or -1. Arm that id
-        /// instead of defining the same rule again, so repeated attempts do not use up the definition slots.</summary>
         public int FindReactor(ref ReactorDef def)
         {
             return s->Reactors.Find(ref def);
@@ -345,18 +300,11 @@ namespace Bond
             return s->Reactors.Define(ref def);
         }
 
-        /// <summary>
-        /// The longest chain of fires through this rule if it were defined now, or -1 when it would close a
-        /// loop (RuleForm.ChainWith with this Bond's rules, tables and DepthFrames). A result from 1 to
-        /// MaxDepth means the depth cap will never cut it. Ask before DefineReactor; what to do with a -1
-        /// (refuse, or accept and let the cap bound it) is the caller's policy.
-        /// </summary>
         public int ChainWith(ref ReactorDef def)
         {
             return RuleForm.ChainWith(s->Reactors, ref def, ref s->Tables, s->Config.DepthFrames);
         }
 
-        /// <summary>A replica stores a definition under the id the issuer's machine chose.</summary>
         public bool DefineReactorAt(int id, ref ReactorDef def)
         {
             if (!Reactors.IsWellFormed(ref def) || RuleForm.CheckHeld(ref def, ref s->Tables) != RuleReason.None) return false;
@@ -368,7 +316,6 @@ namespace Bond
             return s->Reactors.DefineAt(id, ref def);
         }
 
-        /// <summary>Frees a definition. Refused while any grant, live or still rewindable, refers to it.</summary>
         public bool UndefineReactor(int id)
         {
             Ledger ledger = s->Ledger;
@@ -400,10 +347,6 @@ namespace Bond
             return op->Kind == OpKind.GrantOpen && op->A == (ushort)GrantKind.Reactor && op->B == id;
         }
 
-        // ---------------------------------------------------------------------------------
-        //  Admit: check, resolve, lower, journal
-        // ---------------------------------------------------------------------------------
-
         AdmitResult Reject(ref AdmitResult r, Reason reason)
         {
             r.Verdict = Verdict.Rejected;
@@ -412,13 +355,6 @@ namespace Bond
             return r;
         }
 
-        /// <summary>
-        /// Takes one command. Total: every possible value of cmd and ctx gives a verdict, never an exception,
-        /// and never an op outside the verb's limits.
-        /// </summary>
-        /// <param name="issuer">0..254</param>
-        /// <param name="confidenceBp">0..10000, see Fixed.ConfidenceToBasisPoints</param>
-        /// <param name="now">the frame the simulation is about to run</param>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [SkipLocalsInit]
 #endif
@@ -437,7 +373,6 @@ namespace Bond
             bool trusted = (cls & 0x80) != 0;
             if (((row->IssuerClasses >> (cls & 15)) & 1) == 0) return Reject(ref r, Reason.IssuerNotAllowed);
 
-            // A new sentence from this issuer replaces whatever was waiting for "confirm".
             if (s->PendingCount != 0) CancelPending(issuer);
 
             if (cmd.Who >= Who.Count || ((row->WhoMask >> (int)cmd.Who) & 1) == 0) return Reject(ref r, Reason.WhoNotAllowed);
@@ -499,7 +434,6 @@ namespace Bond
                 r.Grants = grants;
                 if (buffer.Count == 0)
                 {
-                    // A question: nothing to journal. The glue reads state and answers.
                     if (rateLimited) SpendToken(issuer, now, tokens);
                     s->Stats.Admitted++;
                     r.Verdict = Verdict.Accepted;
@@ -614,7 +548,6 @@ namespace Bond
             return recipe == Recipe.StatGrant || recipe == Recipe.FlagGrant || recipe == Recipe.HostGrant || recipe == Recipe.ArmReactor;
         }
 
-        /// <summary>Clamp or reject. After this, amount and frames are inside the verb's limits.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static Reason Limits(VerbRow* row, bool hasAmount, int saidAmount, bool hasFrames, int saidFrames, out int amount, out int frames)
         {
@@ -663,8 +596,6 @@ namespace Bond
             return grants == 0 || grants <= s->Ledger.FreeCount - s->RetainedGrants - s->Config.GrantReserve;
         }
 
-        // A grant id is issuer << 23 | a 23-bit counter, so every id is below 2^31.
-        // Hosts may use bit 31 as their own tag (Sv.Bond's SvBondSource does).
         uint NewGrant(ushort issuer)
         {
             uint* counter = s->GrantCounter + issuer;
@@ -696,11 +627,6 @@ namespace Bond
             return n > int.MaxValue ? int.MaxValue : (int)n;
         }
 
-        /// <summary>
-        /// Lowering. Writes the ops of one command into the buffer. Used by Admit (commands) and by Observe
-        /// (reactor effects), so both go through the same recipes and the same limits.
-        /// Frame, Seq and the absolute expiry are filled in later, when the frame is known.
-        /// </summary>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [SkipLocalsInit]
 #endif
@@ -781,7 +707,7 @@ namespace Bond
                         BondOp open = proto;
                         open.Kind = OpKind.GrantOpen;
                         open.A = (ushort)GrantKind.Flag;
-                        open.B = 1;                      // the count to give back at close
+                        open.B = 1;
                         open.Grant = g;
                         if (!masked) open.Target = targets[u];
                         BondOp send = proto;
@@ -803,7 +729,7 @@ namespace Bond
                     bool grant = row->Recipe == Recipe.HostGrant;
                     bool amountAsHostId = !grant && (row->Flags & VerbFlags.AmountAsHostId) != 0;
                     if (amountAsHostId && (uint)amount > ushort.MaxValue) return Reason.AmountOutOfRange;
-                    int count = units == 0 ? 1 : units;   // a host verb may have no unit at all ("go there" for the camera)
+                    int count = units == 0 ? 1 : units;
                     for (int u = 0; u < count; u++)
                     {
                         BondOp op = proto;
@@ -907,10 +833,6 @@ namespace Bond
             }
         }
 
-        /// <summary>
-        /// Closes the collected grants (ledger entries in Scratch) in the order of their ids. Which grants a
-        /// control verb closes, and in which order, must never depend on where they sit in memory.
-        /// </summary>
         bool PushCloses(ref BondOp proto, int found, ref OpBuffer buffer, out bool more)
         {
             more = false;
@@ -951,7 +873,6 @@ namespace Bond
             return buffer.Push(ref close, close.B, 0);
         }
 
-        /// <summary>Stamps the frame and stores the command. A full frame pushes it to the next one (whole).</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void Insert(BondOp* ops, int* weights, int* rel, int count, uint now, ref AdmitResult r)
         {
@@ -981,10 +902,6 @@ namespace Bond
             Reject(ref r, Reason.FrameFull);
         }
 
-        // ---------------------------------------------------------------------------------
-        //  Confirm
-        // ---------------------------------------------------------------------------------
-
         void StorePending(ushort issuer, ref AdmitResult r, ref OpBuffer buffer, bool more, uint now)
         {
             int slot = 0;
@@ -993,7 +910,7 @@ namespace Bond
             {
                 PendingSlot* p = s->Pending + i;
                 if (p->Used == 0) { slot = i; break; }
-                if (p->Expires < soonest) { soonest = p->Expires; slot = i; }   // none free: the oldest one goes
+                if (p->Expires < soonest) { soonest = p->Expires; slot = i; }
             }
             PendingSlot* q = s->Pending + slot;
             if (q->Used == 0) s->PendingCount++;
@@ -1043,10 +960,6 @@ namespace Bond
             if (i >= 0) { ReleasePendingMasks(i); s->Pending[i].Used = 0; s->PendingCount--; }
         }
 
-        /// <summary>
-        /// "Confirm": applies exactly the ops that were lowered when the command was read back.
-        /// Nothing is resolved or lowered again, so what was confirmed is what happens.
-        /// </summary>
         public AdmitResult Confirm(ushort issuer, uint now)
         {
             AdmitResult r = default;
@@ -1078,11 +991,6 @@ namespace Bond
             return r;
         }
 
-        /// <summary>
-        /// Closes one grant by id: a tl clip ended, a UI button, "stop that". It is a command like any other,
-        /// so it is journaled, replayed and rewound. This is a host call for trusted issuers; a model reaches
-        /// grants only through the revoke verbs of the table.
-        /// </summary>
         public AdmitResult Close(uint grant, ushort issuer, uint now)
         {
             AdmitResult r = default;
@@ -1115,10 +1023,6 @@ namespace Bond
             return r;
         }
 
-        // ---------------------------------------------------------------------------------
-        //  Ops from elsewhere: another machine, a replay file
-        // ---------------------------------------------------------------------------------
-
         int WeightOf(ref BondOp op)
         {
             if (op.Kind == OpKind.GrantOpen) return 0;
@@ -1128,27 +1032,21 @@ namespace Bond
             return n > int.MaxValue ? int.MaxValue : (int)n;
         }
 
-        /// <summary>
-        /// Stores one command that was admitted somewhere else. The ops must be exactly as that machine
-        /// journaled them (same Frame, Issuer, Seq). A server should run its own checks before calling this.
-        /// </summary>
         public JournalAdd AddRemote(BondOp* ops, int count)
         {
             if (count < 1 || count > BondIds.MaxOpsPerCommand) return JournalAdd.Invalid;
             int* weights = stackalloc int[BondIds.MaxOpsPerCommand];
             for (int i = 0; i < count; i++)
             {
-                if (ops[i].IsMasked && !s->Masks.IsLive(ops[i].Mask)) return JournalAdd.Invalid;   // register the mask first
+                if (ops[i].IsMasked && !s->Masks.IsLive(ops[i].Mask)) return JournalAdd.Invalid;
                 weights[i] = WeightOf(ref ops[i]);
             }
-            // The issuer's machine already applied the frame budget. Here the weight is counted, never refused.
             JournalAdd add = s->Input.AddCommand(ops, count, weights, false);
             if (add == JournalAdd.Ok || add == JournalAdd.OkLate)
                 for (int i = 0; i < count; i++) if (ops[i].IsMasked) s->Masks.AddRef(ops[i].Mask);
             return add;
         }
 
-        /// <summary>Takes a command back out of the journal. If its frame already ran, rewind to it afterwards.</summary>
         public bool CancelCommand(uint frame, ushort issuer, uint seq)
         {
             ReleaseOpMasks release;
@@ -1156,20 +1054,12 @@ namespace Bond
             return s->Input.RemoveCommand(frame, issuer, seq, ref release);
         }
 
-        // ---------------------------------------------------------------------------------
-        //  Apply
-        // ---------------------------------------------------------------------------------
-
         public FrameResult Apply<TSink>(uint frame, ref TSink sink) where TSink : struct, IOpSink
         {
             NoLog log = default;
             return Apply(frame, ref sink, ref log);
         }
 
-        /// <summary>
-        /// Hands the host every op of this frame. The log sees the command ops that leave the rewind window
-        /// during this call: they are final, in canonical order, and are what a replay file should hold.
-        /// </summary>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [SkipLocalsInit]
 #endif
@@ -1214,7 +1104,6 @@ namespace Bond
 
             s->ReactorCounterAt[frame & (uint)(s->Config.Window - 1)] = s->GrantCounter[BondIds.ReactorIssuer];
 
-            // 1. Grants that end by themselves at this frame, by id.
             if (s->Ledger.HasDueAt(frame))
             {
                 int due = s->Ledger.Due(frame, s->Scratch, s->Config.Grants);
@@ -1225,7 +1114,6 @@ namespace Bond
                 }
             }
 
-            // 2. Commands.  3. Reactor ops scheduled by Observe(frame - 1).
             int inFirst = s->Input.First(frame);
             if (inFirst >= 0) RunFrom(s->Input, inFirst, frame, ref sink);
             int derFirst = s->Derived.First(frame);
@@ -1261,7 +1149,6 @@ namespace Bond
                         ApplyHeldEnd(op->Grant, op->TriggerSlot, frame, ref sink);
                         break;
                     default:
-                        // A grant that could not be opened takes its effect ops with it.
                         if (op->Grant != 0 && op->Grant == skip) break;
                         Emit(op, ref sink);
                         break;
@@ -1271,7 +1158,7 @@ namespace Bond
 
         void Emit<TSink>(BondOp* op, ref TSink sink) where TSink : struct, IOpSink
         {
-            BondOp copy = *op;   // the sink may not change the journal
+            BondOp copy = *op;
             if (copy.IsMasked)
             {
                 if (!s->Masks.IsLive(copy.Mask)) { s->Stats.BadMasks++; return; }
@@ -1290,7 +1177,7 @@ namespace Bond
             if (op->A < (ushort)GrantKind.Stat || op->A > (ushort)GrantKind.Reactor) return false;
             if (op->Verb >= s->Tables.VerbCount) return false;
             uint expire = (uint)op->Amount;
-            if (expire != 0 && expire <= frame) return false;                      // would never close
+            if (expire != 0 && expire <= frame) return false;
             if (kind == GrantKind.Reactor && !s->Reactors.IsDefined(op->B)) return false;
             bool masked = op->IsMasked;
             if (masked && !s->Masks.IsLive(op->Mask)) return false;
@@ -1344,7 +1231,6 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Closes a grant: emits the op that takes the effect back, then leaves a tombstone.</summary>
         void CloseGrant<TSink>(int entry, uint frame, OpFlags extra, ref TSink sink) where TSink : struct, IOpSink
         {
             Grant* g = s->Ledger.At(entry);
@@ -1430,16 +1316,6 @@ namespace Bond
                 CloseGrantEffect(entries[i], frame, flags, ref sink);
         }
 
-        // ---------------------------------------------------------------------------------
-        //  Observe: reactors
-        // ---------------------------------------------------------------------------------
-
-        /// <summary>
-        /// Looks at the edges of the frame that just ran and schedules reactor ops for the next frame.
-        /// Edges must be in canonical order (Slot, Kind, Id, Other); see Edges.Sort.
-        /// Cost: nothing when no reactor is armed; otherwise one hash probe per edge of a kind that has a
-        /// listener, plus the work of the reactors that fire.
-        /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         FrameResult AbortObserveNotSorted(uint target, uint counterBefore, uint frame)
         {
@@ -1606,7 +1482,6 @@ namespace Bond
             s->GrantCounter[BondIds.ReactorIssuer] = firstCounter;
         }
 
-        /// <summary>One reactor effect: the same lowering and the same limits as a command.</summary>
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
         [SkipLocalsInit]
 #endif
@@ -1680,31 +1555,6 @@ namespace Bond
             return journal.AddCommand(ops, count, weights);
         }
 
-        // ---------------------------------------------------------------------------------
-        //  The depth cap.
-        //
-        //  A reactor op that lands on a slot at frame F "marks" that slot for DepthFrames frames. An edge on
-        //  a marked slot inherits the mark's depth, and a reactor that fires on it writes depth + 1. At
-        //  MaxDepth the fire is cut. So a chain reactor -> sv -> edge -> reactor -> ... on one slot stops
-        //  after MaxDepth hops, whatever the pack does in between.
-        //
-        //  A mark carries the edge classes its verb can raise (VerbRow.Causes). An edge inherits a mark only
-        //  if the mark's verb can raise that edge. A verb that says nothing about its causes marks every
-        //  edge, which is always safe: then a unit that triggers a rule on several frames in a row is cut
-        //  after MaxDepth fires even when nothing loops. With causes filled in, only real chains are cut:
-        //  the depth of a fire is the length of the longest chain of (rule, verb, edge class) hops that ends
-        //  in it. RuleForm.Feeds is that hop; RuleForm.ChainWith and Bond.Author's Loops.Check walk the same
-        //  hops ahead of time. So when they say "the longest chain is N" and N is at most MaxDepth, the cap
-        //  never cuts anything.
-        //
-        //  The marks are not stored state. They are read from the derived journal, which is kept for the
-        //  whole rewind window, through a small per-frame cache. So the cap is exact under rewind.
-        // ---------------------------------------------------------------------------------
-
-        /// <summary>
-        /// The edge classes a reactor op can raise while its mark lives. The end of a timed grant counts
-        /// only when it ends inside the mark's window; a later end starts a new chain (see Loops: "slow").
-        /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         ulong CausesOf(BondOp* op)
         {
@@ -1754,7 +1604,7 @@ namespace Bond
             {
                 BondOp* op = derived.Op(node);
                 ulong causes = CausesOf(op);
-                if (causes == 0) continue;                               // this verb raises no edge: it continues no chain
+                if (causes == 0) continue;
                 bool wide = op->IsMasked;
                 if (!wide && op->Target == BondIds.NoSlot) continue;
                 if (!wide)
@@ -1763,7 +1613,7 @@ namespace Bond
                     while (entries[i].SlotPlus1 != 0 && entries[i].SlotPlus1 != op->Target + 1) i = (i + 1) & mask;
                     if (entries[i].SlotPlus1 == 0)
                     {
-                        if (used >= s->TaintCap / 2) wide = true;       // stay sparse; fall back to the frame-wide mark
+                        if (used >= s->TaintCap / 2) wide = true;
                         else { entries[i].SlotPlus1 = op->Target + 1; used++; }
                     }
                     if (!wide) entries[i].Mark(causes, op->Depth);
@@ -1772,10 +1622,6 @@ namespace Bond
             }
             s->TaintTag[table] = frame + 1;
         }
-
-        // ---------------------------------------------------------------------------------
-        //  Rewind
-        // ---------------------------------------------------------------------------------
 
         public bool CanRewind(uint frame)
         {
@@ -1786,11 +1632,6 @@ namespace Bond
             return oldestMark >= s->Derived.BaseFrame;
         }
 
-        /// <summary>
-        /// Puts the Bond back to the start of a frame, to match a rewind of the simulation. Commands stay
-        /// in the journal and are applied again as the frames run again. Reactor ops after that frame are
-        /// dropped and made again. Returns false when the frame is outside the rewind window.
-        /// </summary>
         public bool Rewind(uint frame)
         {
             if (!CanRewind(frame)) return false;
@@ -1800,7 +1641,6 @@ namespace Bond
             grantMasks.Masks = s->Masks;
             s->Ledger.Rewind(frame, ref grantMasks);
 
-            // The armed set is a function of the live reactor grants. Rebuild it.
             if (s->Reactors.ArmedCount != 0 || s->Ledger.LiveReactors != 0)
             {
                 s->Reactors.DisarmAll();
@@ -1818,7 +1658,6 @@ namespace Bond
                 }
             }
 
-            // Reactor ops for `frame` came from Observe(frame - 1), which is still history. Later ones are not.
             ReleaseOpMasks release;
             release.Masks = s->Masks;
             s->Derived.Truncate(frame + 1, ref release);
@@ -1840,16 +1679,8 @@ namespace Bond
             return true;
         }
 
-        // ---------------------------------------------------------------------------------
-        //  Reading
-        // ---------------------------------------------------------------------------------
-
         public int CopyInputFrame(uint frame, BondOp* destination, int max) { return s->Input.CopyFrame(frame, destination, max); }
 
-        /// <summary>
-        /// A hash of the Bond's simulation-side state: live grants, armed reactors, the reactor grant counter.
-        /// It does not depend on memory layout. Two machines in sync have the same value at the same frame.
-        /// </summary>
         public ulong StateHash()
         {
             ulong sum = 0;
@@ -1869,7 +1700,7 @@ namespace Bond
                     x = Hash64.Mix(x ^ ((ulong)g->OwnerArmGrant << 32 | g->TriggerSlot));
                 if (g->HeldOnceAt != 0)
                     x = Hash64.Mix(x ^ ((ulong)g->HeldOnceAt << 32 | g->TriggerSlot));
-                sum += x;   // a sum, so the order of entries does not matter
+                sum += x;
             }
             sum = Hash64.Mix(sum ^ (ulong)ledger.LiveCount);
             sum = Hash64.Mix(sum ^ (ulong)s->Reactors.ArmedCount);
@@ -1878,13 +1709,8 @@ namespace Bond
         }
     }
 
-    /// <summary>Helpers for edge lists.</summary>
     public static unsafe class Edges
     {
-        /// <summary>
-        /// Stable merge sort by Slot, Kind, Id, Other. scratch must hold count edges. Use it when the host's event
-        /// list is deterministic as a set but not in a fixed order.
-        /// </summary>
         public static void Sort(Edge* edges, int count, Edge* scratch)
         {
             if (count < 2) return;

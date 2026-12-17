@@ -4,25 +4,6 @@ using System.Text;
 
 namespace Bond.Author
 {
-    /// <summary>
-    /// A friendlier wording of the exact rule text, both ways. It is a display layer on top of
-    /// <see cref="RuleText"/>: the words are turned into the exact text and parsed there, so the two can never
-    /// mean different things. The confirm step still shows the exact text; this is what a player reads next to it.
-    ///
-    ///   exact:  WHEN input Hit ON holders of FireSword IF Health &lt; 20% of MaxHealth AND not in Raging THEN Xyz for 30 frames ONCE
-    ///   words:  When Hit is pressed, for holders of FireSword, if Health is below 20% of MaxHealth and it is not in Raging, then Xyz for 30 frames, only once.
-    ///
-    ///   words   :=  When trigger [, for class] [, if cond {and cond}] , then effect {and effect} [, only once] [, until the trigger ends] .
-    ///   trigger :=  NAME is pressed  |  the NAME event (starts|ends)  |  the NAME clip (starts|ends)  |  a unit (enters|leaves) NAME
-    ///   class   :=  unit NUMBER  |  every NAME  |  holders of NAME
-    ///   cond    :=  NAME is (below|at most|above|at least|exactly|not) VALUE [of NAME]  |  it is [not] in NAME
-    ///   effect  :=  NAME [NUMBER] [for NUMBER frames] [to the other unit] [with NUMBER]
-    ///
-    /// Keywords are matched without case and the commas are optional when reading. A name that is a keyword of
-    /// either form, or that is not a plain word, is written in double quotes. The tested law, next to the exact
-    /// text's:  Parse(Write(d)) == Canonical(d)  for every well-formed d.
-    /// Cold path, managed: it allocates strings. Use it when a rule is shown or typed, never per frame.
-    /// </summary>
     public static class RuleWords
     {
         const int MaxKeywordLength = 7;
@@ -43,7 +24,6 @@ namespace Bond.Author
             }
         }
 
-        /// <summary>The definition in words. The definition is written as it is, like <see cref="RuleText.Write"/>.</summary>
         public static TextResult Write<TNames>(ref ReactorDef d, ref TNames names, out string words)
             where TNames : struct, IRuleNames
         {
@@ -56,7 +36,6 @@ namespace Bond.Author
             return w;
         }
 
-        /// <summary>Words into a definition in canonical form, through the exact text. Position is a char index into the words.</summary>
         public static TextResult Parse<TNames>(string words, ref TNames names, out ReactorDef d)
             where TNames : struct, IRuleNames
         {
@@ -67,7 +46,6 @@ namespace Bond.Author
             r = RuleText.Parse(bytes, ref names, out d);
             if (!r.Ok)
             {
-                // Point at the word that the exact text stopped on.
                 int at = 0;
                 for (int i = 0; i + 1 < map.Count; i += 2) if (map[i] <= r.Position) at = map[i + 1];
                 r.Position = at;
@@ -75,7 +53,6 @@ namespace Bond.Author
             return r;
         }
 
-        /// <summary>The exact text in words. Null when the text is not in the exact grammar.</summary>
         public static string FromExact(string exact)
         {
             List<Token> t = Split(exact, punctuation: false);
@@ -199,13 +176,11 @@ namespace Bond.Author
             return sb.Append('.').ToString();
         }
 
-        /// <summary>Words into the exact text. Every name comes out in double quotes, which the exact parser accepts.</summary>
         public static TextResult ToExact(string words, out string exact)
         {
             return ToExact(words, out exact, out _);
         }
 
-        // map: pairs of (byte offset in the exact text, char offset in the words), one pair per token written.
         static TextResult ToExact(string words, out string exact, out List<int> map)
         {
             exact = null;
@@ -213,7 +188,7 @@ namespace Bond.Author
             words = words ?? string.Empty;
             TextResult r = default;
             List<Token> t = Split(words, punctuation: true);
-            if (t == null) { r.Error = TextError.BadName; r.Position = words.LastIndexOf('"'); return r; }   // an open quote
+            if (t == null) { r.Error = TextError.BadName; r.Position = words.LastIndexOf('"'); return r; }
             var w = new ExactWriter { Map = map };
             int i = 0;
 
@@ -245,7 +220,6 @@ namespace Bond.Author
             if (!Word("when")) { Fail(TextError.Expected, i); return r; }
             w.Key("WHEN", t[0].Start);
 
-            // trigger
             Token n, num;
             if (Word("the"))
             {
@@ -381,13 +355,11 @@ namespace Bond.Author
             return r;
         }
 
-        // ------------------------------------------------------------------ pieces
-
         struct Token
         {
-            public string Text;      // without the quotes
+            public string Text;
             public bool Quoted;
-            public int Start;        // char index in the source
+            public int Start;
         }
 
         sealed class ExactWriter
@@ -416,7 +388,6 @@ namespace Bond.Author
             }
         }
 
-        /// <summary>Splits at spaces, keeps quoted names whole, and (for words) makes ',' and '.' their own tokens. Null on an open quote.</summary>
         static List<Token> Split(string s, bool punctuation)
         {
             var list = new List<Token>();
@@ -465,7 +436,6 @@ namespace Bond.Author
             return (c >= '0' && c <= '9') || c == '-';
         }
 
-        /// <summary>A name from the exact text, quoted again when the words would read it as a keyword.</summary>
         static StringBuilder AppendName(StringBuilder target, Token t)
         {
             if (t.Quoted || IsKeyword(t.Text)) return target.Append('"').Append(t.Text).Append('"');

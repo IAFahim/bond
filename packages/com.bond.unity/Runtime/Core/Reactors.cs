@@ -3,14 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace Bond
 {
-    /// <summary>
-    /// Reactor definitions and the set that is switched on.
-    /// A reactor is one guarded transition: an edge comes in, levels guard it, verbs go out. It has no
-    /// loops and no memory. Definitions are immutable. Arming one is a grant in the ledger, so a reactor
-    /// can expire, be undone, and rewinds with everything else.
-    /// The armed set is indexed by edge (kind, id) with a direct cache-line-packed HotArm table
-    /// for id &lt; 256 and a per-kind/per-id bitmask so edge misses skip in 1-2 cycles with zero hashing.
-    /// </summary>
     public readonly unsafe struct Reactors
     {
         public const int DirectEdgeKinds = (int)EdgeKind.Count;
@@ -24,14 +16,14 @@ namespace Bond
             public uint Key;
             public int Def;
             public int Next;
-            public uint Fired;     // frame + 1 of the last fire of a Once reactor
+            public uint Fired;
         }
 
         [StructLayout(LayoutKind.Sequential, Size = 48)]
         public struct HotArm
         {
-            public int Arm;        // index in Arms
-            public int Def;        // index in Defs
+            public int Arm;
+            public int Def;
             public uint ClassArg;
             public ClassKind Class;
             public byte CondCount;
@@ -43,7 +35,7 @@ namespace Bond
         struct Header
         {
             public ReactorDef* Defs;
-            public int* DefArms;       // -1: free slot. Otherwise the number of arms that use the definition.
+            public int* DefArms;
             public ArmEntry* Arms;
             public int* Heads;
             public HotArm* Hot;
@@ -110,9 +102,6 @@ namespace Bond
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static uint KeyOf(EdgeKind kind, ushort id) { return ((uint)kind << 16) | id; }
 
-        // ---------- Definitions ----------
-
-        /// <summary>Checks the shape of a definition. Verbs are checked by the loop, which owns the tables.</summary>
         public static bool IsWellFormed(ref ReactorDef d)
         {
             if (d.Edge == EdgeKind.None || d.Edge >= EdgeKind.Count) return false;
@@ -137,7 +126,6 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Stores a definition and returns its id, or -1 (malformed, or no room).</summary>
         public int Define(ref ReactorDef def)
         {
             if (!IsWellFormed(ref def)) return -1;
@@ -151,7 +139,6 @@ namespace Bond
             return -1;
         }
 
-        /// <summary>Stores a definition under a given id (a replica uses the id the issuer chose).</summary>
         public bool DefineAt(int id, ref ReactorDef def)
         {
             if ((uint)id >= (uint)h->DefCapacity || h->DefArms[id] >= 0 || !IsWellFormed(ref def)) return false;
@@ -162,7 +149,6 @@ namespace Bond
 
         public bool IsDefined(int id) { return (uint)id < (uint)h->DefCapacity && h->DefArms[id] >= 0; }
 
-        /// <summary>The id of a stored definition with the same bytes, or -1.</summary>
         public int Find(ref ReactorDef def)
         {
             fixed (ReactorDef* wanted = &def)
@@ -180,15 +166,12 @@ namespace Bond
         }
         public ReactorDef* Def(int id) { return h->Defs + id; }
 
-        /// <summary>Frees a definition that nothing arms. The caller must also know no tombstone refers to it.</summary>
         public bool Undefine(int id)
         {
             if (!IsDefined(id) || h->DefArms[id] != 0) return false;
             h->DefArms[id] = -1;
             return true;
         }
-
-        // ---------- The armed set ----------
 
         public bool Arm(int def, uint grant)
         {
@@ -335,11 +318,9 @@ namespace Bond
             h->HotCount = pos;
         }
 
-        /// <summary>True when at least one armed reactor listens to this kind of edge.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Listens(EdgeKind kind) { return h->KindCount[(int)kind] != 0 || ListensForHeldEnd(kind); }
 
-        /// <summary>First armed reactor in the bucket of a key, or -1. Walk with NextArm and filter with ArmKey.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int FirstArm(uint key) { return h->Heads[(int)(Hash64.Mix(key) & (ulong)h->HeadMask)]; }
 
@@ -352,10 +333,6 @@ namespace Bond
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public uint ArmGrant(int arm) { return h->Arms[arm].Grant; }
 
-        /// <summary>
-        /// For a Once reactor: true the first time in a frame, false after. Its close is scheduled for the
-        /// next frame, so without this mark two edges in one frame would both fire.
-        /// </summary>
         public bool MarkFired(int arm, uint frame)
         {
             if (h->Arms[arm].Fired == frame + 1) return false;
@@ -363,15 +340,12 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Forgets the marks of one frame (used when an observe call is rolled back).</summary>
         public void ClearFired(uint frame)
         {
             for (int i = 0; i < h->ArmCapacity; i++) if (h->Arms[i].Fired == frame + 1) h->Arms[i].Fired = 0;
         }
 
         public int ArmDef(int arm) { return h->Arms[arm].Def; }
-
-        // ---------- Conditions. Exact integer math: 32-bit values times 32-bit factors fit in 64 bits. ----------
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Compare(long left, Cmp op, long right)
@@ -403,7 +377,6 @@ namespace Bond
             }
         }
 
-        /// <summary>Does this definition fire for this slot? Class first, then every condition.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool Matches<TReader>(ReactorDef* d, uint slot, ref TReader reader) where TReader : struct, IStateReader
         {
@@ -426,7 +399,6 @@ namespace Bond
             return true;
         }
 
-        /// <summary>Matches from packed 48-byte HotArm without touching Defs[] unless CondCount &gt; 2.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool MatchesHot<TReader>(HotArm* hot, uint slot, ref TReader reader) where TReader : struct, IStateReader
         {

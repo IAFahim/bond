@@ -6,20 +6,14 @@ namespace Bond.Author
 {
     public enum Rel { Lt = 0, Le = 1, Gt = 2, Ge = 3, Eq = 4, Ne = 5 }
 
-    /// <summary>The answer of a static check. Unknown is honest: it is never a guess.</summary>
     public enum Truth { False = 0, True = 1, Unknown = 2 }
 
-    /// <summary>
-    /// One condition of a rule, over integer variables (values, stats, flags; an event level is a variable in 0..1).
-    ///     Const :  X op C
-    ///     Ratio :  Den * X  op  Num * Y        ("X is below Num/Den of Y"; Num and Den positive)
-    /// </summary>
     public readonly struct Atom
     {
         public readonly int X;
-        public readonly int Y;      // -1 for a Const atom
+        public readonly int Y;
         public readonly Rel Op;
-        public readonly long Num;   // Const: the constant
+        public readonly long Num;
         public readonly long Den;
 
         Atom(int x, Rel op, int y, long num, long den) { X = x; Op = op; Y = y; Num = num; Den = den; }
@@ -69,7 +63,6 @@ namespace Bond.Author
         }
     }
 
-    /// <summary>The range of every variable. A fold floor and ceiling from the pack go here.</summary>
     public sealed class Domain
     {
         public readonly long[] Lo;
@@ -87,23 +80,6 @@ namespace Bond.Author
         public Domain Set(int variable, long lo, long hi) { Lo[variable] = lo; Hi[variable] = hi; return this; }
     }
 
-    /// <summary>
-    /// Static checks on rule conditions: can this ever be true, does one rule cover another, can two rules
-    /// both fire. A condition list is a conjunction (AND).
-    ///
-    /// Why this is exact where it answers
-    ///   Every atom is rewritten to the form  a*X - b*Y &lt;= c  with a, b &gt; 0 (or to a plain bound). Systems of
-    ///   that form are "monotone": if two points satisfy them, so do their componentwise max and min. So if
-    ///   any solution exists there is a greatest one, and pushing upper bounds down until nothing changes
-    ///   finds it. If it finds one, that point is a real witness and is checked against the original atoms.
-    ///   If a bound crosses, no solution exists. Every step only removes points that cannot be solutions.
-    ///
-    /// Why it can say Unknown
-    ///   Integer feasibility of these systems is NP-complete in the weak sense: over 32-bit ranges a hostile
-    ///   input can need a very long descent. The solver first closes cycles by composing constraints (this
-    ///   settles the usual "A below 20% of B and A above 50% of B" at once), then descends with a budget.
-    ///   When the budget ends it says Unknown. It never returns a wrong True or a wrong False.
-    /// </summary>
     public static class Conditions
     {
         public const int DefaultBudget = 4000;
@@ -112,15 +88,10 @@ namespace Bond.Author
 
         struct Mono
         {
-            public int X, Y;            // a*X - b*Y <= c
+            public int X, Y;
             public BigInteger A, B, C;
         }
 
-        // ---------------------------------------------------------------------------------
-        //  Public checks
-        // ---------------------------------------------------------------------------------
-
-        /// <summary>Can all atoms hold at once? On True, witness holds one assignment that does.</summary>
         public static Truth Satisfiable(IReadOnlyList<Atom> atoms, Domain domain, out long[] witness, int budget = DefaultBudget)
         {
             witness = null;
@@ -136,14 +107,13 @@ namespace Bond.Author
                 for (int k = 0; k < splits.Count; k++)
                 {
                     Atom a = atoms[splits[k]];
-                    Rel side = ((choice >> k) & 1) == 0 ? Rel.Lt : Rel.Gt;      // X != Y  is  X < Y  or  X > Y
+                    Rel side = ((choice >> k) & 1) == 0 ? Rel.Lt : Rel.Gt;
                     branch[splits[k]] = a.IsConst ? Atom.Const(a.X, side, a.Num) : Atom.Ratio(a.X, side, a.Num, a.Den, a.Y);
                 }
                 long[] w;
                 Truth t = SolveConvex(branch, domain, out w, budget);
                 if (t == Truth.True)
                 {
-                    // The witness is checked against the original atoms. A failure here would be a solver bug.
                     for (int i = 0; i < atoms.Count; i++) if (!atoms[i].Eval(w)) return Truth.Unknown;
                     witness = w;
                     return Truth.True;
@@ -159,7 +129,6 @@ namespace Bond.Author
             return Satisfiable(atoms, domain, out witness);
         }
 
-        /// <summary>Whenever all of a hold, do all of b hold? ("rule a is covered by rule b")</summary>
         public static Truth Implies(IReadOnlyList<Atom> a, IReadOnlyList<Atom> b, Domain domain, int budget = DefaultBudget)
         {
             bool unknown = false;
@@ -171,13 +140,12 @@ namespace Bond.Author
                 probe.Add(b[i].Negate());
                 long[] witness;
                 Truth t = Satisfiable(probe, domain, out witness, budget);
-                if (t == Truth.True) return Truth.False;     // a holds and b[i] fails at the witness
+                if (t == Truth.True) return Truth.False;
                 if (t == Truth.Unknown) unknown = true;
             }
             return unknown ? Truth.Unknown : Truth.True;
         }
 
-        /// <summary>Can both rules be true for the same unit at the same time?</summary>
         public static Truth Overlap(IReadOnlyList<Atom> a, IReadOnlyList<Atom> b, Domain domain, int budget = DefaultBudget)
         {
             var both = new List<Atom>(a.Count + b.Count);
@@ -187,15 +155,10 @@ namespace Bond.Author
             return Satisfiable(both, domain, out witness, budget);
         }
 
-        /// <summary>Is the condition true for every possible state? (then it says nothing)</summary>
         public static Truth AlwaysTrue(IReadOnlyList<Atom> atoms, Domain domain, int budget = DefaultBudget)
         {
             return Implies(new Atom[0], atoms, domain, budget);
         }
-
-        // ---------------------------------------------------------------------------------
-        //  The solver for one convex branch (no Ne atoms)
-        // ---------------------------------------------------------------------------------
 
         static BigInteger FloorDiv(BigInteger n, BigInteger d)
         {
@@ -216,7 +179,6 @@ namespace Bond.Author
             for (int i = 0; i < n; i++) { lo[i] = domain.Lo[i]; hi[i] = domain.Hi[i]; }
             var cons = new List<Mono>();
 
-            // 1. Rewrite every atom as bounds or as a*X - b*Y <= c.
             for (int i = 0; i < atoms.Length; i++)
             {
                 Atom a = atoms[i];
@@ -226,20 +188,19 @@ namespace Bond.Author
                     if (!AddConst(a.X, a.Op, a.Num, lo, hi)) return Truth.Unknown;
                     continue;
                 }
-                if (a.Den <= 0 || a.Num < 0) return Truth.Unknown;          // outside the monotone fragment
+                if (a.Den <= 0 || a.Num < 0) return Truth.Unknown;
                 if (a.Num == 0)
                 {
-                    if (!AddConst(a.X, a.Op, 0, lo, hi)) return Truth.Unknown;   // Den*X op 0  is  X op 0
+                    if (!AddConst(a.X, a.Op, 0, lo, hi)) return Truth.Unknown;
                     continue;
                 }
                 if (a.X == a.Y)
                 {
-                    // (Den - Num) * X op 0
                     long k = a.Den - a.Num;
                     if (k == 0)
                     {
-                        if (a.Op == Rel.Lt || a.Op == Rel.Gt) return Truth.False;   // 0 < 0
-                        continue;                                                    // 0 <= 0, 0 == 0
+                        if (a.Op == Rel.Lt || a.Op == Rel.Gt) return Truth.False;
+                        continue;
                     }
                     Rel op = k > 0 ? a.Op : Flip(a.Op);
                     if (!AddConst(a.X, op, 0, lo, hi)) return Truth.Unknown;
@@ -260,10 +221,6 @@ namespace Bond.Author
             }
             for (int v = 0; v < n; v++) if (lo[v] > hi[v]) return Truth.False;
 
-            // 2. Close cycles by composing constraints through a shared variable:
-            //      a1*X - b1*Y <= c1   and   a2*Y - b2*Z <= c2    give    a1*a2*X - b1*b2*Z <= a2*c1 + b1*c2
-            //    When Z is X this is a bound on X alone (or a plain contradiction). It is what settles
-            //    "A below 20% of B and A above 50% of B" without a long descent.
             for (int round = 0; round < n && cons.Count < MaxConstraints; round++)
             {
                 int before = cons.Count;
@@ -276,7 +233,7 @@ namespace Bond.Author
                         if (p.Y != q.X) continue;
                         BigInteger a = p.A * q.A, b = p.B * q.B, c = q.A * p.C + p.B * q.C;
                         if (q.Y != p.X) { if (AddMono(cons, p.X, a, q.Y, b, c)) tightened = true; continue; }
-                        BigInteger k = a - b;                 // k * X <= c
+                        BigInteger k = a - b;
                         if (k.IsZero) { if (c.Sign < 0) return Truth.False; continue; }
                         if (k.Sign > 0)
                         {
@@ -294,7 +251,6 @@ namespace Bond.Author
                 if (!tightened) break;
             }
 
-            // 3. Push bounds until nothing moves. Upper bounds only go down, lower bounds only go up.
             int steps = 0;
             bool changed = true;
             while (changed)
@@ -303,16 +259,15 @@ namespace Bond.Author
                 for (int i = 0; i < cons.Count; i++)
                 {
                     Mono m = cons[i];
-                    BigInteger up = FloorDiv(m.C + m.B * hi[m.Y], m.A);       // X <= (c + b*Y) / a
+                    BigInteger up = FloorDiv(m.C + m.B * hi[m.Y], m.A);
                     if (up < hi[m.X]) { hi[m.X] = up; changed = true; }
-                    BigInteger down = CeilDiv(m.A * lo[m.X] - m.C, m.B);      // Y >= (a*X - c) / b
+                    BigInteger down = CeilDiv(m.A * lo[m.X] - m.C, m.B);
                     if (down > lo[m.Y]) { lo[m.Y] = down; changed = true; }
                     if (lo[m.X] > hi[m.X] || lo[m.Y] > hi[m.Y]) return Truth.False;
                 }
                 if (++steps > budget) return Truth.Unknown;
             }
 
-            // 4. Stable: the greatest point satisfies every constraint.
             witness = new long[n];
             for (int v = 0; v < n; v++) witness[v] = (long)hi[v];
             return Truth.True;
@@ -346,14 +301,10 @@ namespace Bond.Author
             }
         }
 
-        /// <summary>
-        /// Adds a*X - b*Y &lt;= c, reduced by gcd(a, b), keeping only the tightest c for the same (X, a, Y, b).
-        /// True when the system changed.
-        /// </summary>
         static bool AddMono(List<Mono> cons, int x, BigInteger a, int y, BigInteger b, BigInteger c)
         {
             BigInteger g = BigInteger.GreatestCommonDivisor(a, b);
-            if (!g.IsOne) { a /= g; b /= g; c = FloorDiv(c, g); }   // the left side is a multiple of g
+            if (!g.IsOne) { a /= g; b /= g; c = FloorDiv(c, g); }
             for (int i = 0; i < cons.Count; i++)
             {
                 Mono m = cons[i];

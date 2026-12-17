@@ -5,11 +5,6 @@ namespace Bond
 {
     public enum NameHit : byte { Missing = 0, Found = 1, Ambiguous = 2 }
 
-    /// <summary>
-    /// Spoken names to slots. Keys are Hash64.Name values. Two units may share a name; then a lookup says
-    /// Ambiguous and the Bond asks back instead of guessing. Open addressing with linear probing and
-    /// backward-shift deletion, so there are no tombstones and no allocation after Create.
-    /// </summary>
     public readonly unsafe struct NameTable
     {
         [StructLayout(LayoutKind.Sequential)]
@@ -30,7 +25,6 @@ namespace Bond
 
         NameTable(Header* header) { h = header; }
 
-        /// <summary>Holds up to names entries. The table is kept at most half full.</summary>
         public static NameTable Create(int names)
         {
             if (names < 1) names = 1;
@@ -54,7 +48,6 @@ namespace Bond
 
         int Home(ulong hash) { return (int)(Hash64.Mix(hash) & (ulong)h->Mask); }
 
-        /// <summary>False when the table is full or this exact (name, slot) pair is already there.</summary>
         public bool Add(ulong hash, uint slot)
         {
             if (h->Count >= h->MaxCount) return false;
@@ -86,7 +79,6 @@ namespace Bond
             return false;
         }
 
-        // Knuth 6.4, algorithm R: close the hole by moving later entries of the same run back.
         void RemoveAt(int hole)
         {
             int i = hole;
@@ -96,7 +88,6 @@ namespace Bond
                 j = (j + 1) & h->Mask;
                 if (h->Entries[j].Used == 0) break;
                 int k = Home(h->Entries[j].Hash);
-                // Entry j may stay where it is when its home k lies cyclically in (i, j].
                 bool stays = i <= j ? (i < k && k <= j) : (i < k || k <= j);
                 if (stays) continue;
                 h->Entries[i] = h->Entries[j];

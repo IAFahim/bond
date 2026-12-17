@@ -4,11 +4,6 @@ using System.Numerics;
 
 namespace Bond.Author
 {
-    /// <summary>
-    /// The variables a set of rules looks at: one per value lane, one per event level (0 or 1), one for
-    /// "which template" and one for "which unit". Give it the pack's floor and ceiling per lane when you
-    /// have them: the checks get sharper ("Health below 0" can then never be true).
-    /// </summary>
     public sealed class RuleVars
     {
         readonly Dictionary<int, int> lanes = new Dictionary<int, int>();
@@ -16,7 +11,6 @@ namespace Bond.Author
         readonly List<long> lo = new List<long>(), hi = new List<long>();
         int template = -1, unit = -1;
 
-        /// <summary>Optional: the range of a lane. Null, or a null answer, means the whole int range.</summary>
         public Func<ushort, (long lo, long hi)?> LaneRange;
 
         public int Count { get { return lo.Count; } }
@@ -59,45 +53,27 @@ namespace Bond.Author
 
     public enum RuleRelation
     {
-        Unrelated = 0,          // different triggers: they never meet
-        Same = 1,               // they fire in exactly the same states
-        FirstInsideSecond = 2,  // whenever the first fires, the second fires too
+        Unrelated = 0,
+        Same = 1,
+        FirstInsideSecond = 2,
         SecondInsideFirst = 3,
-        Overlap = 4,            // some state fires both
-        Disjoint = 5,           // no state fires both
+        Overlap = 4,
+        Disjoint = 5,
         Unknown = 6,
     }
 
-    /// <summary>One generated test case: a state, and whether the rule must fire in it.</summary>
     public sealed class Scenario
     {
-        public long[] Values;   // indexed like RuleVars
+        public long[] Values;
         public bool Fires;
 
-        /// <summary>
-        /// The condition this case is about (0-based; the "who" part comes first when there is one), or -1
-        /// for the plain case where everything holds. A case that fires sits just inside that condition; a
-        /// case that does not sits just outside it, with every other condition still true.
-        /// </summary>
         public int Condition;
     }
 
-    /// <summary>
-    /// Checks on whole rules, at authoring time: can it ever fire, how do two rules relate, and test cases
-    /// made from the rule itself.
-    ///
-    /// The test cases follow the standard for safety software (MC/DC), at the boundaries: one state where
-    /// every condition holds, and for each condition a pair: the state just outside it (only that condition
-    /// fails, so the rule must not fire) and the state just inside it (the rule must fire). "Below 20%" on
-    /// a MaxHealth of 100000 gives 20000 and 19999. A wrong "below" for "at most" cannot pass both. A
-    /// condition for which no outside state exists never decides anything: the others already imply it,
-    /// and the designer is told.
-    /// </summary>
     public static unsafe class RuleChecks
     {
         static Rel RelOf(Cmp op) { return (Rel)(int)op; }
 
-        /// <summary>Who and if, as atoms. The definition is put into canonical form first (a copy).</summary>
         public static List<Atom> Atoms(ReactorDef d, RuleVars vars, out bool neverTrue)
         {
             var atoms = new List<Atom>();
@@ -121,7 +97,6 @@ namespace Bond.Author
             return atoms;
         }
 
-        /// <summary>Is there any state in which this rule fires? On True, witness is one.</summary>
         public static Truth CanFire(ReactorDef d, RuleVars vars, out long[] witness)
         {
             witness = null;
@@ -131,7 +106,6 @@ namespace Bond.Author
             return Conditions.Satisfiable(atoms, vars.Domain(), out witness);
         }
 
-        /// <summary>How two rules relate. "Same" here is about when they fire, not about what they do.</summary>
         public static RuleRelation Relate(ReactorDef a, ReactorDef b, RuleVars vars)
         {
             if (a.Edge != b.Edge || a.EdgeId != b.EdgeId) return RuleRelation.Unrelated;
@@ -149,11 +123,6 @@ namespace Bond.Author
             return both == Truth.True ? RuleRelation.Overlap : RuleRelation.Unknown;
         }
 
-        /// <summary>
-        /// Test cases made from the rule. idle lists the conditions that never decide (the others imply
-        /// them); unknown counts the cases the solver could not settle. An empty list with canFire False
-        /// means the rule can never fire at all.
-        /// </summary>
         public static List<Scenario> Scenarios(ReactorDef d, RuleVars vars, out Truth canFire, out List<int> idle, out int unknown)
         {
             var list = new List<Scenario>();
@@ -170,7 +139,6 @@ namespace Bond.Author
             var probe = new List<Atom>(atoms.Count);
             for (int i = 0; i < atoms.Count; i++)
             {
-                // First choice: change one value of the plain case, as little as possible.
                 long[] outside = Step(atoms, domain, witness, i, atoms[i].X, false);
                 if (outside == null && !atoms[i].IsConst) outside = Step(atoms, domain, witness, i, atoms[i].Y, false);
                 if (outside != null)
@@ -181,7 +149,6 @@ namespace Bond.Author
                     list.Add(new Scenario { Values = outside, Fires = false, Condition = i });
                     continue;
                 }
-                // Otherwise any state where only this condition fails, from the solver.
                 probe.Clear();
                 for (int k = 0; k < atoms.Count; k++) probe.Add(k == i ? atoms[k].Negate() : atoms[k]);
                 long[] other;
@@ -200,11 +167,6 @@ namespace Bond.Author
             return r != 0 && (r < 0) != (q < 0) ? d - 1 : d;
         }
 
-        /// <summary>
-        /// From a state, changes only one variable to the nearest value where condition i is false (or, with
-        /// wantAll, true) and every other condition is true. With the other values fixed, each condition
-        /// switches at one threshold, so only the values around those thresholds need to be tried.
-        /// </summary>
         static long[] Step(List<Atom> atoms, Domain domain, long[] from, int i, int variable, bool wantAll)
         {
             var candidates = new List<BigInteger> { domain.Lo[variable], domain.Hi[variable] };
