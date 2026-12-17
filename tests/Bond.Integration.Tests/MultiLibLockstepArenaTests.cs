@@ -14,6 +14,7 @@ using SvHostOptions = Sv.Host.HostOptions;
 
 namespace Bond.Integration.Tests
 {
+    [Collection(GiWorldsCollection.Name)]
     public unsafe class MultiLibLockstepArenaTests
     {
         static string TlRun(PlaybackTable players, int entity)

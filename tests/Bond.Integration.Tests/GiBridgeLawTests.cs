@@ -11,6 +11,7 @@ using GiWorld = global::Gi.World;
 
 namespace Bond.Integration.Tests
 {
+    [Collection(GiWorldsCollection.Name)]
     public class GiBridgeLawTests
     {
         const int GridPower = 6;
