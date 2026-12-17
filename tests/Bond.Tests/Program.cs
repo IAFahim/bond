@@ -86,6 +86,7 @@ namespace Bond.Tests
             Run("generated cases agree with the matcher", RuleTests.Generated_cases_agree_with_the_matcher);
             Run("loop check (brute force)", RuleTests.Loop_check_matches_brute_force);
             Run("the cap cuts only real chains", ChainTests.The_cap_cuts_only_real_chains);
+            Run("a loop through a held close is found and never cut", ChainTests.A_loop_through_a_held_close_is_found_and_never_cut);
             Run("a proven rule set is never cut", ChainTests.A_proven_rule_set_is_never_cut);
             Run("rewind keeps the marks exact", ChainTests.Rewind_keeps_the_marks_exact);
             Run("P4   rule code allocates nothing", ChainTests.Rule_code_allocates_nothing);

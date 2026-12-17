@@ -680,7 +680,7 @@ namespace Bond.Tests
             ulong[] bit = new ulong[EdgeCount];
 
             Rng rng = new Rng(31337);
-            int loops = 0, clean = 0, bounded = 0, slow = 0, refusedChains = 0, longChains = 0;
+            int loops = 0, clean = 0, bounded = 0, slow = 0, refusedChains = 0, longChains = 0, heldRules = 0, heldShortDefault = 0;
             for (int round = 0; round < 8000; round++)
             {
                 bool listed = rng.Chance(60);
@@ -728,6 +728,25 @@ namespace Bond.Tests
                             fx[e] = new Effect((ushort)rng.Below(Verbs), 1, new[] { 0, 0, 2, 3, 4, 9 }[rng.Below(6)], rng.Chance(75) ? EffectTo.Self : EffectTo.Other);
                     }
                     if (rng.Chance(15)) rules[i].Flags = ReactorFlags.Once;
+                    if (RuleForm.EndOf(edge.kind) != EdgeKind.None && rng.Chance(30))
+                    {
+                        int firstGrant = Array.IndexOf(grant, true);
+                        if (firstGrant >= 0)
+                        {
+                            rules[i].Flags |= ReactorFlags.Held;
+                            fixed (Effect* fx = &rules[i].E0)
+                            {
+                                for (int e = 0; e < rules[i].EffectCount; e++)
+                                {
+                                    int v = rng.Below(Verbs);
+                                    while (!grant[v]) v = (v + 1) % Verbs;
+                                    fx[e].Verb = (ushort)v;
+                                    fx[e].Frames = 0;
+                                }
+                            }
+                            heldRules++;
+                        }
+                    }
                 }
 
                 // Arcs straight from the definition. soon[i, j]: the hop the cap follows. later[i, j]: only when a long effect ends.
@@ -739,12 +758,19 @@ namespace Bond.Tests
                     bool apart = rules[i].Class != ClassKind.Any && rules[i].Class == rules[j].Class && rules[i].ClassArg != rules[j].ClassArg;
                     bool later = false;
                     ReactorDef from = rules[i];
+                    bool held = (from.Flags & ReactorFlags.Held) != 0;
                     Effect* fx = &from.E0;
                     for (int e = 0; e < from.EffectCount; e++)
                     {
                         if (fx[e].To == EffectTo.Self && apart) continue;
                         int v = fx[e].Verb;
                         if (!known[v]) { soon[i, j] = true; continue; }
+                        if (held)
+                        {
+                            if ((now[v] & wanted) != 0) soon[i, j] = true;
+                            if ((atClose[v] & wanted) != 0) { later = true; if (defaultFrames[v] > 0 && defaultFrames[v] < Depth) heldShortDefault++; }
+                            continue;
+                        }
                         int frames = fx[e].Frames != 0 ? fx[e].Frames : defaultFrames[v];
                         if ((now[v] & wanted) != 0) soon[i, j] = true;
                         if (grant[v] && frames > 0 && (atClose[v] & wanted) != 0) { if (frames < Depth) soon[i, j] = true; else later = true; }
@@ -754,7 +780,7 @@ namespace Bond.Tests
                     T.Check(later == RuleForm.FeedsLater(ref rules[i], ref rules[j], ref tables, Depth), "FeedsLater differs from its definition");
                 }
                 bool[] once = new bool[n];
-                for (int i = 0; i < n; i++) once[i] = rules[i].Flags != 0;
+                for (int i = 0; i < n; i++) once[i] = (rules[i].Flags & ReactorFlags.Once) != 0;
                 bool[,] reachSoon = Closure(soon, n, null), reachAny = Closure(any, n, null);
                 bool[,] plainSoon = Closure(soon, n, once), plainAny = Closure(any, n, once);
 
@@ -813,8 +839,9 @@ namespace Bond.Tests
                 if (knot) refusedChains++;
                 store.Dispose();
             }
-            T.Check(loops > 500 && clean > 500 && bounded > 20 && slow > 20 && refusedChains > 300 && longChains > 100,
-                    "coverage: " + loops + " with loops, " + clean + " without, " + bounded + " bounded, " + slow + " slow, " + refusedChains + " refused, " + longChains + " long chains");
+            T.Check(loops > 500 && clean > 500 && bounded > 20 && slow > 20 && refusedChains > 300 && longChains > 100 && heldRules > 2000 && heldShortDefault > 300,
+                    "coverage: " + loops + " with loops, " + clean + " without, " + bounded + " bounded, " + slow + " slow, " + refusedChains + " refused, " + longChains + " long chains, "
+                    + heldRules + " held rules, " + heldShortDefault + " held closes of a verb whose own default ends soon");
             Mem.Free(verbs);
             Mem.Free(issuerClass);
             Mem.Free(causedKeys);

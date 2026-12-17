@@ -145,6 +145,12 @@ namespace Bond.Tests
             "WHEN event Raging ends THEN Rage for 3 frames",
             "WHEN event Invisible starts THEN Rage for 2 frames",
             "WHEN event Vulnerable starts THEN RevokeAny",
+            "WHEN event Raging starts THEN Invisible HELD",
+            "WHEN event LowHealth starts THEN Rage HELD",
+            "WHEN event Invisible starts THEN Vulnerable HELD",
+            "WHEN event Vulnerable starts THEN Speed 300 HELD",
+            "WHEN event Raging starts ON unit 3 THEN Xyz HELD",
+            "WHEN event Invisible ends THEN Rage for 2 frames",
         };
 
         /// <summary>Records which edges the ops of a frame can raise on each unit, then passes the op on.</summary>
@@ -249,42 +255,97 @@ namespace Bond.Tests
         {
             T.Begin("proven rule sets");
             ulong[] marks = new ulong[32];
-            int proven = 0, unproven = 0, cut = 0, deep = 0;
+            int proven = 0, unproven = 0, cut = 0, deep = 0, addedOneByOne = 0, heldSets = 0, quietChecked = 0, loopsThroughHeld = 0;
             long provenFires = 0;
             for (ulong seed = 0; seed < 400; seed++)
             {
                 Rng rng = new Rng(seed + 99);
                 ReactorDef[] rules = PickRules(ref rng, 7);
+                foreach (ReactorDef rule in rules) if ((rule.Flags & ReactorFlags.Held) != 0) { heldSets++; break; }
                 using (Rig rig = new Rig(32, BondConfig.Default))
                 {
                     rig.FillCauses();
                     BondTables tables = rig.Tables;
                     LoopReport report = Loops.Check(rules, ref tables);
-                    foreach (ReactorDef rule in rules) Arm(rig, rule);
+                    bool eachAddedRuleIsProven = true;
+                    foreach (ReactorDef rule in rules)
+                    {
+                        ReactorDef added = rule;
+                        int chain = RuleForm.ChainWith(rig.Bond.Reactors, ref added, ref tables, BondConfig.Default.DepthFrames);
+                        if (chain < 1 || chain > BondConfig.Default.MaxDepth) eachAddedRuleIsProven = false;
+                        Arm(rig, rule);
+                    }
+                    if (eachAddedRuleIsProven) addedOneByOne++;
                     for (uint f = 0; f < 150; f++)
                     {
                         StormSay(rig, seed, f);
                         StormEdges(rig, seed, f);
                         CheckedFrame(rig, marks);
                     }
+                    long stormSuppressed = rig.Bond.Stats.Suppressed;
+                    if (report.Loops.Count == 0)
+                    {
+                        for (uint f = 0; f < 500; f++) CheckedFrame(rig, marks);
+                        long settled = rig.Bond.Stats.Fires;
+                        for (uint f = 0; f < 100; f++) CheckedFrame(rig, marks);
+                        T.Equal(settled, rig.Bond.Stats.Fires, "seed " + seed + ": the check found no loop, and the rules still fire 500 frames after the last input");
+                        quietChecked++;
+                    }
+                    else
+                    {
+                        foreach (Loop loop in report.Loops)
+                        {
+                            bool throughHeld = false;
+                            foreach (int r in loop.Path) if ((rules[r].Flags & ReactorFlags.Held) != 0) throughHeld = true;
+                            if (throughHeld) { loopsThroughHeld++; break; }
+                        }
+                    }
+                    if (eachAddedRuleIsProven)
+                        T.Equal(0L, stormSuppressed, "seed " + seed + ": ChainWith passed each rule as it was added, and the cap cut a fire");
                     if (report.CapNeverCuts(3))
                     {
                         proven++;
                         provenFires += rig.Bond.Stats.Fires;
                         if (report.LongestChain >= 2) deep++;
-                        T.Equal(0L, rig.Bond.Stats.Suppressed, "seed " + seed + ": the check said never, and the cap cut a fire");
+                        T.Equal(0L, stormSuppressed, "seed " + seed + ": the check said never, and the cap cut a fire");
                     }
                     else
                     {
                         unproven++;
-                        if (rig.Bond.Stats.Suppressed > 0) cut++;
+                        if (stormSuppressed > 0) cut++;
                     }
                 }
             }
-            T.Check(proven > 80 && deep > 30 && unproven > 80 && cut > 40 && provenFires > 20000,
-                    "coverage: " + proven + " proven sets (" + deep + " with chains), " + provenFires + " fires in them, " + unproven + " unproven, " + cut + " of those were cut");
+            T.Check(proven > 80 && deep > 30 && unproven > 80 && cut > 40 && provenFires > 20000 && addedOneByOne > 80 && heldSets > 80 && quietChecked > 80 && loopsThroughHeld > 10,
+                    "coverage: " + proven + " proven sets (" + deep + " with chains), " + provenFires + " fires in them, " + unproven + " unproven, " + cut + " of those were cut, "
+                    + addedOneByOne + " passed ChainWith rule by rule, " + heldSets + " held a while rule, " + quietChecked + " went quiet with no loop, " + loopsThroughHeld + " looped through a held rule");
             Console.WriteLine("        " + proven + " rule sets proven uncuttable fired " + provenFires.ToString("N0") + " times with 0 cuts; "
                               + cut + " of " + unproven + " unproven sets were cut");
+        }
+
+        public static void A_loop_through_a_held_close_is_found_and_never_cut()
+        {
+            T.Begin(nameof(A_loop_through_a_held_close_is_found_and_never_cut));
+            foreach (int rageFrames in new[] { 2, 10 })
+            {
+                ReactorDef[] rules = { Rule("WHEN event Raging starts THEN Invisible HELD"), Rule("WHEN event Invisible ends THEN Rage for " + rageFrames + " frames") };
+                using (Rig rig = new Rig(32, BondConfig.Default))
+                {
+                    rig.FillCauses();
+                    BondTables tables = rig.Tables;
+                    LoopReport report = Loops.Check(rules, ref tables);
+                    T.Equal(1, report.Loops.Count, "rage " + rageFrames + ": the close of the held grant feeds the rage rule, a loop");
+                    if (report.Loops.Count == 1) T.Equal(LoopKind.Slow, report.Loops[0].Kind, "rage " + rageFrames + ": each round waits for the rage to end");
+                    T.Equal(2, report.LongestChain, "rage " + rageFrames + ": a round is a chain of two fires");
+                    foreach (ReactorDef rule in rules) Arm(rig, rule);
+                    rig.SayTo(Rig.Script, Rig.VRage, 5, frames: rageFrames);
+                    ulong[] marks = new ulong[32];
+                    long firesBefore = 0;
+                    for (uint f = 0; f < 300; f++) { CheckedFrame(rig, marks); if (f == 199) firesBefore = rig.Bond.Stats.Fires; }
+                    T.Check(rig.Bond.Stats.Fires - firesBefore >= 100 / (rageFrames + 2), "rage " + rageFrames + ": the slow loop still runs after 200 frames");
+                    T.Equal(0L, rig.Bond.Stats.Suppressed, "rage " + rageFrames + ": a slow loop is never cut");
+                }
+            }
         }
 
         /// <summary>The marks are a cache over the derived journal. A rewind must leave no trace in them.</summary>
