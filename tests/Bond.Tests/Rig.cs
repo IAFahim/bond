@@ -236,7 +236,7 @@ namespace Bond.Tests
     {
         static readonly string[] Events = { "LowHealth", "Invisible", "Vulnerable", "Raging" };
         static readonly string[] Inputs = { "Hit", "Jump", "Slide Start", "AND", "3rd-button", "of", "Épée", "Jump.Double" };
-        static readonly string[] Clips = { "Dash", "Shield Up" };
+        static readonly string[] Clips = { "Dash", "Shield Up", "HELD" };
         static readonly string[] Areas = { "Arena", "in" };
         static readonly string[] Lanes = { "Health", "Invisible", "Vulnerable", "FireSword", "CanXyz", "PosX", "PosY", "Aura" };
         static readonly string[] Stats = { "MaxHealth", "MoveSpeed" };

@@ -109,6 +109,7 @@ namespace Bond.Tests
             Run(nameof(CorrectnessTests.HeldStartAndEndInTheSameFrame), CorrectnessTests.HeldStartAndEndInTheSameFrame);
             Run(nameof(CorrectnessTests.ImportedMaskedCloseKeepsFrameWeight), CorrectnessTests.ImportedMaskedCloseKeepsFrameWeight);
             Run(nameof(CorrectnessTests.InvalidSetupDoesNotAllocateJournals), CorrectnessTests.InvalidSetupDoesNotAllocateJournals);
+            Run(nameof(CorrectnessTests.ASetupIsTakenExactlyWhenItsFramesFitTheWindow), CorrectnessTests.ASetupIsTakenExactlyWhenItsFramesFitTheWindow);
 
             Console.WriteLine();
             Console.WriteLine(T.Failures == 0

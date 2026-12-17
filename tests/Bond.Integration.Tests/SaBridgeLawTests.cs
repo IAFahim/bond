@@ -88,6 +88,22 @@ namespace Bond.Integration.Tests
             Assert.True(cases > 20000, cases + " checked steps");
         }
 
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void ABridgeHoldsExactlyTheEntitiesItWasBuiltFor(int tracked)
+        {
+            var bridge = new SaBridgeState(new[] { 0.5f, 1f }, tracked, 2, 8);
+            for (int e = 0; e < tracked; e++) Playback.Play(bridge.StatesOf(e), ref bridge.CountRef(e), new ClipIndex(1), PlayOptions.Default);
+            Assert.Throws<ArgumentOutOfRangeException>(() => bridge.StatesOf(tracked));
+            Assert.Equal(0, bridge.CountOf(tracked));
+            var edges = new List<Edge>();
+            bridge.Step(1f / 60f, edges);
+            Assert.Equal(tracked, edges.Count);
+            Assert.All(edges, edge => Assert.True(edge.Slot < (uint)tracked && edge.Kind == EdgeKind.ClipStart && edge.Id == 1));
+        }
+
         static int Play(ulong seed, Random random, float[] durations, int entities, int slots, int window)
         {
             var bridge = new SaBridgeState(durations, entities, slots, window);

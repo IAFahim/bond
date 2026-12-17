@@ -243,6 +243,41 @@ namespace Bond.Tests
             T.Check(process.WorkingSet64 - before < 64L * 1024 * 1024, "failed attempts did not retain their native journals");
         }
 
+        public static void ASetupIsTakenExactlyWhenItsFramesFitTheWindow()
+        {
+            T.Begin(nameof(ASetupIsTakenExactlyWhenItsFramesFitTheWindow));
+            using var rig = new Rig(4, BondConfig.Default);
+            var rng = new Rng(0xBB5B4E7);
+            int taken = 0, refused = 0, wouldWrap = 0;
+            for (int n = 0; n < 3000; n++)
+            {
+                BondConfig config = BondConfig.Default;
+                config.KeepBack = FrameCount(ref rng, config.Window);
+                config.InputDelay = FrameCount(ref rng, config.Window);
+                config.MaxDefer = FrameCount(ref rng, config.Window);
+                long frames = (long)config.KeepBack + config.InputDelay + config.MaxDefer + 2;
+                bool fits = config.KeepBack >= 1 && config.InputDelay >= 0 && config.MaxDefer >= 0 && frames <= config.Window;
+                if (frames > int.MaxValue) wouldWrap++;
+                bool accepted;
+                try { BondLoop.Create(config, rig.Tables).Dispose(); accepted = true; }
+                catch (ArgumentException) { accepted = false; }
+                T.Equal(fits, accepted, "KeepBack " + config.KeepBack + ", InputDelay " + config.InputDelay + ", MaxDefer " + config.MaxDefer + ", Window " + config.Window);
+                if (accepted) taken++; else refused++;
+            }
+            T.Check(taken > 500 && refused > 500 && wouldWrap > 300, "taken " + taken + ", refused " + refused + ", sums past int " + wouldWrap);
+        }
+
+        static int FrameCount(ref Rng rng, int window)
+        {
+            switch (rng.Below(4))
+            {
+                case 0: return rng.Range(-2, window / 3);
+                case 1: return rng.Range(0, window / 4);
+                case 2: return int.MaxValue - rng.Below(window);
+                default: return rng.Chance(50) ? rng.Range(0, 3) : (1 << 30) + rng.Below(window);
+            }
+        }
+
         public static void OnceTargetsAreIndependentOfOtherArrivalOrder()
         {
             T.Begin(nameof(OnceTargetsAreIndependentOfOtherArrivalOrder));

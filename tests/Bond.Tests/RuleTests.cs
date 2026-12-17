@@ -91,6 +91,7 @@ namespace Bond.Tests
                 if (dirty) e[i].Reserved = (byte)rng.Below(3);
             }
             if (rng.Chance(20)) d.Flags = ReactorFlags.Once;
+            if (RuleForm.EndOf(d.Edge) != EdgeKind.None && rng.Chance(25)) d.Flags |= ReactorFlags.Held;
             if (dirty && rng.Chance(30)) d.Flags |= (ReactorFlags)0x40;
             return d;
         }
