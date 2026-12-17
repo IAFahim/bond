@@ -43,7 +43,8 @@ build() {
   local log
   log="$(mktemp)"
   if ! dotnet build src/Bond.Author -c Release -v quiet --nologo "$@" > "$log" 2>&1 \
-     || ! dotnet build tests/Bond.Tests -c Release -v quiet --nologo "$@" >> "$log" 2>&1; then
+     || ! dotnet build tests/Bond.Tests -c Release -v quiet --nologo "$@" >> "$log" 2>&1 \
+     || ! dotnet build tests/Bond.Bind.Tests -c Release -v quiet --nologo "$@" >> "$log" 2>&1; then
     grep -E "error" "$log" | sort -u | head -20
     rm -f "$log"
     echo "bond-verify: BUILD FAILED"
@@ -55,11 +56,13 @@ build() {
 build -p:BondPortable=true
 echo "portable code paths (BOND_PORTABLE)"
 dotnet tests/Bond.Tests/bin/Release/net10.0/Bond.Tests.dll | tail -1
+dotnet tests/Bond.Bind.Tests/bin/Release/net10.0/Bond.Bind.Tests.dll | tail -1
 
 build
 ls src/Bond.Core/bin/Release/netstandard2.1/Bond.Core.dll src/Bond.Author/bin/Release/netstandard2.1/Bond.Author.dll > /dev/null
 echo "built for netstandard2.1 and net10.0"
 dotnet tests/Bond.Tests/bin/Release/net10.0/Bond.Tests.dll
+dotnet tests/Bond.Bind.Tests/bin/Release/net10.0/Bond.Bind.Tests.dll
 if [ "$mode" = "bench" ]; then
   echo
   dotnet tests/Bond.Tests/bin/Release/net10.0/Bond.Tests.dll bench

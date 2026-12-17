@@ -58,6 +58,7 @@ Data shapes: a command is a 32-byte `BondCommand`, an op is a 48-byte `BondOp`, 
 | `BondLoop` | Admit, Confirm, Apply, Observe, Rewind | commands + edges → ops | P1, P3, P4, P6, P10 (README section 4) | `StateHash`, trace | `MiniSv` replay |
 | `Bond.Gen` | tables and schemas from a pack | pack JSON → C# and tool schema | rows, text and tool calls give one hash | generated files | `BondRuleRows.Write` |
 | `Sv.Bond` | glue to sv, tl, gi, sa (.NET) | ops → sv records; sv events → edges | rewind and replay bit-exact across libraries | digests | n/a |
+| `Bond.Bind` | move one library's columns into another's each frame (sv lanes, tl spans, Gi fields into physics) | lane, flag and add rows + member bits → target columns or struct fields, dirty and changed bits | every row equals its per-body loop bit for bit, vector or scalar, in table order | `BindTable.Describe()` | the per-body loops in `tests/Bond.Bind.Tests` |
 | `com.bond.unity` | the same in Unity (Entities, Burst, HUD) | as above, in ECS order around `SvStepSystem` | EditMode/PlayMode tests | HUD trace | the .NET run |
 
 ## Gates
@@ -81,6 +82,7 @@ Needle in Unity is opt-in: `bash eng/needle-unity.sh` adds needle-cs's local pac
 - `src/Bond.Core`, `src/Bond.Author`: the core and the authoring checks. Copied into the Unity package by `eng/unity-sync.sh`; never edit the copies.
 - `src/Bond.Gen`: the generator (verb table, rule rows, Needle tool schema, Unity Lego code).
 - `src/Sv.Bond`: .NET glue to the sibling libraries.
+- `src/Bond.Bind`: the binding table (references nothing; see `docs/BOND-BIND.md`). Tests in `tests/Bond.Bind.Tests`, run by `eng/bond-verify.sh`; benchmark in `tools/Bond.Bind.Perf`.
 - `packs/lego`: the Lego pack's Bond config (`speak`, `words`, `rules`).
 - `packages/com.bond.unity`: the Unity package.
 - `unity/BondPlayground`: the Unity project.
