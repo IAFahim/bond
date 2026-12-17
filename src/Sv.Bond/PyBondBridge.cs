@@ -1,149 +1,268 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics.X86;
 using Bond;
 using Py;
 using PyWorld = global::Py.World;
 
 namespace Sv.Bond
 {
-    public struct PyTrigger
+    [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 8)]
+    public struct PyLink
     {
-        public int Body;
-        public ushort Id;
+        public const ushort NoTag = 0xffff;
+
+        public uint Slot;
+        public ushort Tag;
+        public ushort Reserved;
+
+        public static PyLink None => new PyLink { Slot = BondIds.NoSlot, Tag = NoTag };
+    }
+
+    public static unsafe class PyEdges
+    {
+        const int Lookahead = 16;
+
+        [SkipLocalsInit]
+        public static void Translate(ContactEvent* events, int count, PyLink* links, int linkCount, List<Edge> edges)
+        {
+            int cursor = edges.Count;
+            CollectionsMarshal.SetCount(edges, edges.Capacity);
+            ref Edge dst = ref MemoryMarshal.GetReference(CollectionsMarshal.AsSpan(edges));
+            int room = edges.Count;
+            int ahead = count - Lookahead;
+            for (int i = 0; i < count; i++)
+            {
+                ContactEvent* e = events + i;
+                if (Sse.IsSupported && i < ahead)
+                {
+                    uint far = (uint)e[Lookahead].BodyB;
+                    if (far < (uint)linkCount) Sse.Prefetch0(links + far);
+                }
+                uint kind = e->Kind;
+                if (kind == ContactKind.Stay) continue;
+                uint a = (uint)e->BodyA, b = (uint)e->BodyB;
+                if ((a | b) >= (uint)linkCount && (a >= (uint)linkCount || b >= (uint)linkCount)) continue;
+                ulong la = *(ulong*)(links + a);
+                ulong lb = *(ulong*)(links + b);
+                uint slotA = (uint)la, slotB = (uint)lb;
+                uint tagA = (uint)(la >> 32) & 0xffff, tagB = (uint)(lb >> 32) & 0xffff;
+                bool toA = slotA != BondIds.NoSlot && tagB != PyLink.NoTag;
+                bool toB = slotB != BondIds.NoSlot && tagA != PyLink.NoTag;
+                if (!(toA | toB)) continue;
+                if (cursor + 2 > room)
+                {
+                    CollectionsMarshal.SetCount(edges, cursor);
+                    edges.EnsureCapacity(cursor + 2 > 8 ? (cursor + 2) * 2 : 16);
+                    CollectionsMarshal.SetCount(edges, edges.Capacity);
+                    dst = ref MemoryMarshal.GetReference(CollectionsMarshal.AsSpan(edges));
+                    room = edges.Count;
+                }
+                ulong head = (ulong)(8u + ((uint)e->IsTrigger << 1) + (kind >> 1)) << 48;
+                if (toA) Write(ref Unsafe.Add(ref dst, cursor++), slotA, slotB, head | ((ulong)tagB << 32));
+                if (toB) Write(ref Unsafe.Add(ref dst, cursor++), slotB, slotA, head | ((ulong)tagA << 32));
+            }
+            CollectionsMarshal.SetCount(edges, cursor);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static void Write(ref Edge edge, uint slot, uint other, ulong idKind)
+        {
+            ref byte p = ref Unsafe.As<Edge, byte>(ref edge);
+            Unsafe.WriteUnaligned(ref p, ((ulong)other << 32) | slot);
+            Unsafe.WriteUnaligned(ref Unsafe.Add(ref p, 8), (uint)(idKind >> 32));
+        }
+
+        public static void TranslateSlow(ContactEvent* events, int count, int* slotBody, int slots, ushort* tags, int tagCount, List<Edge> edges)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                ContactEvent e = events[i];
+                if (e.Kind != ContactKind.Enter && e.Kind != ContactKind.Leave) continue;
+                bool enter = e.Kind == ContactKind.Enter;
+                EdgeKind kind = e.IsTrigger != 0
+                    ? enter ? EdgeKind.TriggerEnter : EdgeKind.TriggerLeave
+                    : enter ? EdgeKind.ContactEnter : EdgeKind.ContactLeave;
+                uint sa = SlotOf(e.BodyA, slotBody, slots);
+                uint sb = SlotOf(e.BodyB, slotBody, slots);
+                ushort ta = e.BodyA < tagCount ? tags[e.BodyA] : PyLink.NoTag;
+                ushort tb = e.BodyB < tagCount ? tags[e.BodyB] : PyLink.NoTag;
+                if (sa != BondIds.NoSlot && tb != PyLink.NoTag) edges.Add(new Edge(kind, tb, sa, sb));
+                if (sb != BondIds.NoSlot && ta != PyLink.NoTag) edges.Add(new Edge(kind, ta, sb, sa));
+            }
+        }
+
+        static uint SlotOf(int body, int* slotBody, int slots)
+        {
+            uint found = BondIds.NoSlot;
+            for (int s = 0; s < slots; s++)
+                if (slotBody[s] == body) found = (uint)s;
+            return found;
+        }
     }
 
     public unsafe sealed class PyBridgeState : IDisposable
     {
         public readonly int Slots;
-        public readonly int MaxTriggers;
         public readonly int MaxAnchors;
         public readonly int SnapshotWindow;
         public readonly bool OwnsWorld;
+        public bool DrivesWorld;
         public int TimeScalePermille { get; private set; }
         public int IgnoredOps { get; private set; }
-        public int TriggerCount => triggerCount;
 
         PyWorld* world;
-        readonly int[] slotBody;
-        readonly byte[] disabled;
-        readonly Filter[] savedFilter;
-        readonly Pose[] anchors;
-        readonly PyTrigger[] triggers;
-        readonly Aabb[] triggerBox;
-        readonly int words;
-        readonly ulong[] inside;
-        readonly Snapshot[] snapshots;
-        int triggerCount;
+        readonly int* slotBody;
+        readonly Pose* anchors;
+        PyLink* links;
+        int linkCapacity;
+        int triggerMaterial = -1;
+        readonly Frame[] frames;
+        int staticEpoch;
         bool disposed;
 
-        sealed class Snapshot
+        sealed class Frame
         {
-            public uint Frame;
+            public uint Number;
             public bool Valid;
-            public int BodyCount;
+            public int Bodies;
+            public int Joints;
+            public int Warm;
+            public int Touching;
+            public long Tick;
             public int TimeScale;
-            public Body[] Bodies;
-            public Motion[] Motions;
-            public int[] SlotBody;
-            public byte[] Disabled;
-            public Filter[] SavedFilter;
-            public ulong[] Inside;
+            public int StaticEpoch;
+            public byte* Data;
+            public nuint Capacity;
         }
 
         public PyWorld* World => world;
+        public int LinkCount => linkCapacity;
+        public int* SlotBodies => slotBody;
 
-        public PyBridgeState(PyWorld* world, int slots = 256, int maxTriggers = 64, int maxAnchors = 64, int snapshotWindow = 64, int bodyCapacity = 1024)
-            : this(world, false, slots, maxTriggers, maxAnchors, snapshotWindow, bodyCapacity)
+        public PyBridgeState(PyWorld* world, int slots = 256, int maxAnchors = 64, int snapshotWindow = 64, int bodyCapacity = 1024)
+            : this(world, false, slots, maxAnchors, snapshotWindow, bodyCapacity)
         {
         }
 
-        PyBridgeState(PyWorld* world, bool ownsWorld, int slots, int maxTriggers, int maxAnchors, int snapshotWindow, int bodyCapacity)
+        PyBridgeState(PyWorld* world, bool ownsWorld, int slots, int maxAnchors, int snapshotWindow, int bodyCapacity)
         {
             if (world == null) throw new ArgumentNullException(nameof(world));
+            if (slots <= 0) throw new ArgumentOutOfRangeException(nameof(slots));
+            if (maxAnchors <= 0) throw new ArgumentOutOfRangeException(nameof(maxAnchors));
+            if (snapshotWindow <= 0) throw new ArgumentOutOfRangeException(nameof(snapshotWindow));
             this.world = world;
             OwnsWorld = ownsWorld;
-            Slots = Math.Max(1, slots);
-            MaxTriggers = Math.Max(1, maxTriggers);
-            MaxAnchors = Math.Max(1, maxAnchors);
-            SnapshotWindow = Math.Max(8, snapshotWindow);
+            DrivesWorld = true;
+            Slots = slots;
+            MaxAnchors = maxAnchors;
+            SnapshotWindow = snapshotWindow;
             TimeScalePermille = 1000;
-            slotBody = new int[Slots];
-            disabled = new byte[Slots];
-            savedFilter = new Filter[Slots];
-            anchors = new Pose[MaxAnchors];
-            triggers = new PyTrigger[MaxTriggers];
-            triggerBox = new Aabb[MaxTriggers];
-            words = (MaxTriggers + 63) >> 6;
-            inside = new ulong[Slots * words];
-            for (int i = 0; i < Slots; i++) slotBody[i] = -1;
-            for (int i = 0; i < MaxAnchors; i++) anchors[i] = Pose.Identity;
-            int capacity = Math.Max(bodyCapacity, world->Bodies.Capacity);
-            snapshots = new Snapshot[SnapshotWindow];
-            for (int i = 0; i < SnapshotWindow; i++)
-            {
-                snapshots[i] = new Snapshot
-                {
-                    Bodies = new Body[capacity],
-                    Motions = new Motion[capacity],
-                    SlotBody = new int[Slots],
-                    Disabled = new byte[Slots],
-                    SavedFilter = new Filter[Slots],
-                    Inside = new ulong[Slots * words],
-                };
-            }
+            slotBody = (int*)NativeMemory.AlignedAlloc((nuint)slots * sizeof(int), 64);
+            new Span<int>(slotBody, slots).Fill(-1);
+            anchors = (Pose*)NativeMemory.AlignedAlloc((nuint)maxAnchors * (nuint)sizeof(Pose), 64);
+            new Span<Pose>(anchors, maxAnchors).Fill(Pose.Identity);
+            GrowLinks(Math.Max(64, bodyCapacity));
+            frames = new Frame[snapshotWindow];
+            for (int i = 0; i < snapshotWindow; i++) frames[i] = new Frame();
         }
 
-        public static PyBridgeState WithOwnWorld(int capacity = 1024, int slots = 256, int maxTriggers = 64, int maxAnchors = 64, int snapshotWindow = 64)
+        public static PyBridgeState WithOwnWorld(int capacity = 1024, int slots = 256, int maxAnchors = 64, int snapshotWindow = 64)
         {
-            var w = (PyWorld*)NativeMemory.AllocZeroed((nuint)sizeof(PyWorld));
+            var w = (PyWorld*)NativeMemory.AlignedAlloc((nuint)sizeof(PyWorld), 64);
             *w = PyWorld.Create(capacity);
             try
             {
-                return new PyBridgeState(w, true, slots, maxTriggers, maxAnchors, snapshotWindow, capacity);
+                return new PyBridgeState(w, true, slots, maxAnchors, snapshotWindow, capacity);
             }
             catch
             {
                 w->Dispose();
-                NativeMemory.Free(w);
+                NativeMemory.AlignedFree(w);
                 throw;
             }
         }
 
+        void GrowLinks(int need)
+        {
+            if (need <= linkCapacity) return;
+            int cap = Math.Max(need, linkCapacity * 2);
+            var next = (PyLink*)NativeMemory.AlignedAlloc((nuint)cap * (nuint)sizeof(PyLink), 64);
+            if (linkCapacity > 0) Buffer.MemoryCopy(links, next, (long)cap * sizeof(PyLink), (long)linkCapacity * sizeof(PyLink));
+            new Span<PyLink>(next + linkCapacity, cap - linkCapacity).Fill(PyLink.None);
+            if (links != null) NativeMemory.AlignedFree(links);
+            links = next;
+            linkCapacity = cap;
+        }
+
+        bool IsBody(int body) => (uint)body < (uint)world->Bodies.Length && world->Bodies.Ptr[body].IsAlive;
+
         public void BindSlot(uint slot, int body)
         {
             if (slot >= (uint)Slots) return;
+            int old = slotBody[slot];
+            if (old >= 0 && old < linkCapacity && links[old].Slot == slot) links[old].Slot = BondIds.NoSlot;
+            if (!IsBody(body))
+            {
+                slotBody[slot] = -1;
+                return;
+            }
+            GrowLinks(body + 1);
+            uint prior = links[body].Slot;
+            if (prior != BondIds.NoSlot && prior != slot) slotBody[prior] = -1;
+            links[body].Slot = slot;
             slotBody[slot] = body;
-            disabled[slot] = 0;
-            Array.Clear(inside, (int)slot * words, words);
         }
 
         public int BodyOf(uint slot)
         {
             if (slot >= (uint)Slots) return -1;
             int body = slotBody[slot];
-            if ((uint)body >= (uint)world->Bodies.Length || !world->Bodies.Ptr[body].IsAlive) return -1;
-            return body;
+            return IsBody(body) ? body : -1;
         }
 
-        public bool IsDisabled(uint slot) => slot < (uint)Slots && disabled[slot] != 0;
+        public PyLink LinkOf(int body) => (uint)body < (uint)linkCapacity ? links[body] : PyLink.None;
+
+        public bool IsDisabled(uint slot)
+        {
+            int body = BodyOf(slot);
+            return body >= 0 && (world->Bodies.Ptr[body].BaseMode & Modes.NoCollide) != 0;
+        }
 
         public void SetAnchor(ushort anchor, Pose pose)
         {
             if (anchor < MaxAnchors) anchors[anchor] = pose;
         }
 
-        public bool AddTrigger(int body, ushort id)
+        public bool SetTouch(int body, ushort id)
         {
-            if (triggerCount == MaxTriggers) return false;
-            triggers[triggerCount++] = new PyTrigger { Body = body, Id = id };
+            if (!IsBody(body) || id == PyLink.NoTag) return false;
+            GrowLinks(body + 1);
+            links[body].Tag = id;
+            world->Bodies.Ptr[body].Flags |= BodyFlags.ReportContacts;
             return true;
         }
 
-        public bool IsInside(uint slot, int trigger)
+        public bool AddTrigger(int body, ushort id)
         {
-            if (slot >= (uint)Slots || (uint)trigger >= (uint)triggerCount) return false;
-            return (inside[(int)slot * words + (trigger >> 6)] & (1UL << (trigger & 63))) != 0;
+            if (!IsBody(body) || id == PyLink.NoTag) return false;
+            GrowLinks(body + 1);
+            links[body].Tag = id;
+            ref Body b = ref world->Bodies.Ptr[body];
+            b.Flags |= BodyFlags.ReportTriggers;
+            if (world->Materials.Ptr[b.Material].Response != CollisionResponse.RaiseTriggerEvents)
+            {
+                if (triggerMaterial < 0)
+                {
+                    var m = Material.Default;
+                    m.Response = CollisionResponse.RaiseTriggerEvents;
+                    triggerMaterial = world->AddMaterial(m);
+                }
+                b.Material = (ushort)triggerMaterial;
+            }
+            return true;
         }
 
         public void Handle(ref BondOp op, uint target)
@@ -151,24 +270,40 @@ namespace Sv.Bond
             byte kind = (byte)op.Kind;
             if (!BondPorts.IsPy(kind) || disposed) return;
             bool undo = (op.Flags & OpFlags.Undo) != 0;
-            int body = BodyOf(target);
             switch (kind)
             {
                 case BondPorts.PyImpulse:
+                {
+                    int body = BodyOf(target);
                     if (body >= 0 && !undo) Impulse(body, op.A, op.Amount / 1000f);
                     break;
+                }
                 case BondPorts.PySetEnable:
-                    if (body >= 0) SetEnabled(target, body, (op.Amount != 0) != undo);
+                {
+                    int body = BodyOf(target);
+                    if (body >= 0) SetEnabled(body, (op.Amount != 0) != undo);
                     break;
+                }
                 case BondPorts.PySetLayer:
-                    if (body >= 0 && op.A < 32) SetLayer(target, body, 1u << op.A, (op.Amount != 0) != undo);
+                {
+                    int body = BodyOf(target);
+                    if (body >= 0 && op.A < 32) SetLayer(body, 1u << op.A, (op.Amount != 0) != undo);
+                    break;
+                }
+                case BondPorts.PyJointOpen:
+                case BondPorts.PyJointClose:
+                    if (op.A < world->Joints.Length) SetJoint(op.A, (kind == BondPorts.PyJointClose) != undo);
+                    else IgnoredOps++;
                     break;
                 case BondPorts.PySetTimeScale:
                     TimeScalePermille = undo ? 1000 : Math.Max(0, op.Amount);
                     break;
                 case BondPorts.PyTeleport:
+                {
+                    int body = BodyOf(target);
                     if (body >= 0 && !undo && op.A < MaxAnchors) Teleport(body, anchors[op.A]);
                     break;
+                }
                 default:
                     IgnoredOps++;
                     break;
@@ -186,35 +321,33 @@ namespace Sv.Bond
             else m.Linear.z += dv;
         }
 
-        void SetEnabled(uint slot, int body, bool enable)
+        void SetEnabled(int body, bool enable)
         {
             ref Body b = ref world->Bodies.Ptr[body];
             if (enable)
             {
-                if (disabled[slot] == 0) return;
-                b.BaseFilter = savedFilter[slot];
-                b.Filter = savedFilter[slot];
-                disabled[slot] = 0;
-                return;
+                b.BaseMode &= ~Modes.NoCollide;
+                b.Mode &= ~Modes.NoCollide;
             }
-            if (disabled[slot] != 0) return;
-            savedFilter[slot] = b.BaseFilter;
-            b.BaseFilter = Filter.Zero;
-            b.Filter = Filter.Zero;
-            disabled[slot] = 1;
+            else
+            {
+                b.BaseMode |= Modes.NoCollide;
+                b.Mode |= Modes.NoCollide;
+            }
         }
 
-        void SetLayer(uint slot, int body, uint bit, bool on)
+        void SetLayer(int body, uint bit, bool on)
         {
-            if (disabled[slot] != 0)
-            {
-                ref Filter s = ref savedFilter[slot];
-                s.BelongsTo = on ? s.BelongsTo | bit : s.BelongsTo & ~bit;
-                return;
-            }
             ref Body b = ref world->Bodies.Ptr[body];
             b.BaseFilter.BelongsTo = on ? b.BaseFilter.BelongsTo | bit : b.BaseFilter.BelongsTo & ~bit;
             b.Filter.BelongsTo = on ? b.Filter.BelongsTo | bit : b.Filter.BelongsTo & ~bit;
+        }
+
+        void SetJoint(int joint, bool closed)
+        {
+            ref Joint j = ref world->Joints.Ptr[joint];
+            j.Enabled = closed ? (byte)1 : (byte)0;
+            if (closed) j.Broken = 0;
         }
 
         void Teleport(int body, Pose pose)
@@ -223,6 +356,7 @@ namespace Sv.Bond
             if (!b.IsDynamic && (b.Flags & BodyFlags.Kinematic) == 0)
             {
                 world->SetStaticPose(body, pose);
+                staticEpoch++;
                 return;
             }
             b.Pose = pose;
@@ -231,68 +365,77 @@ namespace Sv.Bond
             m.Angular = default;
         }
 
-        public void Step(List<Edge> outEdges)
+        public void Step(float deltaTime, List<Edge> outEdges)
         {
-            if (disposed || triggerCount == 0) return;
-            var bodies = world->Bodies.Ptr;
-            int n = world->Bodies.Length;
-            for (int t = 0; t < triggerCount; t++)
+            if (disposed) return;
+            if (DrivesWorld)
             {
-                int tb = triggers[t].Body;
-                triggerBox[t] = (uint)tb < (uint)n && bodies[tb].IsAlive
-                    ? Aabb.Transform(bodies[tb].Pose, world->Shapes[bodies[tb].Shape].LocalBounds)
-                    : new Aabb(new V3(1f), new V3(-1f));
+                if (TimeScalePermille == 0 || !(deltaTime > 0f)) return;
+                world->FixedDelta = TimeScalePermille == 1000 ? deltaTime : deltaTime * (TimeScalePermille / 1000f);
+                world->Step();
             }
-            for (int s = 0; s < Slots; s++)
-            {
-                int body = slotBody[s];
-                bool live = (uint)body < (uint)n && bodies[body].IsAlive && disabled[s] == 0;
-                int row = s * words;
-                Aabb box = live ? Aabb.Transform(bodies[body].Pose, world->Shapes[bodies[body].Shape].LocalBounds) : default;
-                for (int t = 0; t < triggerCount; t++)
-                {
-                    int tb = triggers[t].Body;
-                    bool now = live && (uint)tb < (uint)n && box.Overlaps(triggerBox[t]) && Filter.IsEnabled(bodies[body].Filter, bodies[tb].Filter);
-                    ref ulong word = ref inside[row + (t >> 6)];
-                    ulong bit = 1UL << (t & 63);
-                    if (now == ((word & bit) != 0)) continue;
-                    word ^= bit;
-                    outEdges?.Add(new Edge(now ? EdgeKind.TriggerEnter : EdgeKind.TriggerLeave, triggers[t].Id, (uint)s));
-                }
-            }
+            PyEdges.Translate(world->Events.Ptr, world->Events.Length, links, linkCapacity, outEdges);
         }
 
         public void CaptureSnapshot(uint frame)
         {
             if (disposed) return;
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
+            Frame f = frames[frame % (uint)SnapshotWindow];
             int n = world->Bodies.Length;
-            if (snap.Bodies.Length < n)
+            int j = world->Joints.Length;
+            int w = world->WarmContacts.Length;
+            int t = world->Touching.Length;
+            nuint bytes = (nuint)n * (nuint)(sizeof(Body) + sizeof(Motion)) + (nuint)j * (nuint)sizeof(Joint) + (nuint)w * (nuint)sizeof(WarmContact) + (nuint)t * (nuint)sizeof(TouchPair);
+            if (bytes > f.Capacity)
             {
-                int grow = Math.Max(n, snap.Bodies.Length * 2);
-                snap.Bodies = new Body[grow];
-                snap.Motions = new Motion[grow];
+                nuint cap = f.Capacity == 0 ? bytes : bytes + (bytes >> 3);
+                if (f.Data != null) NativeMemory.AlignedFree(f.Data);
+                f.Data = (byte*)NativeMemory.AlignedAlloc(cap, 64);
+                f.Capacity = cap;
             }
-            new Span<Body>(world->Bodies.Ptr, n).CopyTo(snap.Bodies);
-            new Span<Motion>(world->Motions.Ptr, n).CopyTo(snap.Motions);
-            Array.Copy(slotBody, snap.SlotBody, Slots);
-            Array.Copy(disabled, snap.Disabled, Slots);
-            Array.Copy(savedFilter, snap.SavedFilter, Slots);
-            Array.Copy(inside, snap.Inside, inside.Length);
-            snap.BodyCount = n;
-            snap.TimeScale = TimeScalePermille;
-            snap.Frame = frame;
-            snap.Valid = true;
+            byte* p = f.Data;
+            p = Put(p, world->Bodies.Ptr, n);
+            p = Put(p, world->Motions.Ptr, n);
+            p = Put(p, world->Joints.Ptr, j);
+            p = Put(p, world->WarmContacts.Ptr, w);
+            Put(p, world->Touching.Ptr, t);
+            f.Bodies = n;
+            f.Joints = j;
+            f.Warm = w;
+            f.Touching = t;
+            f.Tick = world->Tick;
+            f.TimeScale = TimeScalePermille;
+            f.StaticEpoch = staticEpoch;
+            f.Number = frame;
+            f.Valid = true;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static byte* Put<T>(byte* p, T* src, int count) where T : unmanaged
+        {
+            uint bytes = (uint)(count * sizeof(T));
+            Unsafe.CopyBlockUnaligned(p, src, bytes);
+            return p + bytes;
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static byte* Take<T>(byte* p, ref Buf<T> dst, int count) where T : unmanaged
+        {
+            dst.Resize(count);
+            uint bytes = (uint)(count * sizeof(T));
+            Unsafe.CopyBlockUnaligned(dst.Ptr, p, bytes);
+            return p + bytes;
         }
 
         public bool CanRestore(uint frame)
         {
             if (disposed) return false;
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
-            if (!snap.Valid || snap.Frame != frame || snap.BodyCount != world->Bodies.Length) return false;
-            var bodies = world->Bodies.Ptr;
-            for (int i = 0; i < snap.BodyCount; i++)
-                if (bodies[i].IsAlive != snap.Bodies[i].IsAlive) return false;
+            Frame f = frames[frame % (uint)SnapshotWindow];
+            if (!f.Valid || f.Number != frame || f.Bodies != world->Bodies.Length) return false;
+            var now = world->Bodies.Ptr;
+            var then = (Body*)f.Data;
+            for (int i = 0; i < f.Bodies; i++)
+                if (((now[i].Flags ^ then[i].Flags) & BodyFlags.Alive) != 0) return false;
             return true;
         }
 
@@ -301,31 +444,28 @@ namespace Sv.Bond
         public bool RestoreSnapshot(uint frame)
         {
             if (!CanRestore(frame)) return false;
-            Snapshot snap = snapshots[frame % (uint)SnapshotWindow];
-            int n = snap.BodyCount;
-            bool staticMoved = false;
-            var bodies = world->Bodies.Ptr;
-            for (int i = 0; i < n; i++)
+            Frame f = frames[frame % (uint)SnapshotWindow];
+            byte* p = f.Data;
+            p = Take(p, ref world->Bodies, f.Bodies);
+            p = Take(p, ref world->Motions, f.Bodies);
+            p = Take(p, ref world->Joints, f.Joints);
+            p = Take(p, ref world->WarmContacts, f.Warm);
+            Take(p, ref world->Touching, f.Touching);
+            world->Pushes.Clear();
+            world->Events.Clear();
+            world->Tick = f.Tick;
+            if (f.StaticEpoch != staticEpoch)
             {
-                if (!bodies[i].IsDynamic && (bodies[i].Flags & BodyFlags.Kinematic) == 0 && !bodies[i].Pose.Equals(snap.Bodies[i].Pose))
-                    staticMoved = true;
-            }
-            new ReadOnlySpan<Body>(snap.Bodies, 0, n).CopyTo(new Span<Body>(bodies, n));
-            new ReadOnlySpan<Motion>(snap.Motions, 0, n).CopyTo(new Span<Motion>(world->Motions.Ptr, n));
-            if (staticMoved)
-            {
-                for (int i = 0; i < n; i++)
-                    if (bodies[i].IsAlive && !bodies[i].IsDynamic && (bodies[i].Flags & BodyFlags.Kinematic) == 0)
+                var bodies = world->Bodies.Ptr;
+                for (int i = 0; i < f.Bodies; i++)
+                    if (bodies[i].IsAlive && !bodies[i].IsDynamic)
                     {
                         world->SetStaticPose(i, bodies[i].Pose);
                         break;
                     }
+                staticEpoch = f.StaticEpoch;
             }
-            Array.Copy(snap.SlotBody, slotBody, Slots);
-            Array.Copy(snap.Disabled, disabled, Slots);
-            Array.Copy(snap.SavedFilter, savedFilter, Slots);
-            Array.Copy(snap.Inside, inside, inside.Length);
-            TimeScalePermille = snap.TimeScale;
+            TimeScalePermille = f.TimeScale;
             return true;
         }
 
@@ -333,9 +473,19 @@ namespace Sv.Bond
         {
             if (disposed) return;
             disposed = true;
+            for (int i = 0; i < frames.Length; i++)
+                if (frames[i].Data != null)
+                {
+                    NativeMemory.AlignedFree(frames[i].Data);
+                    frames[i].Data = null;
+                }
+            NativeMemory.AlignedFree(slotBody);
+            NativeMemory.AlignedFree(anchors);
+            NativeMemory.AlignedFree(links);
+            links = null;
             if (!OwnsWorld) return;
             world->Dispose();
-            NativeMemory.Free(world);
+            NativeMemory.AlignedFree(world);
             world = null;
         }
     }
@@ -357,7 +507,7 @@ namespace Sv.Bond
 
         public void CaptureSnapshot(uint frame) => State.CaptureSnapshot(frame);
 
-        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Step(outEdges);
+        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Step(deltaTime, outEdges);
 
         public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
 
