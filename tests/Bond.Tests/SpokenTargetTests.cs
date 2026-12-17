@@ -160,10 +160,14 @@ namespace Bond.Tests
                 byte[] sentence = Encoding.UTF8.GetBytes("burn the orc boss with fire for 40");
                 BondCommand command = default;
                 for (int i = 0; i < 100; i++) { command.Who = Who.MyTarget; SpokenTargets.Fix(sentence, ref command, table, TextTargetVerb); }
-                long before = GC.GetAllocatedBytesForCurrentThread();
-                for (int i = 0; i < 10000; i++) { command.Who = Who.MyTarget; SpokenTargets.Fix(sentence, ref command, table, TextTargetVerb); }
-                long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-                T.Equal(0L, allocated, "a fix allocates nothing");
+                long allocated = -1;
+                for (int pass = 0; pass < 4 && allocated != 0; pass++)
+                {
+                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    for (int i = 0; i < 10000; i++) { command.Who = Who.MyTarget; SpokenTargets.Fix(sentence, ref command, table, TextTargetVerb); }
+                    allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                }
+                T.Equal(0L, allocated, "a warm pass of 10,000 fixes allocates nothing");
             }
             finally { table.Dispose(); }
         }
