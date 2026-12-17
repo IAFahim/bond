@@ -1349,7 +1349,7 @@ namespace Bond
             uint target = frame + 1;
             uint counterBefore = s->GrantCounter[BondIds.ReactorIssuer];
             s->DerivedSeq = 0;
-            byte kindMask = reactors.KindMask;
+            ushort kindMask = reactors.KindMask;
             ulong* edgeBits = reactors.EdgeBitsPtr;
             int* directStart = reactors.DirectStartPtr;
             ushort* directCount = reactors.DirectCountPtr;

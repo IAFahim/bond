@@ -42,7 +42,7 @@ namespace Bond
             public int* DirectStart;
             public ushort* DirectCount;
             public int DefCapacity, ArmCapacity, ArmFree, ArmCount, HeadMask, HotCount;
-            public byte ActiveKindMask;
+            public ushort ActiveKindMask;
             public byte HotDirty;
             public fixed int KindCount[(int)EdgeKind.Count];
             public fixed int HeldEndCount[(int)EdgeKind.Count];
@@ -91,7 +91,7 @@ namespace Bond
         public bool IsCreated { get { return h != null; } }
         public int ArmedCount { get { return h->ArmCount; } }
         public int DefCapacity { get { return h->DefCapacity; } }
-        public byte KindMask { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->ActiveKindMask; } }
+        public ushort KindMask { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->ActiveKindMask; } }
         internal bool ListensForHeldEnd(EdgeKind kind) => h->HeldEndCount[(int)kind] != 0;
         public ulong* EdgeBitsPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->EdgeBits; } }
         public int* DirectStartPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectStart; } }
@@ -195,7 +195,7 @@ namespace Bond
             int kind = (int)d->Edge;
             h->KindCount[kind]++;
             if ((d->Flags & ReactorFlags.Held) != 0) h->HeldEndCount[(int)RuleForm.EndOf(d->Edge)]++;
-            h->ActiveKindMask |= (byte)(1 << kind);
+            h->ActiveKindMask |= (ushort)(1 << kind);
             if (d->EdgeId < DirectEdgeIds)
             {
                 int slot = (kind << 2) + (d->EdgeId >> 6);
@@ -226,7 +226,7 @@ namespace Bond
             int kind = (int)d->Edge;
             if ((d->Flags & ReactorFlags.Held) != 0) h->HeldEndCount[(int)RuleForm.EndOf(d->Edge)]--;
             if (--h->KindCount[kind] == 0)
-                h->ActiveKindMask &= (byte)~(1 << kind);
+                h->ActiveKindMask &= (ushort)~(1 << kind);
             if (d->EdgeId < DirectEdgeIds)
             {
                 bool any = false;
@@ -279,11 +279,11 @@ namespace Bond
         {
             h->HotDirty = 0;
             int pos = 0;
-            byte kindMask = h->ActiveKindMask;
+            ushort kindMask = h->ActiveKindMask;
             while (kindMask != 0)
             {
                 int kind = Bits.Tzcnt((ulong)kindMask);
-                kindMask &= (byte)(kindMask - 1);
+                kindMask &= (ushort)(kindMask - 1);
                 int baseSlot = kind << 2;
                 int directBase = kind << 8;
                 for (int w = 0; w < 4; w++)
