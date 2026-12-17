@@ -166,6 +166,10 @@ namespace Bond.Gen
                 case EdgeKind.ClipEnd: return "it starts on a tl clip; sv rows have no edge for a clip, so it stays a reactor";
                 case EdgeKind.AreaEnter:
                 case EdgeKind.AreaLeave: return "it starts on a Gi area; sv rows have no edge for an area, so it stays a reactor";
+                case EdgeKind.ContactEnter:
+                case EdgeKind.ContactLeave: return "it starts on a py touch; sv rows have no edge for a touch, so it stays a reactor";
+                case EdgeKind.TriggerEnter:
+                case EdgeKind.TriggerLeave: return "it starts on a py trigger; sv rows have no edge for a trigger, so it stays a reactor";
                 default: return "it has no trigger";
             }
             if ((def.Flags & ReactorFlags.Once) != 0) return "\"once\" needs a memory of the first fire; an sv row has none";

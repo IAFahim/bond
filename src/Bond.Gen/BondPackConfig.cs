@@ -98,6 +98,8 @@ namespace Bond.Gen
         public readonly List<NamedIdSpec> Inputs = new List<NamedIdSpec>();
         public readonly List<NamedIdSpec> Clips = new List<NamedIdSpec>();
         public readonly List<NamedIdSpec> Areas = new List<NamedIdSpec>();
+        public readonly List<NamedIdSpec> Touches = new List<NamedIdSpec>();
+        public readonly List<NamedIdSpec> Triggers = new List<NamedIdSpec>();
         public readonly List<AliasSpec> Aliases = new List<AliasSpec>();
 
         public readonly struct CauseSpecWithVerb
@@ -180,6 +182,8 @@ namespace Bond.Gen
                 ReadNamedIds(root, "inputs", cfg.Inputs);
                 ReadNamedIds(root, "clips", cfg.Clips);
                 ReadNamedIds(root, "areas", cfg.Areas);
+                ReadNamedIds(root, "touches", cfg.Touches);
+                ReadNamedIds(root, "triggers", cfg.Triggers);
 
                 if (root.TryGetProperty("verbs", out JsonElement verbsEl) && verbsEl.ValueKind == JsonValueKind.Array)
                 {
@@ -216,6 +220,8 @@ namespace Bond.Gen
                     ReadNamedIds(wRoot, "inputs", cfg.Inputs);
                     ReadNamedIds(wRoot, "clips", cfg.Clips);
                     ReadNamedIds(wRoot, "areas", cfg.Areas);
+                    ReadNamedIds(wRoot, "touches", cfg.Touches);
+                    ReadNamedIds(wRoot, "triggers", cfg.Triggers);
                 }
             }
 
@@ -461,6 +467,13 @@ namespace Bond.Gen
             if (string.Equals(name, "KernelSetParam", StringComparison.OrdinalIgnoreCase)) return BondPorts.KernelSetParam;
             if (string.Equals(name, "KernelTrigger", StringComparison.OrdinalIgnoreCase)) return BondPorts.KernelTrigger;
             if (string.Equals(name, "WireControl", StringComparison.OrdinalIgnoreCase)) return BondPorts.WireControl;
+            if (string.Equals(name, "PyImpulse", StringComparison.OrdinalIgnoreCase)) return BondPorts.PyImpulse;
+            if (string.Equals(name, "PySetEnable", StringComparison.OrdinalIgnoreCase)) return BondPorts.PySetEnable;
+            if (string.Equals(name, "PySetLayer", StringComparison.OrdinalIgnoreCase)) return BondPorts.PySetLayer;
+            if (string.Equals(name, "PyJointOpen", StringComparison.OrdinalIgnoreCase)) return BondPorts.PyJointOpen;
+            if (string.Equals(name, "PyJointClose", StringComparison.OrdinalIgnoreCase)) return BondPorts.PyJointClose;
+            if (string.Equals(name, "PySetTimeScale", StringComparison.OrdinalIgnoreCase)) return BondPorts.PySetTimeScale;
+            if (string.Equals(name, "PyTeleport", StringComparison.OrdinalIgnoreCase)) return BondPorts.PyTeleport;
             if (byte.TryParse(name, NumberStyles.Integer, CultureInfo.InvariantCulture, out byte port) && port >= (byte)OpKind.HostFirst)
                 return port;
             throw new InvalidOperationException("Unknown host port: " + name);

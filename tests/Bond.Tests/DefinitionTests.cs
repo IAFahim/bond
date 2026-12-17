@@ -21,7 +21,8 @@ namespace Bond.Tests
             return true;
         }
 
-        static bool HasAnEnd(EdgeKind edge) => edge == EdgeKind.EventEnter || edge == EdgeKind.ClipStart || edge == EdgeKind.AreaEnter;
+        static bool HasAnEnd(EdgeKind edge) => edge == EdgeKind.EventEnter || edge == EdgeKind.ClipStart || edge == EdgeKind.AreaEnter
+                                               || edge == EdgeKind.ContactEnter || edge == EdgeKind.TriggerEnter;
 
         static bool ShapeIsRight(in ReactorDef d)
         {

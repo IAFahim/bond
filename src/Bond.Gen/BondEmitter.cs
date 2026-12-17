@@ -278,6 +278,12 @@ namespace Bond.Gen
                 case EdgeKind.AreaEnter:
                 case EdgeKind.AreaLeave:
                     return (ushort)FindNamedId(cfg.Areas, target, "area");
+                case EdgeKind.ContactEnter:
+                case EdgeKind.ContactLeave:
+                    return (ushort)FindNamedId(cfg.Touches, target, "touch");
+                case EdgeKind.TriggerEnter:
+                case EdgeKind.TriggerLeave:
+                    return (ushort)FindNamedId(cfg.Triggers, target, "trigger");
                 default:
                     throw new InvalidOperationException("Unsupported EdgeKind in cause: " + kind);
             }
@@ -588,6 +594,10 @@ namespace Bond.Gen
                 Add(NameKind.Clip, n.Id, n.Name, true);
             foreach (NamedIdSpec n in cfg.Areas)
                 Add(NameKind.Area, n.Id, n.Name, true);
+            foreach (NamedIdSpec n in cfg.Touches)
+                Add(NameKind.Touch, n.Id, n.Name, true);
+            foreach (NamedIdSpec n in cfg.Triggers)
+                Add(NameKind.Trigger, n.Id, n.Name, true);
 
             foreach (AliasSpec a in cfg.Aliases)
             {
@@ -624,6 +634,10 @@ namespace Bond.Gen
                     return FindNamedId(cfg.Clips, target, "clip");
                 case NameKind.Area:
                     return FindNamedId(cfg.Areas, target, "area");
+                case NameKind.Touch:
+                    return FindNamedId(cfg.Touches, target, "touch");
+                case NameKind.Trigger:
+                    return FindNamedId(cfg.Triggers, target, "trigger");
                 default:
                     throw new InvalidOperationException("Unknown alias NameKind: " + kind);
             }
@@ -725,6 +739,14 @@ namespace Bond.Gen
             return sb.ToString();
         }
 
+        static bool HasNames(List<NameEntry> entries, NameKind kind, bool primaryOnly)
+        {
+            for (int i = 0; i < entries.Count; i++)
+                if (entries[i].Kind == kind && (!primaryOnly || entries[i].PrimaryName != null))
+                    return true;
+            return false;
+        }
+
         static string EmitRuleNames(BondPackConfig cfg, List<NameEntry> entries)
         {
             var sb = new StringBuilder(4096);
@@ -741,9 +763,10 @@ namespace Bond.Gen
             sb.AppendLine("            string name = null;");
             sb.AppendLine("            switch (kind)");
             sb.AppendLine("            {");
-            for (int k = 0; k <= (int)NameKind.Template; k++)
+            for (int k = 0; k <= (int)NameKind.Trigger; k++)
             {
                 NameKind nk = (NameKind)k;
+                if (!HasNames(entries, nk, true)) continue;
                 sb.Append("                case NameKind.").Append(nk).AppendLine(":");
                 sb.AppendLine("                    switch (id)");
                 sb.AppendLine("                    {");
@@ -768,9 +791,10 @@ namespace Bond.Gen
             sb.AppendLine("            fixed (byte* p = name) h = Hash64.Bytes(p, name.Length, Hash64.Offset);");
             sb.AppendLine("            switch (kind)");
             sb.AppendLine("            {");
-            for (int k = 0; k <= (int)NameKind.Template; k++)
+            for (int k = 0; k <= (int)NameKind.Trigger; k++)
             {
                 NameKind nk = (NameKind)k;
+                if (!HasNames(entries, nk, false)) continue;
                 sb.Append("                case NameKind.").Append(nk).AppendLine(":");
                 sb.AppendLine("                    switch (h)");
                 sb.AppendLine("                    {");
@@ -889,6 +913,10 @@ namespace Bond.Gen
                 triggerMembers.Add((MakeUniqueIdent("Clip_" + cl.Name, usedTriggerIds), EdgeKind.ClipStart, (ushort)cl.Id));
             foreach (NamedIdSpec ar in cfg.Areas)
                 triggerMembers.Add((MakeUniqueIdent("Area_" + ar.Name, usedTriggerIds), EdgeKind.AreaEnter, (ushort)ar.Id));
+            foreach (NamedIdSpec tc in cfg.Touches)
+                triggerMembers.Add((MakeUniqueIdent("Touch_" + tc.Name, usedTriggerIds), EdgeKind.ContactEnter, (ushort)tc.Id));
+            foreach (NamedIdSpec tr in cfg.Triggers)
+                triggerMembers.Add((MakeUniqueIdent("Trigger_" + tr.Name, usedTriggerIds), EdgeKind.TriggerEnter, (ushort)tr.Id));
             if (triggerMembers.Count == 0)
                 triggerMembers.Add(("None", EdgeKind.Input, 0));
 
@@ -1176,6 +1204,8 @@ namespace Bond.Gen
                     EdgeKind endKind = startKind == EdgeKind.EventEnter ? EdgeKind.EventLeave
                         : startKind == EdgeKind.ClipStart ? EdgeKind.ClipEnd
                         : startKind == EdgeKind.AreaEnter ? EdgeKind.AreaLeave
+                        : startKind == EdgeKind.ContactEnter ? EdgeKind.ContactLeave
+                        : startKind == EdgeKind.TriggerEnter ? EdgeKind.TriggerLeave
                         : startKind;
                     sb.Append("                case ").Append(i).Append(": kind = ends ? EdgeKind.").Append(endKind)
                       .Append(" : EdgeKind.").Append(startKind).Append("; id = ").Append(triggerMembers[i].id).AppendLine("; break;");
