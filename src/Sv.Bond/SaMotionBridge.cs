@@ -316,6 +316,30 @@ namespace Sv.Bond
             }
         }
 
+        int StepMatchingClips(int first, int end, float deltaTime)
+        {
+            if (end - first < 2 || counts[first] != 1 || counts[first + 1] != 1) return first;
+            int stride = MaxStatesPerEntity;
+            Span<ClipState> initial = stackalloc ClipState[1];
+            initial[0] = states[first * stride];
+            if (!MemoryMarshal.AsBytes(initial).SequenceEqual(MemoryMarshal.AsBytes(states.AsSpan((first + 1) * stride, 1))))
+                return first;
+
+            Span<ClipState> result = stackalloc ClipState[1];
+            result[0] = initial[0];
+            int count = 1;
+            Playback.Step(result, ref count, Durations, deltaTime);
+            if (count != 1) return first;
+            ulong playing = IsActive(in result[0], result, count) ? 1UL << result[0].Clip.Value : 0;
+            for (; first < end && counts[first] == 1 && previousPlaying[first] == playing; first++)
+            {
+                var clip = states.AsSpan(first * stride, 1);
+                if (!MemoryMarshal.AsBytes(clip).SequenceEqual(MemoryMarshal.AsBytes(initial))) break;
+                clip[0] = result[0];
+            }
+            return first;
+        }
+
         void StepSingleWord(float deltaTime, List<Edge> outEdges)
         {
             ClipState[] stateArr = states;
@@ -323,12 +347,8 @@ namespace Sv.Bond
             ulong[] prevArr = previousPlaying;
             float[] durations = Durations;
             int stride = MaxStatesPerEntity;
-            int first = firstTouched;
             int end = endTouched;
-            Span<ClipState> lastInput = stackalloc ClipState[1];
-            ClipState lastResult = default;
-            int lastCount = -1;
-            ulong lastPlaying = 0;
+            int first = StepMatchingClips(firstTouched, end, deltaTime);
             for (int entity = first; entity < end; entity++)
             {
                 ref int count = ref countArr[entity];
@@ -337,26 +357,22 @@ namespace Sv.Bond
                 {
                     int rowBase = entity * stride;
                     Span<ClipState> entityStates = stateArr.AsSpan(rowBase, stride);
-                    if (count == 1 && lastCount >= 0 && MemoryMarshal.AsBytes(entityStates.Slice(0, 1))
-                        .SequenceEqual(MemoryMarshal.AsBytes(lastInput)))
+                    Playback.Step(entityStates, ref count, durations, deltaTime);
+                    int n = count;
+                    if (n == 1)
                     {
-                        entityStates[0] = lastResult;
-                        count = lastCount;
-                        current = lastPlaying;
+                        ref ClipState st = ref stateArr[rowBase];
+                        if (!st.Clip.IsNone && st.FadeRate >= 0f
+                            && (st.Wrap != Wrap.Clamp || !(st.Speed >= 0f ? st.Phase >= 1f : st.Phase <= 0f)))
+                            current = 1UL << st.Clip.Value;
                     }
                     else
                     {
-                        bool single = count == 1;
-                        if (single) lastInput[0] = entityStates[0];
-                        Playback.Step(entityStates, ref count, durations, deltaTime);
-                        for (int i = 0; i < count; i++)
-                            if (IsActive(in entityStates[i], entityStates, count))
-                                current |= 1UL << entityStates[i].Clip.Value;
-                        if (single)
+                        for (int i = 0; i < n; i++)
                         {
-                            lastResult = entityStates[0];
-                            lastCount = count;
-                            lastPlaying = current;
+                            ref ClipState st = ref stateArr[rowBase + i];
+                            if (IsActive(in st, entityStates, n))
+                                current |= 1UL << st.Clip.Value;
                         }
                     }
                 }

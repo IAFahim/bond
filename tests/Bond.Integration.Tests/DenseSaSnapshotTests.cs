@@ -98,7 +98,7 @@ namespace Bond.Integration.Tests
                 var row = bridge.StatesOf(e);
                 Playback.Play(row, ref bridge.CountRef(e), new ClipIndex((ushort)(e / 50)), PlayOptions.Default);
                 if (e >= 4 && e < 20) row[0].FadeRate = -8f;
-                if (e % 17 == 0) row[0].Speed = -2f;
+                if (e > 0 && e % 17 == 0) row[0].Speed = -2f;
                 reference[e] = row[0];
             }
             bridge.Step(0.25f, edges);
@@ -114,6 +114,22 @@ namespace Bond.Integration.Tests
                 Assert.Equal(reference[e].Clip.Value, edges[expectedEdges++].Id);
             }
             Assert.Equal(expectedEdges, edges.Count);
+
+            edges.Clear();
+            bridge.StatesOf(1)[1].Speed = -9f;
+            bridge.StatesOf(3)[0].Speed = reference[3].Speed = 0.5f;
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            bridge.Step(0.25f, edges);
+            Assert.Equal(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+            Assert.Empty(edges);
+            Assert.Equal(-9f, bridge.StatesOf(1)[1].Speed);
+            for (int e = 0; e < entities; e++)
+            {
+                int count = e >= 4 && e < 20 ? 0 : 1;
+                Playback.Step(reference.AsSpan(e, 1), ref count, durations, 0.25f);
+                Assert.Equal(count, bridge.CountOf(e));
+                Assert.Equal(reference[e], bridge.StatesOf(e)[0]);
+            }
         }
 
         [Fact]
