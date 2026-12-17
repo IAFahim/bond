@@ -198,6 +198,39 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void PortsWakeASleepingBodySoDisablingItRaisesTheLeaveAndAnImpulseMovesIt()
+        {
+            using var state = PyBridgeState.WithOwnWorld(64, slots: 4);
+            int ground = state.World->AddStatic(state.World->Shapes.AddBox(default, new V3(10f, 0.5f, 10f), Q.Identity), At(0, -0.5f, 0), Filter.Default);
+            int crate = state.World->AddDynamic(Box(state), At(0, 0.5f, 0), 1f, Filter.Default);
+            state.BindSlot(0, crate);
+            state.SetTouch(ground, 4);
+            var edges = new List<Edge>();
+            int frame = 0;
+            while ((state.World->Bodies.Ptr[crate].Flags & BodyFlags.Sleeping) == 0 && frame++ < 600) state.Step(Dt, edges);
+            Assert.True((state.World->Bodies.Ptr[crate].Flags & BodyFlags.Sleeping) != 0, "never slept");
+            Assert.Contains(new Edge(EdgeKind.ContactEnter, 4, 0, BondIds.NoSlot), edges);
+
+            edges.Clear();
+            var off = Op(BondPorts.PySetEnable, 0);
+            state.Handle(ref off, 0);
+            for (int i = 0; i < 3; i++) state.Step(Dt, edges);
+            Assert.Contains(new Edge(EdgeKind.ContactLeave, 4, 0, BondIds.NoSlot), edges);
+
+            var on = Op(BondPorts.PySetEnable, 1);
+            state.Handle(ref on, 0);
+            state.World->Bodies.Ptr[crate].Pose = At(0, 0.5f, 0);
+            state.World->Motions.Ptr[crate].Linear = default;
+            frame = 0;
+            while ((state.World->Bodies.Ptr[crate].Flags & BodyFlags.Sleeping) == 0 && frame++ < 600) state.Step(Dt, edges);
+            var jump = Op(BondPorts.PyImpulse, 5000, 1);
+            state.Handle(ref jump, 0);
+            float y = state.World->Bodies.Ptr[crate].Pose.pos.y;
+            state.Step(Dt, edges);
+            Assert.True(state.World->Bodies.Ptr[crate].Pose.pos.y > y);
+        }
+
+        [Fact]
         public void JointPortsOpenAndCloseAJointAndUndoReversesThem()
         {
             using var state = Weightless(16, 2);
@@ -309,24 +342,7 @@ namespace Bond.Integration.Tests
             Assert.True(total > 50, "edges: " + total);
         }
 
-        static ulong Hash(PyBridgeState state)
-        {
-            PyWorld* w = state.World;
-            ulong h = 1469598103934665603UL;
-            h = Mix(h, (byte*)w->Bodies.Ptr, w->Bodies.Length * sizeof(Body));
-            h = Mix(h, (byte*)w->Motions.Ptr, w->Motions.Length * sizeof(Motion));
-            h = Mix(h, (byte*)w->Joints.Ptr, w->Joints.Length * sizeof(Joint));
-            h = Mix(h, (byte*)w->WarmContacts.Ptr, w->WarmContacts.Length * sizeof(WarmContact));
-            h = Mix(h, (byte*)w->Touching.Ptr, w->Touching.Length * sizeof(TouchPair));
-            long tick = w->Tick;
-            return Mix(h, (byte*)&tick, sizeof(long));
-        }
-
-        static ulong Mix(ulong h, byte* p, int n)
-        {
-            for (int i = 0; i < n; i++) h = (h ^ p[i]) * 1099511628211UL;
-            return h;
-        }
+        static ulong Hash(PyBridgeState state) => state.World->Digest();
 
         static PyBridgeState Pile(int crates, int slots)
         {
@@ -365,7 +381,7 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
-        public void RewindAndResimulateMatchAStraightRunBitForBitAndRefuseAfterARemove()
+        public void RewindAndResimulateMatchAStraightRunBitForBitAndBringBackARemovedBody()
         {
             const int Crates = 16, Slots = 8, Frames = 120, From = 50, At2 = 95;
             var straightHash = new ulong[Frames];
@@ -401,9 +417,13 @@ namespace Bond.Integration.Tests
                 Assert.Equal(straightEdges[f], edges);
             }
 
-            b.World->Remove(b.BodyOf(2));
-            Assert.False(b.CanRestore(100));
-            Assert.False(b.RestoreSnapshot(100));
+            int removed = b.BodyOf(2);
+            b.World->Remove(removed);
+            Assert.True(b.RestoreSnapshot(100));
+            Assert.True(b.World->Bodies.Ptr[removed].IsAlive);
+            Assert.Equal(removed, b.BodyOf(2));
+            Assert.False(b.CanRestore(500));
+            Assert.False(b.RestoreSnapshot(500));
             Assert.Contains("py", b.RestoreRefusal);
         }
 
