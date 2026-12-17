@@ -54,6 +54,8 @@ namespace Bond.Tests
             Run("an untracked grant is not applied", ScenarioTests.A_grant_that_cannot_be_tracked_is_not_applied);
             Run("host ops and host grants", ScenarioTests.Host_ops_and_host_grants);
             Run("reactors are grants", ScenarioTests.Reactors_are_grants);
+            Run("a definition is taken exactly when its rules allow it", DefinitionTests.A_definition_is_taken_exactly_when_its_rules_allow_it);
+            Run("a unit set is held only while its confirm waits", PendingConfirmTests.A_unit_set_is_held_only_while_its_confirm_waits);
 
             Console.WriteLine("the claims of the plan");
             Run("P1   replay needs only the journal", PropertyTests.Replay_needs_only_the_journal);

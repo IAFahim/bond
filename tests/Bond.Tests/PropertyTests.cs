@@ -39,7 +39,7 @@ namespace Bond.Tests
         /// <summary>The same reactor definitions, in the same order, in every run (so they get the same ids).</summary>
         static int DefineReactors(Rig rig)
         {
-            ReactorDef[] defs = new ReactorDef[7];
+            ReactorDef[] defs = new ReactorDef[9];
 
             // 0: WHEN health drops low, IF below 30% of max, THEN rage for 5 frames.
             defs[0].Edge = EdgeKind.EventEnter; defs[0].EdgeId = MiniSv.EvLowHealth;
@@ -65,6 +65,12 @@ namespace Bond.Tests
             defs[6].Edge = EdgeKind.Input; defs[6].EdgeId = 2; defs[6].Flags = ReactorFlags.Once;
             defs[6].CondCount = 1; defs[6].C0 = Cond.Value(MiniSv.Health, Cmp.Gt, 50);
             defs[6].EffectCount = 1; defs[6].E0 = new Effect(Rig.VXyz, frames: 20);
+            // 7: held: WHEN a unit becomes vulnerable THEN +5% speed until it is not.
+            defs[7].Edge = EdgeKind.EventEnter; defs[7].EdgeId = MiniSv.EvVulnerable; defs[7].Flags = ReactorFlags.Held;
+            defs[7].EffectCount = 1; defs[7].E0 = new Effect(Rig.VSpeed, amount: 500, arg0: MiniSv.Additive);
+            // 8: held once: WHEN rage starts THEN invisible until that rage ends, for the first unit only.
+            defs[8].Edge = EdgeKind.EventEnter; defs[8].EdgeId = MiniSv.EvRaging; defs[8].Flags = ReactorFlags.Held | ReactorFlags.Once;
+            defs[8].EffectCount = 1; defs[8].E0 = new Effect(Rig.VInvisible);
 
             for (int i = 0; i < defs.Length; i++) T.Equal(i, rig.Bond.DefineReactor(ref defs[i]), "reactor definition id");
             return defs.Length;
