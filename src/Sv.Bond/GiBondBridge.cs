@@ -50,13 +50,16 @@ namespace Sv.Bond
         readonly float[] entityY;
         readonly bool[] entityTracked;
         readonly bool[] inArea;
+        readonly short[] senseValues;
         readonly Snapshot[] snapshots;
+        int positionVersion;
         bool disposed;
 
         sealed class Snapshot
         {
             public uint Frame;
             public bool Valid;
+            public int PositionVersion = -1;
             public byte[] GiBytes;
             public int GiByteCount;
             public readonly ActiveSource[] Sources;
@@ -105,6 +108,7 @@ namespace Sv.Bond
             entityY = new float[TrackedEntities];
             entityTracked = new bool[TrackedEntities];
             inArea = new bool[TrackedEntities];
+            senseValues = new short[TrackedEntities];
             if (ownerHistory != null)
                 snapshots = NewSnapshots(false);
         }
@@ -188,6 +192,7 @@ namespace Sv.Bond
             entityX[entity] = x;
             entityY[entity] = y;
             entityTracked[entity] = true;
+            positionVersion++;
         }
 
         public short QueryEntity(int entity)
@@ -206,6 +211,11 @@ namespace Sv.Bond
 
         public int FindSourceIndex(uint key)
         {
+            if (key > 0 && key <= (uint)MaxSources)
+            {
+                int probe = (int)key - 1;
+                if (sources[probe].Active && sources[probe].Key == key) return probe;
+            }
             for (int i = 0; i < MaxSources; i++)
                 if (sources[i].Active && sources[i].Key == key) return i;
             return -1;
@@ -302,9 +312,13 @@ namespace Sv.Bond
             snap.Frame = frame;
             snap.Valid = true;
             Array.Copy(sources, snap.Sources, MaxSources);
-            Array.Copy(entityX, snap.EntityX, TrackedEntities);
-            Array.Copy(entityY, snap.EntityY, TrackedEntities);
-            Array.Copy(entityTracked, snap.EntityTracked, TrackedEntities);
+            if (snap.PositionVersion != positionVersion)
+            {
+                Array.Copy(entityX, snap.EntityX, TrackedEntities);
+                Array.Copy(entityY, snap.EntityY, TrackedEntities);
+                Array.Copy(entityTracked, snap.EntityTracked, TrackedEntities);
+                snap.PositionVersion = positionVersion;
+            }
             Array.Copy(inArea, snap.InArea, TrackedEntities);
         }
 
@@ -363,6 +377,7 @@ namespace Sv.Bond
             Array.Copy(snap.EntityY, entityY, TrackedEntities);
             Array.Copy(snap.EntityTracked, entityTracked, TrackedEntities);
             Array.Copy(snap.InArea, inArea, TrackedEntities);
+            positionVersion++;
             preparedSnapshot = null;
             return true;
         }
@@ -382,10 +397,27 @@ namespace Sv.Bond
             preparedSnapshot = null;
         }
 
-        public void Step(List<Edge> outEdges)
+        public unsafe void Step(List<Edge> outEdges)
         {
             if (disposed) return;
             Gi.World.Process(WorldId);
+            if ((OwnsWorld || GridId == 0) && TrackedEntities > 0)
+            {
+                fixed (float* px = entityX, py = entityY)
+                fixed (short* pv = senseValues)
+                    Gi.World.SenseColumn(WorldId, LayerId, px, py, TrackedEntities, pv, null);
+                for (int e = 0; e < TrackedEntities; e++)
+                {
+                    if (!entityTracked[e]) continue;
+                    bool nowIn = senseValues[e] >= Threshold;
+                    if (nowIn != inArea[e])
+                    {
+                        inArea[e] = nowIn;
+                        outEdges?.Add(new Edge(nowIn ? EdgeKind.AreaEnter : EdgeKind.AreaLeave, AreaId, (uint)e));
+                    }
+                }
+                return;
+            }
             for (int e = 0; e < TrackedEntities; e++)
             {
                 if (!entityTracked[e]) continue;

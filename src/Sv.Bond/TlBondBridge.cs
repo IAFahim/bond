@@ -17,6 +17,7 @@ namespace Sv.Bond
         readonly ushort[] playingBefore;
         readonly int[] playingBeforeCount;
         readonly ushort[] playingAfter;
+        readonly ushort[] singleBefore;
         bool disposed;
 
         struct Snapshot
@@ -36,6 +37,7 @@ namespace Sv.Bond
             playingBefore = new ushort[TrackedEntities * maxSlotsPerEntity];
             playingBeforeCount = new int[TrackedEntities];
             playingAfter = new ushort[maxSlotsPerEntity];
+            singleBefore = new ushort[TrackedEntities];
             snapshots = new Snapshot[SnapshotWindow];
         }
 
@@ -79,9 +81,47 @@ namespace Sv.Bond
 
         public void Advance(List<Edge> outEdges)
         {
+            if (outEdges == null)
+            {
+                if (Players.Kinds != null)
+                    World.Tick(Players, forward: true);
+                else
+                {
+                    World.ApplyRequests(Players);
+                    World.Advance(Players, forward: true);
+                }
+                return;
+            }
+
             PlaybackView view = Players.SystemView;
-            for (int e = 0; e < TrackedEntities; e++)
-                playingBeforeCount[e] = PlayingOf(view, e, playingBefore, e * maxSlotsPerEntity);
+            int tracked = TrackedEntities;
+            for (int e = 0; e < tracked; e++)
+            {
+                int count = view.CountOf(e);
+                if (count == 0)
+                {
+                    playingBeforeCount[e] = 0;
+                    continue;
+                }
+                if (count == 1)
+                {
+                    Playback p = view.RunOf(e)[0];
+                    if (p.Timeline != 0 && (p.Flags & (PlaybackFlags.Stopping | PlaybackFlags.Ended)) == 0)
+                    {
+                        playingBeforeCount[e] = 1;
+                        singleBefore[e] = p.Timeline;
+                    }
+                    else
+                    {
+                        playingBeforeCount[e] = 0;
+                    }
+                    continue;
+                }
+                int unique = PlayingOf(view, e, playingBefore, e * maxSlotsPerEntity);
+                playingBeforeCount[e] = unique;
+                if (unique == 1)
+                    singleBefore[e] = playingBefore[e * maxSlotsPerEntity];
+            }
 
             if (Players.Kinds != null)
                 World.Tick(Players, forward: true);
@@ -91,12 +131,48 @@ namespace Sv.Bond
                 World.Advance(Players, forward: true);
             }
 
-            if (outEdges == null)
-                return;
             view = Players.SystemView;
-            for (int e = 0; e < TrackedEntities; e++)
+            for (int e = 0; e < tracked; e++)
             {
                 int was = playingBeforeCount[e];
+                int count = view.CountOf(e);
+                if (was <= 1 && count <= 1)
+                {
+                    ushort afterTl = 0;
+                    if (count == 1)
+                    {
+                        Playback p = view.RunOf(e)[0];
+                        if (p.Timeline != 0 && (p.Flags & (PlaybackFlags.Stopping | PlaybackFlags.Ended)) == 0)
+                            afterTl = p.Timeline;
+                    }
+                    if (was == 0)
+                    {
+                        if (afterTl != 0)
+                            outEdges.Add(new Edge(EdgeKind.ClipStart, afterTl, (uint)e));
+                    }
+                    else
+                    {
+                        ushort beforeTl = singleBefore[e];
+                        if (afterTl == 0)
+                            outEdges.Add(new Edge(EdgeKind.ClipEnd, beforeTl, (uint)e));
+                        else if (beforeTl != afterTl)
+                        {
+                            if (beforeTl < afterTl)
+                            {
+                                outEdges.Add(new Edge(EdgeKind.ClipEnd, beforeTl, (uint)e));
+                                outEdges.Add(new Edge(EdgeKind.ClipStart, afterTl, (uint)e));
+                            }
+                            else
+                            {
+                                outEdges.Add(new Edge(EdgeKind.ClipStart, afterTl, (uint)e));
+                                outEdges.Add(new Edge(EdgeKind.ClipEnd, beforeTl, (uint)e));
+                            }
+                        }
+                    }
+                    continue;
+                }
+                if (was == 1)
+                    playingBefore[e * maxSlotsPerEntity] = singleBefore[e];
                 int now = PlayingOf(view, e, playingAfter, 0);
                 int b = e * maxSlotsPerEntity, bEnd = b + was, a = 0;
                 while (b < bEnd || a < now)
