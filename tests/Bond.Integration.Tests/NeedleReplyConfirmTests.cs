@@ -222,7 +222,6 @@ namespace Bond.Integration.Tests
         }
 
         /// <summary>
-        /// <summary>
         /// Needle 3 calibration set for the Low-risk ask threshold (issues #8, #12), each sentence in a fresh session.
         /// Asked = confidence at or over AskAt[Low] (read back to the player), else refused. #12 measured right and wrong
         /// calls overlapping from under 100 to over 5000 bp on two sentence sets, so no threshold separates them: the
@@ -247,7 +246,7 @@ namespace Bond.Integration.Tests
                 ("heal me for 40", "heal {\"who\":\"me\",\"amount\":40}", true),
                 ("hit the selected units for 25", "hit {\"target\":\"selection\",\"damage\":25}", true),
                 ("attack my target for 15", "hit {\"target\":\"my_target\",\"damage\":15}", true),                // right
-                ("hit whoever I'm aiming at for 20", "hit {\"target\":\"20\"}", true),                                // wrong, read back
+                ("hit whoever I'm aiming at for 20", "hit {\"target\":\"my_target\",\"damage\":20}", true),
                 ("hit the last one who attacked me for 30", "hit {\"target\":\"my_target\",\"damage\":30}", true),  // wrong, read back
                 ("strike the goblin for 50", "hit {\"target\":\"my_target\",\"damage\":50}", true),                 // wrong, read back
                 ("boost my power by 15 for 200 frames", "boost_power {\"who\":\"my_target\",\"amount\":15,\"frames\":200}", true), // wrong, read back
