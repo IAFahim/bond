@@ -79,7 +79,7 @@ namespace Bond.Integration.Tests
                 int entity = loop.Spawn(0);
                 BondContext context = BondContext.Empty(0);
                 context.Speaker = (uint)entity;
-                var play = new BondCommand { Verb = (ushort)tables.VerbIndex("play_tl"), Who = Who.Me };
+                var play = new BondCommand { Verb = (ushort)tables.VerbIndex("play_tl"), Who = Who.Me, Frames = 60, Presence = Has.Frames };
                 AdmitResult first = bond.Admit(ref play, ref context, 0, 10000, 0);
                 AdmitResult second = bond.Admit(ref play, ref context, 0, 10000, 0);
                 Assert.Equal((Verdict.Accepted, 1u), (first.Verdict, first.FirstGrant));

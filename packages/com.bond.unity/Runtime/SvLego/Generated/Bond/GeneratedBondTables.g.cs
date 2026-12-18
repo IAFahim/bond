@@ -6,20 +6,20 @@ namespace Bond.Lego
     public unsafe sealed class BondGeneratedTables : IDisposable
     {
         public const ulong GeneratedPackHash = 0x9A043301EA06000EUL;
-        public const ulong GeneratedBondHash = 0xE437D32DE952DD48UL;
-        public const int GeneratedVerbCount = 12;
+        public const ulong GeneratedBondHash = 0x70D0E6F31518932FUL;
+        public const int GeneratedVerbCount = 13;
         public const int GeneratedCausedEdgeCount = 6;
 
         public BondTables Tables;
 
         public BondGeneratedTables()
         {
-            int vCount = 12;
+            int vCount = 13;
             Tables.Verbs = (VerbRow*)Mem.Alloc((long)vCount * sizeof(VerbRow));
-            Tables.VerbCount = 12;
+            Tables.VerbCount = 13;
             Tables.IssuerClass = (byte*)Mem.Alloc(256);
             Tables.PackHash = 0x9A043301EA06000EUL;
-            Tables.BondHash = 0xE437D32DE952DD48UL;
+            Tables.BondHash = 0x70D0E6F31518932FUL;
             Tables.CausedEdges = (uint*)Mem.Alloc(6L * sizeof(uint));
             Tables.CausedEdgeCount = 6;
 
@@ -432,7 +432,7 @@ namespace Bond.Lego
                 Risk = RiskClass.Low,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0006,
-                Flags = (VerbFlags)0,
+                Flags = (VerbFlags)384,
                 RecordKind = 0,
                 Channel = 0,
                 ChannelOff = 0,
@@ -447,7 +447,7 @@ namespace Bond.Lego
                 Max = 8,
                 DefaultAmount = 1,
                 MaxFrames = 600,
-                DefaultFrames = 60,
+                DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
                 Causes = 0x0000000000000000UL,
@@ -608,6 +608,33 @@ namespace Bond.Lego
                 Min = 0,
                 Max = 1000000,
                 DefaultAmount = 0,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[12] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)128,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)65,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = 1,
+                Max = 8,
+                DefaultAmount = 1,
                 MaxFrames = 36000,
                 DefaultFrames = 0,
                 MaxTargets = 16,

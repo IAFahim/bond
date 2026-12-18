@@ -171,7 +171,7 @@ namespace Bond
                     {
                         if (effects[i].Frames != 0 || effects[i].Verb >= tables.VerbCount) continue;
                         VerbRow* row = tables.Verbs + effects[i].Verb;
-                        if (RuleForm.IsGrant(row->Recipe) && row->DefaultFrames == 0) open |= RuleOpen.Hold;
+                        if (RuleForm.IsGrant(row->Recipe) && row->DefaultFrames == 0 && (row->Flags & VerbFlags.EndsItself) == 0) open |= RuleOpen.Hold;
                     }
                 }
             }

@@ -17,7 +17,7 @@ namespace Bond.Author
                 case "A": case "UNIT": case "ENTERS": case "LEAVES": case "FOR": case "EVERY": case "HOLDERS": case "OF":
                 case "IF": case "AND": case "IT": case "IN": case "NOT": case "BELOW": case "ABOVE": case "AT":
                 case "MOST": case "LEAST": case "EXACTLY": case "THEN": case "FRAMES": case "TO": case "OTHER": case "WITH":
-                case "ONLY": case "ONCE": case "TOUCH": case "TRIGGER":
+                case "ONLY": case "ONCE": case "TOUCH": case "TRIGGER": case "UNTIL":
                     return true;
                 default:
                     return false;
@@ -159,6 +159,7 @@ namespace Bond.Author
                 if (i >= t.Count) return null;
                 AppendName(sb, t[i++]);
                 if (i < t.Count && IsNumber(t[i])) sb.Append(' ').Append(t[i++].Text);
+                else if (i < t.Count && !EndsEffectName(t, i)) AppendName(sb.Append(' '), t[i++]);
                 if (Is(t, i, "for", exactCase: true))
                 {
                     if (!Is(t, i + 2, "frames", exactCase: true)) return null;
@@ -329,6 +330,7 @@ namespace Bond.Author
                 if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
                 w.Name(n);
                 if (TakeNumber(out num)) w.Raw(num);
+                else if (TakeName(out Token clip)) w.Name(clip);
                 if (Word("for"))
                 {
                     if (!TakeNumber(out num) || !Word("frames")) { Fail(TextError.Expected, i); return r; }
@@ -439,6 +441,12 @@ namespace Bond.Author
         {
             if (i >= t.Count || t[i].Quoted) return false;
             return string.Equals(t[i].Text, keyword, exactCase ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool EndsEffectName(List<Token> t, int i)
+        {
+            return Is(t, i, "for", exactCase: true) || Is(t, i, "to", exactCase: true) || Is(t, i, "with", exactCase: true)
+                || Is(t, i, "AND", exactCase: true) || Is(t, i, "ONCE", exactCase: true) || Is(t, i, "HELD", exactCase: true);
         }
 
         static bool IsNumber(Token t)

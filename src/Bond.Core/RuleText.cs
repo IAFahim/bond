@@ -10,6 +10,8 @@ namespace Bond
         int NameOf(NameKind kind, uint id, Span<byte> destination);
 
         bool Find(NameKind kind, ReadOnlySpan<byte> name, out uint id);
+
+        bool TakesClip(uint verb);
     }
 
     public enum TextError : byte
@@ -138,6 +140,16 @@ namespace Bond
             }
 
             public void Number(long value) { if (At > 0) Byte((byte)' '); Digits(value); }
+
+#if NET5_0_OR_GREATER && !BOND_PORTABLE
+            [SkipLocalsInit]
+#endif
+            public void ClipOrNumber<TNames>(int id, ref TNames names) where TNames : struct, IRuleNames
+            {
+                Span<byte> name = stackalloc byte[MaxName];
+                if (names.NameOf(NameKind.Clip, (uint)id, name) > 0) Name(NameKind.Clip, (uint)id, ref names);
+                else Number(id);
+            }
 
 #if NET5_0_OR_GREATER && !BOND_PORTABLE
             [SkipLocalsInit]
@@ -355,7 +367,8 @@ namespace Bond
                     Effect* e = effects + i;
                     w.Word(i == 0 ? KwThen : KwAnd);
                     w.Name(NameKind.Verb, e->Verb, ref names);
-                    if (e->Amount != 0) w.Number(e->Amount);
+                    if (e->Amount > 0 && names.TakesClip(e->Verb)) w.ClipOrNumber(e->Amount, ref names);
+                    else if (e->Amount != 0) w.Number(e->Amount);
                     if (e->Frames != 0) { w.Word(KwFor); w.Number(e->Frames); w.Word(KwFrames); }
                     if (e->To == EffectTo.Other) { w.Word(KwTo); w.Word(KwOther); }
                     if (e->Arg0 != 0) { w.Word(KwWith); w.Number(e->Arg0); }
@@ -460,6 +473,11 @@ namespace Bond
             return r.Peek(out ReadOnlySpan<byte> token, out bool quoted, out _) && !quoted && token.Length > 0 && IsDigitOrMinus(token[0]);
         }
 
+        static bool NextIsName(ref Reader r)
+        {
+            return r.Peek(out ReadOnlySpan<byte> token, out bool quoted, out _) && (quoted || !IsKeyword(token));
+        }
+
         static int ParseCmpOp(ReadOnlySpan<byte> token)
         {
             if (token.Length == 1)
@@ -542,6 +560,12 @@ namespace Bond
             {
                 if ((e = Number(ref r, int.MinValue, int.MaxValue, out v)) != TextError.None) return e;
                 fx.Amount = (int)v;
+            }
+            else if (names.TakesClip(fx.Verb) && NextIsName(ref r))
+            {
+                if ((e = Name(ref r, NameKind.Clip, ref names, out id)) != TextError.None) return e;
+                if (id == 0 || id > int.MaxValue) return TextError.Malformed;
+                fx.Amount = (int)id;
             }
             if (r.Word(KwFor))
             {

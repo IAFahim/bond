@@ -37,6 +37,7 @@ namespace Bond.Lego
         Undo = 9,
         RevokeAll = 10,
         ArmReactor = 11,
+        StopTl = 12,
     }
 
     public enum SayLane
@@ -117,8 +118,8 @@ namespace Bond.Lego
         void BoostPower([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 10, [Param("Duration in frames (0 for permanent)")] int frames = 120, [Param("Modifier stacking shape")] SayShape shape = SayShape.Added);
         [Tool("Apply stun ticks")]
         void Stun([global::Needle.Arg(Inferred = true), Param("my_target, or a unit's name")] Utf8Text32 target, [Param("Magnitude")] int ticks = 5);
-        [Tool("Start a tl timeline")]
-        void PlayTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Duration in frames (0 for permanent)")] int frames = 60);
+        [Tool("Play a tl timeline to its end")]
+        void PlayTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Place a Gi influence stamp")]
         void PlaceAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
         [Tool("Play an SA.Animation clip")]
@@ -129,6 +130,8 @@ namespace Bond.Lego
         void Undo();
         [Tool("Revoke all grants")]
         void RevokeAll();
+        [Tool("Stop a tl timeline")]
+        void StopTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1);
     }
 
     [NeedleTools]
@@ -255,7 +258,7 @@ namespace Bond.Lego
             Admit(cmd);
         }
 
-        public void PlayTl(SayWho who = SayWho.MyTarget, int amount = 1, int frames = 60)
+        public void PlayTl(SayWho who = SayWho.MyTarget, int amount = 1, int frames = 0)
         {
             BondCommand cmd = default;
             cmd.Verb = 5;
@@ -313,6 +316,16 @@ namespace Bond.Lego
             BondCommand cmd = default;
             cmd.Verb = 10;
             cmd.Who = Who.None;
+            Admit(cmd);
+        }
+
+        public void StopTl(SayWho who = SayWho.MyTarget, int amount = 1)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 12;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
             Admit(cmd);
         }
 

@@ -415,6 +415,16 @@ namespace Bond.Tests
             T.Equal(TextError.TooMany, Parse("WHEN input Hit THEN Xyz AND Xyz AND Xyz AND Xyz AND Xyz", out d1).Error, "five effects");
             T.Equal(TextError.NeverTrue, Parse("WHEN input Hit IF Health < 5 AND Health > 7 THEN Xyz", out d1).Error, "it parses, but it could never fire");
             T.Equal(TextError.Expected, Parse("", out d1).Error, "empty text");
+            T.Check(Parse("WHEN input Hit THEN Aura \"Shield Up\" for 9 frames to other AND Heal", out d1).Ok && d1.E0.Amount == 1 && d1.E0.Frames == 9 && d1.E0.To == EffectTo.Other, "a verb that takes a clip takes its name");
+            T.Equal("WHEN input Hit THEN Aura \"Shield Up\" for 9 frames to other AND Heal", Text(ref d1), "and is written with the name");
+            T.Check(Parse("WHEN input Hit THEN Aura 1 for 9 frames to other AND Heal", out ReactorDef numbered).Ok && RuleForm.Same(ref numbered, ref d1), "the number still works and is the same rule");
+            T.Check(Parse("WHEN clip \"Shield Up\" starts THEN Aura \"HELD\" HELD", out d1).Ok && d1.E0.Amount == 2 && (d1.Flags & ReactorFlags.Held) != 0, "a quoted clip name, then the grammar word");
+            T.Equal("WHEN clip \"Shield Up\" starts THEN Aura \"HELD\" HELD", Text(ref d1), "both are written back");
+            T.Check(Parse("WHEN input Hit THEN Aura 77", out d1).Ok, "a clip number without a name parses");
+            T.Equal("WHEN input Hit THEN Aura 77", Text(ref d1), "and stays a number");
+            T.Equal(TextError.UnknownName, Parse("WHEN input Hit THEN Aura Nope", out d1).Error, "a clip the names do not have");
+            T.Equal(25, Parse("WHEN input Hit THEN Aura Nope", out d1).Position, "the error points at the clip name");
+            T.Equal(TextError.Trailing, Parse("WHEN input Hit THEN Heal Nope", out d1).Error, "other verbs take no clip name");
             T.Equal(25, Parse("WHEN input Hit IF Health << 5 THEN Xyz", out d1).Position, "the error says where: byte 25 is the bad operator");
         }
 
@@ -472,6 +482,13 @@ namespace Bond.Tests
             T.Equal("When the Spikes touch starts, for holders of FireSword, then Hit 5.", FromText("WHEN touch Spikes starts ON holders of FireSword THEN Hit 5"), "touches");
             T.Equal("When a unit enters trigger \"Goal Line\", then Heal 1.", FromText("WHEN trigger \"Goal Line\" entered THEN Heal 1"), "triggers");
             T.Equal("When a unit leaves trigger Lava, then Heal 1.", FromText("WHEN trigger Lava left THEN Heal 1"), "leaving a trigger");
+            T.Equal("When Hit is pressed, then Aura \"Shield Up\" for 9 frames to the other unit and Heal, only once.",
+                    FromText("WHEN input Hit THEN Aura \"Shield Up\" for 9 frames to other AND Heal ONCE"), "a clip name after the verb");
+            T.Equal("When the \"Shield Up\" clip starts, then Aura \"HELD\", until the trigger ends.", FromText("WHEN clip \"Shield Up\" starts THEN Aura \"HELD\" HELD"), "a clip name, held");
+            T.Check(RuleWords.Parse("when the \"Shield Up\" clip starts then Aura \"HELD\" until the trigger ends", ref names, out ReactorDef heldClip).Ok
+                    && heldClip.E0.Amount == 2 && (heldClip.Flags & ReactorFlags.Held) != 0, "a clip name is read from words");
+            T.Check(RuleWords.Parse("when the \"Shield Up\" clip starts then Aura until the trigger ends", ref names, out heldClip).Ok
+                    && heldClip.E0.Amount == 0 && (heldClip.Flags & ReactorFlags.Held) != 0, "until is not read as a clip name");
             T.Equal(TextError.UnknownName, RuleWords.Parse("When Nope is pressed, then Xyz.", ref names, out _).Error, "a name the pack does not have");
             T.Equal(5, RuleWords.Parse("When Nope is pressed, then Xyz.", ref names, out _).Position, "the error points at the word");
             T.Equal(TextError.Expected, RuleWords.Parse("When Hit is pressed, if Health is under 5, then Xyz.", ref names, out _).Error, "an operator the wording does not have");
@@ -496,6 +513,8 @@ namespace Bond.Tests
                 id = name.Length < 3 ? uint.MaxValue : (uint)(name[2] - 'A');
                 return id < 16;
             }
+
+            public bool TakesClip(uint verb) { return false; }
         }
 
         public static void Rule_words_bounds_and_failure_allocation()

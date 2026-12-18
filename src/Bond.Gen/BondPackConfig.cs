@@ -385,6 +385,8 @@ namespace Bond.Gen
                 else if (string.Equals(s, "WithPlace", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.WithPlace;
                 else if (string.Equals(s, "OwnOnly", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.OwnOnly;
                 else if (string.Equals(s, "AmountAsHostId", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.AmountAsHostId;
+                else if (string.Equals(s, "AmountIsClip", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.AmountIsClip;
+                else if (string.Equals(s, "EndsItself", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.EndsItself;
                 else if (string.Equals(s, "CausesKnown", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.CausesKnown;
                 else throw new InvalidOperationException("Unknown VerbFlags value: " + s);
             }
