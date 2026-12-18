@@ -255,6 +255,56 @@ namespace Bond.Integration.Tests
             public void Dispose() { }
         }
 
+        sealed class CountingBridge : IHostBridge
+        {
+            public string Name => "counting test";
+            public bool FailCommit;
+            public int At, Before, Cancelled, Replays, SeenAtReplayEnd;
+            public void Handle(ref BondOp op, uint target) { }
+            public void CaptureSnapshot(uint frame) { }
+            public void Step(uint frame, float deltaTime, List<Edge> edges) => At = (int)frame + 1;
+            public bool CanRestore(uint frame) => true;
+            public bool PrepareRestore(uint frame) { Before = At; At = (int)frame; return true; }
+            public bool CommitRestore(uint frame) => !FailCommit;
+            public bool RestoreSnapshot(uint frame) => true;
+            public void CancelRestore() { At = Before; Cancelled++; }
+            public void EndReplay() { Replays++; SeenAtReplayEnd = At; }
+            public void Dispose() { }
+        }
+
+        [Fact]
+        public void OnceSvAndBondWentBackNoBridgeIsPutForwardAgain()
+        {
+            var (_, pack) = TestArenaHelper.LoadLegoPack();
+            using var tables = new BondGeneratedTables();
+            var bond = BondLoop.Create(BondConfig.Default, tables.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                CountingBridge first = new(), broken = new() { FailCommit = true }, last = new();
+                driver.AddBridge(first);
+                driver.AddBridge(broken);
+                driver.AddBridge(last);
+                loop.Spawn(0);
+                for (int i = 0; i < 5; i++) driver.Tick();
+                Assert.Contains(broken.Name, Assert.Throws<InvalidOperationException>(() => driver.TryGoBack(2, out _)).Message);
+                Assert.Equal((2L, 2u), (loop.World.Frame, bond.NextFrame));
+                Assert.Equal((2, 2, 2), (first.At, broken.At, last.At));
+                Assert.Equal(0, first.Cancelled + broken.Cancelled + last.Cancelled);
+
+                broken.FailCommit = false;
+                for (int i = 0; i < 3; i++) driver.Tick();
+                Assert.Equal(0, first.Replays);
+                Assert.True(driver.RewindAndReplay(3, 5, out _), driver.RefusedBy);
+                Assert.Equal((1, 5), (first.Replays, first.SeenAtReplayEnd));
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
         [Fact]
         public void BorrowedGiPreparesTheOwnersWorldBeforeSvOrBondRewinds()
         {

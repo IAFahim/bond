@@ -87,6 +87,12 @@ namespace Bond.Unity.SvLego
             if (!HasEverythingAssigned()) { enabled = false; return; }
             ecs = UseEcs ? WorldToRunIn : null;
             UsesEcsWorld = ecs != null && ecs.IsCreated;
+            if (UsesEcsWorld && BondSvEntities.HasRenderFrameWorld(ecs.EntityManager))
+            {
+                Debug.LogError("BondSvLegoPlayground on '" + name + "': another playground already runs in world '" + ecs.Name + "'. Keep one, or turn off Use Ecs on this one.", this);
+                enabled = false;
+                return;
+            }
             if (WaitForTheScene()) return;
             Session = new BondSvLegoSession(WorldSettings, UsesEcsWorld ? ecs : null);
             Issuer = (ushort)Mathf.Clamp(WorldSettings.Issuer, 0, BondSvLegoSession.IssuerNames.Length - 1);

@@ -146,6 +146,7 @@ namespace Bond.Gen
                 int amount = 0, frames = 0;
                 uint with = 0;
                 if (e.TryGetProperty("amount", out JsonElement a) && !a.TryGetInt32(out amount)) { error = "\"amount\" is not a whole number"; return RuleReason.BadEffect; }
+                if (IsNotText(e, "clip")) { error = "\"clip\" is not a name"; return RuleReason.BadEffect; }
                 if (Str(e, "clip") is string clip)
                 {
                     if (amount != 0 || !names.TakesClip(verb)) { error = "\"clip\" does not fit this verb"; return RuleReason.BadEffect; }
@@ -155,7 +156,7 @@ namespace Bond.Gen
                 if (e.TryGetProperty("frames", out JsonElement f) && !f.TryGetInt32(out frames)) { error = "\"frames\" is not a whole number"; return RuleReason.BadDuration; }
                 if (e.TryGetProperty("with", out JsonElement w) && !w.TryGetUInt32(out with)) { error = "\"with\" is not a whole number"; return RuleReason.BadEffect; }
                 string to = Str(e, "to");
-                if (to != null && to != "self" && to != "other") { error = "\"to\" must be self or other"; return RuleReason.BadEffect; }
+                if (IsNotText(e, "to") || (to != null && to != "self" && to != "other")) { error = "\"to\" must be self or other"; return RuleReason.BadEffect; }
                 if ((why = draft.Then(verb, amount, frames, to == "other" ? EffectTo.Other : EffectTo.Self, with)) != RuleReason.None) return why;
             }
 
@@ -293,6 +294,9 @@ namespace Bond.Gen
                 return Encoding.UTF8.GetString(stream.ToArray());
             }
         }
+
+        static bool IsNotText(JsonElement e, string property) =>
+            e.ValueKind == JsonValueKind.Object && e.TryGetProperty(property, out JsonElement v) && v.ValueKind != JsonValueKind.String;
 
         static string Str(JsonElement e, string property)
         {

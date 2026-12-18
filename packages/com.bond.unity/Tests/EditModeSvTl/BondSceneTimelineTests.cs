@@ -278,6 +278,170 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(Bits(stage, s, beast), Is.EqualTo(first[55]));
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(5)]
+        public void ARewindAndReplayShowsTheSameTickAsBefore(int ticksAfterTheLastFrame)
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Entity beast = EntityOf(s, Beast);
+            s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 12; i++) s.Step();
+            for (int i = 0; i < ticksAfterTheLastFrame; i++) stage.Group.Update();
+            string shown = Bits(stage, s, beast);
+            Assert.That(s.RewindAndReplay(1), Is.True);
+            Assert.That(Bits(stage, s, beast), Is.EqualTo(shown));
+            Assert.That(s.RewindAndReplay(9), Is.True);
+            Assert.That(Bits(stage, s, beast), Is.EqualTo(shown));
+        }
+
+        sealed class RefusingBridge : IBondHostBridge
+        {
+            public bool Refuse;
+            public string Name => "refusing test";
+            public void Handle(ref BondOp op, uint target) { }
+            public void CaptureSnapshot(uint frame) { }
+            public void Step(uint frame, float deltaTime, List<Edge> edges) { }
+            public bool CanRestore(uint frame) => true;
+            public bool PrepareRestore(uint frame) => !Refuse;
+            public bool RestoreSnapshot(uint frame) => true;
+            public void Dispose() { }
+        }
+
+        [Test]
+        public void ARefusedRewindMovesNothing()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            var last = new RefusingBridge { Refuse = true };
+            s.Driver.AddBridge(last);
+            Entity beast = EntityOf(s, Beast);
+            s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 12; i++) s.Step();
+            string shown = Bits(stage, s, beast);
+            foreach (int back in new[] { 1, 4, 11 })
+            {
+                Assert.That(s.GoBack(back), Is.False);
+                Assert.That(Bits(stage, s, beast), Is.EqualTo(shown), "after a refused rewind of " + back);
+            }
+            float before = Z(stage, beast);
+            stage.Group.Update();
+            Assert.That(Z(stage, beast), Is.GreaterThan(before), "the ticks that were still owed come as if nobody asked");
+            last.Refuse = false;
+            Assert.That(s.GoBack(4), Is.True, s.Driver.RefusedBy);
+            Assert.That(Z(stage, beast), Is.LessThan(before));
+        }
+
+        [Test]
+        public void TheOldestFrameOfTheWindowCanStillBeRestored()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 600)));
+            stage.Register();
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 60, null);
+            for (uint frame = 0; frame < 20; frame++)
+            {
+                timelines.Capture(frame);
+                timelines.Step(frame, null);
+            }
+            Assert.That((timelines.CanRestore(11), timelines.CanRestore(12)), Is.EqualTo((false, true)));
+            Assert.That(timelines.PrepareRestore(12), Is.True);
+            Assert.That(timelines.Clock.Tick, Is.EqualTo(12ul));
+            timelines.CancelRestore();
+            Assert.That(timelines.Clock.Tick, Is.EqualTo(20ul));
+            for (uint frame = 12; frame < 20; frame++) Assert.That(timelines.CanRestore(frame), Is.True, "a cancelled rewind keeps frame " + frame);
+        }
+
+        [Test]
+        public void ARestartRightAfterTheEndIsHeardAsEndThenStart()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 11)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Arm(s, "WHEN clip Retreat starts THEN boost_power 20 HELD");
+            int power = s.Power(Beast);
+            var heard = new List<string>();
+            void Frame()
+            {
+                s.Step();
+                for (int i = 0; i < 3; i++) stage.Group.Update();
+                List<string> edges = ClipEdges(s);
+                Assert.That(edges.Count, Is.LessThan(2), "one frame never holds an end and the start after it: " + string.Join(",", edges));
+                heard.AddRange(edges.Select(e => e.Split(' ')[0]));
+            }
+            void Play() => s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+
+            Play();
+            while (Playing(stage, EntityOf(s, Beast)) == 0) Frame();
+            while (Playing(stage, EntityOf(s, Beast)) != 0) Frame();
+            Play();
+            for (int i = 0; i < 3; i++) Frame();
+            CollectionAssert.AreEqual(new[] { "ClipStart", "ClipEnd", "ClipStart" }, heard);
+            Assert.That(Playing(stage, EntityOf(s, Beast)), Is.EqualTo(1));
+            Assert.That(s.Power(Beast), Is.EqualTo(power + 20), "the boost of the second run holds");
+            for (int i = 0; i < 6; i++) Frame();
+            CollectionAssert.AreEqual(new[] { "ClipStart", "ClipEnd", "ClipStart", "ClipEnd" }, heard);
+            Assert.That(s.Power(Beast), Is.EqualTo(power));
+        }
+
+        [Test]
+        public void ATimelineWhoseObjectIsGoneEndsAgainInTheReplay()
+        {
+            BondSvLegoWorldSettings settings = Settings(60);
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 300)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 10; i++) s.Step();
+            stage.Entities.CompleteAllTrackedJobs();
+            stage.Entities.DestroyEntity(EntityOf(s, Beast));
+            s.Step();
+            CollectionAssert.AreEqual(new[] { "ClipEnd Retreat " + s.Units[Beast].Name }, ClipEdges(s));
+            ulong bond = s.Bond.StateHash();
+            Assert.That(s.GoBack(1), Is.True, s.Driver.RefusedBy);
+            s.Step();
+            CollectionAssert.AreEqual(new[] { "ClipEnd Retreat " + s.Units[Beast].Name }, ClipEdges(s));
+            Assert.That(s.Bond.StateHash(), Is.EqualTo(bond));
+            Assert.That(s.GoBack(5), Is.False);
+            Assert.That(s.Driver.RefusedBy, Does.Contain("was loaded or removed after that frame"));
+        }
+
+        [Test]
+        public void ARewindPastTheLoadingOfAnotherObjectIsRefused()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            for (int i = 0; i < 6; i++) s.Step();
+            stage.Entities.CompleteAllTrackedJobs();
+            stage.Entities.Instantiate(EntityOf(s, Beast));
+            for (int i = 0; i < 3; i++) s.Step();
+            Assert.That(s.GoBack(5), Is.False);
+            Assert.That(s.Driver.RefusedBy, Does.Contain("was loaded or removed after that frame"));
+            Assert.That(s.GoBack(2), Is.True, "frames after the loading are fine: " + s.Driver.RefusedBy);
+        }
+
+        [Test]
+        public void ARuleWithoutATargetPlaysNothing()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("First", settings, 0, Move("Retreat", Far)), Actor("Beast", settings, Beast, Move("Cheer", 1f)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Arm(s, "WHEN input HitButton THEN play_tl Retreat to other");
+            s.PressInput("HitButton", Beast);
+            for (int i = 0; i < 4; i++) s.Step();
+            Assert.That(Playing(stage, EntityOf(s, 0)) + Playing(stage, EntityOf(s, Beast)), Is.Zero);
+            Assert.That(s.Bond.Stats.DerivedRejected, Is.EqualTo(1));
+        }
+
         [Test]
         public void GoingBackBeforeTheStartPutsTheObjectBack()
         {
@@ -333,7 +497,7 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far), Move("Cheer", 1f)));
             stage.Register();
             using var s = new BondSvLegoSession(settings, stage.World);
-            foreach (string rule in new[] { "WHEN input HitButton THEN play_tl IntroClip", "WHEN input HitButton THEN play_tl 7", "WHEN input HitButton THEN play_tl", "WHEN clip LoopClip starts THEN play_tl Retreat" })
+            foreach (string rule in new[] { "WHEN input HitButton THEN play_tl IntroClip", "WHEN input HitButton THEN play_tl 7", "WHEN clip LoopClip starts THEN play_tl Retreat" })
             {
                 BondSvRuleCheck check = s.CheckRule(rule);
                 Assert.That(check.Ok, Is.False, rule);
@@ -341,6 +505,20 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
                 Assert.That(s.ArmRule(rule).Verdict, Is.EqualTo(Verdict.Rejected), rule);
             }
             Assert.That(s.CheckRule("WHEN input HitButton THEN play_tl Retrat").Ok, Is.False);
+            foreach ((string rule, string why) in new[]
+                     {
+                         ("WHEN input HitButton THEN play_tl", "Say which timeline of this scene play_tl means. It has: Cheer, Retreat."),
+                         ("WHEN input HitButton THEN stop_tl Retreat for 10 frames", "stop_tl happens at once, so it takes no frames."),
+                         ("WHEN input HitButton THEN play_tl Retreat for 601 frames", "play_tl lasts at most 600 frames."),
+                         ("WHEN input HitButton THEN boost_power 100000 for 60 frames", "boost_power takes a number from"),
+                     })
+            {
+                BondSvRuleCheck check = s.CheckRule(rule);
+                Assert.That((check.Ok, s.ArmRule(rule).Verdict), Is.EqualTo((false, Verdict.Rejected)), rule);
+                Assert.That(check.Summary, Does.Contain(why), rule);
+            }
+            foreach (int clip in new[] { 0, 1, 7, BondSceneClips.FirstId + 2 })
+                Assert.That(s.Say("play_tl", Beast, clip, 60, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Rejected), "clip " + clip);
             BondSvRuleCheck good = s.CheckRule("WHEN clip Cheer starts THEN play_tl Retreat AND stop_tl Cheer");
             Assert.That(good.Ok, Is.True, good.Summary);
             Assert.That(good.Exact, Is.EqualTo("WHEN clip Cheer starts THEN play_tl Retreat AND stop_tl Cheer"));
@@ -428,6 +606,25 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That((Z(stage, beast), Playing(stage, beast)), Is.EqualTo((0f, 0)));
             using var next = new BondSvLegoSession(settings, stage.World);
             Assert.That(next.SceneClips.Count, Is.EqualTo(1), "the next session finds the scene again");
+        }
+
+        [Test]
+        public void ClosingPutsTheRestBackWhenOneObjectIsGone()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)), Actor("Tank", settings, 7, Move("Guard", 1f)));
+            stage.Register();
+            Entity beast;
+            using (var s = new BondSvLegoSession(settings, stage.World))
+            {
+                beast = EntityOf(s, Beast);
+                s.Say("play_tl", Beast, BondSceneClips.FirstId + 1, 0, BondSvLegoSession.Designer, 10000);
+                for (int i = 0; i < 8; i++) s.Step();
+                Assert.That(Z(stage, beast), Is.GreaterThan(0.5f));
+                stage.Entities.DestroyEntity(EntityOf(s, 7));
+            }
+            for (int i = 0; i < 3; i++) stage.Group.Update();
+            Assert.That((Z(stage, beast), Playing(stage, beast)), Is.EqualTo((0f, 0)));
         }
 
         [Test]

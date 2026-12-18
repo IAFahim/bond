@@ -9,8 +9,8 @@ namespace Bond.Unity.Sv.Tl
     {
         public readonly BondTlStage Stage;
 
-        uint frame;
         uint asked;
+        bool prepared;
 
         public BondSvTlStageBridge(BondTlStage stage)
         {
@@ -19,7 +19,7 @@ namespace Bond.Unity.Sv.Tl
 
         public string Name => "tl.unity";
 
-        public string RestoreRefusal => Stage.WasReplaced(asked) ? Name + ", because a scene or a timeline was loaded after that frame" : Name;
+        public string RestoreRefusal => Stage.HasOtherObjects(asked) ? Name + ", because a scene, an object or a timeline was loaded or removed after that frame" : Name;
 
         public IReadOnlyList<string> ClipNames => Stage.ClipNames;
 
@@ -32,11 +32,7 @@ namespace Bond.Unity.Sv.Tl
 
         public void CaptureSnapshot(uint frame) => Stage.Capture(frame);
 
-        public void Step(uint frame, float deltaTime, List<Edge> outEdges)
-        {
-            this.frame = frame + 1;
-            Stage.Step(frame, outEdges);
-        }
+        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => Stage.Step(frame, outEdges);
 
         public bool CanRestore(uint frame)
         {
@@ -44,22 +40,24 @@ namespace Bond.Unity.Sv.Tl
             return Stage.CanRestore(frame);
         }
 
-        public bool RestoreSnapshot(uint frame)
-        {
-            if (!Stage.Restore(frame)) return false;
-            this.frame = frame;
-            return true;
-        }
+        public bool RestoreSnapshot(uint frame) => Stage.Restore(frame);
 
-        public bool PrepareRestore(uint frame) => Stage.PrepareRestore(frame, this.frame);
+        public bool PrepareRestore(uint frame) => prepared = Stage.PrepareRestore(frame);
 
         public bool CommitRestore(uint frame)
         {
-            this.frame = frame;
+            prepared = false;
             return true;
         }
 
-        public void CancelRestore() => Stage.CancelRestore();
+        public void CancelRestore()
+        {
+            if (!prepared) return;
+            prepared = false;
+            Stage.CancelRestore();
+        }
+
+        public void EndReplay() => Stage.EndReplay();
 
         public void Dispose() => Stage.Dispose();
     }

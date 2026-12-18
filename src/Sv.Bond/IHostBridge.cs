@@ -16,5 +16,6 @@ namespace Sv.Bond
         bool PrepareRestore(uint frame) => true;
         bool CommitRestore(uint frame) => RestoreSnapshot(frame);
         void CancelRestore() { }
+        void EndReplay() { }
     }
 }

@@ -117,6 +117,16 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
                 using EntityQuery tick = em.CreateEntityQuery(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<TimelineKindTick>() }, Options = EntityQueryOptions.IncludeSystems });
                 Assert.That(tick.GetSingleton<TimelineKindTick>().DroppedStarts, Is.Zero);
 
+                LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("another playground already runs in world"));
+                GameObject copy = Object.Instantiate(pg.gameObject);
+                yield return null;
+                yield return null;
+                var second = copy.GetComponent<BondSvLegoPlayground>();
+                Assert.That((second.Session, second.enabled), Is.EqualTo(((BondSvLegoSession)null, false)), "one playground per world");
+                Object.Destroy(copy);
+                uint frame = s.Frame;
+                yield return Until(() => s.Frame > frame + 2, 10f, "the first playground to run on");
+
                 pg.ResetWorld();
                 Assert.That(pg.Session, Is.Not.Null, "Reset starts again at once: the scene is already loaded");
                 Assert.That(pg.Session.SceneClips.Count, Is.EqualTo(2));

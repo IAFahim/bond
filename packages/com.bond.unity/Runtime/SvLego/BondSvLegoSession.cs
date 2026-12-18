@@ -117,7 +117,9 @@ namespace Bond.Unity.SvLego
             for (int v = 0; v < Tables.Tables.VerbCount; v++)
             {
                 VerbRow* row = Tables.Tables.Verbs + v;
-                if ((row->Flags & VerbFlags.AmountIsClip) != 0) row->Max = Math.Max(row->Max, BondSceneClips.FirstId + found.ClipNames.Count - 1);
+                if ((row->Flags & VerbFlags.AmountIsClip) == 0) continue;
+                row->Min = BondSceneClips.FirstId;
+                row->Max = BondSceneClips.FirstId + found.ClipNames.Count - 1;
             }
             Driver.Note(found.ClipNames.Count == 0 ? "timelines in the scene: none" : "timelines in the scene: " + string.Join(", ", found.ClipNames));
         }
@@ -273,29 +275,29 @@ namespace Bond.Unity.SvLego
         public BondSvRuleCheck CheckRule(string text)
         {
             BondSvRuleCheck check = BondSvRules.Check(Bond, ref Tables.Tables, ref Names, text, LaneRange);
-            string missing = check.Ok && scene != null ? ClipMissingFromScene(ref check.Definition) : null;
-            if (missing == null) return check;
+            string problem = scene != null && check.Definition.EffectCount != 0 ? ClipProblem(ref check.Definition) : null;
+            if (problem == null) return check;
             check.Ok = false;
             check.Error = TextError.UnknownName;
-            check.Summary = "No timeline in this scene is called " + missing + ". " + (SceneClips.Count == 0 ? "The scene has none." : "It has: " + string.Join(", ", SceneClips) + ".");
+            check.Summary = problem + " " + (SceneClips.Count == 0 ? "The scene has none." : "It has: " + string.Join(", ", SceneClips) + ".");
             return check;
         }
 
-        string ClipMissingFromScene(ref ReactorDef def)
+        string ClipProblem(ref ReactorDef def)
         {
             if (def.Edge == EdgeKind.ClipStart || def.Edge == EdgeKind.ClipEnd)
-                if (BondSceneClips.IndexOf(def.EdgeId, SceneClips.Count) < 0) return ClipText(def.EdgeId);
+                if (BondSceneClips.IndexOf(def.EdgeId, SceneClips.Count) < 0) return NotInScene(def.EdgeId);
             for (int i = 0; i < def.EffectCount; i++)
             {
                 Effect effect = i == 0 ? def.E0 : i == 1 ? def.E1 : i == 2 ? def.E2 : def.E3;
                 if (!Names.TakesClip(effect.Verb)) continue;
-                int clip = effect.Amount != 0 ? effect.Amount : Tables.Tables.Verbs[effect.Verb].DefaultAmount;
-                if (clip != 0 && BondSceneClips.IndexOf((uint)clip, SceneClips.Count) < 0) return ClipText((uint)clip);
+                if (effect.Amount == 0) return "Say which timeline of this scene " + NameOf(NameKind.Verb, effect.Verb) + " means.";
+                if (BondSceneClips.IndexOf((uint)effect.Amount, SceneClips.Count) < 0) return NotInScene((uint)effect.Amount);
             }
             return null;
         }
 
-        string ClipText(uint clip) => NameOf(NameKind.Clip, clip) ?? clip.ToString();
+        string NotInScene(uint clip) => "No timeline in this scene is called " + (NameOf(NameKind.Clip, clip) ?? clip.ToString()) + ".";
 
         public AdmitResult ArmRule(string text, ushort issuer = Designer, int confidenceBp = 10000)
         {

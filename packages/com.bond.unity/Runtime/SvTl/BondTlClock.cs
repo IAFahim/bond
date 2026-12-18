@@ -45,9 +45,15 @@ namespace Bond.Unity.Sv.Tl
             while (Tick < Owed) RunOne();
         }
 
-        public void Set(uint frame)
+        public void RunTo(ulong tick)
         {
-            Tick = Owed = TicksBefore(frame);
+            while (Tick < Owed && Tick < tick) RunOne();
+        }
+
+        public void Set(ulong tick, ulong owed)
+        {
+            Tick = tick;
+            Owed = owed;
         }
 
         void RunOne()

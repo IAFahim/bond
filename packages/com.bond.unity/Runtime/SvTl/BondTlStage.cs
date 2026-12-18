@@ -30,13 +30,18 @@ namespace Bond.Unity.Sv.Tl
             public OwnClip[] Clips = Array.Empty<OwnClip>();
             public ushort[] Playing = new ushort[8];
             public int PlayingCount;
+            public bool Asked;
         }
 
         struct Frame
         {
             public uint Generation;
+            public int Objects;
+            public ulong Tick;
+            public ulong Owed;
             public Edge[] Waiting;
             public int WaitingCount;
+            public ushort[] Playing;
             public BondTlVisibleState Visible;
         }
 
@@ -46,20 +51,23 @@ namespace Bond.Unity.Sv.Tl
         readonly EntityManager manager;
         readonly EntityQuery visible;
         readonly EntityQuery library;
+        readonly EntityQuery players;
         readonly BondTlHistory history;
         readonly BondTlHistory spare = new BondTlHistory(1);
+        readonly BondTlHistory before = new BondTlHistory(1);
         readonly Frame[] frames;
         readonly List<string> names = new List<string>();
         readonly Dictionary<int, Actor> actorOfUnit = new Dictionary<int, Actor>();
         readonly Dictionary<uint, Actor> actorOfSlot = new Dictionary<uint, Actor>();
         readonly List<Actor> actors = new List<Actor>();
-        readonly List<Edge> waiting = new List<Edge>(16);
         readonly HashSet<ulong> told = new HashSet<ulong>();
         readonly Action<string> note;
         readonly SystemHandle guard;
         Frame start;
         Frame undo;
-        uint undoFrame;
+        ulong shown;
+        List<Edge> waiting = new List<Edge>(16);
+        List<Edge> later = new List<Edge>(16);
         ushort[] liveIds = new ushort[16];
         ushort[] nowPlaying = new ushort[8];
         bool disposed;
@@ -71,6 +79,7 @@ namespace Bond.Unity.Sv.Tl
             manager = world.EntityManager;
             visible = BondTlVisibleState.Query(manager);
             library = manager.CreateEntityQuery(ComponentType.ReadOnly<TimelineLibrary>());
+            players = manager.CreateEntityQuery(ComponentType.ReadOnly<Playback>());
             int window = Math.Max(8, historyFrames);
             history = new BondTlHistory(window);
             frames = new Frame[window];
@@ -151,25 +160,26 @@ namespace Bond.Unity.Sv.Tl
         public void Handle(ref BondOp op, uint target)
         {
             if (disposed) return;
-            uint slot = target == BondIds.NoSlot ? 0u : target;
             ushort clip = BondTlHost.TimelineOf(op);
-            if (!actorOfSlot.TryGetValue(slot, out Actor actor) || !manager.Exists(actor.Entity) || !manager.HasBuffer<TimelineRequest>(actor.Entity))
+            if (target == BondIds.NoSlot)
             {
-                Tell(slot, clip, "slot " + slot + " has no object in the scene that can play a timeline. Add a Bond Unit to an object with a Playable Director.");
+                if (IsNews(target, clip)) Tell("a rule asked for " + Shown(clip) + " but named no unit to play it on.");
                 return;
             }
-            ushort live = 0;
-            if (clip != 0)
+            if (!actorOfSlot.TryGetValue(target, out Actor actor) || !manager.Exists(actor.Entity) || !manager.HasBuffer<TimelineRequest>(actor.Entity))
             {
-                live = LiveIdOf(actor, clip);
-                if (live == 0)
-                {
-                    Tell(slot, clip, "'" + NameOf(manager, actor.Entity) + "' has no timeline called " + Shown(clip) + ". Add it to Also Plays on its Playable Director.");
-                    return;
-                }
+                if (IsNews(target, clip)) Tell("slot " + target + " has no object in the scene that can play a timeline. Add a Bond Unit to an object with a Playable Director.");
+                return;
+            }
+            ushort live = clip == 0 ? (ushort)0 : LiveIdOf(actor, clip);
+            if (clip != 0 && live == 0)
+            {
+                if (IsNews(target, clip)) Tell("'" + NameOf(manager, actor.Entity) + "' has no timeline called " + Shown(clip) + ". Add it to Also Plays on its Playable Director.");
+                return;
             }
             BondOp request = op;
             request.A = live;
+            actor.Asked = true;
             BondTlHost.Request(manager.GetBuffer<TimelineRequest>(actor.Entity), request);
         }
 
@@ -177,8 +187,19 @@ namespace Bond.Unity.Sv.Tl
         {
             if (disposed) return;
             Clock.Allow(frame);
-            outEdges?.AddRange(waiting);
-            waiting.Clear();
+            later.Clear();
+            for (int i = 0; i < waiting.Count; i++)
+                if (EndedBefore(i)) later.Add(waiting[i]);
+                else outEdges?.Add(waiting[i]);
+            (waiting, later) = (later, waiting);
+        }
+
+        bool EndedBefore(int at)
+        {
+            Edge edge = waiting[at];
+            for (int i = 0; i < at; i++)
+                if (waiting[i].Kind == EdgeKind.ClipEnd && waiting[i].Id == edge.Id && waiting[i].Slot == edge.Slot) return true;
+            return false;
         }
 
         public void Capture(uint frame)
@@ -189,48 +210,76 @@ namespace Bond.Unity.Sv.Tl
             Save(ref frames[frame % (uint)frames.Length]);
         }
 
-        public bool CanRestore(uint frame) => !disposed && history.Has(frame) && frames[frame % (uint)frames.Length].Generation == Generation;
+        public bool CanRestore(uint frame) => !disposed && history.Has(frame) && SameObjects(in frames[frame % (uint)frames.Length]);
 
-        public bool WasReplaced(uint frame) => !disposed && history.Has(frame) && frames[frame % (uint)frames.Length].Generation != Generation;
+        public bool HasOtherObjects(uint frame) => !disposed && history.Has(frame) && !SameObjects(in frames[frame % (uint)frames.Length]);
+
+        bool SameObjects(in Frame then) => then.Generation == Generation && then.Objects == players.CalculateEntityCountWithoutFiltering();
 
         public bool Restore(uint frame)
         {
             if (!CanRestore(frame) || !history.Restore(manager, frame)) return false;
-            Load(in frames[frame % (uint)frames.Length], frame);
+            Load(in frames[frame % (uint)frames.Length]);
             return true;
         }
 
-        public bool PrepareRestore(uint frame, uint now)
+        public bool PrepareRestore(uint frame)
         {
             if (!CanRestore(frame)) return false;
-            undoFrame = now;
-            Clock.CatchUpTo(now);
-            history.Capture(manager, now);
+            shown = Clock.Tick;
+            before.Capture(manager, 0);
             Save(ref undo);
-            return Restore(frame);
+            if (Restore(frame)) return true;
+            CancelRestore();
+            return false;
         }
 
         public void CancelRestore()
         {
-            if (history.Restore(manager, undoFrame)) Load(in undo, undoFrame);
+            if (before.Restore(manager, 0)) Load(in undo);
+        }
+
+        public void EndReplay()
+        {
+            if (!disposed) Clock.RunTo(shown);
         }
 
         void Save(ref Frame into)
         {
             into.Generation = Generation;
+            into.Objects = players.CalculateEntityCountWithoutFiltering();
+            into.Tick = Clock.Tick;
+            into.Owed = Clock.Owed;
             if (into.Waiting == null || into.Waiting.Length < waiting.Count) into.Waiting = new Edge[Math.Max(8, waiting.Count * 2)];
             waiting.CopyTo(into.Waiting);
             into.WaitingCount = waiting.Count;
+            int room = 0;
+            foreach (Actor actor in actors) room += 1 + actor.PlayingCount;
+            if (into.Playing == null || into.Playing.Length < room) into.Playing = new ushort[room + actors.Count * 2];
+            int at = 0;
+            foreach (Actor actor in actors)
+            {
+                into.Playing[at++] = (ushort)actor.PlayingCount;
+                Array.Copy(actor.Playing, 0, into.Playing, at, actor.PlayingCount);
+                at += actor.PlayingCount;
+            }
             into.Visible.Capture(manager, visible);
         }
 
-        void Load(in Frame from, uint frame)
+        void Load(in Frame from)
         {
             from.Visible.Restore(manager);
             waiting.Clear();
             for (int i = 0; i < from.WaitingCount; i++) waiting.Add(from.Waiting[i]);
-            Clock.Set(frame);
-            foreach (Actor actor in actors) actor.PlayingCount = Collect(actor, ref actor.Playing);
+            Clock.Set(from.Tick, from.Owed);
+            int at = 0;
+            foreach (Actor actor in actors)
+            {
+                actor.PlayingCount = from.Playing[at++];
+                if (actor.Playing.Length < actor.PlayingCount) actor.Playing = new ushort[actor.PlayingCount * 2];
+                Array.Copy(from.Playing, at, actor.Playing, 0, actor.PlayingCount);
+                at += actor.PlayingCount;
+            }
         }
 
         void AfterTick()
@@ -304,7 +353,7 @@ namespace Bond.Unity.Sv.Tl
             {
                 if (!manager.HasBuffer<TlTimelineSet>(actor.Entity))
                 {
-                    Tell(actor.Slot, 0, "'" + NameOf(manager, actor.Entity) + "' has a Bond Unit but no Tl timeline to play. Give it a Playable Director with a timeline made by Create > Tl > Timeline.");
+                    Tell("'" + NameOf(manager, actor.Entity) + "' has a Bond Unit but no Tl timeline to play. Give it a Playable Director with a timeline made by Create > Tl > Timeline.");
                     continue;
                 }
                 DynamicBuffer<TlTimelineSet> set = manager.GetBuffer<TlTimelineSet>(actor.Entity, true);
@@ -360,10 +409,9 @@ namespace Bond.Unity.Sv.Tl
             return index >= 0 ? "'" + names[index] + "'" : "number " + clip;
         }
 
-        void Tell(uint slot, ushort clip, string text)
-        {
-            if (told.Add(((ulong)slot << 16) | clip)) note?.Invoke("tl: " + text);
-        }
+        bool IsNews(uint slot, ushort clip) => told.Add(((ulong)slot << 16) | clip);
+
+        void Tell(string text) => note?.Invoke("tl: " + text);
 
         static void Error(string text) => UnityEngine.Debug.LogError("Bond: " + text);
 
@@ -379,11 +427,11 @@ namespace Bond.Unity.Sv.Tl
             BondTlStageGuard.Leave(World, guard);
             manager.CompleteAllTrackedJobs();
             Clock.Release();
-            if (start.Generation == Generation && spare.Restore(manager, 0)) start.Visible.Restore(manager);
-            else
-                foreach (Actor actor in actors)
-                    if (manager.Exists(actor.Entity) && manager.HasBuffer<TimelineRequest>(actor.Entity))
-                        manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
+            bool back = start.Generation == Generation && spare.Restore(manager, 0);
+            start.Visible.Restore(manager);
+            foreach (Actor actor in actors)
+                if (!back && actor.Asked && manager.Exists(actor.Entity) && manager.HasBuffer<TimelineRequest>(actor.Entity))
+                    manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
             Free();
         }
 
@@ -399,8 +447,10 @@ namespace Bond.Unity.Sv.Tl
             disposed = true;
             visible.Dispose();
             library.Dispose();
+            players.Dispose();
             history.Dispose();
             spare.Dispose();
+            before.Dispose();
             start.Visible.Dispose();
             undo.Visible.Dispose();
             for (int i = 0; i < frames.Length; i++) frames[i].Visible.Dispose();
