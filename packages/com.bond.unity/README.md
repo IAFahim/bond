@@ -166,8 +166,12 @@ What to know:
   to change.
 - While the playground runs, every tl timeline in that world follows its clock: pause, speed, *Rewind* and *Back*
   move them all. When it ends, tl runs on its own clock again and the objects are back where they were.
-- The playground waits for SubScenes that are still loading. One that loads later joins after *Reset*, and frames
-  from before it loaded can no longer be gone back to; the trace says so.
+- The playground waits for SubScenes that are still loading. One that loads later joins after *Reset*.
+- A rewind cannot go back past a moment when an object with a timeline was loaded or removed. The trace says so, and
+  nothing moves.
+- A rule that could never act is refused when you check it, with the reason: `stop_tl Retreat for 10 frames`, or
+  `play_tl` without a name.
+- One playground runs per world. A second one says so in the Console and turns itself off.
 - With no Bond Unit in the scene nothing changes: `play_tl` still drives the 8 numbered stand-ins.
 
 ## The Influence playground: a Tl timeline leads a Gi crowd
@@ -541,9 +545,13 @@ With `com.sv.unity.v4`, `com.tl.unity` and `com.tl.pack.motion` installed (`Test
 | `RewindAndReplayGiveTheSameBits` | At 20, 50, 60 and 120 frames per second, going back and running on gives the same transform, playback, edges and sv digest on every frame, also when the first run was pulled by Unity's fixed step and the replay was not. |
 | `AReplayFromBeforeTheStartPlaysItAgain`, `GoingBackBeforeTheStartPutsTheObjectBack` | A rewind past the start puts the object back, and the replay plays it again to the same bits. |
 | `AnExactRuleWithSceneNamesChecksToItselfAndToTheSameHash`, `ATimelineWithSpacesInItsNamePlaysAndIsHeard` | Rules with scene names, also with spaces, go to words and back to the same text and hash, and play. The numbered stand-ins are not made. |
+| `ARewindAndReplayShowsTheSameTickAsBefore`, `ARefusedRewindMovesNothing`, `TheOldestFrameOfTheWindowCanStillBeRestored` | A replay ends on the tick that was on screen, not one or two behind; a rewind that another bridge refuses changes nothing; the whole history window works. |
+| `ARestartRightAfterTheEndIsHeardAsEndThenStart` | A timeline that ends and starts again between two frames is heard as an end, then a start, so a held grant of the second run stays. |
+| `ATimelineWhoseObjectIsGoneEndsAgainInTheReplay`, `ARewindPastTheLoadingOfAnotherObjectIsRefused` | A destroyed object's end comes again in the replay; going back past a load or a removal is refused with the reason. |
+| `ARuleWithoutATargetPlaysNothing` | `play_tl Retreat to other` with nobody else involved plays on no unit. |
 | `StopTlStopsItAndAGrantedPlayEndsWhenItIsTakenBack` | `stop_tl` and a revoked grant both end it. |
 | `ARuleThatNamesATimelineTheSceneDoesNotHaveIsRefusedAndListsTheOnesItHas` | An unknown name is refused with the scene's list; pack rules keep their hashes. |
-| `ClosingTheSessionPutsTheSceneAndTheClockBack`, `TheWorldMayCloseBeforeTheSession` | Ending the playground gives back tl's clock and the objects' places; a world that closes first is safe. |
+| `ClosingTheSessionPutsTheSceneAndTheClockBack`, `ClosingPutsTheRestBackWhenOneObjectIsGone`, `TheWorldMayCloseBeforeTheSession` | Ending the playground gives back tl's clock and the objects' places; a world that closes first is safe. |
 | `ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack` | The built scene in Play mode: SubScene loading, HUD, rule, movement, edges, rewind, pause, *Return* and Reset. |
 
 In Play mode, on the built playground (`Tests/PlayModeInfluence`, also `com.tl.unity`):
