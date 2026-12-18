@@ -133,7 +133,7 @@ namespace Bond.Unity.SvLego
             for (int v = 0; v < Tables.Tables.VerbCount; v++)
             {
                 VerbRow* row = Tables.Tables.Verbs + v;
-                bool namesAMotion = row->HostKind == (OpKind)BondPorts.SaPlayClip || row->HostKind == (OpKind)BondPorts.SaTransition;
+                bool namesAMotion = row->HostKind == (OpKind)BondPorts.SaPlayClip || row->HostKind == (OpKind)BondPorts.SaTransition || row->HostKind == (OpKind)BondPorts.SaStop;
                 if (namesAMotion && row->Max < found.MostClips - 1) row->Max = found.MostClips - 1;
             }
             Driver.Note("SA characters in the scene: " + string.Join(", ", found.Characters));

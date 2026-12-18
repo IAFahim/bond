@@ -214,10 +214,10 @@ namespace Bond.Unity.Sv.SaScene
         public void Handle(ref BondOp op, uint target)
         {
             if (!BondPorts.IsSa((byte)op.Kind) || !characterOfSlot.TryGetValue(target, out Character character)) return;
-            bool namesAClip = op.Kind == (OpKind)BondPorts.SaPlayClip || op.Kind == (OpKind)BondPorts.SaTransition;
+            bool namesAClip = op.Kind == (OpKind)BondPorts.SaPlayClip || op.Kind == (OpKind)BondPorts.SaTransition || op.Kind == (OpKind)BondPorts.SaStop;
             if (namesAClip && op.A >= character.ClipCount)
             {
-                TellOnce(character, op.A, "unit " + character.Unit + " has no motion " + op.A + ": '" + NameOf(manager, character.Entity) + "' has " + character.ClipCount + (character.ClipCount == 1 ? " clip (0)" : " clips (0 to " + (character.ClipCount - 1) + ")") + ". Nothing plays.");
+                TellOnce(character, op.A, "unit " + character.Unit + " has no motion " + op.A + ": '" + NameOf(manager, character.Entity) + "' has " + character.ClipCount + ClipsItHas(character.ClipCount) + ". Bond leaves it as it is.");
                 return;
             }
             var motion = new SaMotionBridge(character.Clips);
@@ -279,6 +279,8 @@ namespace Bond.Unity.Sv.SaScene
             for (int i = 0; i < playing; i++)
                 shown[i] = new BondSaClip { Value = ToShown(row[i], clipAssets, maskAssets) };
         }
+
+        static string ClipsItHas(int count) => count == 0 ? " clips" : count == 1 ? " clip (0)" : " clips (0 to " + (count - 1) + ")";
 
         void TellOnce(Character character, ushort clip, string text)
         {
