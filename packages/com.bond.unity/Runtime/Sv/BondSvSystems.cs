@@ -28,10 +28,10 @@ namespace Bond.Unity.Sv
             manager.DestroyEntity(handleEntity);
         }
 
-        public static bool HasRenderFrameWorld(EntityManager manager)
+        public static bool HasDriver(EntityManager manager)
         {
-            using var query = new EntityQueryBuilder(Allocator.Temp).WithAll<SvWorldHandle>().WithAbsent<SvFixedStep>().Build(manager);
-            return !query.IsEmptyIgnoreFilter;
+            using EntityQuery published = manager.CreateEntityQuery(ComponentType.ReadOnly<BondSvHandle>());
+            return !published.IsEmptyIgnoreFilter;
         }
 
         public static IBondSvDriver DriverOf(in BondSvHandle handle) =>

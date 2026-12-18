@@ -87,7 +87,7 @@ namespace Bond.Unity.SvLego
             if (!HasEverythingAssigned()) { enabled = false; return; }
             ecs = UseEcs ? WorldToRunIn : null;
             UsesEcsWorld = ecs != null && ecs.IsCreated;
-            if (UsesEcsWorld && BondSvEntities.HasRenderFrameWorld(ecs.EntityManager))
+            if (UsesEcsWorld && BondSvEntities.HasDriver(ecs.EntityManager))
             {
                 Debug.LogError("BondSvLegoPlayground on '" + name + "': another playground already runs in world '" + ecs.Name + "'. Keep one, or turn off Use Ecs on this one.", this);
                 enabled = false;
