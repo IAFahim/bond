@@ -143,6 +143,33 @@ by needle-cs's `tools/pack-unity.sh` and is not in git. Do not commit the manife
 `packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
 bond repo; a rule row that does not build stops it with the row and the reason.
 
+## Rules play your own timelines
+
+With `com.sv.unity.v4`, `com.tl.unity` and `com.tl.pack.motion` installed, a rule can start, stop and listen to a
+timeline by its name: `WHEN input HitButton IF Health < 50% of MaxHealth THEN play_tl Retreat`.
+
+**See it.** Open `Assets/BondTimelineUnit/Bond Timeline Unit.unity`, or choose *Bond > Build Timeline Unit
+Playground*. That folder's
+[`Designer Guide.md`](../../unity/BondPlayground/Assets/BondTimelineUnit/Designer%20Guide.md) has the steps to try it,
+change it, and put it on your own object.
+
+**On your own object.** Give it a **Playable Director** with the timeline, put it in a SubScene, and add **Bond > Bond
+Unit**: its **World Settings** is the playground's settings asset, and **Unit** is the cast member it is. The file name
+of the timeline is the name rules use. Timelines under *Also Plays* and the ones a timeline continues with count too.
+
+What to know:
+
+- `play_tl` with no duration plays to the timeline's own end and leaves no grant behind. `for 40 frames` stops it
+  earlier, and so does `stop_tl`.
+- Each unit plays its own timeline of that name. A unit that has none says so in the trace, once. Two different
+  timelines with one name on one unit, two objects for one unit, and a unit outside the cast are errors that say what
+  to change.
+- While the playground runs, every tl timeline in that world follows its clock: pause, speed, *Rewind* and *Back*
+  move them all. When it ends, tl runs on its own clock again and the objects are back where they were.
+- The playground waits for SubScenes that are still loading. One that loads later joins after *Reset*, and frames
+  from before it loaded can no longer be gone back to; the trace says so.
+- With no Bond Unit in the scene nothing changes: `play_tl` still drives the 8 numbered stand-ins.
+
 ## The Influence playground: a Tl timeline leads a Gi crowd
 
 A Leader walks a square. 600 followers crowd round it while it pulls, then go to the marks it left behind.
@@ -441,6 +468,8 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/UI/` | HUD (`BondPanel.uxml`, `.uss`, `BondPanelController`). |
 | `Runtime/Timeline/` | Optional `BOND_TL_UNITY`-gated `tl.unity` track/clip (`BondCommandClip`), Burst `BondCueSystem`, and `BondTlHost : IHostOpHandler` with exact snapshot/restore. |
 | `Runtime/SvTl/`, `SvGi/`, `SvSa/` | Optional isolated host-library bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with no cross-library coupling. |
+| `Runtime/SvTl/BondTlStage.cs`, `BondTlClock.cs` | Rules on the scene's own timelines: the names, the requests, the clip edges and the snapshots; and the rate manager that lets tl run only the ticks Bond's frames allow. |
+| `Runtime/SvLego/BondUnitAuthoring.cs`, `Editor/Sv/BondUnit*.cs`, `Editor/SvTl/` | The *Bond Unit* component, its baker and Inspector, and *Bond > Build Timeline Unit Playground*. |
 | `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets `Emission.AuraGain` as its emitter gain whenever the aura changes (clamped to Gi's ±16), and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. Tl owns the gain of such an emitter. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
 | `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
 | `Editor/Timeline/` | Optional `BOND_TL_UNITY`-gated showcase timeline asset builder (`BondShowcaseTimelineBuilder`). |
@@ -456,6 +485,7 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 |---|---|
 | `BondDrivesTheLegoSvWorldAroundSvStepSystem` | Through the ECS systems on the real Lego sv world: Bond and sv count the same frames; a pack rule fires on an input edge and its grant lands in sv; a hit goes through sv's rules; rewind 30 frames and replay gives the same sv digest and Bond state, with an input pressed inside those 30 frames; the timed grant closes after 180 frames. |
 | `EveryPackRuleHasItsRowsHashAndArms` | Each rule of `rules.bond.json` parses in Unity to its row's hash and arms. |
+| `GoingBackFurtherThanTheStartKeepsTheCast` | Going back further than the start stops at frame 1, with every unit still there, and replays to the same digest. |
 | `WordsAndExactTextArmTheSameRule` | A rule in words and in exact text check to the same exact text and arm; an unknown name is refused; the loop trap is reported. |
 | `APlayersUnsureCommandWaitsForConfirm` | A Player's hit at 5000 bp waits for Confirm and does nothing until then; at 1000 bp it is refused. |
 | `SvPlaygroundSceneRunsAndTheHudDrivesIt` | The built scene runs on its own through the ECS systems; the HUD has a row per unit and a button per verb; a verb button hits a unit in sv; a rule typed in words arms and fires; rewind and replay from the HUD gives the same digest. |
@@ -502,6 +532,18 @@ The Influence playground's wiring (`Tests/EditModeInfluence`, same packages):
 | `ACrowdWithoutAFollowerPrefabSaysWhatToAssignAndBakesNothing` | Crowd settings with no Follower Prefab log an error naming them and bake no spawner. |
 | `AFollowerWithoutAGradientSensorSaysWhatToAddAndBakesNothing` | A follower without a gradient Gi Sensor logs an error and bakes no follower. |
 | `TheCrowdInspectorNamesAProfileWithoutTheGradientBindingAndIsQuietWithIt` | The *Crowd* Inspector flags a profile with no binding that writes the sensed slope, is quiet once there is one, and notes Speed 0. |
+
+With `com.sv.unity.v4`, `com.tl.unity` and `com.tl.pack.motion` installed (`Tests/EditModeSvTl`, `Tests/PlayModeSvTl`):
+
+| Test | What it proves |
+|---|---|
+| `ARulePlaysTheScenesTimelineByNameAndHearsItStartAndEnd` | A baked object's own timeline starts from a rule, moves it, and raises one `ClipStart` and one `ClipEnd`; it lasts as long as it was drawn and leaves no grant; a rule on the clip's end fires. |
+| `RewindAndReplayGiveTheSameBits` | At 20, 50, 60 and 120 frames per second, going back and running on gives the same transform, playback, edges and sv digest on every frame, also when the first run was pulled by Unity's fixed step and the replay was not. |
+| `AReplayFromBeforeTheStartPlaysItAgain`, `GoingBackBeforeTheStartPutsTheObjectBack` | A rewind past the start puts the object back, and the replay plays it again to the same bits. |
+| `StopTlStopsItAndAGrantedPlayEndsWhenItIsTakenBack` | `stop_tl` and a revoked grant both end it. |
+| `ARuleThatNamesATimelineTheSceneDoesNotHaveIsRefusedAndListsTheOnesItHas` | An unknown name is refused with the scene's list; pack rules keep their hashes. |
+| `ClosingTheSessionPutsTheSceneAndTheClockBack`, `TheWorldMayCloseBeforeTheSession` | Ending the playground gives back tl's clock and the objects' places; a world that closes first is safe. |
+| `ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack` | The built scene in Play mode: SubScene loading, HUD, rule, movement, edges, rewind, pause, *Return* and Reset. |
 
 In Play mode, on the built playground (`Tests/PlayModeInfluence`, also `com.tl.unity`):
 
