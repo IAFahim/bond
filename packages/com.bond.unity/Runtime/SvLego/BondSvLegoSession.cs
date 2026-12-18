@@ -343,16 +343,20 @@ namespace Bond.Unity.SvLego
 
         public void Step() => Driver.Tick();
 
-        public bool RewindAndReplay(int frames)
+        const uint FirstFrameWithTheCast = 1;
+
+        uint FramesAgo(int frames)
         {
             uint now = Driver.Frame;
-            return Driver.Rewind(now > (uint)frames ? now - (uint)frames : 0u);
+            uint at = now > (uint)frames ? now - (uint)frames : 0u;
+            return Math.Min(now, Math.Max(FirstFrameWithTheCast, at));
         }
+
+        public bool RewindAndReplay(int frames) => Driver.Rewind(FramesAgo(frames));
 
         public bool GoBack(int frames)
         {
-            uint now = Driver.Frame;
-            bool ok = Driver.GoBack(now > (uint)frames ? now - (uint)frames : 0u, out uint at);
+            bool ok = Driver.GoBack(FramesAgo(frames), out uint at);
             if (ok) Driver.Note("went back to frame " + at + "; running on replays what was said");
             return ok;
         }
