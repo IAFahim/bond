@@ -447,7 +447,9 @@ namespace Bond.Unity.Sv.Tl
             foreach (Actor actor in actors)
             {
                 if (!actor.Asked || !manager.Exists(actor.Entity) || !manager.HasBuffer<TimelineRequest>(actor.Entity)) continue;
-                manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
+                DynamicBuffer<TimelineRequest> requests = manager.GetBuffer<TimelineRequest>(actor.Entity);
+                if (actor.PlayingCount == 0 && requests.Length == 0) continue;
+                requests.Add(TimelineRequest.StopAll(-1));
                 stops = true;
             }
             if (!stops) return;

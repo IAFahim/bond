@@ -349,10 +349,11 @@ namespace Sv.Bond
                 pendingInputs.CopyTo(waiting);
                 pendingInputs.Clear();
             }
-            for (int i = 0; i < bridges.Count; i++)
-                bridges[i].BeginReplay();
+            int begun = 0;
             try
             {
+                for (; begun < bridges.Count; begun++)
+                    bridges[begun].BeginReplay();
                 bool back = TryGoBack(targetFrame, out at);
                 if (back)
                     while (Bond.NextFrame < replayTo)
@@ -365,8 +366,8 @@ namespace Sv.Bond
             {
                 if (waiting != null)
                     RecycleInputFrame(waiting);
-                for (int i = 0; i < bridges.Count; i++)
-                    bridges[i].EndReplay();
+                while (begun > 0)
+                    bridges[--begun].EndReplay();
             }
         }
 
