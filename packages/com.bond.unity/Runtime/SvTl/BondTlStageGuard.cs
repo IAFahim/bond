@@ -1,21 +1,37 @@
+using System;
+using System.Runtime.InteropServices;
 using Unity.Entities;
 
 namespace Bond.Unity.Sv.Tl
 {
     [DisableAutoCreation]
-    sealed partial class BondTlStageGuard : SystemBase
+    partial struct BondTlStageGuard : ISystem
     {
-        internal BondTlStage Stage;
+        IntPtr stage;
 
-        protected override void OnUpdate()
+        public static SystemHandle Watch(World world, BondTlStage stage)
         {
+            SystemHandle guard = world.CreateSystem<BondTlStageGuard>();
+            world.Unmanaged.GetUnsafeSystemRef<BondTlStageGuard>(guard).stage = GCHandle.ToIntPtr(GCHandle.Alloc(stage));
+            return guard;
         }
 
-        protected override void OnDestroy()
+        public static void Leave(World world, SystemHandle guard)
         {
-            BondTlStage stage = Stage;
-            Stage = null;
-            stage?.WorldCloses();
+            world.Unmanaged.GetUnsafeSystemRef<BondTlStageGuard>(guard).Take();
+            world.DestroySystem(guard);
+        }
+
+        public void OnDestroy(ref SystemState state) => Take()?.WorldCloses();
+
+        BondTlStage Take()
+        {
+            if (stage == IntPtr.Zero) return null;
+            GCHandle handle = GCHandle.FromIntPtr(stage);
+            stage = IntPtr.Zero;
+            var watched = (BondTlStage)handle.Target;
+            handle.Free();
+            return watched;
         }
     }
 }

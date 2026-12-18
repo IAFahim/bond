@@ -56,7 +56,7 @@ namespace Bond.Unity.Sv.Tl
         readonly List<Edge> waiting = new List<Edge>(16);
         readonly HashSet<ulong> told = new HashSet<ulong>();
         readonly Action<string> note;
-        readonly BondTlStageGuard guard;
+        readonly SystemHandle guard;
         Frame start;
         Frame undo;
         uint undoFrame;
@@ -87,7 +87,7 @@ namespace Bond.Unity.Sv.Tl
             start.Visible.Capture(manager, visible);
             spare.Capture(manager, 0);
             Clock = new BondTlClock(world.GetOrCreateSystemManaged<TlSimulationGroup>(), rate, (uint)Math.Max(1, framesPerSecond), AfterTick);
-            guard = world.AddSystemManaged(new BondTlStageGuard { Stage = this });
+            guard = BondTlStageGuard.Watch(world, this);
         }
 
         public IReadOnlyList<string> ClipNames => names;
@@ -376,8 +376,7 @@ namespace Bond.Unity.Sv.Tl
         public void Dispose()
         {
             if (disposed) return;
-            guard.Stage = null;
-            World.DestroySystemManaged(guard);
+            BondTlStageGuard.Leave(World, guard);
             manager.CompleteAllTrackedJobs();
             Clock.Release();
             if (start.Generation == Generation && spare.Restore(manager, 0)) start.Visible.Restore(manager);
