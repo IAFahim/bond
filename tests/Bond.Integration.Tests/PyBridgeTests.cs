@@ -312,7 +312,9 @@ namespace Bond.Integration.Tests
 
             var fast = new List<Edge>();
             var slow = new List<Edge>();
-            int total = 0;
+            var scan = new List<Edge>();
+            var indexed = new List<Edge>();
+            int total = 0, skipped = 0;
             for (int f = 0; f < Frames; f++)
             {
                 for (int k = 0; k < 6; k++)
@@ -332,14 +334,22 @@ namespace Bond.Integration.Tests
                 {
                     fast.Clear();
                     slow.Clear();
+                    scan.Clear();
+                    indexed.Clear();
                 }
                 state.Step(Dt, fast);
                 fixed (ushort* tp = tags)
                     PyEdges.TranslateSlow(state.World->Events.Ptr, state.World->Events.Length, state.SlotBodies, Slots, tp, tags.Length, slow);
+                PyEdges.Translate(state.World->Events.Ptr, state.World->Events.Length, state.LinkTable, state.LinkCount, scan);
                 Assert.Equal(slow, fast);
+                PyEdges.Translate(state.World->Events.Ptr, state.World->Transitions.Ptr, state.World->Transitions.Length, state.LinkTable, state.LinkCount, indexed);
+                Assert.Equal(slow, scan);
+                Assert.Equal(slow, indexed);
+                skipped += state.World->Events.Length - state.World->Transitions.Length;
                 total += fast.Count;
             }
             Assert.True(total > 50, "edges: " + total);
+            Assert.True(skipped > 50, "stays: " + skipped);
         }
 
         static ulong Hash(PyBridgeState state) => state.World->Digest();

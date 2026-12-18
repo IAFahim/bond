@@ -41,17 +41,7 @@ namespace Sv.Bond
                     uint far = (uint)e[Lookahead].BodyB;
                     if (far < (uint)linkCount) Sse.Prefetch0(links + far);
                 }
-                uint kind = e->Kind;
-                if (kind == ContactKind.Stay) continue;
-                uint a = (uint)e->BodyA, b = (uint)e->BodyB;
-                if ((a | b) >= (uint)linkCount && (a >= (uint)linkCount || b >= (uint)linkCount)) continue;
-                ulong la = *(ulong*)(links + a);
-                ulong lb = *(ulong*)(links + b);
-                uint slotA = (uint)la, slotB = (uint)lb;
-                uint tagA = (uint)(la >> 32) & 0xffff, tagB = (uint)(lb >> 32) & 0xffff;
-                bool toA = slotA != BondIds.NoSlot && tagB != PyLink.NoTag;
-                bool toB = slotB != BondIds.NoSlot && tagA != PyLink.NoTag;
-                if (!(toA | toB)) continue;
+                if (e->Kind == ContactKind.Stay) continue;
                 if (cursor + 2 > room)
                 {
                     CollectionsMarshal.SetCount(edges, cursor);
@@ -60,11 +50,60 @@ namespace Sv.Bond
                     dst = ref MemoryMarshal.GetReference(CollectionsMarshal.AsSpan(edges));
                     room = edges.Count;
                 }
-                ulong head = (ulong)(8u + ((uint)e->IsTrigger << 1) + (kind >> 1)) << 48;
-                if (toA) Write(ref Unsafe.Add(ref dst, cursor++), slotA, slotB, head | ((ulong)tagB << 32));
-                if (toB) Write(ref Unsafe.Add(ref dst, cursor++), slotB, slotA, head | ((ulong)tagA << 32));
+                cursor = Emit(e, links, linkCount, ref dst, cursor);
             }
             CollectionsMarshal.SetCount(edges, cursor);
+        }
+
+        [SkipLocalsInit]
+        public static void Translate(ContactEvent* events, int* index, int count, PyLink* links, int linkCount, List<Edge> edges)
+        {
+            int cursor = edges.Count;
+            CollectionsMarshal.SetCount(edges, edges.Capacity);
+            ref Edge dst = ref MemoryMarshal.GetReference(CollectionsMarshal.AsSpan(edges));
+            int room = edges.Count;
+            int ahead = count - Lookahead;
+            int near = count - Lookahead / 2;
+            for (int k = 0; k < count; k++)
+            {
+                if (Sse.IsSupported)
+                {
+                    if (k < ahead) Sse.Prefetch0(events + index[k + Lookahead]);
+                    if (k < near)
+                    {
+                        uint far = (uint)events[index[k + Lookahead / 2]].BodyB;
+                        if (far < (uint)linkCount) Sse.Prefetch0(links + far);
+                    }
+                }
+                if (cursor + 2 > room)
+                {
+                    CollectionsMarshal.SetCount(edges, cursor);
+                    edges.EnsureCapacity(cursor + 2 > 8 ? (cursor + 2) * 2 : 16);
+                    CollectionsMarshal.SetCount(edges, edges.Capacity);
+                    dst = ref MemoryMarshal.GetReference(CollectionsMarshal.AsSpan(edges));
+                    room = edges.Count;
+                }
+                cursor = Emit(events + index[k], links, linkCount, ref dst, cursor);
+            }
+            CollectionsMarshal.SetCount(edges, cursor);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static int Emit(ContactEvent* e, PyLink* links, int linkCount, ref Edge dst, int cursor)
+        {
+            uint a = (uint)e->BodyA, b = (uint)e->BodyB;
+            if ((a | b) >= (uint)linkCount && (a >= (uint)linkCount || b >= (uint)linkCount)) return cursor;
+            ulong la = *(ulong*)(links + a);
+            ulong lb = *(ulong*)(links + b);
+            uint slotA = (uint)la, slotB = (uint)lb;
+            uint tagA = (uint)(la >> 32) & 0xffff, tagB = (uint)(lb >> 32) & 0xffff;
+            bool toA = slotA != BondIds.NoSlot && tagB != PyLink.NoTag;
+            bool toB = slotB != BondIds.NoSlot && tagA != PyLink.NoTag;
+            if (!(toA | toB)) return cursor;
+            ulong head = (ulong)(8u + ((uint)e->IsTrigger << 1) + ((uint)e->Kind >> 1)) << 48;
+            if (toA) Write(ref Unsafe.Add(ref dst, cursor++), slotA, slotB, head | ((ulong)tagB << 32));
+            if (toB) Write(ref Unsafe.Add(ref dst, cursor++), slotB, slotA, head | ((ulong)tagA << 32));
+            return cursor;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -134,6 +173,7 @@ namespace Sv.Bond
 
         public PyWorld* World => world;
         public int LinkCount => linkCapacity;
+        public PyLink* LinkTable => links;
         public int* SlotBodies => slotBody;
 
         public PyBridgeState(PyWorld* world, int slots = 256, int maxAnchors = 64, int snapshotWindow = 64, int bodyCapacity = 1024)
@@ -371,7 +411,9 @@ namespace Sv.Bond
                 world->FixedDelta = TimeScalePermille == 1000 ? deltaTime : deltaTime * (TimeScalePermille / 1000f);
                 world->Step(Workers);
             }
-            PyEdges.Translate(world->Events.Ptr, world->Events.Length, links, linkCapacity, outEdges);
+            int changes = world->Transitions.Length, events = world->Events.Length;
+            if (changes * 2 < events) PyEdges.Translate(world->Events.Ptr, world->Transitions.Ptr, changes, links, linkCapacity, outEdges);
+            else PyEdges.Translate(world->Events.Ptr, events, links, linkCapacity, outEdges);
         }
 
         public void CaptureSnapshot(uint frame)
@@ -405,7 +447,7 @@ namespace Sv.Bond
         {
             if (!CanRestore(frame)) return false;
             Frame f = frames[frame % (uint)SnapshotWindow];
-            world->Restore(f.Data);
+            world->Restore(f.Data, Workers);
             TimeScalePermille = f.TimeScale;
             return true;
         }

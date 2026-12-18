@@ -54,15 +54,22 @@ namespace Py.Bridge.Perf
                 events[i] = new ContactEvent { BodyA = Math.Min(a, b), BodyB = Math.Max(a, b), Kind = k == 0 ? ContactKind.Enter : k == 1 ? ContactKind.Leave : ContactKind.Stay, IsTrigger = (byte)(Next() & 1) };
             }
             new Span<ContactEvent>(events, count).Sort((x, y) => x.BodyA != y.BodyA ? x.BodyA.CompareTo(y.BodyA) : x.BodyB.CompareTo(y.BodyB));
+            var index = (int*)NativeMemory.AlignedAlloc((nuint)count * sizeof(int), 64);
+            int changes = 0;
+            for (int i = 0; i < count; i++)
+                if (events[i].Kind != ContactKind.Stay) index[changes++] = i;
             var fast = new List<Edge>(1024);
             var slow = new List<Edge>(1024);
+            var indexed = new List<Edge>(1024);
+            PyEdges.Translate(events, index, changes, links, bodies, indexed);
             PyEdges.Translate(events, count, links, bodies, fast);
             Baseline(events, count, links, bodies, slow);
-            if (fast.Count != slow.Count) throw new InvalidOperationException("count");
+            if (fast.Count != slow.Count || indexed.Count != slow.Count) throw new InvalidOperationException("count");
             for (int i = 0; i < fast.Count; i++)
-                if (!fast[i].Equals(slow[i])) throw new InvalidOperationException("edge " + i);
+                if (!fast[i].Equals(slow[i]) || !indexed[i].Equals(slow[i])) throw new InvalidOperationException("edge " + i);
             var tf = new List<double>();
             var tb = new List<double>();
+            var ti = new List<double>();
             for (int r = 0; r < 41; r++)
             {
                 fast.Clear();
@@ -73,9 +80,14 @@ namespace Py.Bridge.Perf
                 s = Stopwatch.GetTimestamp();
                 Baseline(events, count, links, bodies, slow);
                 tb.Add(Stopwatch.GetElapsedTime(s).TotalMilliseconds);
+                indexed.Clear();
+                s = Stopwatch.GetTimestamp();
+                PyEdges.Translate(events, index, changes, links, bodies, indexed);
+                ti.Add(Stopwatch.GetElapsedTime(s).TotalMilliseconds);
             }
-            double f = Median(tf), b0 = Median(tb);
-            Console.WriteLine($"translate {count:N0} sorted events (10% enter or leave) over {bodies:N0} bodies -> {fast.Count:N0} edges: {f:F3} ms ({f * 1e6 / count:F2} ns/event), baseline {b0:F3} ms ({b0 * 1e6 / count:F2} ns/event)");
+            double f = Median(tf), b0 = Median(tb), x = Median(ti);
+            Console.WriteLine($"translate {count:N0} sorted events ({changes:N0} enter or leave) over {bodies:N0} bodies -> {fast.Count:N0} edges: scan {f:F3} ms ({f * 1e6 / count:F2} ns/event), indexed {x:F3} ms ({x * 1e6 / Math.Max(changes, 1):F2} ns/change), baseline {b0:F3} ms");
+            NativeMemory.AlignedFree(index);
             NativeMemory.AlignedFree(events);
             NativeMemory.AlignedFree(links);
         }
@@ -127,7 +139,9 @@ namespace Py.Bridge.Perf
             var bridge = new List<double>();
             var raw = new List<double>();
             var translate = new List<double>();
-            int events = 0, produced = 0;
+            var scan = new List<double>();
+            var scanned = new List<Edge>(crates * 4);
+            int events = 0, produced = 0, changes = 0;
             for (int r = 0; r < 41; r++)
             {
                 edges.Clear();
@@ -147,8 +161,15 @@ namespace Py.Bridge.Perf
                 a.Step(dt, edges);
                 translate.Add(Stopwatch.GetElapsedTime(s).TotalMilliseconds);
                 a.DrivesWorld = true;
+                changes = a.World->Transitions.Length;
+
+                scanned.Clear();
+                s = Stopwatch.GetTimestamp();
+                PyEdges.Translate(a.World->Events.Ptr, a.World->Events.Length, a.LinkTable, a.LinkCount, scanned);
+                scan.Add(Stopwatch.GetElapsedTime(s).TotalMilliseconds);
+                if (scanned.Count != edges.Count) throw new InvalidOperationException("scan");
             }
-            Console.WriteLine($"step {crates:N0} bound crates on a touch ground, {pads} trigger pads: bridge {Median(bridge):F3} ms, raw py step {Median(raw):F3} ms, translate alone {Median(translate) * 1000:F1} us for {events:N0} events -> {produced:N0} edges");
+            Console.WriteLine($"step {crates:N0} bound crates on a touch ground, {pads} trigger pads: bridge {Median(bridge):F3} ms, raw py step {Median(raw):F3} ms, translate {Median(translate) * 1000:F2} us over {changes:N0} changes of {events:N0} events (scan of every event {Median(scan) * 1000:F1} us) -> {produced:N0} edges");
         }
 
         static void Snapshot(int crates)
