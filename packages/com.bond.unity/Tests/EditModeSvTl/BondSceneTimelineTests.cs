@@ -348,6 +348,46 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
                 Assert.That(s.PackRuleHash(i, out _), Is.EqualTo(Lego.BondGeneratedRules.Hashes[i]), "pack rules keep their hashes");
         }
 
+        [TestCase("WHEN input HitButton THEN play_tl \"Come Back\"")]
+        [TestCase("WHEN clip \"Come Back\" ends THEN play_tl Retreat")]
+        [TestCase("WHEN clip Retreat starts THEN play_tl \"Come Back\" for 12 frames AND stop_tl \"Come Back\"")]
+        public void AnExactRuleWithSceneNamesChecksToItselfAndToTheSameHash(string rule)
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far), Move("Come Back", 1f)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            BondSvRuleCheck first = s.CheckRule(rule);
+            Assert.That(first.Ok, Is.True, first.Summary);
+            Assert.That(first.Exact, Is.EqualTo(rule));
+            BondSvRuleCheck fromWords = s.CheckRule(first.Words);
+            Assert.That((fromWords.Ok, fromWords.Exact), Is.EqualTo((true, rule)), first.Words + " -> " + fromWords.Summary);
+            Assert.That(RuleForm.Hash(ref fromWords.Definition), Is.EqualTo(RuleForm.Hash(ref first.Definition)));
+        }
+
+        [Test]
+        public void ATimelineWithSpacesInItsNamePlaysAndIsHeard()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far), Move("Come Back", 2f, 12)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Assert.That(s.Driver.FindBridge<BondSvTlBridge>(), Is.Null, "no stand-in timelines next to the scene's own");
+            Entity beast = EntityOf(s, Beast);
+            Arm(s, "WHEN input HitButton THEN play_tl \"Come Back\"");
+            Arm(s, "WHEN clip \"Come Back\" ends THEN play_tl Retreat");
+            s.PressInput("HitButton", Beast);
+            var edges = new List<string>();
+            for (int i = 0; i < 24; i++)
+            {
+                s.Step();
+                edges.AddRange(ClipEdges(s));
+            }
+            string unit = " " + s.Units[Beast].Name;
+            CollectionAssert.AreEqual(new[] { "ClipStart Come Back" + unit, "ClipEnd Come Back" + unit, "ClipStart Retreat" + unit, "ClipEnd Retreat" + unit }, edges);
+            Assert.That(Z(stage, beast), Is.EqualTo(Far).Within(0.3f));
+        }
+
         [Test]
         public void AUnitWithoutThatTimelineSaysSoOnceAndKeepsRunning()
         {

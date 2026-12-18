@@ -540,6 +540,7 @@ With `com.sv.unity.v4`, `com.tl.unity` and `com.tl.pack.motion` installed (`Test
 | `ARulePlaysTheScenesTimelineByNameAndHearsItStartAndEnd` | A baked object's own timeline starts from a rule, moves it, and raises one `ClipStart` and one `ClipEnd`; it lasts as long as it was drawn and leaves no grant; a rule on the clip's end fires. |
 | `RewindAndReplayGiveTheSameBits` | At 20, 50, 60 and 120 frames per second, going back and running on gives the same transform, playback, edges and sv digest on every frame, also when the first run was pulled by Unity's fixed step and the replay was not. |
 | `AReplayFromBeforeTheStartPlaysItAgain`, `GoingBackBeforeTheStartPutsTheObjectBack` | A rewind past the start puts the object back, and the replay plays it again to the same bits. |
+| `AnExactRuleWithSceneNamesChecksToItselfAndToTheSameHash`, `ATimelineWithSpacesInItsNamePlaysAndIsHeard` | Rules with scene names, also with spaces, go to words and back to the same text and hash, and play. The numbered stand-ins are not made. |
 | `StopTlStopsItAndAGrantedPlayEndsWhenItIsTakenBack` | `stop_tl` and a revoked grant both end it. |
 | `ARuleThatNamesATimelineTheSceneDoesNotHaveIsRefusedAndListsTheOnesItHas` | An unknown name is refused with the scene's list; pack rules keep their hashes. |
 | `ClosingTheSessionPutsTheSceneAndTheClockBack`, `TheWorldMayCloseBeforeTheSession` | Ending the playground gives back tl's clock and the objects' places; a world that closes first is safe. |
