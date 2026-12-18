@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
 using System.Runtime.Intrinsics.X86;
+#endif
 using Bond;
 using Py;
 using PyWorld = global::Py.World;
@@ -23,6 +25,7 @@ namespace Sv.Bond
 
     public static unsafe class PyEdges
     {
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
         const int Lookahead = 16;
 
         [SkipLocalsInit]
@@ -113,6 +116,30 @@ namespace Sv.Bond
             Unsafe.WriteUnaligned(ref p, ((ulong)other << 32) | slot);
             Unsafe.WriteUnaligned(ref Unsafe.Add(ref p, 8), (uint)(idKind >> 32));
         }
+#else
+        public static void Translate(ContactEvent* events, int count, PyLink* links, int linkCount, List<Edge> edges)
+        {
+            for (int i = 0; i < count; i++) Emit(events + i, links, linkCount, edges);
+        }
+
+        public static void Translate(ContactEvent* events, int* index, int count, PyLink* links, int linkCount, List<Edge> edges)
+        {
+            for (int k = 0; k < count; k++) Emit(events + index[k], links, linkCount, edges);
+        }
+
+        static void Emit(ContactEvent* e, PyLink* links, int linkCount, List<Edge> edges)
+        {
+            if (e->Kind != ContactKind.Enter && e->Kind != ContactKind.Leave) return;
+            if ((uint)e->BodyA >= (uint)linkCount || (uint)e->BodyB >= (uint)linkCount) return;
+            PyLink a = links[e->BodyA], b = links[e->BodyB];
+            bool enter = e->Kind == ContactKind.Enter;
+            EdgeKind kind = e->IsTrigger != 0
+                ? enter ? EdgeKind.TriggerEnter : EdgeKind.TriggerLeave
+                : enter ? EdgeKind.ContactEnter : EdgeKind.ContactLeave;
+            if (a.Slot != BondIds.NoSlot && b.Tag != PyLink.NoTag) edges.Add(new Edge(kind, b.Tag, a.Slot, b.Slot));
+            if (b.Slot != BondIds.NoSlot && a.Tag != PyLink.NoTag) edges.Add(new Edge(kind, a.Tag, b.Slot, a.Slot));
+        }
+#endif
 
         public static void TranslateSlow(ContactEvent* events, int count, int* slotBody, int slots, ushort* tags, int tagCount, List<Edge> edges)
         {
@@ -140,6 +167,19 @@ namespace Sv.Bond
                 if (slotBody[s] == body) found = (uint)s;
             return found;
         }
+    }
+
+    static unsafe class PyBridgeMemory
+    {
+#if NET8_0_OR_GREATER && !UNITY_5_3_OR_NEWER
+        public static void* Alloc(nuint bytes, nuint alignment) => NativeMemory.AlignedAlloc(bytes, alignment);
+
+        public static void Free(void* block) => NativeMemory.AlignedFree(block);
+#else
+        public static void* Alloc(nuint bytes, nuint alignment) => PyMemory.Alloc((long)bytes, (int)alignment);
+
+        public static void Free(void* block) => PyMemory.Free(block);
+#endif
     }
 
     public unsafe sealed class PyBridgeState : IDisposable
@@ -194,9 +234,9 @@ namespace Sv.Bond
             MaxAnchors = maxAnchors;
             SnapshotWindow = snapshotWindow;
             TimeScalePermille = 1000;
-            slotBody = (int*)NativeMemory.AlignedAlloc((nuint)slots * sizeof(int), 64);
+            slotBody = (int*)PyBridgeMemory.Alloc((nuint)slots * sizeof(int), 64);
             new Span<int>(slotBody, slots).Fill(-1);
-            anchors = (Pose*)NativeMemory.AlignedAlloc((nuint)maxAnchors * (nuint)sizeof(Pose), 64);
+            anchors = (Pose*)PyBridgeMemory.Alloc((nuint)maxAnchors * (nuint)sizeof(Pose), 64);
             new Span<Pose>(anchors, maxAnchors).Fill(Pose.Identity);
             GrowLinks(Math.Max(64, bodyCapacity));
             frames = new Frame[snapshotWindow];
@@ -205,7 +245,7 @@ namespace Sv.Bond
 
         public static PyBridgeState WithOwnWorld(int capacity = 1024, int slots = 256, int maxAnchors = 64, int snapshotWindow = 64)
         {
-            var w = (PyWorld*)NativeMemory.AlignedAlloc((nuint)sizeof(PyWorld), 64);
+            var w = (PyWorld*)PyBridgeMemory.Alloc((nuint)sizeof(PyWorld), 64);
             *w = PyWorld.Create(capacity);
             try
             {
@@ -214,7 +254,7 @@ namespace Sv.Bond
             catch
             {
                 w->Dispose();
-                NativeMemory.AlignedFree(w);
+                PyBridgeMemory.Free(w);
                 throw;
             }
         }
@@ -223,10 +263,10 @@ namespace Sv.Bond
         {
             if (need <= linkCapacity) return;
             int cap = Math.Max(need, linkCapacity * 2);
-            var next = (PyLink*)NativeMemory.AlignedAlloc((nuint)cap * (nuint)sizeof(PyLink), 64);
+            var next = (PyLink*)PyBridgeMemory.Alloc((nuint)cap * (nuint)sizeof(PyLink), 64);
             if (linkCapacity > 0) Buffer.MemoryCopy(links, next, (long)cap * sizeof(PyLink), (long)linkCapacity * sizeof(PyLink));
             new Span<PyLink>(next + linkCapacity, cap - linkCapacity).Fill(PyLink.None);
-            if (links != null) NativeMemory.AlignedFree(links);
+            if (links != null) PyBridgeMemory.Free(links);
             links = next;
             linkCapacity = cap;
         }
@@ -424,8 +464,8 @@ namespace Sv.Bond
             if (bytes > f.Capacity)
             {
                 nuint cap = f.Capacity == 0 ? bytes : bytes + (bytes >> 3);
-                if (f.Data != null) NativeMemory.AlignedFree(f.Data);
-                f.Data = (byte*)NativeMemory.AlignedAlloc(cap, 64);
+                if (f.Data != null) PyBridgeMemory.Free(f.Data);
+                f.Data = (byte*)PyBridgeMemory.Alloc(cap, 64);
                 f.Capacity = cap;
             }
             world->Capture(f.Data);
@@ -459,16 +499,16 @@ namespace Sv.Bond
             for (int i = 0; i < frames.Length; i++)
                 if (frames[i].Data != null)
                 {
-                    NativeMemory.AlignedFree(frames[i].Data);
+                    PyBridgeMemory.Free(frames[i].Data);
                     frames[i].Data = null;
                 }
-            NativeMemory.AlignedFree(slotBody);
-            NativeMemory.AlignedFree(anchors);
-            NativeMemory.AlignedFree(links);
+            PyBridgeMemory.Free(slotBody);
+            PyBridgeMemory.Free(anchors);
+            PyBridgeMemory.Free(links);
             links = null;
             if (!OwnsWorld) return;
             world->Dispose();
-            NativeMemory.AlignedFree(world);
+            PyBridgeMemory.Free(world);
             world = null;
         }
     }
