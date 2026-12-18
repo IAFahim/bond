@@ -426,13 +426,19 @@ namespace Bond.Unity.Sv.Tl
             if (disposed) return;
             BondTlStageGuard.Leave(World, guard);
             manager.CompleteAllTrackedJobs();
-            Clock.Release();
-            bool back = start.Generation == Generation && spare.Restore(manager, 0);
+            if (start.Generation != Generation || !spare.Restore(manager, 0)) StopWhatWasAsked();
             start.Visible.Restore(manager);
-            foreach (Actor actor in actors)
-                if (!back && actor.Asked && manager.Exists(actor.Entity) && manager.HasBuffer<TimelineRequest>(actor.Entity))
-                    manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
+            Clock.Release();
             Free();
+        }
+
+        void StopWhatWasAsked()
+        {
+            foreach (Actor actor in actors)
+                if (actor.Asked && manager.Exists(actor.Entity) && manager.HasBuffer<TimelineRequest>(actor.Entity))
+                    manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
+            Clock.RunOneMore();
+            manager.CompleteAllTrackedJobs();
         }
 
         internal void WorldCloses()
