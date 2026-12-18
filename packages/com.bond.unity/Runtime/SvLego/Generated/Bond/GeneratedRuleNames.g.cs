@@ -102,6 +102,11 @@ namespace Bond.Lego
                         case 10: name = "revoke_all"; break;
                         case 11: name = "arm_reactor"; break;
                         case 12: name = "stop_tl"; break;
+                        case 13: name = "launch"; break;
+                        case 14: name = "shove"; break;
+                        case 15: name = "phase"; break;
+                        case 16: name = "slow_time"; break;
+                        case 17: name = "teleport"; break;
                     }
                     break;
                 case NameKind.Template:
@@ -136,6 +141,18 @@ namespace Bond.Lego
                         case 27: name = "worked_example_player"; break;
                         case 28: name = "bloodmage_warded"; break;
                         case 29: name = "lucky"; break;
+                    }
+                    break;
+                case NameKind.Touch:
+                    switch (id)
+                    {
+                        case 0: name = "Ground"; break;
+                    }
+                    break;
+                case NameKind.Trigger:
+                    switch (id)
+                    {
+                        case 0: name = "Pad"; break;
                     }
                     break;
             }
@@ -243,6 +260,11 @@ namespace Bond.Lego
                         case 0x0A1B0E8256AD613FUL: id = 10u; return true;
                         case 0x1F05A85A27649468UL: id = 11u; return true;
                         case 0xB95E7378C4F91A66UL: id = 12u; return true;
+                        case 0x15B5B769B706FD66UL: id = 13u; return true;
+                        case 0xF69E5448F78C55FEUL: id = 14u; return true;
+                        case 0xFF4D966BC22ED3B8UL: id = 15u; return true;
+                        case 0xCADAD1B5C223D5E4UL: id = 16u; return true;
+                        case 0x5A1A856AA0CFD6BEUL: id = 17u; return true;
                         case 0x703AEED8FAA1A0EFUL: id = 0u; return true;
                     }
                     break;
@@ -278,6 +300,18 @@ namespace Bond.Lego
                         case 0x1A2CF3718E428C1CUL: id = 27u; return true;
                         case 0xC97F70F725993AADUL: id = 28u; return true;
                         case 0xC2F4E5935187402BUL: id = 29u; return true;
+                    }
+                    break;
+                case NameKind.Touch:
+                    switch (h)
+                    {
+                        case 0x9F71713287FB245EUL: id = 0u; return true;
+                    }
+                    break;
+                case NameKind.Trigger:
+                    switch (h)
+                    {
+                        case 0x8DD38019F42FBA0AUL: id = 0u; return true;
                     }
                     break;
             }

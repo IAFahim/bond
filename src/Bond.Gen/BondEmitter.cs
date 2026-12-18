@@ -249,6 +249,14 @@ namespace Bond.Gen
                     rv.StatId = (ushort)intr.Id;
                 }
             }
+            if (s.HostArg >= 0)
+            {
+                if (s.Recipe != Recipe.HostOp && s.Recipe != Recipe.HostGrant)
+                    throw new InvalidOperationException("Verb '" + s.Name + "': hostArg needs recipe HostOp or HostGrant.");
+                if (!string.IsNullOrEmpty(s.Stat) || s.HostArg > ushort.MaxValue)
+                    throw new InvalidOperationException("Verb '" + s.Name + "': hostArg is a port argument from 0 to 65535 and takes the place of a stat.");
+                rv.StatId = (ushort)s.HostArg;
+            }
             if ((s.Flags & VerbFlags.AmountIsClip) != 0 && s.Recipe != Recipe.HostOp && s.Recipe != Recipe.HostGrant)
                 throw new InvalidOperationException("Verb '" + s.Name + "': AmountIsClip needs recipe HostOp or HostGrant.");
             if ((s.Flags & VerbFlags.EndsItself) != 0 && (s.Recipe != Recipe.HostGrant || s.DefaultFrames != 0))

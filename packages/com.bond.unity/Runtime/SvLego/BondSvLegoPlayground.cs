@@ -240,8 +240,17 @@ namespace Bond.Unity.SvLego
                     Paint(bodies[i], Look.BodyColour(health / (float)max, stunned, dead));
                     float height = Look.BodyHeight(Session.Power(i), dead);
                     bodies[i].localScale = new Vector3(Look.BodyWidth, height, Look.BodyWidth);
-                    Vector3 p = bodies[i].localPosition;
-                    bodies[i].localPosition = new Vector3(p.x, height, p.z);
+                    if (Session.TryGetBodyPlace(i, out Vector3 place, out Quaternion turn))
+                    {
+                        bodies[i].localPosition = place;
+                        bodies[i].localRotation = turn;
+                        rings[i].localPosition = new Vector3(place.x, 0.05f, place.z);
+                    }
+                    else
+                    {
+                        Vector3 p = bodies[i].localPosition;
+                        bodies[i].localPosition = new Vector3(p.x, height, p.z);
+                    }
                 }
                 else if (TryGetGround(i, out Vector3 under)) rings[i].position = under + Vector3.up * 0.05f;
 

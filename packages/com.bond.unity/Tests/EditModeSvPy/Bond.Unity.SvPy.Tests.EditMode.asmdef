@@ -1,0 +1,46 @@
+{
+  "name": "Bond.Unity.SvPy.Tests.EditMode",
+  "rootNamespace": "Bond.Unity.SvPy.Tests.EditMode",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Bond.Unity.SvLego",
+    "Bond.Unity.Sv.Py",
+    "Sv.Engine.Core",
+    "Sv.Engine.Host",
+    "Sv.Unity.V4",
+    "Py",
+    "Unity.Entities",
+    "Unity.Collections"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_SV_UNITY",
+    "BOND_PY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.iafahim.py",
+      "expression": "",
+      "define": "BOND_PY"
+    }
+  ],
+  "noEngineReferences": false
+}

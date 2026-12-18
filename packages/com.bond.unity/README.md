@@ -472,6 +472,7 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/UI/` | HUD (`BondPanel.uxml`, `.uss`, `BondPanelController`). |
 | `Runtime/Timeline/` | Optional `BOND_TL_UNITY`-gated `tl.unity` track/clip (`BondCommandClip`), Burst `BondCueSystem`, and `BondTlHost : IHostOpHandler` with exact snapshot/restore. |
 | `Runtime/SvTl/`, `SvGi/`, `SvSa/` | Optional isolated host-library bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with no cross-library coupling. |
+| `Runtime/SvPy/` | Optional (`com.iafahim.py` installed, `BOND_PY`) py physics bridge `Bond.Unity.Sv.Py`: `BondSvPyBridge` wraps the synced `PyBondBridge.cs` (ports 104 to 110, contact and trigger edges, py snapshots on rewind) and builds the stage from a `BondPyStageSettings` asset (ground, trigger pad, teleport anchors, one box per unit). `BondSvLegoSession` attaches it when the world settings' *Physics Stage* is set, and the playground draws each unit where its py body is. `bash eng/py-unity.sh` adds py to `unity/BondPlayground` (`remove` takes it out; never commit the manifest while it is in). |
 | `Runtime/SvTl/BondTlStage.cs`, `BondTlClock.cs` | Rules on the scene's own timelines: the names, the requests, the clip edges and the snapshots; and the rate manager that lets tl run only the ticks Bond's frames allow. |
 | `Runtime/SvLego/BondUnitAuthoring.cs`, `Editor/Sv/BondUnit*.cs`, `Editor/SvTl/` | The *Bond Unit* component, its baker and Inspector, and *Bond > Build Timeline Unit Playground*. |
 | `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets `Emission.AuraGain` as its emitter gain whenever the aura changes (clamped to Gi's ±16), and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. Tl owns the gain of such an emitter. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
@@ -526,6 +527,15 @@ With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlG
 | `TheAuraDrivesTheEmitterGainAndMarksReachGisPulseQueueAtTheEntity` | In an ECS world: an aura gain reaches `GiEmitter.Gain` and leaves an entity without `Emission` alone; a mark becomes one fading Gi pulse at the entity's x and z with its layer, stamp, gain and ticks; an unchanged column sends nothing. |
 | `AMarkLeftOnTheTimelineIsSentToGiOnceAndARewindSendsNothing` | A mark is sent once, a rewind to fewer marks sends nothing, and two marks in one tick become one pulse with the summed gain and the mean ticks. |
 | `ATimelineGainPastGisSixteenIsClampedToItNotWrapped` | A timeline gain past Gi's ±16 is clamped to it, never wrapped, so the emitter's gain is the one Gi applies. |
+
+With `com.sv.unity.v4` and `com.iafahim.py` installed (`Tests/EditModeSvPy`):
+
+| Test | What it proves |
+|---|---|
+| `EveryUnitStandsOnThePyGroundOnItsRing` | With a *Physics Stage*, the session attaches the py bridge and every cast unit has a py body on the ground at its place. |
+| `LaunchLiftsTheTargetAndRewindPutsItBack` | `launch` (port 104) lifts only its target, and *Back* puts the body back. |
+| `TeleportToTheMiddleEntersThePadAndArmedTriggerRuleFires` | `teleport 0` (port 110) moves a unit into the trigger pad, and an armed `WHEN trigger Pad entered` rule fires. |
+| `NoStageNoPhysics` | Without a *Physics Stage* the session runs as before. |
 
 The Influence playground's wiring (`Tests/EditModeInfluence`, same packages):
 

@@ -2,5 +2,7 @@
   "aliases": [
     { "kind": "Lane", "spoken": "hp", "target": "Health" },
     { "kind": "Verb", "spoken": "strike", "target": "hit" }
-  ]
+  ],
+  "touches": [ { "name": "Ground", "id": 0 } ],
+  "triggers": [ { "name": "Pad", "id": 0 } ]
 }
