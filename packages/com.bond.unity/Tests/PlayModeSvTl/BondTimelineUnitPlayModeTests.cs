@@ -96,7 +96,7 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
                 Assert.That(s.RewindAndReplay(50), Is.True, s.Driver.Trace.Last().Text);
                 Assert.That(s.Frame, Is.EqualTo(now));
                 LocalTransform again = em.GetComponentData<LocalTransform>(beast);
-                Assert.That((again.Position, again.Rotation), Is.EqualTo((there.Position, there.Rotation)), "the same bits after a rewind and replay");
+                Assert.That((again.Position, again.Rotation), Is.EqualTo((there.Position, there.Rotation)), "the same bits after a rewind and replay: " + string.Join(" | ", s.Driver.Trace.Select(t => t.Frame + " " + t.Text)) + " HEALTH " + s.Health(Beast) + "/" + s.MaxHealth(Beast) + " now " + now);
 
                 Assert.That(s.GoBack(20), Is.True);
                 yield return null;
