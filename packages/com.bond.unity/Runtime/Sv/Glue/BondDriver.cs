@@ -307,11 +307,21 @@ namespace Sv.Bond
                 int ready = prepared;
                 prepared = 0;
                 string failed = null;
+                Exception cause = null;
                 for (int i = 0; i < ready; i++)
-                    if (!bridges[i].CommitRestore(svFrame))
-                        failed ??= bridges[i].Name;
+                {
+                    try
+                    {
+                        if (bridges[i].CommitRestore(svFrame)) continue;
+                    }
+                    catch (Exception e)
+                    {
+                        cause ??= e;
+                    }
+                    failed ??= bridges[i].Name;
+                }
                 if (failed != null)
-                    throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + failed + " could not restore it; sv, Bond and the other bridges are already back there.");
+                    throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + failed + " could not restore it; sv, Bond and the other bridges are already back there.", cause);
                 RefusedBy = null;
                 return true;
             }
@@ -339,16 +349,14 @@ namespace Sv.Bond
                 pendingInputs.CopyTo(waiting);
                 pendingInputs.Clear();
             }
+            for (int i = 0; i < bridges.Count; i++)
+                bridges[i].BeginReplay();
             try
             {
                 bool back = TryGoBack(targetFrame, out at);
                 if (back)
-                {
                     while (Bond.NextFrame < replayTo)
                         Tick();
-                    for (int i = 0; i < bridges.Count; i++)
-                        bridges[i].EndReplay();
-                }
                 if (waiting != null)
                     AppendInputFrame(pendingInputs, waiting, count);
                 return back;
@@ -357,6 +365,8 @@ namespace Sv.Bond
             {
                 if (waiting != null)
                     RecycleInputFrame(waiting);
+                for (int i = 0; i < bridges.Count; i++)
+                    bridges[i].EndReplay();
             }
         }
 

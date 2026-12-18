@@ -296,6 +296,43 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(Bits(stage, s, beast), Is.EqualTo(shown));
             Assert.That(s.RewindAndReplay(9), Is.True);
             Assert.That(Bits(stage, s, beast), Is.EqualTo(shown));
+
+            Assert.That(s.GoBack(5), Is.True);
+            s.Step();
+            shown = Bits(stage, s, beast);
+            Assert.That(s.Driver.RewindAndReplay(s.Frame, s.Frame, out _), Is.True);
+            Assert.That(Bits(stage, s, beast), Is.EqualTo(shown), "a replay of nothing moves nothing");
+        }
+
+        [Test]
+        public void AReplayInsideAReplayKeepsTheOutersTick()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 600)));
+            stage.Register();
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 64, 20, null);
+            void Run(uint from, uint until)
+            {
+                for (uint frame = from; frame < until; frame++)
+                {
+                    timelines.Capture(frame);
+                    timelines.Step(frame, null);
+                }
+            }
+
+            Run(0, 40);
+            timelines.Clock.RunTo(ulong.MaxValue);
+            Assert.That(timelines.Clock.Tick, Is.EqualTo(120ul));
+            timelines.BeginReplay();
+            Assert.That(timelines.PrepareRestore(24), Is.True);
+            Run(24, 32);
+            timelines.BeginReplay();
+            Assert.That(timelines.PrepareRestore(24), Is.True);
+            Run(24, 32);
+            timelines.EndReplay();
+            Run(32, 40);
+            timelines.EndReplay();
+            Assert.That(timelines.Clock.Tick, Is.EqualTo(120ul));
         }
 
         sealed class RefusingBridge : IBondHostBridge
@@ -378,8 +415,9 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             void Play() => s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
 
             Play();
-            while (Playing(stage, EntityOf(s, Beast)) == 0) Frame();
-            while (Playing(stage, EntityOf(s, Beast)) != 0) Frame();
+            for (int i = 0; i < 10 && heard.Count == 0; i++) Frame();
+            for (int i = 0; i < 20 && Playing(stage, EntityOf(s, Beast)) != 0; i++) Frame();
+            Assert.That(Playing(stage, EntityOf(s, Beast)), Is.Zero, "the first run is over");
             Play();
             for (int i = 0; i < 3; i++) Frame();
             CollectionAssert.AreEqual(new[] { "ClipStart", "ClipEnd", "ClipStart" }, heard);
@@ -412,8 +450,9 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(s.Driver.RefusedBy, Does.Contain("was loaded or removed after that frame"));
         }
 
-        [Test]
-        public void ARewindPastTheLoadingOfAnotherObjectIsRefused()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ARewindPastTheLoadingOfAnotherObjectIsRefused(bool hideOne)
         {
             BondSvLegoWorldSettings settings = Settings();
             using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
@@ -421,7 +460,8 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             using var s = new BondSvLegoSession(settings, stage.World);
             for (int i = 0; i < 6; i++) s.Step();
             stage.Entities.CompleteAllTrackedJobs();
-            stage.Entities.Instantiate(EntityOf(s, Beast));
+            Entity loaded = stage.Entities.Instantiate(EntityOf(s, Beast));
+            if (hideOne) stage.Entities.AddComponent<Disabled>(loaded);
             for (int i = 0; i < 3; i++) s.Step();
             Assert.That(s.GoBack(5), Is.False);
             Assert.That(s.Driver.RefusedBy, Does.Contain("was loaded or removed after that frame"));
@@ -625,6 +665,24 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             }
             for (int i = 0; i < 3; i++) stage.Group.Update();
             Assert.That((Z(stage, beast), Playing(stage, beast)), Is.EqualTo((0f, 0)));
+        }
+
+        [Test]
+        public void ClosingRunsNoTimelineWhenThereIsNothingToStop()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)), Actor("Tank", settings, 7, Move("Guard", 1f)));
+            stage.Register();
+            int waiting;
+            Entity beast;
+            using (var s = new BondSvLegoSession(settings, stage.World))
+            {
+                beast = EntityOf(s, Beast);
+                stage.Entities.DestroyEntity(EntityOf(s, 7));
+                stage.Entities.GetBuffer<TimelineRequest>(beast).Add(TimelineRequest.StopAll(-1));
+                waiting = stage.Entities.GetBuffer<TimelineRequest>(beast).Length;
+            }
+            Assert.That(stage.Entities.GetBuffer<TimelineRequest>(beast).Length, Is.EqualTo(waiting), "somebody else's request still waits");
         }
 
         [Test]

@@ -57,6 +57,8 @@ namespace Bond.Unity.Sv.Tl
             Stage.CancelRestore();
         }
 
+        public void BeginReplay() => Stage.BeginReplay();
+
         public void EndReplay() => Stage.EndReplay();
 
         public void Dispose() => Stage.Dispose();

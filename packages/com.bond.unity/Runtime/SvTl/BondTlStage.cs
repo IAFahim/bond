@@ -66,6 +66,7 @@ namespace Bond.Unity.Sv.Tl
         Frame start;
         Frame undo;
         ulong shown;
+        int replays;
         List<Edge> waiting = new List<Edge>(16);
         List<Edge> later = new List<Edge>(16);
         ushort[] liveIds = new ushort[16];
@@ -79,7 +80,11 @@ namespace Bond.Unity.Sv.Tl
             manager = world.EntityManager;
             visible = BondTlVisibleState.Query(manager);
             library = manager.CreateEntityQuery(ComponentType.ReadOnly<TimelineLibrary>());
-            players = manager.CreateEntityQuery(ComponentType.ReadOnly<Playback>());
+            players = manager.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<Playback>() },
+                Options = EntityQueryOptions.IncludeDisabledEntities | EntityQueryOptions.IncludePrefab
+            });
             int window = Math.Max(8, historyFrames);
             history = new BondTlHistory(window);
             frames = new Frame[window];
@@ -226,7 +231,6 @@ namespace Bond.Unity.Sv.Tl
         public bool PrepareRestore(uint frame)
         {
             if (!CanRestore(frame)) return false;
-            shown = Clock.Tick;
             before.Capture(manager, 0);
             Save(ref undo);
             if (Restore(frame)) return true;
@@ -239,9 +243,14 @@ namespace Bond.Unity.Sv.Tl
             if (before.Restore(manager, 0)) Load(in undo);
         }
 
+        public void BeginReplay()
+        {
+            if (replays++ == 0) shown = Clock.Tick;
+        }
+
         public void EndReplay()
         {
-            if (!disposed) Clock.RunTo(shown);
+            if (--replays == 0 && !disposed) Clock.RunTo(shown);
         }
 
         void Save(ref Frame into)
@@ -434,9 +443,14 @@ namespace Bond.Unity.Sv.Tl
 
         void StopWhatWasAsked()
         {
+            bool stops = false;
             foreach (Actor actor in actors)
-                if (actor.Asked && manager.Exists(actor.Entity) && manager.HasBuffer<TimelineRequest>(actor.Entity))
-                    manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
+            {
+                if (!actor.Asked || !manager.Exists(actor.Entity) || !manager.HasBuffer<TimelineRequest>(actor.Entity)) continue;
+                manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
+                stops = true;
+            }
+            if (!stops) return;
             Clock.RunOneMore();
             manager.CompleteAllTrackedJobs();
         }
