@@ -100,6 +100,14 @@ namespace Bond.Unity.SvLego
             TryAttach(names, "Bond.Unity.Sv.Sa.BondSvSaBridge, Bond.Unity.Sv.Sa", "Create", new object[] { unitSlots, history });
             if (names.Count > 0)
                 Driver.Note("host bridges: " + string.Join(", ", names));
+            Driver.NameVerb = v => v < Verbs.Count ? Verbs[v] : "verb " + v;
+            for (int v = 0; v < Tables.Tables.VerbCount; v++)
+            {
+                VerbRow* row = Tables.Tables.Verbs + v;
+                if (row->Recipe != Recipe.HostOp && row->Recipe != Recipe.HostGrant) continue;
+                if (!Driver.HostTakes((byte)row->HostKind))
+                    Driver.Note(Verbs[v] + " does nothing here: no host bridge takes its port " + (byte)row->HostKind + " (is its package installed?)");
+            }
         }
 
         bool TryAttach(List<string> attached, string assemblyQualifiedType, string method, object[] args)

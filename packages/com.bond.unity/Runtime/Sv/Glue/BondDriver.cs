@@ -38,6 +38,9 @@ namespace Sv.Bond
         public int LastEdgeCount { get; private set; }
         public long LastFired { get; private set; }
         public string RefusedBy { get; private set; }
+        public long UntakenOps { get; private set; }
+        public byte LastUntakenKind { get; private set; }
+        public ushort LastUntakenVerb { get; private set; }
 
         protected bool ForwardOpsToBridges = true;
 
@@ -98,6 +101,14 @@ namespace Sv.Bond
             Array.Resize(ref lastBridgeTicks, bridges.Count);
         }
 
+        public bool HostTakes(byte kind)
+        {
+            if (typeof(THost) != typeof(NoHostOpHandler)) return true;
+            for (int i = 0; i < bridges.Count; i++)
+                if (bridges[i].Takes(kind)) return true;
+            return false;
+        }
+
         public void ResetTiming()
         {
             Timing = default;
@@ -130,7 +141,7 @@ namespace Sv.Bond
                 bridges[i].CaptureSnapshot(frame);
             long snapshotted = Stopwatch.GetTimestamp();
 
-            if (!ForwardOpsToBridges || bridges.Count == 0)
+            if (!ForwardOpsToBridges || (bridges.Count == 0 && typeof(THost) != typeof(NoHostOpHandler)))
             {
                 var sink = new SvBondSink<TKernels, THost>(Loop, Host);
                 LastApply = Bond.Apply(frame, ref sink);
@@ -142,6 +153,12 @@ namespace Sv.Bond
                 var sink = new SvBondSink<TKernels, ForwardToBridges>(Loop, forward);
                 LastApply = Bond.Apply(frame, ref sink);
                 Host = sink.Host.Inner;
+                if (sink.Host.Untaken != 0)
+                {
+                    UntakenOps += sink.Host.Untaken;
+                    LastUntakenKind = sink.Host.LastUntakenKind;
+                    LastUntakenVerb = sink.Host.LastUntakenVerb;
+                }
             }
 
             LastFrameTiming = default;
@@ -526,12 +543,23 @@ namespace Sv.Bond
         {
             public THost Inner;
             public List<IHostBridge> Bridges;
+            public int Untaken;
+            public byte LastUntakenKind;
+            public ushort LastUntakenVerb;
 
             public void Handle(ref BondOp op, uint target)
             {
                 Inner.Handle(ref op, target);
+                bool taken = typeof(THost) != typeof(NoHostOpHandler);
                 for (int i = 0; i < Bridges.Count; i++)
+                {
+                    taken |= Bridges[i].Takes((byte)op.Kind);
                     Bridges[i].Handle(ref op, target);
+                }
+                if (taken) return;
+                Untaken++;
+                LastUntakenKind = (byte)op.Kind;
+                LastUntakenVerb = op.Verb;
             }
         }
     }

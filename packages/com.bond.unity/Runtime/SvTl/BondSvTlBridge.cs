@@ -21,6 +21,8 @@ namespace Bond.Unity.Sv.Tl
 
         public string Name => "tl.unity";
 
+        public bool Takes(byte kind) => BondPorts.IsTl(kind);
+
         [UnityEngine.Scripting.Preserve]
         public static IBondHostBridge Create(int[] unitSlots, int historyFrames)
         {
