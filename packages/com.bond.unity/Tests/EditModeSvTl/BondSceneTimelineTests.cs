@@ -19,6 +19,7 @@ using UnityEngine.Playables;
 using UnityEngine.TestTools;
 using UnityEngine.Timeline;
 using Object = UnityEngine.Object;
+using Playback = Tl.Unity.Playback;
 
 namespace Bond.Unity.Sv.Tl.Tests.EditMode
 {
