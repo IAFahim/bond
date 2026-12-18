@@ -392,7 +392,8 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             LogAssert.Expect(LogType.Error, new Regex("Bond Unit on 'Lost' has no World Settings"));
             using (new Stage(lost)) { }
             List<string> problems = BondUnitAuthoringEditor.Problems(lost.GetComponent<BondUnitAuthoring>());
-            Assert.That(problems, Has.Some.Contains("Assign World Settings").And.Some.Contains("Add a Playable Director").And.Some.Contains("not in a SubScene"));
+            foreach (string words in new[] { "Assign World Settings", "Add a Playable Director", "not in a SubScene" })
+                Assert.That(problems.Any(p => p.Contains(words)), Is.True, words + " in: " + string.Join(" / ", problems));
 
             GameObject wrong = Actor("Wrong", Settings(), 50, Move("Retreat", Far));
             LogAssert.Expect(LogType.Error, new Regex("is unit 50, but the cast of 'Test World' has 8 units"));
