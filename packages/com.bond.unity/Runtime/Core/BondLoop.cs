@@ -728,7 +728,7 @@ namespace Bond
                     if (row->HostKind < OpKind.HostFirst) return Reason.UnknownVerb;
                     bool endsItself = (row->Flags & VerbFlags.EndsItself) != 0 && frames == 0 && !held;
                     bool grant = row->Recipe == Recipe.HostGrant && !endsItself;
-                    bool amountAsHostId = !grant && (row->Flags & VerbFlags.AmountAsHostId) != 0;
+                    bool amountAsHostId = (row->Flags & VerbFlags.AmountAsHostId) != 0;
                     if (amountAsHostId && (uint)amount > ushort.MaxValue) return Reason.AmountOutOfRange;
                     int count = units == 0 ? 1 : units;
                     for (int u = 0; u < count; u++)
@@ -1275,7 +1275,7 @@ namespace Bond
                     if (row->HostUndoKind >= OpKind.HostFirst)
                     {
                         undo.Kind = row->HostUndoKind;
-                        undo.A = row->A;
+                        undo.A = (row->Flags & VerbFlags.AmountAsHostId) != 0 ? (ushort)g->Amount : row->A;
                         undo.Amount = g->Amount;
                         Emit(&undo, ref sink);
                     }

@@ -407,9 +407,12 @@ namespace Bond.Integration.Tests
                 var ctx = BondContext.Empty(0);
                 ctx.Target = (uint)slot;
                 Assert.Equal(Verdict.Accepted, bond.Admit(ref command, ref ctx, 0, 10000, 0).Verdict);
-                BondOp op = default;
-                Assert.Equal(1, bond.CopyInputFrame(0, &op, 1));
-                Assert.Equal((ushort)1, op.A);
+                BondOp* ops = stackalloc BondOp[2];
+                Assert.Equal(2, bond.CopyInputFrame(0, ops, 2));
+                int play = ops[0].Kind == (OpKind)BondPorts.SaPlayClip ? 0 : 1;
+                Assert.Equal((OpKind)BondPorts.SaPlayClip, ops[play].Kind);
+                Assert.Equal(OpKind.GrantOpen, ops[1 - play].Kind);
+                Assert.Equal((ushort)1, ops[play].A);
                 session.Tick();
 
                 Assert.True(motion.IsPlaying(slot, 1));
