@@ -351,6 +351,22 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
         }
 
         [Test]
+        public void TheWorldMayCloseBeforeTheSession()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 5; i++) s.Step();
+            stage.Dispose();
+            Assert.That(s.TryGetSceneEntity(Beast, out _), Is.False);
+            s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 5; i++) s.Step();
+            Assert.That(s.GoBack(2), Is.False, "the timelines of a closed world cannot go back");
+        }
+
+        [Test]
         public void WithoutABondUnitTheOldWorldStays()
         {
             BondSvLegoWorldSettings settings = Settings();

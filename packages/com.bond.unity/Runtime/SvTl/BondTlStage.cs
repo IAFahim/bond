@@ -56,6 +56,7 @@ namespace Bond.Unity.Sv.Tl
         readonly List<Edge> waiting = new List<Edge>(16);
         readonly HashSet<ulong> told = new HashSet<ulong>();
         readonly Action<string> note;
+        readonly BondTlStageGuard guard;
         Frame start;
         Frame undo;
         uint undoFrame;
@@ -86,6 +87,7 @@ namespace Bond.Unity.Sv.Tl
             start.Visible.Capture(manager, visible);
             spare.Capture(manager, 0);
             Clock = new BondTlClock(world.GetOrCreateSystemManaged<TlSimulationGroup>(), rate, (uint)Math.Max(1, framesPerSecond), AfterTick);
+            guard = world.AddSystemManaged(new BondTlStageGuard { Stage = this });
         }
 
         public IReadOnlyList<string> ClipNames => names;
@@ -141,7 +143,7 @@ namespace Bond.Unity.Sv.Tl
         public bool TryGetEntity(int unit, out Entity entity)
         {
             entity = Entity.Null;
-            if (disposed || !World.IsCreated || !actorOfUnit.TryGetValue(unit, out Actor actor) || !manager.Exists(actor.Entity)) return false;
+            if (disposed || !actorOfUnit.TryGetValue(unit, out Actor actor) || !manager.Exists(actor.Entity)) return false;
             entity = actor.Entity;
             return true;
         }
@@ -374,19 +376,30 @@ namespace Bond.Unity.Sv.Tl
         public void Dispose()
         {
             if (disposed) return;
-            if (World.IsCreated)
-            {
-                manager.CompleteAllTrackedJobs();
-                Clock.Release();
-                if (start.Generation == Generation && spare.Restore(manager, 0)) start.Visible.Restore(manager);
-                else
-                    foreach (Actor actor in actors)
-                        if (manager.Exists(actor.Entity) && manager.HasBuffer<TimelineRequest>(actor.Entity))
-                            manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
-                visible.Dispose();
-                library.Dispose();
-            }
+            guard.Stage = null;
+            World.DestroySystemManaged(guard);
+            manager.CompleteAllTrackedJobs();
+            Clock.Release();
+            if (start.Generation == Generation && spare.Restore(manager, 0)) start.Visible.Restore(manager);
+            else
+                foreach (Actor actor in actors)
+                    if (manager.Exists(actor.Entity) && manager.HasBuffer<TimelineRequest>(actor.Entity))
+                        manager.GetBuffer<TimelineRequest>(actor.Entity).Add(TimelineRequest.StopAll(-1));
+            Free();
+        }
+
+        internal void WorldCloses()
+        {
+            if (disposed) return;
+            manager.CompleteAllTrackedJobs();
+            Free();
+        }
+
+        void Free()
+        {
             disposed = true;
+            visible.Dispose();
+            library.Dispose();
             history.Dispose();
             spare.Dispose();
             start.Visible.Dispose();

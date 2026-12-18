@@ -51,10 +51,10 @@ namespace Bond.Unity.Sv.Tl.Editor
                 settings.StarterRule = StarterRule;
                 EditorUtility.SetDirty(settings);
             }
-            TimelineAsset retreat = LoadOrCreateMove(RetreatPath, Home, Away, 1.5, new Rgba(1f, 0.35f, 0.2f, 1f));
-            TimelineAsset back = LoadOrCreateMove(ReturnPath, Away, Home, 1.0, new Rgba(0.3f, 0.8f, 1f, 1f));
+            LoadOrCreateMove(RetreatPath, Home, Away, 1.5, new Rgba(1f, 0.35f, 0.2f, 1f));
+            LoadOrCreateMove(ReturnPath, Away, Home, 1.0, new Rgba(0.3f, 0.8f, 1f, 1f));
             AssetDatabase.SaveAssets();
-            BuildObjects(settings, retreat, back);
+            BuildObjects();
             BondSvPlaygroundBuilder.BuildScene(ScenePath, null, SettingsPath, () =>
             {
                 var subScene = new GameObject("Bond Timeline Unit Objects").AddComponent<SubScene>();
@@ -65,7 +65,7 @@ namespace Bond.Unity.Sv.Tl.Editor
             AssetDatabase.Refresh();
         }
 
-        static void BuildObjects(BondSvLegoWorldSettings settings, TimelineAsset retreat, TimelineAsset back)
+        static void BuildObjects()
         {
             var objects = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             GameObject beast = GameObject.CreatePrimitive(PrimitiveType.Capsule);
@@ -75,10 +75,10 @@ namespace Bond.Unity.Sv.Tl.Editor
             beast.GetComponent<MeshRenderer>().sharedMaterial = LoadOrCreateMaterial();
             var director = beast.AddComponent<PlayableDirector>();
             director.playOnAwake = false;
-            director.playableAsset = retreat;
-            beast.AddComponent<TlAlsoPlays>().Timelines.Add(back);
+            director.playableAsset = AssetDatabase.LoadAssetAtPath<TimelineAsset>(RetreatPath);
+            beast.AddComponent<TlAlsoPlays>().Timelines.Add(AssetDatabase.LoadAssetAtPath<TimelineAsset>(ReturnPath));
             var unit = beast.AddComponent<BondUnitAuthoring>();
-            unit.WorldSettings = settings;
+            unit.WorldSettings = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(SettingsPath);
             unit.Unit = BeastUnit;
             if (!EditorSceneManager.SaveScene(objects, ObjectsScenePath)) throw new IOException("Could not save " + ObjectsScenePath);
         }
@@ -93,10 +93,9 @@ namespace Bond.Unity.Sv.Tl.Editor
             return material;
         }
 
-        static TimelineAsset LoadOrCreateMove(string path, float3 from, float3 to, double seconds, Rgba tint)
+        static void LoadOrCreateMove(string path, float3 from, float3 to, double seconds, Rgba tint)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<TimelineAsset>(path);
-            if (existing != null) return existing;
+            if (AssetDatabase.LoadAssetAtPath<TimelineAsset>(path) != null) return;
             BondPlaygroundBuilder.RequireMissingAsset(path);
             TimelineAsset timeline = TlTimelines.CreateAsset();
             AssetDatabase.CreateAsset(timeline, path);
@@ -111,7 +110,6 @@ namespace Bond.Unity.Sv.Tl.Editor
                 foreach (TimelineClip clip in track.GetClips()) EditorUtility.SetDirty(clip.asset);
             }
             EditorUtility.SetDirty(timeline);
-            return timeline;
         }
 
         public static void FillMove(TimelineAsset timeline, float3 from, float3 to, double seconds)
