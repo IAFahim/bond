@@ -191,6 +191,9 @@ What to know:
   takes any clip number the largest of them has. A number a character does not have plays nothing and says so in
   the trace, once.
 - A unit without a character still plays into the 16 one-second stand-ins, as before.
+- A rule hears a motion by its number: `WHEN clip motion_2 starts THEN boost_power 20 for 60 frames`. Motions and
+  timelines are numbered apart (Bond hears motion N as clip 32768 + N), so `WHEN clip IntroClip starts` hears
+  `play_tl IntroClip` only, never `play_motion 1`.
 - `BondSaClipsShownSystem` copies Bond's clips into the rig's `ClipState` buffer after SA's `PlaybackSystem` and
   before `CpuPoseSystem`.
 
@@ -538,6 +541,7 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `PlayTlDrivesTlUnityEntitiesRaisesClipEdgesAndRewindsExactly` | `play_tl` drives `tl.unity` entities, raises `ClipStart` edges into `sv`, rewinds prior to execution, and replays to the same hash and tick. |
 | `PlaceAuraDrivesGiEntitiesRaisesAreaEnterAndRewindsExactly` | `place_aura` drives `com.gi.entities`, raises `AreaEnter` into `sv`, and restores/replays its Gi world snapshot identically. |
 | `PlayMotionDrivesSaAnimationAndRewindsExactly` | `play_motion` drives `com.sa.motion.unity` `Playback`, rewinds cleanly, and replays to the exact normalized time. |
+| `ARuleOnAMotionHearsOnlyTheMotionAndARuleOnATimelineOnlyTheTimeline` | `WHEN clip motion_1 starts` fires on `play_motion 1` and `WHEN clip IntroClip starts` on `play_tl 1`, never the other way round. |
 | `MultiLibraryEcsRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` | Driven through `SvStepSystem`, `BondSvApplySystem`, and `BondSvObserveSystem`, `sv`, `tl.unity`, `Gi`, `SA.Animation`, and `Bond` rewind and replay bit-exactly. |
 
 With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlGi`):
@@ -581,7 +585,7 @@ With `com.sv.unity.v4`, `com.sa.motion.unity` and `com.sa.unity` installed (`Tes
 |---|---|
 | `PlayMotionUsesTheLengthOfTheCharactersOwnClip` | A unit with an SA character plays at the baked clip's own length, and the stand-in leaves that unit alone. |
 | `TheRigShowsWhatBondPlays` | `BondSaClipsShownSystem` puts Bond's clip and phase into the rig's `ClipState` buffer. |
-| `ClipEdgesNameTheUnitsSlot` | `ClipStart` comes from the unit's sv slot, so rules about that unit hear it. |
+| `ClipEdgesNameTheUnitsSlotAndTheMotionRange` | `ClipStart` comes from the unit's sv slot and in the motion range, so rules about that unit and that motion hear it. |
 | `GoingBackShowsTheSamePoseExactly` | After a restore and the same frame again, the rig shows the same clip and the same phase bit for bit. |
 | `AMotionTheCharacterDoesNotHaveIsRefusedOnceInTheTrace` | A clip number past the character's list plays nothing and says so once. |
 | `EndingThePlaygroundGivesTheRigBackItsOwnClips` | Closing the bridge removes Bond's buffer and puts back the clips the rig had. |

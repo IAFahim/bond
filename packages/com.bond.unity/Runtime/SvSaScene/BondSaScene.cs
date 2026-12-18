@@ -236,7 +236,7 @@ namespace Bond.Unity.Sv.SaScene
                 edgesOfOneCharacter.Clear();
                 character.Clips.Step(deltaTime * character.TimeScale, edgesOfOneCharacter);
                 foreach (Edge edge in edgesOfOneCharacter)
-                    outEdges?.Add(new Edge(edge.Kind, edge.Id, character.Slot));
+                    outEdges?.Add(new Edge(edge.Kind, BondPorts.SaClipEdge(edge.Id), character.Slot));
                 Show(character);
             }
         }
