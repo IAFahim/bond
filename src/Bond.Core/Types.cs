@@ -26,6 +26,7 @@ namespace Bond
         Masked = 1,
         Derived = 2,
         Undo = 4,
+        Placed = 8,
     }
 
     public enum GrantKind : byte
@@ -138,6 +139,7 @@ namespace Bond
         public ushort SetMask;
         public fixed uint Selection[BondIds.MaxTargets];
         public int PlaceX, PlaceY, PlaceZ;
+        public byte NoPlace;
 
         public static BondContext Empty(uint frame)
         {
