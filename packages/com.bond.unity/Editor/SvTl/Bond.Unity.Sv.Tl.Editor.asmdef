@@ -1,0 +1,51 @@
+{
+  "name": "Bond.Unity.Sv.Tl.Editor",
+  "rootNamespace": "Bond.Unity.Sv.Tl.Editor",
+  "references": [
+    "Bond.Unity.Editor",
+    "Bond.Unity.SvLego",
+    "Bond.Unity.SvLego.Editor",
+    "Sv.Engine.Core",
+    "Sv.Engine.Host",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Editor",
+    "Tl.Unity.Tracks",
+    "Tl.Unity.Tracks.Editor",
+    "Tl.Pack.Motion",
+    "Unity.Entities",
+    "Unity.Scenes",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_TL_UNITY",
+    "BOND_TL_MOTION"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    },
+    {
+      "name": "com.tl.pack.motion",
+      "expression": "",
+      "define": "BOND_TL_MOTION"
+    }
+  ],
+  "noEngineReferences": false
+}

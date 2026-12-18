@@ -1,0 +1,402 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using Bond.Unity.Sv.Tl.Editor;
+using Bond.Unity.SvLego;
+using Bond.Unity.SvLego.Editor;
+using NUnit.Framework;
+using Tl;
+using Tl.Mathematics;
+using Tl.Unity;
+using Unity.Collections;
+using Unity.Core;
+using Unity.Entities;
+using Unity.Transforms;
+using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.TestTools;
+using UnityEngine.Timeline;
+using Object = UnityEngine.Object;
+
+namespace Bond.Unity.Sv.Tl.Tests.EditMode
+{
+    public sealed unsafe class BondSceneTimelineTests
+    {
+        const int Beast = 2;
+        const int RetreatTicks = 30;
+        const float Far = 6f;
+
+        readonly List<Object> made = new List<Object>();
+
+        [TearDown]
+        public void DestroyWhatTheTestMade()
+        {
+            foreach (Object o in made)
+                if (o != null) Object.DestroyImmediate(o);
+            made.Clear();
+        }
+
+        T Made<T>(T o) where T : Object
+        {
+            made.Add(o);
+            return o;
+        }
+
+        BondSvLegoWorldSettings Settings(int stepsPerSecond = 20)
+        {
+            var settings = Made(ScriptableObject.CreateInstance<BondSvLegoWorldSettings>());
+            settings.name = "Test World";
+            settings.StepsPerSecond = stepsPerSecond;
+            return settings;
+        }
+
+        TimelineAsset Move(string name, float to, int ticks = RetreatTicks)
+        {
+            var timeline = Made(ScriptableObject.CreateInstance<TimelineAsset>());
+            timeline.name = name;
+            BondTimelineUnitBuilder.FillMove(timeline, new float3(0f, 1f, 0f), new float3(0f, 1f, to), ticks / 60.0);
+            return timeline;
+        }
+
+        GameObject Actor(string name, BondSvLegoWorldSettings settings, int unit, params TimelineAsset[] timelines)
+        {
+            GameObject go = Made(new GameObject(name));
+            if (timelines.Length != 0)
+            {
+                var director = go.AddComponent<PlayableDirector>();
+                director.playOnAwake = false;
+                director.playableAsset = timelines[0];
+                if (timelines.Length > 1) go.AddComponent<TlAlsoPlays>().Timelines.AddRange(timelines.Skip(1));
+            }
+            var bondUnit = go.AddComponent<BondUnitAuthoring>();
+            bondUnit.WorldSettings = settings;
+            bondUnit.Unit = unit;
+            return go;
+        }
+
+        sealed class Stage : IDisposable
+        {
+            public readonly World World;
+            readonly BlobAssetStore store = new BlobAssetStore(128);
+
+            public Stage(params GameObject[] roots)
+            {
+                World = new World("BondSceneTimelines", WorldFlags.Game);
+                Assembly hybrid = typeof(BakingSystem).Assembly;
+                Type utility = hybrid.GetType("Unity.Entities.BakingUtility", true);
+                Type flags = utility.GetNestedType("BakingFlags", BindingFlags.Public | BindingFlags.NonPublic);
+                object settings = Activator.CreateInstance(hybrid.GetType("Unity.Entities.BakingSettings", true), Enum.Parse(flags, "AssignName"), store);
+                utility.GetMethod("BakeGameObjects", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
+                    .Invoke(null, new object[] { World, roots, settings });
+                DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(World, DefaultWorldInitialization.GetAllSystems(WorldSystemFilterFlags.Default)
+                    .Where(t => t.Assembly.GetName().Name.StartsWith("Tl.", StringComparison.Ordinal)).ToList());
+            }
+
+            public EntityManager Entities => World.EntityManager;
+
+            public TlSimulationGroup Group => World.GetExistingSystemManaged<TlSimulationGroup>();
+
+            public void Register() => World.GetExistingSystemManaged<InitializationSystemGroup>().Update();
+
+            public void Dispose()
+            {
+                World.Dispose();
+                store.Dispose();
+            }
+        }
+
+        static Entity EntityOf(BondSvLegoSession s, int unit)
+        {
+            Assert.That(s.TryGetSceneEntity(unit, out Entity entity), Is.True, "unit " + unit + " has its object");
+            return entity;
+        }
+
+        static float Z(Stage stage, Entity entity)
+        {
+            stage.Entities.CompleteAllTrackedJobs();
+            return stage.Entities.GetComponentData<LocalTransform>(entity).Position.z;
+        }
+
+        static int Playing(Stage stage, Entity entity)
+        {
+            stage.Entities.CompleteAllTrackedJobs();
+            int count = 0;
+            foreach (Playback p in stage.Entities.GetBuffer<Playback>(entity, true))
+                if (p.Timeline != 0 && (p.Flags & (PlaybackFlags.Stopping | PlaybackFlags.Ended)) == 0) count++;
+            return count;
+        }
+
+        static List<string> ClipEdges(BondSvLegoSession s)
+        {
+            var edges = new List<string>();
+            foreach (Edge e in s.Driver.LastEdges)
+                if (e.Kind == EdgeKind.ClipStart || e.Kind == EdgeKind.ClipEnd) edges.Add(e.Kind + " " + s.NameOf(NameKind.Clip, e.Id) + " " + s.UnitNameOfSlot(e.Slot));
+            return edges;
+        }
+
+        static string Bits(Stage stage, BondSvLegoSession s, Entity entity)
+        {
+            stage.Entities.CompleteAllTrackedJobs();
+            LocalTransform t = stage.Entities.GetComponentData<LocalTransform>(entity);
+            string place = BitConverter.SingleToInt32Bits(t.Position.x) + ":" + BitConverter.SingleToInt32Bits(t.Position.y) + ":" + BitConverter.SingleToInt32Bits(t.Position.z);
+            string playing = string.Join("|", stage.Entities.GetBuffer<Playback>(entity, true).AsNativeArray().Select(p => p.Timeline + "@" + p.Tick + "/" + (int)p.Flags));
+            return s.Frame + " " + place + " " + playing + " " + string.Join(",", ClipEdges(s)) + " " + s.World.Digest();
+        }
+
+        static void Arm(BondSvLegoSession s, string rule)
+        {
+            AdmitResult armed = s.ArmRule(rule);
+            Assert.That(armed.Verdict, Is.EqualTo(Verdict.Accepted), s.CheckRule(rule).Summary);
+        }
+
+        [Test]
+        public void ARulePlaysTheScenesTimelineByNameAndHearsItStartAndEnd()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far), Move("Come Back", 0f)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Entity beast = EntityOf(s, Beast);
+            CollectionAssert.AreEqual(new[] { "Come Back", "Retreat" }, s.SceneClips);
+
+            Arm(s, "WHEN input HitButton IF Health < 150% of MaxHealth THEN play_tl Retreat");
+            Arm(s, "When the Retreat clip ends, then boost_power 80 for 60 frames.");
+            s.Step();
+            Assert.That(Z(stage, beast), Is.EqualTo(0f));
+            int grants = LiveGrants(s);
+            int power = s.Power(Beast);
+
+            s.PressInput("HitButton", Beast);
+            int started = -1, ended = -1;
+            var all = new List<string>();
+            for (int i = 0; i < 20; i++)
+            {
+                s.Step();
+                List<string> edges = ClipEdges(s);
+                all.AddRange(edges);
+                if (edges.Any(e => e.StartsWith("ClipStart"))) started = i;
+                if (edges.Any(e => e.StartsWith("ClipEnd"))) ended = i;
+                if (started >= 0 && ended < 0 && i == started + 4) Assert.That(Z(stage, beast), Is.InRange(0.5f, Far - 0.1f), "halfway there");
+                if (started >= 0 && ended < 0) Assert.That(LiveGrants(s), Is.EqualTo(grants), "play_tl leaves nothing to take back: its timeline ends by itself");
+            }
+            CollectionAssert.AreEqual(new[] { "ClipStart Retreat " + s.Units[Beast].Name, "ClipEnd Retreat " + s.Units[Beast].Name }, all);
+            Assert.That(ended - started, Is.EqualTo(RetreatTicks / 3), "30 ticks at 60 per second are 10 frames at 20 per second");
+            Assert.That(Z(stage, beast), Is.EqualTo(Far).Within(0.3f));
+            Assert.That(Playing(stage, beast), Is.Zero);
+            Assert.That(s.Power(Beast), Is.EqualTo(power + 80), "the rule on the clip's end fired");
+            using EntityQuery tick = stage.Entities.CreateEntityQuery(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<TimelineKindTick>() }, Options = EntityQueryOptions.IncludeSystems });
+            Assert.That(tick.GetSingleton<TimelineKindTick>().DroppedStarts, Is.Zero);
+        }
+
+        static int LiveGrants(BondSvLegoSession s)
+        {
+            int count = 0;
+            for (int e = s.Bond.Ledger.NextLive(0); e >= 0; e = s.Bond.Ledger.NextLive(e + 1)) count++;
+            return count;
+        }
+
+        [TestCase(20)]
+        [TestCase(50)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void RewindAndReplayGiveTheSameBits(int stepsPerSecond)
+        {
+            BondSvLegoWorldSettings settings = Settings(stepsPerSecond);
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far), Move("Wander", -Far, 45)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Entity beast = EntityOf(s, Beast);
+            Arm(s, "WHEN input HitButton THEN play_tl Retreat");
+            Arm(s, "WHEN clip Retreat ends THEN play_tl Wander");
+            var first = new Dictionary<uint, string>();
+            void Run(Dictionary<uint, string> seen, uint until, bool fixedStepsBetween, bool press)
+            {
+                while (s.Frame < until)
+                {
+                    if (press && s.Frame == 12) s.PressInput("HitButton", Beast);
+                    s.Step();
+                    seen[s.Frame] = Bits(stage, s, beast);
+                    for (int i = 0; fixedStepsBetween && i < 1 + s.Frame % 3; i++) stage.Group.Update();
+                }
+            }
+
+            uint end = (uint)(12 + stepsPerSecond * 2);
+            Run(first, end, true, true);
+            Assert.That(first.Values.Count(v => v.Contains("ClipStart")), Is.EqualTo(2));
+            Assert.That(first.Values.Count(v => v.Contains("ClipEnd")), Is.EqualTo(2));
+            foreach (int back in new[] { 1, 7, stepsPerSecond, stepsPerSecond + stepsPerSecond / 2 })
+            {
+                if (back > settings.HistoryFrames) continue;
+                Assert.That(s.GoBack(back), Is.True, s.Driver.Trace.Last().Text);
+                Assert.That(s.Frame, Is.EqualTo(end - back));
+                var again = new Dictionary<uint, string>();
+                Run(again, end, false, false);
+                foreach (KeyValuePair<uint, string> frame in again) Assert.That(frame.Value, Is.EqualTo(first[frame.Key]), "frame " + frame.Key + " after going back " + back);
+            }
+        }
+
+        [Test]
+        public void GoingBackBeforeTheStartPutsTheObjectBack()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Entity beast = EntityOf(s, Beast);
+            for (int i = 0; i < 3; i++) s.Step();
+            Assert.That(s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            for (int i = 0; i < 6; i++) s.Step();
+            Assert.That(Z(stage, beast), Is.GreaterThan(1f));
+            Assert.That(s.GoBack(8), Is.True);
+            Assert.That((Z(stage, beast), Playing(stage, beast)), Is.EqualTo((0f, 0)));
+        }
+
+        [Test]
+        public void StopTlStopsItAndAGrantedPlayEndsWhenItIsTakenBack()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 600)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Entity beast = EntityOf(s, Beast);
+            Arm(s, "WHEN input HitButton THEN play_tl Retreat");
+            Arm(s, "WHEN input JumpButton THEN stop_tl Retreat");
+            s.PressInput("HitButton", Beast);
+            for (int i = 0; i < 4; i++) s.Step();
+            Assert.That(Playing(stage, beast), Is.EqualTo(1));
+            s.PressInput("JumpButton", Beast);
+            var edges = new List<string>();
+            for (int i = 0; i < 4; i++)
+            {
+                s.Step();
+                edges.AddRange(ClipEdges(s));
+            }
+            Assert.That(Playing(stage, beast), Is.Zero);
+            CollectionAssert.AreEqual(new[] { "ClipEnd Retreat " + s.Units[Beast].Name }, edges);
+
+            AdmitResult held = s.Say("play_tl", Beast, BondSceneClips.FirstId, 300, BondSvLegoSession.Designer, 10000);
+            Assert.That((held.Verdict, held.Grants), Is.EqualTo((Verdict.Accepted, 1)));
+            s.Step();
+            Assert.That(Playing(stage, beast), Is.EqualTo(1));
+            Assert.That(s.Revoke(held.FirstGrant).Verdict, Is.EqualTo(Verdict.Accepted));
+            for (int i = 0; i < 2; i++) s.Step();
+            Assert.That(Playing(stage, beast), Is.Zero);
+        }
+
+        [Test]
+        public void ARuleThatNamesATimelineTheSceneDoesNotHaveIsRefusedAndListsTheOnesItHas()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far), Move("Cheer", 1f)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            foreach (string rule in new[] { "WHEN input HitButton THEN play_tl IntroClip", "WHEN input HitButton THEN play_tl 7", "WHEN input HitButton THEN play_tl", "WHEN clip LoopClip starts THEN play_tl Retreat" })
+            {
+                BondSvRuleCheck check = s.CheckRule(rule);
+                Assert.That(check.Ok, Is.False, rule);
+                Assert.That(check.Summary, Does.Contain("No timeline in this scene is called").And.Contain("It has: Cheer, Retreat."), rule);
+                Assert.That(s.ArmRule(rule).Verdict, Is.EqualTo(Verdict.Rejected), rule);
+            }
+            Assert.That(s.CheckRule("WHEN input HitButton THEN play_tl Retrat").Ok, Is.False);
+            BondSvRuleCheck good = s.CheckRule("WHEN clip Cheer starts THEN play_tl Retreat AND stop_tl Cheer");
+            Assert.That(good.Ok, Is.True, good.Summary);
+            Assert.That(good.Exact, Is.EqualTo("WHEN clip Cheer starts THEN play_tl Retreat AND stop_tl Cheer"));
+            for (int i = 0; i < Lego.BondGeneratedRules.Count; i++)
+                Assert.That(s.PackRuleHash(i, out _), Is.EqualTo(Lego.BondGeneratedRules.Hashes[i]), "pack rules keep their hashes");
+        }
+
+        [Test]
+        public void AUnitWithoutThatTimelineSaysSoOnceAndKeepsRunning()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)), Actor("Tank", settings, 7, Move("Guard", 1f)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            for (int i = 0; i < 3; i++)
+            {
+                s.Say("play_tl", 7, BondSceneClips.FirstId + 1, 0, BondSvLegoSession.Designer, 10000);
+                s.Say("play_tl", 1, BondSceneClips.FirstId + 1, 0, BondSvLegoSession.Designer, 10000);
+                s.Step();
+            }
+            Assert.That(s.Driver.Trace.Count(t => t.Text.Contains("'Tank' has no timeline called 'Retreat'")), Is.EqualTo(1));
+            Assert.That(s.Driver.Trace.Count(t => t.Text.Contains("has no object in the scene")), Is.EqualTo(1));
+            Assert.That(Playing(stage, EntityOf(s, 7)) + Playing(stage, EntityOf(s, Beast)), Is.Zero);
+        }
+
+        [Test]
+        public void ClosingTheSessionPutsTheSceneAndTheClockBack()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            Entity beast;
+            using (var s = new BondSvLegoSession(settings, stage.World))
+            {
+                beast = EntityOf(s, Beast);
+                Assert.That(stage.Group.RateManager, Is.InstanceOf<BondTlClock>());
+                s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+                for (int i = 0; i < 5; i++) s.Step();
+                Assert.That(Z(stage, beast), Is.GreaterThan(0.5f));
+                LogAssert.Expect(LogType.Error, new Regex("another playground already runs the timelines"));
+                using var second = new BondSvLegoSession(settings, stage.World);
+                Assert.That(second.SceneClips, Is.Empty);
+            }
+            Assert.That(stage.Group.RateManager, Is.Null);
+            Assert.That((Z(stage, beast), Playing(stage, beast)), Is.EqualTo((0f, 0)));
+            using var next = new BondSvLegoSession(settings, stage.World);
+            Assert.That(next.SceneClips.Count, Is.EqualTo(1), "the next session finds the scene again");
+        }
+
+        [Test]
+        public void WithoutABondUnitTheOldWorldStays()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var world = new World("Empty");
+            using var s = new BondSvLegoSession(settings, world);
+            Assert.That(s.SceneClips, Is.Empty);
+            Assert.That(s.Driver.FindBridge<BondSvTlBridge>(), Is.Not.Null);
+            Assert.That(s.CheckRule("WHEN input HitButton THEN play_tl IntroClip").Ok, Is.True);
+        }
+
+        [Test]
+        public void TheSceneIsLoadingUntilItsTimelinesAreRegistered()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            Assert.That(BondSvLegoSession.SceneIsLoading(stage.World), Is.True);
+            stage.Register();
+            Assert.That(BondSvLegoSession.SceneIsLoading(stage.World), Is.False);
+            Assert.That(BondSvLegoSession.SceneIsLoading(null), Is.False);
+        }
+
+        [Test]
+        public void TwoObjectsForOneUnitAndAUnitOutsideTheCastSayWhatToChange()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)), Actor("Twin", settings, Beast, Move("Cheer", 1f)));
+            stage.Register();
+            stage.Entities.AddComponentData(stage.Entities.CreateEntity(), new BondUnit { Index = 99 });
+            LogAssert.Expect(LogType.Error, new Regex("Two objects are unit 2"));
+            LogAssert.Expect(LogType.Error, new Regex("is unit 99, but the cast has 8 units"));
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Assert.That(s.SceneClips.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheBakerAndTheInspectorNameWhatIsMissing()
+        {
+            GameObject lost = Actor("Lost", null, 0);
+            LogAssert.Expect(LogType.Error, new Regex("Bond Unit on 'Lost' has no World Settings"));
+            using (new Stage(lost)) { }
+            List<string> problems = BondUnitAuthoringEditor.Problems(lost.GetComponent<BondUnitAuthoring>());
+            Assert.That(problems, Has.Some.Contains("Assign World Settings").And.Some.Contains("Add a Playable Director").And.Some.Contains("not in a SubScene"));
+
+            GameObject wrong = Actor("Wrong", Settings(), 50, Move("Retreat", Far));
+            LogAssert.Expect(LogType.Error, new Regex("is unit 50, but the cast of 'Test World' has 8 units"));
+            using (new Stage(wrong)) { }
+            Assert.That(BondUnitAuthoringEditor.CastNames(Settings())[Beast], Is.EqualTo("2  beast"));
+        }
+    }
+}

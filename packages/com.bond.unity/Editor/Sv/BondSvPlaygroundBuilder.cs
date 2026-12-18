@@ -63,7 +63,7 @@ namespace Bond.Unity.SvLego.Editor
             else EditorUtility.DisplayDialog("Lego Cast Settings", "Use Bond > Rebuild Sv Lego Playground… to create the missing cast settings.", "OK");
         }
 
-        static void BuildScenes(string scenePath, string wordsPath, Type needleComponent, Type needleSettings)
+        public static void EnsureSharedAssets()
         {
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondPlayground");
             BondPlaygroundBuilder.EnsureFolder("Assets", "BondSvPlayground");
@@ -73,7 +73,11 @@ namespace Bond.Unity.SvLego.Editor
             LoadOrCreate(typeof(BondSvLegoLook), LookPath);
             AssetDatabase.SaveAssets();
             BondPlaygroundBuilder.EnsureUrpIfInstalled();
+        }
 
+        static void BuildScenes(string scenePath, string wordsPath, Type needleComponent, Type needleSettings)
+        {
+            EnsureSharedAssets();
             if (scenePath != null)
             {
                 BuildScene(scenePath, null);
@@ -92,11 +96,11 @@ namespace Bond.Unity.SvLego.Editor
             AssetDatabase.Refresh();
         }
 
-        static void BuildScene(string scenePath, Type needleComponent)
+        public static void BuildScene(string scenePath, Type needleComponent, string worldSettingsPath = WorldSettingsPath, Action addObjects = null)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             PanelSettings panelSettings = BondPlaygroundBuilder.LoadOrCreatePanelSettings();
-            var worldSettings = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(WorldSettingsPath);
+            var worldSettings = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(worldSettingsPath);
             var look = AssetDatabase.LoadAssetAtPath<BondSvLegoLook>(LookPath);
 
             var camGo = new GameObject("Main Camera");
@@ -140,12 +144,13 @@ namespace Bond.Unity.SvLego.Editor
                 serialized.ApplyModifiedProperties();
             }
 
+            addObjects?.Invoke();
             if (!EditorSceneManager.SaveScene(scene, scenePath))
                 throw new IOException("Could not save " + scenePath);
-            Debug.Log("BondSvPlaygroundBuilder: built " + scenePath + " (settings kept: " + WorldSettingsPath + ", " + LookPath + ")");
+            Debug.Log("BondSvPlaygroundBuilder: built " + scenePath + " (settings kept: " + worldSettingsPath + ", " + LookPath + ")");
         }
 
-        static ScriptableObject LoadOrCreate(Type type, string path)
+        public static ScriptableObject LoadOrCreate(Type type, string path)
         {
             var existing = AssetDatabase.LoadAssetAtPath<ScriptableObject>(path);
             if (existing != null && type.IsInstanceOfType(existing)) return existing;

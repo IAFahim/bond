@@ -10,7 +10,9 @@
     "Sv.Unity.V4",
     "Unity.Entities",
     "Unity.Burst",
-    "Unity.Collections"
+    "Unity.Collections",
+    "Unity.Mathematics",
+    "Unity.Transforms"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
