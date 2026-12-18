@@ -1,0 +1,44 @@
+# Timeline Unit: a rule plays your timeline
+
+The yellow capsule is the **Beast**. When it is hurt and you press a button, a rule makes it run away by playing a
+timeline called **Retreat**. You can change the timeline, the rule, and which object it is, without code.
+
+## See it
+
+1. Open `Assets/BondTimelineUnit/Bond Timeline Unit.unity` and press **Play**.
+2. On the right, press **Check**, then **Arm rule**. The box already holds
+   `When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.`
+3. On the left, click **beast** in the list of units.
+4. Press **hit** until its health is under half, then **Press HitButton**. The Beast runs away.
+5. To bring it back, pick **Return** under *Timeline (play_tl, stop_tl)* and press **play_tl**.
+6. Press **Rewind 30 & replay** or **Back 30**. The Beast goes back in time with the rest.
+
+## Change it
+
+| To change | Do this |
+|---|---|
+| how it moves | double-click **Retreat** in this folder, then drag the clips or change From and To in the Inspector |
+| what it can play | tick the **Bond Timeline Unit Objects** checkbox in the Hierarchy and select **Beast**. **Playable** is its first timeline. Every timeline under **Also Plays** can be played too |
+| which unit it is | on **Beast**, the **Bond Unit** component: pick a unit of the cast |
+| what starts it | the rule box in Play mode. To keep a rule, put it in **Starter Rule** on **Bond Timeline Unit World** |
+
+## Put it on your own object
+
+1. Make a timeline: right-click in the Project window, **Create > Tl > Timeline**. Its file name is the name rules use.
+2. Put your object in a SubScene. Add a **Playable Director**, set **Playable** to your timeline, and untick
+   **Play On Awake**.
+3. Add **Bond > Bond Unit**. Set **World Settings** to the same asset the playground uses, and pick the unit.
+   The Inspector says what is still missing.
+4. Write the name in a rule: `play_tl Retreat`. Use quotes when it has spaces: `play_tl "Run Away"`.
+
+## Words a rule can use
+
+| Text | What it does |
+|---|---|
+| `play_tl Retreat` | plays it to its own end |
+| `play_tl Retreat for 40 frames` | stops it after 40 frames |
+| `stop_tl Retreat` | stops it now |
+| `WHEN clip Retreat starts THEN …` | the moment it starts |
+| `WHEN clip Retreat ends THEN …` | the moment it ends or is stopped |
+
+A name that no timeline in the scene has is refused, and *Check* lists the ones it has.

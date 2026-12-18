@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Bond.Unity.Sv;
 using Sv.Unity;
 using Unity.Entities;
+using Unity.Transforms;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -33,6 +34,8 @@ namespace Bond.Unity.SvLego
         [System.NonSerialized] public ushort Issuer;
         [System.NonSerialized] public int ConfidenceBp;
 
+        const float LongestSceneWait = 60f;
+
         public BondSvLegoSession Session { get; private set; }
         public bool UsesEcsWorld { get; private set; }
         public BondSvLegoPanel Panel { get; private set; }
@@ -44,6 +47,8 @@ namespace Bond.Unity.SvLego
         Entity svHandle = Entity.Null, bondHandle = Entity.Null;
         World boundWorld;
         World ecs;
+        bool waiting;
+        float waitedSince;
 
         public void Bind(World world)
         {
@@ -80,13 +85,20 @@ namespace Bond.Unity.SvLego
         {
             if (Session != null) return;
             if (!HasEverythingAssigned()) { enabled = false; return; }
-            Session = new BondSvLegoSession(WorldSettings);
+            ecs = UseEcs ? WorldToRunIn : null;
+            UsesEcsWorld = ecs != null && ecs.IsCreated;
+            if (UsesEcsWorld && BondSvEntities.HasDriver(ecs.EntityManager))
+            {
+                Debug.LogError("BondSvLegoPlayground on '" + name + "': another playground already runs in world '" + ecs.Name + "'. Keep one, or turn off Use Ecs on this one.", this);
+                enabled = false;
+                return;
+            }
+            if (WaitForTheScene()) return;
+            Session = new BondSvLegoSession(WorldSettings, UsesEcsWorld ? ecs : null);
             Issuer = (ushort)Mathf.Clamp(WorldSettings.Issuer, 0, BondSvLegoSession.IssuerNames.Length - 1);
             ConfidenceBp = Mathf.Clamp(WorldSettings.ConfidenceBp, 0, 10000);
             Target = Mathf.Clamp(Target, 0, Mathf.Max(0, Session.Units.Count - 1));
             Speaker = Mathf.Clamp(Speaker, 0, Mathf.Max(0, Session.Units.Count - 1));
-            ecs = UseEcs ? WorldToRunIn : null;
-            UsesEcsWorld = ecs != null && ecs.IsCreated;
             if (UsesEcsWorld)
             {
                 EntityManager em = ecs.EntityManager;
@@ -98,6 +110,20 @@ namespace Bond.Unity.SvLego
             if (Document.panelSettings == null) Document.panelSettings = PanelSettings;
             Panel = new BondSvLegoPanel(this);
             Panel.Build(Document.rootVisualElement, Style);
+        }
+
+        public bool IsWaitingForTheScene => waiting;
+
+        bool WaitForTheScene()
+        {
+            bool loading = UsesEcsWorld && BondSvLegoSession.SceneIsLoading(ecs);
+            if (loading && !waiting) waitedSince = Time.realtimeSinceStartup;
+            if (loading && Time.realtimeSinceStartup - waitedSince > LongestSceneWait)
+            {
+                Debug.LogError("BondSvLegoPlayground on '" + name + "': a SubScene is still loading after " + LongestSceneWait + " seconds. Starting without it.", this);
+                loading = false;
+            }
+            return waiting = loading;
         }
 
         bool HasEverythingAssigned()
@@ -121,6 +147,7 @@ namespace Bond.Unity.SvLego
 
         void Update()
         {
+            if (Session == null && waiting) Begin();
             if (Session == null) return;
             if (!UsesEcsWorld && Session.Driver.BeforeStep(Time.deltaTime))
             {
@@ -138,6 +165,7 @@ namespace Bond.Unity.SvLego
 
         void End()
         {
+            waiting = false;
             if (Session == null) return;
             if (ecs != null && ecs.IsCreated)
             {
@@ -166,11 +194,15 @@ namespace Bond.Unity.SvLego
             {
                 float angle = i * Mathf.PI * 2f / count;
                 var groundPosition = new Vector3(Mathf.Cos(angle) * Look.RingRadius, 0f, Mathf.Sin(angle) * Look.RingRadius);
-                GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                body.name = "Unit " + i + " " + Session.Units[i].Name;
-                body.transform.SetParent(root, false);
-                body.transform.localPosition = groundPosition + Vector3.up;
-                bodies.Add(body.transform);
+                if (Session.TryGetSceneEntity(i, out _)) bodies.Add(null);
+                else
+                {
+                    GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                    body.name = "Unit " + i + " " + Session.Units[i].Name;
+                    body.transform.SetParent(root, false);
+                    body.transform.localPosition = groundPosition + Vector3.up;
+                    bodies.Add(body.transform);
+                }
 
                 GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 ring.name = "Shield " + i;
@@ -203,26 +235,43 @@ namespace Bond.Unity.SvLego
                 int health = Session.Health(i), max = Mathf.Max(1, Session.MaxHealth(i));
                 bool dead = Session.Level(i, LegoPackSv.Event.Dead) || health <= 0;
                 bool stunned = Session.Level(i, LegoPackSv.Event.Stunned) || Session.StunTicks(i) > 0;
-                Paint(bodies[i], Look.BodyColour(health / (float)max, stunned, dead));
-                float height = Look.BodyHeight(Session.Power(i), dead);
-                bodies[i].localScale = new Vector3(Look.BodyWidth, height, Look.BodyWidth);
-                Vector3 p = bodies[i].localPosition;
-                bodies[i].localPosition = new Vector3(p.x, height, p.z);
+                if (bodies[i] != null)
+                {
+                    Paint(bodies[i], Look.BodyColour(health / (float)max, stunned, dead));
+                    float height = Look.BodyHeight(Session.Power(i), dead);
+                    bodies[i].localScale = new Vector3(Look.BodyWidth, height, Look.BodyWidth);
+                    Vector3 p = bodies[i].localPosition;
+                    bodies[i].localPosition = new Vector3(p.x, height, p.z);
+                }
+                else if (TryGetGround(i, out Vector3 under)) rings[i].position = under + Vector3.up * 0.05f;
 
                 bool shielded = Session.Shield(i) > 0 && !dead;
                 rings[i].gameObject.SetActive(shielded);
                 if (shielded) Paint(rings[i], Look.Shield);
             }
-            if (marker != null && Target >= 0 && Target < bodies.Count)
+            if (marker != null && TryGetGround(Target, out Vector3 ground)) marker.position = ground + Vector3.up * 0.02f;
+        }
+
+        public bool TryGetGround(int unit, out Vector3 ground)
+        {
+            ground = default;
+            if (unit < 0 || unit >= bodies.Count) return false;
+            float floor = rings[unit].parent.position.y;
+            if (bodies[unit] != null)
             {
-                Vector3 p = bodies[Target].localPosition;
-                marker.localPosition = new Vector3(p.x, 0.02f, p.z);
+                Vector3 at = bodies[unit].position;
+                ground = new Vector3(at.x, floor, at.z);
+                return true;
             }
+            if (!Session.TryGetSceneEntity(unit, out Entity entity) || !ecs.EntityManager.HasComponent<LocalToWorld>(entity)) return false;
+            var place = ecs.EntityManager.GetComponentData<LocalToWorld>(entity).Position;
+            ground = new Vector3(place.x, floor, place.z);
+            return true;
         }
 
         public Color BodyColourOf(int unit)
         {
-            if (unit < 0 || unit >= bodies.Count) return Color.clear;
+            if (BodyOf(unit) == null) return Color.clear;
             bodies[unit].GetComponent<Renderer>().GetPropertyBlock(block);
             return block.GetColor("_BaseColor");
         }

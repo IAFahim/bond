@@ -101,6 +101,7 @@ namespace Bond.Lego
                         case 9: name = "undo"; break;
                         case 10: name = "revoke_all"; break;
                         case 11: name = "arm_reactor"; break;
+                        case 12: name = "stop_tl"; break;
                     }
                     break;
                 case NameKind.Template:
@@ -241,6 +242,7 @@ namespace Bond.Lego
                         case 0x64BDE8E4857ADF2FUL: id = 9u; return true;
                         case 0x0A1B0E8256AD613FUL: id = 10u; return true;
                         case 0x1F05A85A27649468UL: id = 11u; return true;
+                        case 0xB95E7378C4F91A66UL: id = 12u; return true;
                         case 0x703AEED8FAA1A0EFUL: id = 0u; return true;
                     }
                     break;
@@ -281,6 +283,18 @@ namespace Bond.Lego
             }
             id = 0u;
             return false;
+        }
+
+        public bool TakesClip(uint verb)
+        {
+            switch (verb)
+            {
+                case 5:
+                case 12:
+                    return true;
+                default:
+                    return false;
+            }
         }
     }
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Bond;
 using Bond.Unity.Sv;
 using Bond.Unity.Timeline;
+using Unity.Entities;
 
 [assembly: UnityEngine.Scripting.AlwaysLinkAssembly]
 
@@ -21,11 +22,20 @@ namespace Bond.Unity.Sv.Tl
         public string Name => "tl.unity";
 
         [UnityEngine.Scripting.Preserve]
-
         public static IBondHostBridge Create(int[] unitSlots, int historyFrames)
         {
             int window = Math.Max(64, historyFrames + 16);
             return new BondSvTlBridge(new BondTlWorld(unitSlots, window));
+        }
+
+        [UnityEngine.Scripting.Preserve]
+        public static bool SceneIsLoading(World world) => BondTlStage.IsLoading(world);
+
+        [UnityEngine.Scripting.Preserve]
+        public static IBondHostBridge CreateForScene(World world, int[] unitSlots, int historyFrames, int framesPerSecond, Action<string> note)
+        {
+            BondTlStage stage = BondTlStage.Create(world, unitSlots, Math.Max(64, historyFrames + 16), framesPerSecond, note);
+            return stage == null ? null : new BondSvTlStageBridge(stage);
         }
 
         public void Handle(ref BondOp op, uint target)

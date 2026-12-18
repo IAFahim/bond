@@ -875,6 +875,56 @@ namespace Bond.Tests
             }
         }
 
+        public static void A_verb_that_ends_itself_leaves_no_grant()
+        {
+            T.Begin("a verb that ends itself");
+            using (Rig rig = new Rig(128, BondConfig.Default))
+            {
+                rig.Verb(Rig.VAura)->Flags |= VerbFlags.EndsItself;
+                rig.Verb(Rig.VAura)->DefaultAmount = 1;
+                BondTables tables = rig.Tables;
+
+                T.Equal(Verdict.Accepted, rig.SayTo(Rig.Player, Rig.VAura, 7, amount: 5).Verdict, "said without a length");
+                rig.Frame();
+                T.Equal(5, rig.Lane(7, MiniSv.Aura), "the host op is applied");
+                T.Equal(0, rig.Bond.Ledger.LiveCount, "no grant is left");
+                rig.Frames(400);
+                T.Equal(5, rig.Lane(7, MiniSv.Aura), "and nothing takes it back");
+
+                T.Equal(Verdict.Accepted, rig.SayTo(Rig.Player, Rig.VAura, 8, amount: 4, frames: 3).Verdict, "said with a length");
+                rig.Frame();
+                T.Equal(1, rig.Bond.Ledger.LiveCount, "a length makes a grant");
+                rig.Frames(3);
+                T.Equal(0, rig.Lane(8, MiniSv.Aura), "which ends on time");
+
+                ReactorDef free = Reactor(EdgeKind.EventEnter, MiniSv.EvInvisible, new Effect(Rig.VAura, amount: 3));
+                uint freeArm = Arm(rig, ref free);
+                rig.SayTo(Rig.Script, Rig.VInvisible, 9, frames: 5);
+                rig.Frames(3);
+                T.Equal(3, rig.Lane(9, MiniSv.Aura), "a rule starts it");
+                rig.Frames(10);
+                T.Equal(3, rig.Lane(9, MiniSv.Aura), "and the rule's event ending does not stop it");
+                rig.Say(Rig.Designer, Rig.Cmd(Rig.VRevokeAll, Who.None), rig.Ctx());
+                rig.Frames(3);
+                T.Equal(0, rig.Bond.Reactors.ArmedCount, "the rule is gone");
+
+                ReactorDef held = Reactor(EdgeKind.EventEnter, MiniSv.EvInvisible, new Effect(Rig.VAura, amount: 6), flags: ReactorFlags.Held);
+                Arm(rig, ref held);
+                rig.SayTo(Rig.Script, Rig.VInvisible, 10, frames: 5);
+                rig.Frames(3);
+                T.Equal(6, rig.Lane(10, MiniSv.Aura), "a held rule starts it");
+                rig.Frames(10);
+                T.Equal(0, rig.Lane(10, MiniSv.Aura), "and ends it with its trigger");
+
+                RuleDraft draft = default;
+                draft.When(EdgeKind.Input, 0);
+                draft.Then(Rig.VAura, 2);
+                T.Equal(RuleOpen.None, draft.Open(ref tables) & RuleOpen.Hold, "a rule need not say how long");
+                rig.Verb(Rig.VAura)->Flags &= ~VerbFlags.EndsItself;
+                T.Equal(RuleOpen.Hold, draft.Open(ref tables) & RuleOpen.Hold, "other grants still ask");
+            }
+        }
+
         public static void Reactors_are_grants()
         {
             T.Begin("reactor lifecycle");

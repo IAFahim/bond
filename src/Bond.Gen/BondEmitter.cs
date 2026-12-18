@@ -249,6 +249,10 @@ namespace Bond.Gen
                     rv.StatId = (ushort)intr.Id;
                 }
             }
+            if ((s.Flags & VerbFlags.AmountIsClip) != 0 && s.Recipe != Recipe.HostOp && s.Recipe != Recipe.HostGrant)
+                throw new InvalidOperationException("Verb '" + s.Name + "': AmountIsClip needs recipe HostOp or HostGrant.");
+            if ((s.Flags & VerbFlags.EndsItself) != 0 && (s.Recipe != Recipe.HostGrant || s.DefaultFrames != 0))
+                throw new InvalidOperationException("Verb '" + s.Name + "': EndsItself needs recipe HostGrant and no defaultFrames.");
             byte hostKind = s.HostKind != 0 ? s.HostKind : s.HostGrant;
             if (hostKind >= BondPorts.GiPlace && hostKind <= BondPorts.GiMove)
                 rv.Flags |= VerbFlags.WithPlace;
@@ -809,6 +813,19 @@ namespace Bond.Gen
             sb.AppendLine("            }");
             sb.AppendLine("            id = 0u;");
             sb.AppendLine("            return false;");
+            sb.AppendLine("        }");
+            sb.AppendLine();
+            sb.AppendLine("        public bool TakesClip(uint verb)");
+            sb.AppendLine("        {");
+            sb.AppendLine("            switch (verb)");
+            sb.AppendLine("            {");
+            bool any = false;
+            for (int i = 0; i < cfg.Verbs.Count; i++)
+                if ((cfg.Verbs[i].Flags & VerbFlags.AmountIsClip) != 0) { sb.Append("                case ").Append(i).AppendLine(":"); any = true; }
+            if (any) sb.AppendLine("                    return true;");
+            sb.AppendLine("                default:");
+            sb.AppendLine("                    return false;");
+            sb.AppendLine("            }");
             sb.AppendLine("        }");
             sb.AppendLine("    }");
             sb.AppendLine("}");

@@ -146,10 +146,17 @@ namespace Bond.Gen
                 int amount = 0, frames = 0;
                 uint with = 0;
                 if (e.TryGetProperty("amount", out JsonElement a) && !a.TryGetInt32(out amount)) { error = "\"amount\" is not a whole number"; return RuleReason.BadEffect; }
+                if (IsNotText(e, "clip")) { error = "\"clip\" is not a name"; return RuleReason.BadEffect; }
+                if (Str(e, "clip") is string clip)
+                {
+                    if (amount != 0 || !names.TakesClip(verb)) { error = "\"clip\" does not fit this verb"; return RuleReason.BadEffect; }
+                    if (!Find(ref names, NameKind.Clip, clip, out ushort clipId, out error)) return RuleReason.BadEffect;
+                    amount = clipId;
+                }
                 if (e.TryGetProperty("frames", out JsonElement f) && !f.TryGetInt32(out frames)) { error = "\"frames\" is not a whole number"; return RuleReason.BadDuration; }
                 if (e.TryGetProperty("with", out JsonElement w) && !w.TryGetUInt32(out with)) { error = "\"with\" is not a whole number"; return RuleReason.BadEffect; }
                 string to = Str(e, "to");
-                if (to != null && to != "self" && to != "other") { error = "\"to\" must be self or other"; return RuleReason.BadEffect; }
+                if (IsNotText(e, "to") || (to != null && to != "self" && to != "other")) { error = "\"to\" must be self or other"; return RuleReason.BadEffect; }
                 if ((why = draft.Then(verb, amount, frames, to == "other" ? EffectTo.Other : EffectTo.Self, with)) != RuleReason.None) return why;
             }
 
@@ -267,7 +274,8 @@ namespace Bond.Gen
                         Effect e = EffectAt(ref d, i);
                         json.WriteStartObject();
                         json.WriteString("verb", NameOf(ref names, NameKind.Verb, e.Verb));
-                        if (e.Amount != 0) json.WriteNumber("amount", e.Amount);
+                        if (e.Amount > 0 && names.TakesClip(e.Verb) && TryNameOf(ref names, NameKind.Clip, (uint)e.Amount, out string clip)) json.WriteString("clip", clip);
+                        else if (e.Amount != 0) json.WriteNumber("amount", e.Amount);
                         if (e.Frames != 0) json.WriteNumber("frames", e.Frames);
                         if (e.To == EffectTo.Other) json.WriteString("to", "other");
                         if (e.Arg0 != 0) json.WriteNumber("with", e.Arg0);
@@ -286,6 +294,9 @@ namespace Bond.Gen
                 return Encoding.UTF8.GetString(stream.ToArray());
             }
         }
+
+        static bool IsNotText(JsonElement e, string property) =>
+            e.ValueKind == JsonValueKind.Object && e.TryGetProperty(property, out JsonElement v) && v.ValueKind != JsonValueKind.String;
 
         static string Str(JsonElement e, string property)
         {
@@ -310,10 +321,17 @@ namespace Bond.Gen
         static string NameOf<TNames>(ref TNames names, NameKind kind, uint id)
             where TNames : struct, IRuleNames
         {
+            if (!TryNameOf(ref names, kind, id, out string name)) throw new ArgumentException("the pack has no name for " + kind + " " + id);
+            return name;
+        }
+
+        static bool TryNameOf<TNames>(ref TNames names, NameKind kind, uint id, out string name)
+            where TNames : struct, IRuleNames
+        {
             Span<byte> buffer = stackalloc byte[256];
             int n = names.NameOf(kind, id, buffer);
-            if (n < 0) throw new ArgumentException("the pack has no name for " + kind + " " + id);
-            return Encoding.UTF8.GetString(buffer.Slice(0, n));
+            name = n < 0 ? null : Encoding.UTF8.GetString(buffer.Slice(0, n));
+            return n >= 0;
         }
 
         static unsafe Cond CondAt(ref ReactorDef d, int i) { fixed (Cond* c = &d.C0) return c[i]; }

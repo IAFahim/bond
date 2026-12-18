@@ -276,6 +276,8 @@ namespace Bond.Tests
             return n;
         }
 
+        public bool TakesClip(uint verb) { return verb == Rig.VAura; }
+
         public bool Find(NameKind kind, ReadOnlySpan<byte> name, out uint id)
         {
             Span<byte> candidate = stackalloc byte[64];

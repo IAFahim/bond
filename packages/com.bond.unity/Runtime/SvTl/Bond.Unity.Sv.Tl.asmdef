@@ -6,9 +6,14 @@
     "Bond.Unity.Sv",
     "Bond.Unity.Timeline",
     "Tl.Core",
+    "Tl.Pack.Motion",
     "Tl.Unity",
     "Unity.Entities",
-    "Unity.Collections"
+    "Unity.Entities.Graphics",
+    "Unity.Collections",
+    "Unity.Mathematics",
+    "Unity.Scenes",
+    "Unity.Transforms"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
@@ -30,6 +35,16 @@
       "name": "com.tl.unity",
       "expression": "",
       "define": "BOND_TL_UNITY"
+    },
+    {
+      "name": "com.tl.pack.motion",
+      "expression": "",
+      "define": "BOND_TL_MOTION"
+    },
+    {
+      "name": "com.unity.render-pipelines.universal",
+      "expression": "",
+      "define": "BOND_URP"
     }
   ],
   "noEngineReferences": false

@@ -82,7 +82,7 @@
     },
     {
       "name": "play_tl",
-      "description": "Start a tl timeline",
+      "description": "Play a tl timeline to its end",
       "recipe": "HostGrant",
       "risk": "Low",
       "hostKind": "TlStart",
@@ -91,7 +91,7 @@
       "max": 8,
       "defaultAmount": 1,
       "maxFrames": 600,
-      "defaultFrames": 60,
+      "flags": [ "NeedsTarget", "AmountIsClip", "EndsItself" ],
       "who": [ "Me", "MyTarget" ]
     },
     {
@@ -145,6 +145,18 @@
       "risk": "Medium",
       "allowedIssuers": [ "Designer", "Dev", "Player" ],
       "who": [ "None" ]
+    },
+    {
+      "name": "stop_tl",
+      "description": "Stop a tl timeline",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "TlStop",
+      "flags": [ "NeedsTarget", "AmountIsClip" ],
+      "min": 1,
+      "max": 8,
+      "defaultAmount": 1,
+      "who": [ "Me", "MyTarget" ]
     }
   ]
 }

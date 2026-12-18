@@ -80,6 +80,23 @@ namespace Bond.Integration.Tests
             Assert.True(rows[2].Error == null && rows[2].Reason == RuleReason.None, rows[2].Error);
         }
 
+        [Theory]
+        [InlineData("{ \"verb\": \"play_tl\", \"clip\": 2 }", "\"clip\" is not a name")]
+        [InlineData("{ \"verb\": \"play_tl\", \"clip\": null }", "\"clip\" is not a name")]
+        [InlineData("{ \"verb\": \"play_tl\", \"clip\": \"LoopClip\", \"to\": 1 }", "\"to\" must be self or other")]
+        [InlineData("{ \"verb\": \"stop_tl\", \"clip\": \"LoopClip\", \"frames\": 10 }", null)]
+        [InlineData("{ \"verb\": \"play_tl\", \"clip\": \"LoopClip\", \"frames\": 601 }", null)]
+        public void ARuleRowThatDoesNotSayWhichTimelineIsRefused(string effect, string error)
+        {
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            var names = new global::Bond.Gen.PackRuleNames(plan.Schema, cfg, live.Output.VerbIndexByName);
+            var row = Assert.Single(BondRuleRows.Load("{ \"rules\": [ { \"name\": \"r\", \"when\": { \"input\": \"HitButton\" }, \"then\": [ " + effect + " ] } ] }", ref names, ref live.Tables));
+            Assert.NotEqual(RuleReason.None, row.Reason);
+            if (error != null) Assert.Contains(error, row.Error);
+        }
+
         [Fact]
         public void AWindowsCheckoutHasTheSameConfigHash()
         {

@@ -51,6 +51,24 @@ namespace Bond.Unity.Sv.Tests
         }
 
         [Test]
+        public void GoingBackFurtherThanTheStartKeepsTheCast()
+        {
+            using var s = NewSession();
+            Assert.That(s.GoBack(5), Is.True, "nothing to undo yet");
+            s.Say("hit", 2, 0, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 10; i++) s.Step();
+            int health = s.Health(2), most = s.MaxHealth(2);
+            ulong digest = s.World.Digest(), bond = s.Bond.StateHash();
+            Assert.That(most, Is.GreaterThan(health).And.GreaterThan(0));
+            Assert.That(s.RewindAndReplay(30), Is.True);
+            Assert.That((s.World.Digest(), s.Bond.StateHash()), Is.EqualTo((digest, bond)));
+            Assert.That(s.GoBack(30), Is.True);
+            Assert.That((s.Frame, s.MaxHealth(2)), Is.EqualTo((1u, most)));
+            while (s.Frame < 10) s.Step();
+            Assert.That((s.World.Digest(), s.Bond.StateHash(), s.Health(2)), Is.EqualTo((digest, bond, health)));
+        }
+
+        [Test]
         public void BondDrivesTheLegoSvWorldAroundSvStepSystem()
         {
             using var rig = new EcsRig();

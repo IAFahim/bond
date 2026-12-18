@@ -138,6 +138,8 @@ namespace Bond.Gen
             this.verbIndex = verbIndex;
         }
 
+        public bool TakesClip(uint verb) => verb < (uint)cfg.Verbs.Count && (cfg.Verbs[(int)verb].Flags & VerbFlags.AmountIsClip) != 0;
+
         public int NameOf(NameKind kind, uint id, Span<byte> destination)
         {
             string name = null;

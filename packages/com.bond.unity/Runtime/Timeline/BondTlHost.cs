@@ -29,7 +29,27 @@ namespace Bond.Unity.Timeline
             if (!SlotToEntity.TryGetValue(slot, out Entity entity)) return;
             if (!Requests.TryGetBuffer(entity, out DynamicBuffer<TimelineRequest> buf)) return;
 
-            ushort tl = op.A != 0 ? op.A : (ushort)op.Amount;
+            Request(buf, op);
+        }
+
+        public static ushort TimelineOf(in BondOp op)
+        {
+            switch ((byte)op.Kind)
+            {
+                case BondPorts.TlSeek:
+                case BondPorts.TlReverse:
+                case BondPorts.TlSetSpeed:
+                    return op.A != 0 ? op.A : (ushort)op.B;
+                case BondPorts.TlReset:
+                    return 0;
+                default:
+                    return op.A != 0 ? op.A : (ushort)op.Amount;
+            }
+        }
+
+        public static void Request(DynamicBuffer<TimelineRequest> buf, in BondOp op)
+        {
+            ushort tl = TimelineOf(op);
             switch ((byte)op.Kind)
             {
                 case BondPorts.TlStart:
@@ -47,24 +67,14 @@ namespace Bond.Unity.Timeline
                     if (tl != 0) buf.Add(TimelineRequest.Resume(-1, tl));
                     break;
                 case BondPorts.TlSeek:
-                {
-                    ushort seekTl = op.A != 0 ? op.A : (ushort)op.B;
-                    if (seekTl != 0) buf.Add(TimelineRequest.Seek(-1, seekTl, (ushort)op.Amount));
+                    if (tl != 0) buf.Add(TimelineRequest.Seek(-1, tl, (ushort)op.Amount));
                     break;
-                }
                 case BondPorts.TlReverse:
-                {
-                    ushort revTl = op.A != 0 ? op.A : (ushort)op.B;
-                    if (revTl != 0) buf.Add(TimelineRequest.Reverse(-1, revTl, op.Amount != 0));
+                    if (tl != 0) buf.Add(TimelineRequest.Reverse(-1, tl, op.Amount != 0));
                     break;
-                }
                 case BondPorts.TlSetSpeed:
-                {
-                    ushort spdTl = op.A != 0 ? op.A : (ushort)op.B;
-                    ushort rate = (ushort)(op.Amount <= 0 ? 16 : op.Amount);
-                    if (spdTl != 0) buf.Add(TimelineRequest.SetSpeed(-1, spdTl, rate));
+                    if (tl != 0) buf.Add(TimelineRequest.SetSpeed(-1, tl, (ushort)(op.Amount <= 0 ? 16 : op.Amount)));
                     break;
-                }
                 case BondPorts.TlReset:
                     buf.Add(TimelineRequest.Reset(-1));
                     break;
@@ -390,7 +400,7 @@ namespace Bond.Unity.Timeline
             return count;
         }
 
-        private static int CollectPlayingSorted(DynamicBuffer<global::Tl.Unity.Playback> buf, ref ushort[] into)
+        public static int CollectPlayingSorted(DynamicBuffer<global::Tl.Unity.Playback> buf, ref ushort[] into)
         {
             if (buf.Length > into.Length)
                 into = new ushort[Math.Max(buf.Length, into.Length * 2)];

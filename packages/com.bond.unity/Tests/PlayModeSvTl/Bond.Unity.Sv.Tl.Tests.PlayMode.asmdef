@@ -1,0 +1,56 @@
+{
+  "name": "Bond.Unity.Sv.Tl.Tests.PlayMode",
+  "rootNamespace": "Bond.Unity.Sv.Tl.Tests.PlayMode",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Core",
+    "Bond.Author",
+    "Bond.Unity.Sv",
+    "Bond.Unity.SvLego",
+    "Bond.Unity.Timeline",
+    "Bond.Unity.Sv.Tl",
+    "Sv.Engine.Core",
+    "Sv.Engine.Host",
+    "Sv.Unity.V4",
+    "Tl.Core",
+    "Tl.Pack.Motion",
+    "Tl.Unity",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Unity.Mathematics",
+    "Unity.Transforms"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_SV_UNITY",
+    "BOND_TL_UNITY",
+    "BOND_TL_MOTION"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    },
+    {
+      "name": "com.tl.pack.motion",
+      "expression": "",
+      "define": "BOND_TL_MOTION"
+    }
+  ],
+  "noEngineReferences": false
+}

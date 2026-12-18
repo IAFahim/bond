@@ -25,7 +25,7 @@ namespace Bond.Unity.SvLego
         public static readonly string[] IssuerNames = { "Designer", "Dev", "Player", "Script" };
 
         public readonly BondGeneratedTables Tables;
-        public GeneratedRuleNames Names;
+        public BondSceneRuleNames Names;
         public readonly BondLoop Bond;
         public readonly SvWorld<HostKernels> World;
         public readonly BondSvDriver<HostKernels, NoHostOpHandler> Driver;
@@ -33,9 +33,10 @@ namespace Bond.Unity.SvLego
         public readonly List<string> Verbs = new List<string>();
 
         readonly ushort armVerb;
+        IBondSceneClips scene;
         bool disposed;
 
-        public BondSvLegoSession(BondSvLegoWorldSettings settings)
+        public BondSvLegoSession(BondSvLegoWorldSettings settings, global::Unity.Entities.World sceneWorld = null)
         {
             if (settings == null) throw new ArgumentNullException(nameof(settings), "a BondSvLegoWorldSettings asset");
             try
@@ -75,7 +76,7 @@ namespace Bond.Unity.SvLego
                     Units.Add(new LegoUnit { Slot = slot, Template = member.Template, Name = member.ShownName, PlaceX = px, PlaceY = py });
                     Bond.Names.Add(Hash64.Name(Encoding.UTF8.GetBytes(member.ShownName)), (uint)slot);
                 }
-                AttachOptionalBridges(unitSlots, unitX, unitY, history);
+                AttachOptionalBridges(sceneWorld, unitSlots, unitX, unitY, history);
                 Driver.Note("Lego pack: " + Units.Count + " units, " + Verbs.Count + " verbs, " + BondGeneratedRules.Count + " pack rules, " + history + " frames of history");
             }
             catch
@@ -85,28 +86,59 @@ namespace Bond.Unity.SvLego
             }
         }
 
-        void AttachOptionalBridges(int[] unitSlots, float[] unitX, float[] unitY, int history)
+        const string TlBridge = "Bond.Unity.Sv.Tl.BondSvTlBridge, Bond.Unity.Sv.Tl";
+
+        void AttachOptionalBridges(global::Unity.Entities.World sceneWorld, int[] unitSlots, float[] unitX, float[] unitY, int history)
         {
             var names = new List<string>(3);
-            TryAttach(names, "Bond.Unity.Sv.Tl.BondSvTlBridge, Bond.Unity.Sv.Tl", new object[] { unitSlots, history });
-            TryAttach(names, "Bond.Unity.Sv.Gi.BondSvGiBridge, Bond.Unity.Sv.Gi", new object[] { unitSlots, unitX, unitY, history });
-            TryAttach(names, "Bond.Unity.Sv.Sa.BondSvSaBridge, Bond.Unity.Sv.Sa", new object[] { unitSlots, history });
+            if (sceneWorld == null || !TryAttach(names, TlBridge, "CreateForScene", new object[] { sceneWorld, unitSlots, history, Settings.StepsPerSecond, (Action<string>)Driver.Note }))
+                TryAttach(names, TlBridge, "Create", new object[] { unitSlots, history });
+            UseSceneClips(Driver.FindBridge<IBondSceneClips>());
+            TryAttach(names, "Bond.Unity.Sv.Gi.BondSvGiBridge, Bond.Unity.Sv.Gi", "Create", new object[] { unitSlots, unitX, unitY, history });
+            TryAttach(names, "Bond.Unity.Sv.Sa.BondSvSaBridge, Bond.Unity.Sv.Sa", "Create", new object[] { unitSlots, history });
             if (names.Count > 0)
                 Driver.Note("host bridges: " + string.Join(", ", names));
         }
 
-        void TryAttach(List<string> attached, string assemblyQualifiedType, object[] args)
+        bool TryAttach(List<string> attached, string assemblyQualifiedType, string method, object[] args)
         {
-            Type t = Type.GetType(assemblyQualifiedType);
-            if (t == null) return;
-            var factory = t.GetMethod("Create");
-            if (factory == null) return;
-            if (factory.Invoke(null, args) is IBondHostBridge bridge)
-            {
-                Driver.AddBridge(bridge);
-                attached.Add(bridge.Name);
-            }
+            var factory = Type.GetType(assemblyQualifiedType)?.GetMethod(method);
+            if (factory == null || factory.Invoke(null, args) is not IBondHostBridge bridge) return false;
+            Driver.AddBridge(bridge);
+            attached.Add(bridge.Name);
+            return true;
         }
+
+        void UseSceneClips(IBondSceneClips found)
+        {
+            if (found == null) return;
+            scene = found;
+            Names = new BondSceneRuleNames(found.ClipNames);
+            for (int v = 0; v < Tables.Tables.VerbCount; v++)
+            {
+                VerbRow* row = Tables.Tables.Verbs + v;
+                if ((row->Flags & VerbFlags.AmountIsClip) == 0) continue;
+                row->Min = BondSceneClips.FirstId;
+                row->Max = BondSceneClips.FirstId + found.ClipNames.Count - 1;
+            }
+            Driver.Note(found.ClipNames.Count == 0 ? "timelines in the scene: none" : "timelines in the scene: " + string.Join(", ", found.ClipNames));
+        }
+
+        public static bool SceneIsLoading(global::Unity.Entities.World world)
+        {
+            var asks = world == null ? null : Type.GetType(TlBridge)?.GetMethod("SceneIsLoading");
+            return asks != null && (bool)asks.Invoke(null, new object[] { world });
+        }
+
+        public IReadOnlyList<string> SceneClips => Names.SceneClips;
+
+        public bool TryGetSceneEntity(int unit, out global::Unity.Entities.Entity entity)
+        {
+            entity = default;
+            return scene != null && scene.TryGetEntity(unit, out entity);
+        }
+
+        public bool TakesClip(string verbName) => TryVerb(verbName, out ushort verb) && Names.TakesClip(verb);
 
         public readonly BondSvLegoWorldSettings Settings;
 
@@ -242,8 +274,30 @@ namespace Bond.Unity.SvLego
 
         public BondSvRuleCheck CheckRule(string text)
         {
-            return BondSvRules.Check(Bond, ref Tables.Tables, ref Names, text, LaneRange);
+            BondSvRuleCheck check = BondSvRules.Check(Bond, ref Tables.Tables, ref Names, text, LaneRange);
+            string problem = scene != null && check.Definition.EffectCount != 0 ? ClipProblem(ref check.Definition) : null;
+            if (problem == null) return check;
+            check.Ok = false;
+            check.Error = TextError.UnknownName;
+            check.Summary = problem + " " + (SceneClips.Count == 0 ? "The scene has none." : "It has: " + string.Join(", ", SceneClips) + ".");
+            return check;
         }
+
+        string ClipProblem(ref ReactorDef def)
+        {
+            if (def.Edge == EdgeKind.ClipStart || def.Edge == EdgeKind.ClipEnd)
+                if (BondSceneClips.IndexOf(def.EdgeId, SceneClips.Count) < 0) return NotInScene(def.EdgeId);
+            for (int i = 0; i < def.EffectCount; i++)
+            {
+                Effect effect = i == 0 ? def.E0 : i == 1 ? def.E1 : i == 2 ? def.E2 : def.E3;
+                if (!Names.TakesClip(effect.Verb)) continue;
+                if (effect.Amount == 0) return "Say which timeline of this scene " + NameOf(NameKind.Verb, effect.Verb) + " means.";
+                if (BondSceneClips.IndexOf((uint)effect.Amount, SceneClips.Count) < 0) return NotInScene((uint)effect.Amount);
+            }
+            return null;
+        }
+
+        string NotInScene(uint clip) => "No timeline in this scene is called " + (NameOf(NameKind.Clip, clip) ?? clip.ToString()) + ".";
 
         public AdmitResult ArmRule(string text, ushort issuer = Designer, int confidenceBp = 10000)
         {
@@ -264,7 +318,8 @@ namespace Bond.Unity.SvLego
         public ulong PackRuleHash(int index, out TextError error)
         {
             error = TextError.None;
-            TextResult parsed = RuleText.Parse(Encoding.UTF8.GetBytes(BondGeneratedRules.Texts[index]), ref Names, out ReactorDef def);
+            GeneratedRuleNames packNames = default;
+            TextResult parsed = RuleText.Parse(Encoding.UTF8.GetBytes(BondGeneratedRules.Texts[index]), ref packNames, out ReactorDef def);
             if (!parsed.Ok) { error = parsed.Error; return 0; }
             return RuleForm.Hash(ref def);
         }
@@ -290,16 +345,20 @@ namespace Bond.Unity.SvLego
 
         public void Step() => Driver.Tick();
 
-        public bool RewindAndReplay(int frames)
+        const uint FirstFrameWithTheCast = 1;
+
+        uint FramesAgo(int frames)
         {
             uint now = Driver.Frame;
-            return Driver.Rewind(now > (uint)frames ? now - (uint)frames : 0u);
+            uint at = now > (uint)frames ? now - (uint)frames : 0u;
+            return Math.Min(now, Math.Max(FirstFrameWithTheCast, at));
         }
+
+        public bool RewindAndReplay(int frames) => Driver.Rewind(FramesAgo(frames));
 
         public bool GoBack(int frames)
         {
-            uint now = Driver.Frame;
-            bool ok = Driver.GoBack(now > (uint)frames ? now - (uint)frames : 0u, out uint at);
+            bool ok = Driver.GoBack(FramesAgo(frames), out uint at);
             if (ok) Driver.Note("went back to frame " + at + "; running on replays what was said");
             return ok;
         }

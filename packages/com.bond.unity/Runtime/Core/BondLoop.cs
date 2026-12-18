@@ -422,7 +422,7 @@ namespace Bond
                 bool more;
                 uint counterBefore = s->GrantCounter[issuer];
                 why = Build(row, cmd.Verb, issuer, source, amount, frames, (cmd.Presence & Has.Arg0) != 0, cmd.Arg0, cmd.Arg1,
-                            targets, n, mask, maskCount, c, 0, ref buffer, out firstGrant, out grants, out more);
+                            targets, n, mask, maskCount, c, 0, false, ref buffer, out firstGrant, out grants, out more);
                 if (why != Reason.None)
                 {
                     s->GrantCounter[issuer] = counterBefore;
@@ -631,7 +631,7 @@ namespace Bond
         [SkipLocalsInit]
 #endif
         Reason Build(VerbRow* row, ushort verb, ushort issuer, uint source, int amount, int frames, bool hasArg0, uint arg0, uint arg1,
-                     uint* targets, int n, ushort mask, long maskCount, BondContext* ctx, byte depth,
+                     uint* targets, int n, ushort mask, long maskCount, BondContext* ctx, byte depth, bool held,
                      ref OpBuffer buffer, out uint firstGrant, out int grants, out bool more)
         {
             firstGrant = 0;
@@ -726,7 +726,8 @@ namespace Bond
                 case Recipe.HostGrant:
                 {
                     if (row->HostKind < OpKind.HostFirst) return Reason.UnknownVerb;
-                    bool grant = row->Recipe == Recipe.HostGrant;
+                    bool endsItself = (row->Flags & VerbFlags.EndsItself) != 0 && frames == 0 && !held;
+                    bool grant = row->Recipe == Recipe.HostGrant && !endsItself;
                     bool amountAsHostId = !grant && (row->Flags & VerbFlags.AmountAsHostId) != 0;
                     if (amountAsHostId && (uint)amount > ushort.MaxValue) return Reason.AmountOutOfRange;
                     int count = units == 0 ? 1 : units;
@@ -1516,7 +1517,7 @@ namespace Bond
             bool more;
             bool hasArg0 = fx->Arg0 != 0 || row->Recipe == Recipe.ArmReactor;
             Reason why = Build(row, fx->Verb, BondIds.ReactorIssuer, source, amount, frames, hasArg0, fx->Arg0, 0,
-                               targets, n, BondIds.NoMask, 0, null, depth, ref buffer, out firstGrant, out grants, out more);
+                               targets, n, BondIds.NoMask, 0, null, depth, ownerArmGrant != BondIds.NoGrant, ref buffer, out firstGrant, out grants, out more);
             if (why != Reason.None || buffer.Count == 0)
             {
                 s->GrantCounter[BondIds.ReactorIssuer] = counterBefore;

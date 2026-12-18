@@ -28,6 +28,12 @@ namespace Bond.Unity.Sv
             manager.DestroyEntity(handleEntity);
         }
 
+        public static bool HasDriver(EntityManager manager)
+        {
+            using EntityQuery published = manager.CreateEntityQuery(ComponentType.ReadOnly<BondSvHandle>());
+            return !published.IsEmptyIgnoreFilter;
+        }
+
         public static IBondSvDriver DriverOf(in BondSvHandle handle) =>
             handle.Value == IntPtr.Zero ? null : GCHandle.FromIntPtr(handle.Value).Target as IBondSvDriver;
     }

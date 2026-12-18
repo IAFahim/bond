@@ -17,6 +17,9 @@ rm -f "$out/Bond/SayCommands.g.cs.meta"
 
 needle=${NEEDLE_CS:-$root/../needle-cs}
 work=$(mktemp -d)
+native() { if command -v cygpath > /dev/null; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+root_ref=$(native "$root")
+needle_ref=$(native "$needle")
 trap 'rm -rf "$work"' EXIT
 cp "$needle_out/SayCommands.g.cs" "$work/"
 cat > "$work/NeedleSnapshot.csproj" <<XML
@@ -30,9 +33,9 @@ cat > "$work/NeedleSnapshot.csproj" <<XML
     <CompilerGeneratedFilesOutputPath>generated</CompilerGeneratedFilesOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$root/src/Bond.Core/Bond.Core.csproj" />
-    <ProjectReference Include="$needle/src/Needle/Needle.csproj" />
-    <ProjectReference Include="$needle/src/Needle.Generators/Needle.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$root_ref/src/Bond.Core/Bond.Core.csproj" />
+    <ProjectReference Include="$needle_ref/src/Needle/Needle.csproj" />
+    <ProjectReference Include="$needle_ref/src/Needle.Generators/Needle.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
 XML

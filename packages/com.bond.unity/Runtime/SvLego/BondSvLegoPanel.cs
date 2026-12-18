@@ -18,7 +18,7 @@ namespace Bond.Unity.SvLego
         readonly List<Button> unitRows = new List<Button>();
         TextField ruleField, amountField, framesField;
         SliderInt confidence;
-        DropdownField issuer, speaker;
+        DropdownField issuer, speaker, timelineField;
         BondSvRuleCheck lastCheck;
         VisualElement rightColumn;
         string armedKey = "";
@@ -115,6 +115,12 @@ namespace Bond.Unity.SvLego
             amountField.AddToClassList("bond-sv-number"); framesField.AddToClassList("bond-sv-number");
             say.Add(Field(amountField));
             say.Add(Field(framesField));
+            timelineField = null;
+            if (S.SceneClips.Count != 0)
+            {
+                timelineField = new DropdownField("Timeline (play_tl, stop_tl)", new List<string>(S.SceneClips), 0) { name = "command-timeline" };
+                say.Add(Field(timelineField));
+            }
             say.Add(Wrapped(Text("Leave Amount or Duration blank to use the command's default.", "bond-metric-small")));
             var verbs = Box("bond-sv-verbs");
             var grants = Box("bond-sv-verbs");
@@ -237,6 +243,7 @@ namespace Bond.Unity.SvLego
                 resultLabel.text = "Enter a whole number, or leave Duration blank to use the command’s default.";
                 return;
             }
+            if (timelineField != null && S.TakesClip(verb)) amount = BondSceneClips.FirstId + Math.Max(0, timelineField.index);
             SendVerb(verb, amount, frames);
         }
 

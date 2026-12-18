@@ -304,10 +304,24 @@ namespace Sv.Bond
                     throw new InvalidOperationException("sv went back to " + svFrame + ", not to the start of its epoch " + at + "; Bond and the bridges were not moved.");
                 if (!Bond.Rewind(svFrame))
                     throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but Bond refused it; sv is already back there.");
-                for (int i = 0; i < prepared; i++)
-                    if (!bridges[i].CommitRestore(svFrame))
-                        throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + bridges[i].Name + " could not restore it; sv and Bond are already back there.");
+                int ready = prepared;
                 prepared = 0;
+                string failed = null;
+                Exception cause = null;
+                for (int i = 0; i < ready; i++)
+                {
+                    try
+                    {
+                        if (bridges[i].CommitRestore(svFrame)) continue;
+                    }
+                    catch (Exception e)
+                    {
+                        cause ??= e;
+                    }
+                    failed ??= bridges[i].Name;
+                }
+                if (failed != null)
+                    throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + failed + " could not restore it; sv, Bond and the other bridges are already back there.", cause);
                 RefusedBy = null;
                 return true;
             }
@@ -335,8 +349,11 @@ namespace Sv.Bond
                 pendingInputs.CopyTo(waiting);
                 pendingInputs.Clear();
             }
+            int begun = 0;
             try
             {
+                for (; begun < bridges.Count; begun++)
+                    bridges[begun].BeginReplay();
                 bool back = TryGoBack(targetFrame, out at);
                 if (back)
                     while (Bond.NextFrame < replayTo)
@@ -349,6 +366,8 @@ namespace Sv.Bond
             {
                 if (waiting != null)
                     RecycleInputFrame(waiting);
+                while (begun > 0)
+                    bridges[--begun].EndReplay();
             }
         }
 

@@ -4,7 +4,11 @@
   "references": [
     "Bond.Unity.Editor",
     "Bond.Unity.SvLego",
-    "Bond.Unity.Sv"
+    "Bond.Unity.Sv",
+    "Sv.Engine.Core",
+    "Sv.Engine.Host",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid"
   ],
   "includePlatforms": [
     "Editor"

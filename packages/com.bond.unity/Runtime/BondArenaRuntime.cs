@@ -257,6 +257,8 @@ namespace Bond.Unity
             return false;
         }
 
+        public bool TakesClip(uint verb) => false;
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static byte ToLowerAscii(byte c)
         {

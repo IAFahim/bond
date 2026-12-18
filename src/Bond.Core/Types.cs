@@ -238,6 +238,8 @@ namespace Bond
         OwnOnly = 16,
         AmountAsHostId = 64,
         CausesKnown = 32,
+        AmountIsClip = 128,
+        EndsItself = 256,
     }
 
     [StructLayout(LayoutKind.Sequential)]

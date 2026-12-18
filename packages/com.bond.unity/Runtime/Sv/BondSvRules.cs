@@ -52,6 +52,16 @@ namespace Bond.Unity.Sv
             res.Exact = w.Ok ? Encoding.UTF8.GetString(buffer, 0, w.Position) : trimmed;
             if (RuleWords.Write(ref def, ref names, out string words).Ok) res.Words = words;
 
+            for (int i = 0; i < def.EffectCount; i++)
+            {
+                Effect effect = i == 0 ? def.E0 : i == 1 ? def.E1 : i == 2 ? def.E2 : def.E3;
+                Reason wrong = BondLoop.CheckEffect(ref tables, ref effect);
+                if (wrong == Reason.None) continue;
+                res.Error = TextError.BadNumber;
+                res.Summary = "This rule would do nothing: " + Explain(wrong, NameOf(ref names, effect.Verb), tables.Verbs + effect.Verb);
+                return res;
+            }
+
             List<ReactorDef> armed = Armed(bond, out _);
             var all = new ReactorDef[armed.Count + 1];
             armed.CopyTo(all);
@@ -119,6 +129,24 @@ namespace Bond.Unity.Sv
             byte[] buffer = new byte[1024];
             TextResult w = RuleText.Write(ref def, buffer, ref names);
             return w.Ok ? Encoding.UTF8.GetString(buffer, 0, w.Position) : "<rule>";
+        }
+
+        static string NameOf<TNames>(ref TNames names, uint verb) where TNames : struct, IRuleNames
+        {
+            var buffer = new byte[256];
+            int length = names.NameOf(NameKind.Verb, verb, buffer);
+            return length > 0 ? Encoding.UTF8.GetString(buffer, 0, length) : "verb " + verb;
+        }
+
+        static string Explain(Reason reason, string verb, VerbRow* row)
+        {
+            switch (reason)
+            {
+                case Reason.AmountOutOfRange: return verb + " takes a number from " + row->Min + " to " + row->Max + ".";
+                case Reason.DurationNotAllowed: return verb + " happens at once, so it takes no frames.";
+                case Reason.DurationOutOfRange: return verb + " lasts at most " + row->MaxFrames + " frames.";
+                default: return verb + " is refused (" + reason + ").";
+            }
         }
 
         public static string Explain(TextError error)
