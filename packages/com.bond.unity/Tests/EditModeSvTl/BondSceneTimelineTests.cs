@@ -238,6 +238,46 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AReplayFromBeforeTheStartPlaysItAgain(bool armLate)
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 90)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Entity beast = EntityOf(s, Beast);
+            var first = new Dictionary<uint, string>();
+            void Run(Dictionary<uint, string> seen, uint until)
+            {
+                while (s.Frame < until)
+                {
+                    s.Step();
+                    seen[s.Frame] = Bits(stage, s, beast);
+                }
+            }
+
+            if (armLate) Run(first, 6);
+            Arm(s, "When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.");
+            Run(first, 10);
+            s.PressInput("HitButton", Beast);
+            Run(first, 14);
+            s.Say("hit", Beast, s.Health(Beast) * 3 / 4, 0, BondSvLegoSession.Designer, 10000);
+            Run(first, 16);
+            s.PressInput("HitButton", Beast);
+            Run(first, 55);
+            Assert.That(Z(stage, beast), Is.GreaterThan(Far - 0.3f));
+            foreach (int back in new[] { 25, 42, 50 })
+            {
+                var again = new Dictionary<uint, string>();
+                Assert.That(s.GoBack(back), Is.True, s.Driver.Trace.Last().Text);
+                Run(again, 55);
+                foreach (KeyValuePair<uint, string> frame in again) Assert.That(frame.Value, Is.EqualTo(first[frame.Key]), "frame " + frame.Key + " after going back " + back);
+            }
+            Assert.That(s.RewindAndReplay(50), Is.True);
+            Assert.That(Bits(stage, s, beast), Is.EqualTo(first[55]));
+        }
+
         [Test]
         public void GoingBackBeforeTheStartPutsTheObjectBack()
         {
