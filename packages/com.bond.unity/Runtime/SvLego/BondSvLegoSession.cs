@@ -96,6 +96,9 @@ namespace Bond.Unity.SvLego
             UseSceneClips(Driver.FindBridge<IBondSceneClips>());
             TryAttach(names, "Bond.Unity.Sv.Gi.BondSvGiBridge, Bond.Unity.Sv.Gi", "Create", new object[] { unitSlots, unitX, unitY, history });
             TryAttach(names, "Bond.Unity.Sv.Sa.BondSvSaBridge, Bond.Unity.Sv.Sa", "Create", new object[] { unitSlots, history });
+            if (sceneWorld != null)
+                TryAttach(names, "Bond.Unity.Sv.SaScene.BondSvSaSceneBridge, Bond.Unity.Sv.SaScene", "CreateForScene", new object[] { sceneWorld, unitSlots, history, Driver.Bridges, (Action<string>)Driver.Note });
+            UseSceneMotions(Driver.FindBridge<IBondSceneMotions>());
             if (names.Count > 0)
                 Driver.Note("host bridges: " + string.Join(", ", names));
         }
@@ -122,6 +125,18 @@ namespace Bond.Unity.SvLego
                 row->Max = BondSceneClips.FirstId + found.ClipNames.Count - 1;
             }
             Driver.Note(found.ClipNames.Count == 0 ? "timelines in the scene: none" : "timelines in the scene: " + string.Join(", ", found.ClipNames));
+        }
+
+        void UseSceneMotions(IBondSceneMotions found)
+        {
+            if (found == null) return;
+            for (int v = 0; v < Tables.Tables.VerbCount; v++)
+            {
+                VerbRow* row = Tables.Tables.Verbs + v;
+                bool namesAMotion = row->HostKind == (OpKind)BondPorts.SaPlayClip || row->HostKind == (OpKind)BondPorts.SaTransition;
+                if (namesAMotion && row->Max < found.MostClips - 1) row->Max = found.MostClips - 1;
+            }
+            Driver.Note("SA characters in the scene: " + string.Join(", ", found.Characters));
         }
 
         public static bool SceneIsLoading(global::Unity.Entities.World world)

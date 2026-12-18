@@ -174,6 +174,26 @@ What to know:
 - One playground runs per world. A second one says so in the Console and turns itself off.
 - With no Bond Unit in the scene nothing changes: `play_tl` still drives the 8 numbered stand-ins.
 
+## play_motion plays your own SA character
+
+With `com.sa.unity` installed as well, `play_motion 3` on a unit plays clip 3 of that unit's SA character: the
+fourth clip in its **Rig Authoring** list, at that clip's own length and the rig's **Time Scale**.
+
+**On your own character.** Put **Bond > Bond Unit** on the object that has the **Rig Authoring** (the same object
+as the Playable Director, if it has timelines), inside a SubScene. **Unit** is the cast member it is.
+
+What to know:
+
+- Bond decides what the character plays. Every frame the rig shows Bond's clips, so pause, speed, *Rewind* and
+  *Back* move the character too, and a replay shows the same pose. The clip the rig was playing when the playground
+  started keeps playing, and the rig gets its own clips back when the playground ends.
+- The trace lists the characters it found (`SA characters in the scene: unit 2 (14 clips)`), and `play_motion`
+  takes any clip number the largest of them has. A number a character does not have plays nothing and says so in
+  the trace, once.
+- A unit without a character still plays into the 16 one-second stand-ins, as before.
+- `BondSaClipsShownSystem` copies Bond's clips into the rig's `ClipState` buffer after SA's `PlaybackSystem` and
+  before `CpuPoseSystem`.
+
 ## The Influence playground: a Tl timeline leads a Gi crowd
 
 A Leader walks a square. 600 followers crowd round it while it pulls, then go to the marks it left behind.
@@ -472,6 +492,7 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/UI/` | HUD (`BondPanel.uxml`, `.uss`, `BondPanelController`). |
 | `Runtime/Timeline/` | Optional `BOND_TL_UNITY`-gated `tl.unity` track/clip (`BondCommandClip`), Burst `BondCueSystem`, and `BondTlHost : IHostOpHandler` with exact snapshot/restore. |
 | `Runtime/SvTl/`, `SvGi/`, `SvSa/` | Optional isolated host-library bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with no cross-library coupling. |
+| `Runtime/SvSaScene/` | `Bond.Unity.Sv.SaScene` (with `com.sa.unity`): `play_motion` on a Bond Unit's own SA character, shown in its `ClipState` buffer. |
 | `Runtime/SvTl/BondTlStage.cs`, `BondTlClock.cs` | Rules on the scene's own timelines: the names, the requests, the clip edges and the snapshots; and the rate manager that lets tl run only the ticks Bond's frames allow. |
 | `Runtime/SvLego/BondUnitAuthoring.cs`, `Editor/Sv/BondUnit*.cs`, `Editor/SvTl/` | The *Bond Unit* component, its baker and Inspector, and *Bond > Build Timeline Unit Playground*. |
 | `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets `Emission.AuraGain` as its emitter gain whenever the aura changes (clamped to Gi's ±16), and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. Tl owns the gain of such an emitter. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
@@ -553,6 +574,17 @@ With `com.sv.unity.v4`, `com.tl.unity` and `com.tl.pack.motion` installed (`Test
 | `ARuleThatNamesATimelineTheSceneDoesNotHaveIsRefusedAndListsTheOnesItHas` | An unknown name is refused with the scene's list; pack rules keep their hashes. |
 | `ClosingTheSessionPutsTheSceneAndTheClockBack`, `ClosingPutsTheRestBackWhenOneObjectIsGone`, `ClosingRunsNoTimelineWhenThereIsNothingToStop`, `TheWorldMayCloseBeforeTheSession` | Ending the playground gives back tl's clock and the objects' places; a world that closes first is safe. |
 | `ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack` | The built scene in Play mode: SubScene loading, HUD, rule, movement, edges, rewind, pause, *Return* and Reset. |
+
+With `com.sv.unity.v4`, `com.sa.motion.unity` and `com.sa.unity` installed (`Tests/EditModeSvSa`):
+
+| Test | What it proves |
+|---|---|
+| `PlayMotionUsesTheLengthOfTheCharactersOwnClip` | A unit with an SA character plays at the baked clip's own length, and the stand-in leaves that unit alone. |
+| `TheRigShowsWhatBondPlays` | `BondSaClipsShownSystem` puts Bond's clip and phase into the rig's `ClipState` buffer. |
+| `ClipEdgesNameTheUnitsSlot` | `ClipStart` comes from the unit's sv slot, so rules about that unit hear it. |
+| `GoingBackShowsTheSamePoseExactly` | After a restore and the same frame again, the rig shows the same clip and the same phase bit for bit. |
+| `AMotionTheCharacterDoesNotHaveIsRefusedOnceInTheTrace` | A clip number past the character's list plays nothing and says so once. |
+| `EndingThePlaygroundGivesTheRigBackItsOwnClips` | Closing the bridge removes Bond's buffer and puts back the clips the rig had. |
 
 In Play mode, on the built playground (`Tests/PlayModeInfluence`, also `com.tl.unity`):
 
