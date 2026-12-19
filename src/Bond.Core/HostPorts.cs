@@ -42,6 +42,15 @@ namespace Bond
 
         public const byte CustomFirst = 128;
 
+        public const ushort SaClipEdgeFirst = 0x8000;
+        public const ushort SaClipEdgeLast = 0xFFFE;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static ushort SaClipEdge(ushort clip) { return clip <= SaClipEdgeLast - SaClipEdgeFirst ? (ushort)(SaClipEdgeFirst + clip) : ushort.MaxValue; }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsSaClipEdge(uint id) { return id >= SaClipEdgeFirst && id <= SaClipEdgeLast; }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsTl(byte kind) { return kind >= TlStart && kind <= TlReset; }
 
