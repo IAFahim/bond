@@ -262,7 +262,11 @@ namespace Bond.Gen
             if ((s.Flags & VerbFlags.EndsItself) != 0 && (s.Recipe != Recipe.HostGrant || s.DefaultFrames != 0))
                 throw new InvalidOperationException("Verb '" + s.Name + "': EndsItself needs recipe HostGrant and no defaultFrames.");
             byte hostKind = s.HostKind != 0 ? s.HostKind : s.HostGrant;
-            if (hostKind >= BondPorts.GiPlace && hostKind <= BondPorts.GiMove)
+            if ((s.Recipe == Recipe.HostOp || s.Recipe == Recipe.HostGrant) && !BondPackConfig.BondHandlesPort(hostKind))
+                throw new InvalidOperationException("Verb '" + s.Name + "': host port " + hostKind + " has no handler in bond's host bridges, so the verb would do nothing. Use a port a bridge handles (tl 64-71, gi 72-76, sa 80-83, py 104-110) or one from " + BondPorts.CustomFirst + " up for a host of your own.");
+            if (s.HostUndoKind != 0 && !BondPackConfig.BondHandlesPort(s.HostUndoKind))
+                throw new InvalidOperationException("Verb '" + s.Name + "': undo host port " + s.HostUndoKind + " has no handler in bond's host bridges, so ending the grant would do nothing.");
+            if ((hostKind >= BondPorts.GiPlace && hostKind <= BondPorts.GiMove) || hostKind == BondPorts.GiStamp)
                 rv.Flags |= VerbFlags.WithPlace;
 
             return rv;

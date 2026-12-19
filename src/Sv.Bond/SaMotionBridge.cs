@@ -465,6 +465,8 @@ namespace Sv.Bond
 
         public string Name => "sa";
 
+        public bool Takes(byte kind) => kind >= BondPorts.SaPlayClip && kind <= BondPorts.SaSetSpeed;
+
         public void Handle(ref BondOp op, uint target)
         {
             if (!BondPorts.IsSa((byte)op.Kind)) return;

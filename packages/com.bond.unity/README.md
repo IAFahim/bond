@@ -554,6 +554,7 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit` | Baked `[TlClip("Bond/Command")]` tracks admit via Burst `BondCueSystem` as `IssuerTimeline`, rewind on backward scrub, and replay without double-submitting. |
 | `BondCommandClipRegistersMenuStub` | `BondCommandClip` registers its Timeline `+` menu stub through `TlMenuStubFiles.Wanted()`. |
 | `SessionAutoAttachesTlGiAndSaBridges` | `BondSvLegoSession` attaches `BondSvTlBridge`, `BondSvGiBridge`, and `BondSvSaBridge` via reflection without cross-library references. |
+| `EveryLegoHostVerbIsTakenByABridgeAndAPortNoneTakesIsNot` | Each Lego verb's host port is taken by an attached bridge (`BondDriver.HostTakes`), `GiStamp` included, and `KernelSetParam` is not. |
 | `PlayTlDrivesTlUnityEntitiesRaisesClipEdgesAndRewindsExactly` | `play_tl` drives `tl.unity` entities, raises `ClipStart` edges into `sv`, rewinds prior to execution, and replays to the same hash and tick. |
 | `PlaceAuraDrivesGiEntitiesRaisesAreaEnterAndRewindsExactly` | `place_aura` drives `com.gi.entities`, raises `AreaEnter` into `sv`, and restores/replays its Gi world snapshot identically. |
 | `WithoutABondGiAuraInTheSceneAurasGoToBondsOwnField` | With no Bond Gi Aura in the scene world, the session attaches the private `BondSvGiBridge`. |
@@ -727,6 +728,21 @@ What an aura does:
   crowd) is the scene's and is not rewound, so a replay can see a different crowd than the first run did.
 - While the scene's field is not running (no profile yet, or the layer or stamp left the profile) auras wait and
   the trace says so; a rewind is refused until it runs.
+
+## Host ports nothing takes
+
+A verb's `hostKind` (and `hostUndoKind`) must be a port one of bond's bridges handles: tl 64-71, gi 72-76
+(`GiPlace`, `GiMove`, `GiRemove`, `GiStamp`, `GiSetGain`), sa 80-83, py 104-110, or a port from 128 up for a host
+of your own. `eng/gen-unity-lego.sh` and `Bond.Gen` stop on any other port (`KernelSetParam`, `KernelTrigger`
+and `WireControl` have no handler yet) and name the verb.
+
+In Unity a port can still go untaken when its package is not installed. The session's trace then says, at start,
+`play_motion does nothing here: no host bridge takes its port 80`, and each time such an op is applied, how many
+reached no bridge and which verb sent them. `BondDriver.UntakenOps` counts them.
+
+`GiStamp` leaves a new mark each time (at the place said, or on its unit), where `GiPlace` moves and re-strengthens
+the unit's one aura. As a `HostGrant` with `hostUndoKind: GiRemove` the mark goes when the grant ends; as a
+`HostOp` it stays.
 
 ## Borrowing a Gi world
 

@@ -223,6 +223,8 @@ namespace Sv.Bond
 
         public string Name => "tl";
 
+        public bool Takes(byte kind) => BondPorts.IsTl(kind);
+
         public void Handle(ref BondOp op, uint target)
         {
             if (!BondPorts.IsTl((byte)op.Kind)) return;

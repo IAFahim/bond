@@ -449,6 +449,15 @@ namespace Bond.Gen
             throw new InvalidOperationException("Unknown NameKind: " + s);
         }
 
+        public static bool BondHandlesPort(byte port)
+        {
+            return port >= BondPorts.CustomFirst
+                || BondPorts.IsTl(port)
+                || (port >= BondPorts.GiPlace && port <= BondPorts.GiSetGain)
+                || (port >= BondPorts.SaPlayClip && port <= BondPorts.SaSetSpeed)
+                || (port >= BondPorts.PyImpulse && port <= BondPorts.PyTeleport);
+        }
+
         public static byte ParseHostPort(string name)
         {
             if (string.Equals(name, "TlStart", StringComparison.OrdinalIgnoreCase)) return BondPorts.TlStart;

@@ -526,6 +526,8 @@ namespace Sv.Bond
 
         public string Name => "py";
 
+        public bool Takes(byte kind) => kind >= BondPorts.PyImpulse && kind <= BondPorts.PyTeleport;
+
         public void Handle(ref BondOp op, uint target) => State.Handle(ref op, target);
 
         public void CaptureSnapshot(uint frame) => State.CaptureSnapshot(frame);

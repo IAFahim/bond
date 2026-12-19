@@ -7,6 +7,7 @@ namespace Sv.Bond
     public interface IHostBridge : IDisposable
     {
         string Name { get; }
+        bool Takes(byte kind) => true;
         void Handle(ref BondOp op, uint target);
         void CaptureSnapshot(uint frame);
         void Step(uint frame, float deltaTime, List<Edge> outEdges);
