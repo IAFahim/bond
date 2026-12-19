@@ -554,7 +554,7 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit` | Baked `[TlClip("Bond/Command")]` tracks admit via Burst `BondCueSystem` as `IssuerTimeline`, rewind on backward scrub, and replay without double-submitting. |
 | `BondCommandClipRegistersMenuStub` | `BondCommandClip` registers its Timeline `+` menu stub through `TlMenuStubFiles.Wanted()`. |
 | `SessionAutoAttachesTlGiAndSaBridges` | `BondSvLegoSession` attaches `BondSvTlBridge`, `BondSvGiBridge`, and `BondSvSaBridge` via reflection without cross-library references. |
-| `EveryLegoHostVerbIsTakenByABridgeAndAPortNoneTakesIsNot` | Each Lego verb's host port is taken by an attached bridge (`BondDriver.HostTakes`), `GiStamp` included, and `KernelSetParam` is not. |
+| `EveryLegoHostVerbIsTakenByABridgeAndAPortNoneTakesIsNot` | Each Lego verb's host port is taken by an attached bridge (`BondDriver.HostTakes`), `GiStamp` included, and `KernelSetParam` is not. py's ports (`launch`, `teleport`) are left to `Tests/EditModeSvPy`: without a *Physics Stage* no bridge takes them. |
 | `PlayTlDrivesTlUnityEntitiesRaisesClipEdgesAndRewindsExactly` | `play_tl` drives `tl.unity` entities, raises `ClipStart` edges into `sv`, rewinds prior to execution, and replays to the same hash and tick. |
 | `PlaceAuraDrivesGiEntitiesRaisesAreaEnterAndRewindsExactly` | `place_aura` drives `com.gi.entities`, raises `AreaEnter` into `sv`, and restores/replays its Gi world snapshot identically. |
 | `WithoutABondGiAuraInTheSceneAurasGoToBondsOwnField` | With no Bond Gi Aura in the scene world, the session attaches the private `BondSvGiBridge`. |

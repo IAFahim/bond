@@ -117,12 +117,16 @@ namespace Bond.Unity.SvBridges.Tests.EditMode
                 ushort verb = (ushort)v;
                 Recipe recipe = s.RecipeOf(verb);
                 if (recipe != Recipe.HostOp && recipe != Recipe.HostGrant) continue;
+                byte port;
                 unsafe
                 {
-                    Assert.That(s.Driver.HostTakes((byte)s.Tables.Tables.Verbs[v].HostKind), Is.True, s.Verbs[v]);
+                    port = (byte)s.Tables.Tables.Verbs[v].HostKind;
                 }
+                if (BondPorts.IsPy(port)) continue;
+                Assert.That(s.Driver.HostTakes(port), Is.True, s.Verbs[v]);
             }
             Assert.That(s.Driver.HostTakes(BondPorts.KernelSetParam), Is.False);
+            Assert.That(s.Driver.HostTakes(BondPorts.PyImpulse), Is.False, "py's ports are taken only with a Physics Stage (Tests/EditModeSvPy)");
             Assert.That(s.Driver.HostTakes(BondPorts.GiStamp), Is.True);
         }
 
