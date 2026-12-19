@@ -49,6 +49,7 @@ namespace Bond.Influence.Playground.Tests
             var load = EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = SceneManager.GetSceneByPath(ScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var streamedBy = Time.realtimeSinceStartup + 90f;
@@ -69,8 +70,9 @@ namespace Bond.Influence.Playground.Tests
             {
                 Time.timeScale = 1f;
                 entities.DestroyEntity(followers);
-                SceneManager.UnloadSceneAsync(scene);
+                unloading = SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
 
             yield return null;
             yield return null;
