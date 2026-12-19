@@ -69,3 +69,12 @@ jobs:
       - name: bond-verify integration
         shell: bash
         run: bash bond/eng/bond-verify.sh integration
+      - name: The generated Unity Lego code matches packs/lego and sv's Lego pack
+        shell: bash
+        run: |
+          bash bond/eng/gen-unity-lego.sh
+          git -C bond diff --exit-code -- packages/com.bond.unity
+          made=$(git -C bond ls-files --others --exclude-standard -- packages/com.bond.unity)
+          if [ -n "$made" ]; then
+            echo "gen-unity-lego made files that are not committed:"; echo "$made"; exit 1
+          fi

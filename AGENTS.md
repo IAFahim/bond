@@ -69,7 +69,7 @@ bash eng/bond-verify.sh integration   # also the tests against sv, tl, gi, sa, n
 bash eng/unity-sync.sh --check        # the Unity package's copies of src/ match
 ```
 
-CI runs these on every pull request and on main: `.github/workflows/bond-dotnet.yml` runs the sync check and the core gate on Linux x64, Linux arm64 and macOS, and the integration gate with each sibling checked out next to bond at its `eng/siblings.lock` commit. `.github/workflows/bond-unity.yml` runs the Unity suites on the self-hosted Linux and Windows runners on every push.
+CI runs these on every pull request and on main: `.github/workflows/bond-dotnet.yml` runs the sync check and the core gate on Linux x64, Linux arm64 and macOS, and the integration gate with each sibling checked out next to bond at its `eng/siblings.lock` commit, then checks that `eng/gen-unity-lego.sh` leaves the generated Unity Lego code unchanged. `.github/workflows/bond-unity.yml` runs the Unity suites on the self-hosted Linux and Windows runners on every push.
 
 `dotnet test tests/Bond.Tests -c Release` and `dotnet test tests/Bond.Bind.Tests -c Release` run the same console runners (they are not xUnit projects) and fail when a check fails; `bond-verify.sh` also covers the portable build.
 
