@@ -336,6 +336,34 @@ namespace Bond.Unity.SvLego
             return result;
         }
 
+        public List<string> ArmedRuleRows(List<string> skipped)
+        {
+            var rows = new List<string>();
+            List<ReactorDef> defs = BondSvRules.Armed(Bond, out List<uint> grants);
+            for (int i = 0; i < defs.Count; i++)
+            {
+                ReactorDef d = defs[i];
+                ulong hash = RuleForm.Hash(ref d);
+                string shown = "rule " + grants[i];
+                if (Array.IndexOf(BondGeneratedRules.Hashes, hash) >= 0) { skipped?.Add(shown + ": already a pack rule"); continue; }
+                if (UsesSceneTimeline(ref d)) { skipped?.Add(shown + ": names a timeline of this scene, which the pack does not have"); continue; }
+                if (BondRuleExport.TryWriteRow(BondRuleExport.NameFor(hash), ref d, ref Names, out string row, out string problem)) rows.Add(row);
+                else skipped?.Add(shown + ": " + problem);
+            }
+            return rows;
+        }
+
+        bool UsesSceneTimeline(ref ReactorDef def)
+        {
+            if ((def.Edge == EdgeKind.ClipStart || def.Edge == EdgeKind.ClipEnd) && def.EdgeId >= BondSceneClips.FirstId) return true;
+            for (int i = 0; i < def.EffectCount; i++)
+            {
+                Effect effect = i == 0 ? def.E0 : i == 1 ? def.E1 : i == 2 ? def.E2 : def.E3;
+                if (Names.TakesClip(effect.Verb) && effect.Amount >= BondSceneClips.FirstId) return true;
+            }
+            return false;
+        }
+
         public AdmitResult Revoke(uint grant)
         {
             AdmitResult r = Driver.Close(grant, Designer);

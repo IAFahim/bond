@@ -49,6 +49,10 @@ namespace Bond.Unity.SvLego
         [Tooltip("How many frames the HUD's Rewind and Back buttons go back. At most History Frames.")]
         [Min(1)] public int RewindButtonFrames = 30;
 
+        [Header("Saving rules")]
+        [Tooltip("Where the HUD's Export armed rules button adds the armed rules, relative to the Unity project folder. The default is the Lego pack's rules.bond.json in the bond repo; run bash eng/gen-unity-lego.sh there to make them pack rules.")]
+        public string ArmedRulesFile = "../../packs/lego/rules.bond.json";
+
         [Header("HUD starts with")]
         [Tooltip("Who speaks the HUD's commands at start: 0 Designer, 1 Dev, 2 Player, 3 Script")]
         [Range(0, 3)] public int Issuer = BondSvLegoSession.Designer;

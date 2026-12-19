@@ -28,7 +28,9 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 3. **Play.** Open `Assets/BondPlayground/BondPlayground.unity` and press Play. The arena runs at 60 frames per second without any input from you.
 
 *Bond > Bond Studio* opens an editor window. It analyses a rule sentence (canonical form, loop check, scenarios) without entering Play mode.
-*Check This Rule* checks the rule by itself. Use *Check* in the Lego playground to compare against armed rules.
+*Check This Rule* checks the rule by itself. *Names from* picks whose names the rule may use: the arena's (with
+its *Playground Config*) or a pack's generated names, such as the sv Lego pack's; with a pack, *Load a pack rule*
+puts one of its `rules.bond.json` rules in the box. Use *Check* in the Lego playground to compare against armed rules.
 
 In the arena Timeline, use *Preset by Name* or *Verb by Name* to select what a Bond clip does. For an older
 preset clip, select the named preset shown for its saved index before reordering the library. To create a
@@ -97,7 +99,7 @@ ring while it has a shield. The white disc marks the target.
 | Inputs (left) | *Press HitButton* / *Press JumpButton* on the target: an input edge, which rules can trigger on. |
 | Rules (right) | type a rule as exact text (`WHEN input HitButton THEN boost_power 35 for 180 frames`) or in words (`When HitButton is pressed, then boost_power 35 for 180 frames.`). *Check* shows the exact text you would confirm, the words, and whether it can loop with the rules already armed. *Arm rule* arms it. |
 | Pack rules (right) | the rules in `packs/lego/rules.bond.json`, each with *Arm*. The trace says whether the armed rule has its row's hash. |
-| Armed rules (right) | what is live, with *Revoke*. |
+| Armed rules (right) | what is live, with *Revoke*. *Export armed rules* adds the armed rules that are not pack rules yet to `rules.bond.json` (the world settings' *Armed Rules File*), named `armed_` and the rule's hash, so a rule saved twice is added once. Rules that name a timeline of this scene stay out, since the pack has none. Run `bash eng/gen-unity-lego.sh` to make them pack rules. |
 | Trace (right) | verdicts, rule fires, rewinds, newest first. |
 
 A rule armed on a frame is live from the next frame. The names you can use are the pack's: inputs `HitButton`,

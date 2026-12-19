@@ -25,6 +25,7 @@ What each part of the screen does: the package README, section "The sv playgroun
 | how far back a rewind reaches | `Settings/BondSvLegoWorld` | History Frames | on Reset |
 | how far the Rewind and Back buttons go | `Settings/BondSvLegoWorld` | Rewind Button Frames | on Reset |
 | who speaks, at what confidence, the rule in the box | `Settings/BondSvLegoWorld` | HUD starts with | on Reset |
+| which file *Export armed rules* adds to | `Settings/BondSvLegoWorld` | Armed Rules File (relative to the Unity project folder) | at once |
 | unit colours (health, hurt, dead, stunned) | `Settings/BondSvLegoLook` | Colour shows Health | at once |
 | how tall power makes a unit | `Settings/BondSvLegoLook` | Height shows Power | at once |
 | ring size, body width, shield and target rings, floor | `Settings/BondSvLegoLook` | Where the units stand, Rings and floor | on Reset |
@@ -38,7 +39,7 @@ These need a programmer, because they change generated code (`bash eng/gen-unity
 | I want to change | File |
 |---|---|
 | the verbs, their limits, defaults and risk | `packs/lego/speak.bond.json` |
-| the pack rules in the HUD's list | `packs/lego/rules.bond.json` |
+| the pack rules in the HUD's list | `packs/lego/rules.bond.json` (*Export armed rules* in the HUD adds the rules you armed there) |
 | unit stats, events and sv's own rules | sv's `packs/lego` |
 
 ## Rules you can type
@@ -48,6 +49,9 @@ Exact text: `WHEN input HitButton IF Health < 50% of MaxHealth THEN boost_power 
 Words: `When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames.`
 
 *Check* shows both forms, the test cases on each boundary and whether the rule can loop with the armed ones.
+Rules armed in the HUD last until Reset. To keep them, press *Export armed rules*: it adds them to the pack's
+`rules.bond.json`, and `bash eng/gen-unity-lego.sh` makes them pack rules. *Bond > Bond Studio* checks a rule
+without Play: set *Names from* to the sv Lego pack.
 Names you can use: inputs `HitButton`, `JumpButton`; events `LowHealth`, `Stunned`, `Dead`; values such as
 `Health`, `MaxHealth`, `Shield`, `Power`; the verbs on the buttons.
 
