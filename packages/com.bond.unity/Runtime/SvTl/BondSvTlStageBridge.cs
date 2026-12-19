@@ -19,6 +19,8 @@ namespace Bond.Unity.Sv.Tl
 
         public string Name => "tl.unity";
 
+        public bool Takes(byte kind) => BondPorts.IsTl(kind);
+
         public string RestoreRefusal => Stage.HasOtherObjects(asked) ? Name + ", because a scene, an object or a timeline was loaded or removed after that frame" : Name;
 
         public IReadOnlyList<string> ClipNames => Stage.ClipNames;
