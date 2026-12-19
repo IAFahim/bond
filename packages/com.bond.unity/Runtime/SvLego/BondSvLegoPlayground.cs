@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using Bond.Unity.Sv;
 using Sv.Unity;
 using Unity.Entities;
@@ -137,6 +138,24 @@ namespace Bond.Unity.SvLego
             Debug.LogError("BondSvLegoPlayground on '" + name + "': assign " + string.Join(", ", missing) +
                            " in the Inspector. Bond > Build Sv Lego Playground makes a scene with all of them.", this);
             return false;
+        }
+
+        public string ExportArmedRules()
+        {
+            if (Session == null) return "The playground is not running.";
+            string path = Path.GetFullPath(Path.Combine(Directory.GetParent(Application.dataPath).FullName, WorldSettings.ArmedRulesFile ?? ""));
+            if (!File.Exists(path)) return "No rules file at " + path + ": set Armed Rules File in the world settings.";
+            var skipped = new List<string>();
+            List<string> rows = Session.ArmedRuleRows(skipped);
+            string before = File.ReadAllText(path);
+            string after = BondRuleExport.AppendRows(before, rows, out int added);
+            if (added > 0) File.WriteAllText(path, after);
+            string said = added == 0
+                ? (rows.Count == 0 ? "No armed rule to export" : "Every armed rule is already in " + path)
+                : "Exported " + added + (added == 1 ? " rule" : " rules") + " to " + path + "; run bash eng/gen-unity-lego.sh to make them pack rules";
+            if (skipped.Count > 0) said += " (left out: " + string.Join("; ", skipped) + ")";
+            Session.Driver.Note(said);
+            return said;
         }
 
         public void ResetWorld()

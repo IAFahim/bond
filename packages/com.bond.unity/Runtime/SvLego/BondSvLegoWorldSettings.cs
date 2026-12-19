@@ -52,6 +52,9 @@ namespace Bond.Unity.SvLego
         [Header("Physics (py)")]
         [Tooltip("A BondPyStageSettings asset (Create > Bond > Py Stage Settings): the ground, the trigger pad, the teleport anchors and each unit's box. Used only when the py package (com.iafahim.py) is installed. Empty: no physics.")]
         public ScriptableObject PhysicsStage;
+        [Header("Saving rules")]
+        [Tooltip("Where the HUD's Export armed rules button adds the armed rules, relative to the Unity project folder. The default is the Lego pack's rules.bond.json in the bond repo; run bash eng/gen-unity-lego.sh there to make them pack rules.")]
+        public string ArmedRulesFile = "../../packs/lego/rules.bond.json";
 
         [Header("HUD starts with")]
         [Tooltip("Who speaks the HUD's commands at start: 0 Designer, 1 Dev, 2 Player, 3 Script")]

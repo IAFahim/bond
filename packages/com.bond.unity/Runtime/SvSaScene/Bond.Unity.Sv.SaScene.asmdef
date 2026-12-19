@@ -1,0 +1,45 @@
+{
+  "name": "Bond.Unity.Sv.SaScene",
+  "rootNamespace": "Bond.Unity.Sv.SaScene",
+  "references": [
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Bond.Unity.Sv.Sa",
+    "SA.Runtime",
+    "Unity.Burst",
+    "Unity.Collections",
+    "Unity.Entities"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "SA.Animation.dll",
+    "SA.Motion.dll"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_SA_MOTION",
+    "BOND_SA_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.sa.motion.unity",
+      "expression": "",
+      "define": "BOND_SA_MOTION"
+    },
+    {
+      "name": "com.sa.unity",
+      "expression": "",
+      "define": "BOND_SA_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}

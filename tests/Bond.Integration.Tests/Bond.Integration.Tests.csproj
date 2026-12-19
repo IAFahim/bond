@@ -35,5 +35,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../packages/com.bond.unity/Runtime/SvLego/Generated/Bond/*.g.cs" Link="UnityLegoGenerated/%(Filename)%(Extension)" />
+    <Compile Include="../../packages/com.bond.unity/Runtime/SvLego/BondRuleExport.cs" Link="UnityLego/BondRuleExport.cs" />
   </ItemGroup>
 </Project>
