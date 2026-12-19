@@ -15,7 +15,6 @@ namespace Bond.Unity
         public int MaxHp;
         public int BaseMoveSpeed;
         public int LowHealthThresholdPercent;
-        public int LowHealthChannelThreshold;
         public ushort DefaultConfidenceBp;
         public ushort RewindDeltaFrames;
         public int SlowMoScaleBp;
@@ -64,10 +63,8 @@ namespace Bond.Unity
         public int MaxHp;
         public int BaseMoveSpeed;
         public int LowHealthThresholdPercent;
-        public int LowHealthChannelThreshold;
         public int DefaultConfidenceBp;
         public int DefaultRewindDeltaFrames;
-        public float TimelineBaseSpeed;
         public float SlowMoSpeedFactor;
         public int SlowMoFrames;
         public int DepthCap;
@@ -87,10 +84,8 @@ namespace Bond.Unity
                 MaxHp = 100,
                 BaseMoveSpeed = 100,
                 LowHealthThresholdPercent = 25,
-                LowHealthChannelThreshold = 25,
                 DefaultConfidenceBp = 10000,
                 DefaultRewindDeltaFrames = 30,
-                TimelineBaseSpeed = 1f,
                 SlowMoSpeedFactor = 0.25f,
                 SlowMoFrames = 120,
                 DepthCap = 4,
@@ -221,7 +216,6 @@ namespace Bond.Unity
                 MaxHp = maxHp,
                 BaseMoveSpeed = settings.BaseMoveSpeed > 0 ? settings.BaseMoveSpeed : 100,
                 LowHealthThresholdPercent = Mathf.Clamp(settings.LowHealthThresholdPercent, 1, 99),
-                LowHealthChannelThreshold = settings.LowHealthChannelThreshold > 0 ? settings.LowHealthChannelThreshold : 25,
                 DefaultConfidenceBp = (ushort)Mathf.Clamp(settings.DefaultConfidenceBp, 0, 10000),
                 RewindDeltaFrames = (ushort)Mathf.Clamp(settings.DefaultRewindDeltaFrames, 1, pow / 2),
                 SlowMoScaleBp = slowBp,

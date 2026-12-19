@@ -15,4 +15,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/Bond.Bind/Bond.Bind.csproj" />
   </ItemGroup>
+  <Target Name="RunTestsOnDotnetTest" AfterTargets="VSTest" DependsOnTargets="Build">
+    <Exec Command="&quot;$([MSBuild]::ValueOrDefault('$(DOTNET_HOST_PATH)', 'dotnet'))&quot; &quot;$(TargetPath)&quot;" />
+  </Target>
 </Project>

@@ -115,6 +115,27 @@ def evidence(phase, xml):
           flush=True)
 
 
+def explain(phase, log, xml, limit=40):
+    lines = []
+    if log.is_file():
+        for line in log.read_text(encoding="utf-8-sig", errors="replace").splitlines():
+            if re.search(r"\berror [A-Z][A-Z0-9-]*\d+\b", line) or "Scripts have compiler errors" in line:
+                if line not in lines:
+                    lines.append(line)
+    if xml.is_file():
+        try:
+            for case in ET.parse(xml).getroot().iter("test-case"):
+                if case.get("result") not in ("Passed", "Skipped"):
+                    message = case.findtext("failure/message") or ""
+                    lines.append(f"{case.get('result')}: {case.get('fullname')}: {' '.join(message.split())[:400]}")
+        except ET.ParseError as e:
+            lines.append(f"{xml.name}: {e}")
+    for line in lines[:limit]:
+        print(f"{phase}: {line}", file=sys.stderr, flush=True)
+    if len(lines) > limit:
+        print(f"{phase}: {len(lines) - limit} more in {log.name}", file=sys.stderr, flush=True)
+
+
 def test():
     unity = editor()
     reports = ROOT / os.environ["BOND_REPORTS"]
@@ -126,6 +147,8 @@ def test():
         args = ["-quit"] if phase == "compile" else ["-runTests", "-testPlatform", phase, "-testResults", str(xml)]
         result = subprocess.run([str(unity), "-batchmode", "-nographics", "-projectPath", str(PROJECT),
                                  "-logFile", str(log), *args], cwd=ROOT)
+        if result.returncode != 0:
+            explain(phase, log, xml)
         try:
             require(result.returncode == 0, f"{phase}: Unity exit {result.returncode}; see {log.name}")
             output = log.read_text(encoding="utf-8-sig", errors="replace")

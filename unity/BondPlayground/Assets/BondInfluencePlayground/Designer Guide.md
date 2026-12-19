@@ -40,8 +40,9 @@ SubScene is open for editing.
 | colours | `Leader/Leader.mat`, `Crowd/Follower.mat`, `World/Ground.mat` | Base Map colour | at once |
 | a second Leader | drag `Leader/Leader` into the SubScene | give it its own copy of `Leader Timeline` on its Playable Director | on the next Play |
 
-Gi's gain runs from -16 to 16. An Aura or Mark clip Gain beyond that acts as 16 (or -16). For a stronger pull,
-raise the Value of `World/Leader Pull` instead.
+Gi's gain runs from -16 to 16. An Aura clip's Gain plus the Leader's own emitter Gain, or a Mark clip's Gain, beyond
+that acts as 16 (or -16), and the Console says so once for an Aura. For a stronger pull, raise the Value of
+`World/Leader Pull` instead.
 
 The **Crowd** Inspector warns about settings that cannot work: no follower prefab, a prefab without Bond Follower
 Authoring or without a gradient Gi Sensor, Count 0 or Speed 0. It also repeats any problem the follower's Gi Sensor
@@ -50,11 +51,34 @@ its Gi Sensor.
 A missing reference on a spawner or follower is an error in the Console that names what to assign; that object then
 bakes nothing.
 
+## Tell the Leader what to do (Bond)
+
+*Bond > Build Influence Playground with Bond* makes `Influence Playground with Bond.unity` next to the other scene.
+It is the same field and crowd, plus Bond's HUD: the Leader is unit **leader** of the Lego cast (a **Bond Unit** on
+the Leader in `Bond/Influence Bond Objects`), so rules and verbs can play its timelines by name.
+
+1. Press Play. Click **leader** in the list of units on the left.
+2. Press **Arm rule** on the right: the box holds `When HitButton is pressed, then play_tl Scatter.`
+3. Press **Press HitButton**. The Leader plays **Scatter** for 3 seconds: its Aura clip adds -32 to the walk's pull,
+   so the Leader pushes and the crowd scatters, then gathers again.
+4. Pick **Pull Hard** under *Timeline (play_tl, stop_tl)* and press **play_tl**: it adds 16 for 6 seconds, so the
+   Leader pulls on the fourth side too, where its own timeline lets go. **Leader Timeline** restarts the walk.
+
+| I want to change | Open | Field |
+|---|---|---|
+| how hard Scatter pushes, how long | `Bond/Scatter`, track **Pull the crowd** | the Aura clip's Gain and length |
+| how hard Pull Hard pulls, how long | `Bond/Pull Hard` | the same |
+| which timelines Bond can play on the Leader | the Leader in `Bond/Influence Bond Objects` | **Tl Also Plays** |
+| which unit the Leader is, the rule in the box | `Bond/Influence Bond World` | Cast, HUD starts with |
+
+Rewind and Back move the Leader and its pull back, but not the followers or the marks already in the field: Gi
+is not rewound here.
+
 ## How the pieces fit
 
 | Piece | Made of | Job |
 |---|---|---|
-| Leader | Gi Emitter Authoring (layer Pull, stamp Leader Pull) and a Playable Director with `Leader Timeline` | Tl moves it and sets its pull; bond copies the Aura's gain into the emitter and sends each Mark to Gi as a fading pulse at the Leader |
+| Leader | Gi Emitter Authoring (layer Pull, stamp Leader Pull) and a Playable Director with `Leader Timeline` | Tl moves it and sets its pull; bond adds the Aura's gain to the emitter's own Gain (0 here) and sends each Mark to Gi as a fading pulse at the Leader |
 | Follower | Gi Sensor Authoring (Gradient on Steer), Gi Splat Authoring (Footprint on Crowding), Bond Follower Authoring | Gi writes the Steer slope under it every tick; the follower walks up it |
 | Crowd | Bond Crowd Spawner Authoring with `Crowd/Crowd` | places Count copies of the follower prefab inside Spawn Radius when the scene starts |
 | Gi Profile | `World/Influence Profile`: Pull, Crowding, Steer = Pull - Crowding, and a Gradient binding on Steer | the space the others share |
