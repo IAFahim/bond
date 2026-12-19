@@ -34,6 +34,9 @@ In the arena Timeline, use *Preset by Name* or *Verb by Name* to select what a B
 preset clip, select the named preset shown for its saved index before reordering the library. To create a
 Timeline with the default showcase tracks, use *Bond > Create Default Showcase Timeline Copy* and assign
 the copy to the rig's Playable Director.
+A chosen preset's **Subtitle** (from the preset library) shows under the popup. In the playground config,
+*Verbs > Invisible Max Frames* caps how long `Invisible` may be asked for (a longer ask is refused with
+`DurationOutOfRange`).
 
 ## The sv playground: Bond on the real Lego pack (for designers)
 

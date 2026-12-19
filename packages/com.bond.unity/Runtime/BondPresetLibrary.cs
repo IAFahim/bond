@@ -29,7 +29,6 @@ namespace Bond.Unity
         public int Frames;
         public ushort ConfidenceBp;
         public int RewindDeltaFrames;
-        public float TimelineSpeed;
     }
 
     [CreateAssetMenu(menuName = "Bond/Preset Library", fileName = "BondPresetLibrary")]
@@ -97,8 +96,7 @@ namespace Bond.Unity
                 TargetWho = (byte)Who.Me,
                 Amount = 250,
                 Frames = 120,
-                ConfidenceBp = 10000,
-                TimelineSpeed = 0.25f
+                ConfidenceBp = 10000
             });
 
             presets.Add(new BondPresetEntry
