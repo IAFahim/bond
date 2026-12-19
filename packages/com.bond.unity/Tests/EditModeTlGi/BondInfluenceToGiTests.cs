@@ -92,6 +92,7 @@ namespace Bond.Influence.Tests
             var copy = world.CreateSystem<BondInfluenceToGiSystem>();
             var warn = world.CreateSystem<BondInfluenceWarningSystem>();
 
+            var said = CountWarnings("asks for more than Gi's limit of 16");
             entities.SetComponentData(walker, new Emission { AuraGain = 14 });
             LogAssert.Expect(LogType.Warning, new Regex("limit of 16"));
             copy.Update(world.Unmanaged);
@@ -105,7 +106,7 @@ namespace Bond.Influence.Tests
             entities.CompleteAllTrackedJobs();
             warn.Update(world.Unmanaged);
             Assert.AreEqual(16, entities.GetComponentData<GiEmitter>(walker).Gain);
-            LogAssert.NoUnexpectedReceived();
+            Assert.AreEqual(1, said.Stop(), "the clamp is said once per object");
         }
 
         [Test]
@@ -117,10 +118,38 @@ namespace Bond.Influence.Tests
             entities.SetName(lone, "Lone Walker");
             var warn = world.CreateSystem<BondInfluenceWarningSystem>();
 
+            var said = CountWarnings("'Lone Walker'");
             LogAssert.Expect(LogType.Warning, new Regex("Lone Walker.*Gi Emitter Authoring"));
             warn.Update(world.Unmanaged);
             warn.Update(world.Unmanaged);
-            LogAssert.NoUnexpectedReceived();
+            Assert.AreEqual(1, said.Stop(), "a missing emitter is said once");
+        }
+
+        // Other worlds in the editor can log their own Bond warnings while a test
+        // runs, so the tests count only the warnings about their own objects.
+        static WarningCount CountWarnings(string about) => new WarningCount(about);
+
+        sealed class WarningCount
+        {
+            readonly string about;
+            int count;
+
+            public WarningCount(string about)
+            {
+                this.about = about;
+                Application.logMessageReceived += Seen;
+            }
+
+            void Seen(string message, string stackTrace, LogType type)
+            {
+                if (type == LogType.Warning && message.Contains(about)) count++;
+            }
+
+            public int Stop()
+            {
+                Application.logMessageReceived -= Seen;
+                return count;
+            }
         }
     }
 }
