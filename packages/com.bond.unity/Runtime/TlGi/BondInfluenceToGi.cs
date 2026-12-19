@@ -182,7 +182,9 @@ namespace Bond.Influence
         }
     }
 
-    [WorldSystemFilter(GiWorlds.SimulationEditor)]
+    // Play worlds only: the editor world also holds the objects of open
+    // scenes and tests, and a warning there would be about nothing a player sees.
+    [WorldSystemFilter(WorldSystemFilterFlags.Default)]
     [UpdateInGroup(typeof(GiSystemGroup))]
     [UpdateAfter(typeof(BondInfluenceToGiSystem))]
     public partial struct BondInfluenceWarningSystem : ISystem
@@ -226,9 +228,15 @@ namespace Bond.Influence
             using var entities = _clipsWithoutEmitter.ToEntityArray(Allocator.Temp);
             var names = new System.Text.StringBuilder();
             for (var i = 0; i < entities.Length && i < 3; i++)
-                names.Append(i == 0 ? "'" : ", '").Append(state.EntityManager.GetName(entities[i])).Append('\'');
+                names.Append(i == 0 ? "" : ", ").Append(NameOf(state.EntityManager, entities[i]));
             UnityEngine.Debug.LogWarning("Bond: " + count + " object(s) play Influence clips but have no Gi Emitter Authoring, so their aura and marks reach no Gi field: " + names +
                                          ". Add a Gi Emitter Authoring (Profile, a Persistent layer, a Stamp) to each.");
+        }
+
+        private static string NameOf(EntityManager entities, Entity entity)
+        {
+            var name = entities.GetName(entity);
+            return string.IsNullOrEmpty(name) ? entity.ToString() : "'" + name + "'";
         }
 
         private void TellAboutGainsPastGisLimit(ref SystemState state)
@@ -239,7 +247,7 @@ namespace Bond.Influence
             for (var i = 0; i < entities.Length; i++)
             {
                 if (!gains[i].Clamped || !_toldClamped.Add(entities[i])) continue;
-                UnityEngine.Debug.LogWarning("Bond: the Aura clip on '" + state.EntityManager.GetName(entities[i]) + "' plus its Gi Emitter's own Gain (" + gains[i].Gain +
+                UnityEngine.Debug.LogWarning("Bond: the Aura clip on " + NameOf(state.EntityManager, entities[i]) + " plus its Gi Emitter's own Gain (" + gains[i].Gain +
                                              ") asks for more than Gi's limit of " + BondInfluenceRules.GiGainLimit + ", so Gi writes " + BondInfluenceRules.GiGainLimit +
                                              ". Raise the stamp's Value for a stronger pull.");
             }
