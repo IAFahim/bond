@@ -5,9 +5,12 @@
     "Bond.Core",
     "Bond.Unity.Sv",
     "Gi.Entities",
+    "Gi.Entities.Authoring",
     "Unity.Entities",
     "Unity.Collections",
-    "Unity.Burst"
+    "Unity.Burst",
+    "Unity.Mathematics",
+    "Unity.Transforms"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

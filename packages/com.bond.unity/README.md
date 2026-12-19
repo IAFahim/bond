@@ -97,7 +97,7 @@ ring while it has a shield. The white disc marks the target.
 |---|---|
 | Top bar | frame, sv digest, rule fires; Pause/Run, one Step, speed (1 to 60 frames per second by default), *Rewind 30 & replay* (proves the replay gives the same world), *Back 30* (go back and stay; running on replays what was said), *Reset* (starts again from frame 0 with the settings as they are now) |
 | Units (left) | every unit's Health/MaxHealth, Shield, Power and its events (LowHealth, Stunned, Dead), read from sv every frame. Click a unit to make it the target. *Speaker* is who says the command. |
-| Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. When `com.tl.unity`, `com.gi.entities`, and `com.sa.motion.unity` are installed, `play_tl`, `place_aura`, and `play_motion` drive their optional isolated host bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with exact snapshot and restore on rewind. |
+| Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. When `com.tl.unity`, `com.gi.entities`, and `com.sa.motion.unity` are installed, `play_tl`, `place_aura`, and `play_motion` drive their optional host bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with snapshot and restore on rewind. `place_aura` goes on the target; with a Bond Gi Aura in the scene it writes into the scene's Gi field (see *Auras in the scene's Gi field*). |
 | Issuer grants (left) | *Remove My Last Active Grant* and *Remove All My Active Grants* take back the selected issuer's boosts and rules. Damage and healing stay in the simulation. |
 | Inputs (left) | *Press HitButton* / *Press JumpButton* on the target: an input edge, which rules can trigger on. |
 | Rules (right) | type a rule as exact text (`WHEN input HitButton THEN boost_power 35 for 180 frames`) or in words (`When HitButton is pressed, then boost_power 35 for 180 frames.`). *Check* shows the exact text you would confirm, the words, and whether it can loop with the rules already armed. *Arm rule* arms it. |
@@ -564,6 +564,8 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `SessionAutoAttachesTlGiAndSaBridges` | `BondSvLegoSession` attaches `BondSvTlBridge`, `BondSvGiBridge`, and `BondSvSaBridge` via reflection without cross-library references. |
 | `PlayTlDrivesTlUnityEntitiesRaisesClipEdgesAndRewindsExactly` | `play_tl` drives `tl.unity` entities, raises `ClipStart` edges into `sv`, rewinds prior to execution, and replays to the same hash and tick. |
 | `PlaceAuraDrivesGiEntitiesRaisesAreaEnterAndRewindsExactly` | `place_aura` drives `com.gi.entities`, raises `AreaEnter` into `sv`, and restores/replays its Gi world snapshot identically. |
+| `WithoutABondGiAuraInTheSceneAurasGoToBondsOwnField` | With no Bond Gi Aura in the scene world, the session attaches the private `BondSvGiBridge`. |
+| `ABondGiAuraSendsAurasToTheScenesFieldAndHoldsThemWhileThatFieldIsNotRunning` | With a Bond Gi Aura, the session attaches `BondSvGiSceneBridge`, and an aura sent while the scene has no running Gi field is held back and counted, not written anywhere. |
 | `PlayMotionDrivesSaAnimationAndRewindsExactly` | `play_motion` drives `com.sa.motion.unity` `Playback`, rewinds cleanly, and replays to the exact normalized time. |
 | `MultiLibraryEcsRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` | Driven through `SvStepSystem`, `BondSvApplySystem`, and `BondSvObserveSystem`, `sv`, `tl.unity`, `Gi`, `SA.Animation`, and `Bond` rewind and replay bit-exactly. |
 
@@ -701,9 +703,38 @@ LD_LIBRARY_PATH=$HOME/.local/lib/unity-ncurses-shim Unity -batchmode ... -bondBa
 
 The linker prints `no version information available` for `libxml2.so.2`. That is a harmless warning.
 
+## Auras in the scene's Gi field
+
+`place_aura` writes into bond's own small Gi field unless the scene has a Gi field of its own to write into. To
+make it write into the scene's field, so the **Field Window**, Gi sensors and a crowd see the aura:
+
+1. In the SubScene that has the **Gi Profile Authoring**, add an empty object with **Bond > Bond Gi Aura**.
+2. Set its **Profile** to that profile, **Layer** to a Persistent layer of it, and **Stamp** to one on its Stamps
+   list. **Gain** is the aura's strength when the command or rule gives no amount (-16 to 16); **Area Threshold**
+   is the field value at which a unit counts as inside the area (`WHEN area ... entered`).
+3. Give the units that should carry an aura a **Bond Unit** in the SubScene: the aura goes where that object is.
+
+The trace says `gi: place_aura writes into the scene's Gi field` when it is wired. A Bond Gi Aura with a field
+missing logs an error naming it and bakes nothing.
+
+What an aura does:
+
+- With no place (a rule, a button, a sentence that names none), it goes on its unit. It never moves the unit.
+- Its amount is its gain. With no amount it takes the Bond Gi Aura's Gain. Gi stops at 16: a bigger amount is
+  written as 16 and the trace says so; raise the stamp's **Value** for a stronger aura.
+- *Rewind* and *Back* put bond's own auras back as they were. The rest of the scene's field (emitters, splats, the
+  crowd) is the scene's and is not rewound, so a replay can see a different crowd than the first run did.
+- While the scene's field is not running (no profile yet, or the layer or stamp left the profile) auras wait and
+  the trace says so; a rewind is refused until it runs.
+
 ## Borrowing a Gi world
 
-When borrowing a Gi world, give `GiBridgeState` an `IGiWorldHistory` implementation. It captures the full Gi image at the start of each frame and prepares the requested image in a separate world before sv and Bond rewind. The owner publishes the prepared world on commit and releases it on cancellation. A missing hook is reported in `BondDriver.RefusedBy`.
+A world bond only writes into, and that its owner processes (the ECS `GiFrame` world), is
+`new GiBridgeState(world, grid, layer, stamp, ..., sharedWithOwner: true)`: bond never processes it, its snapshots
+hold only bond's own sources, and a restore puts back only those. `Rebind` moves bond's sources into a world the
+owner rebuilt.
+
+When borrowing a Gi world whose whole image bond should rewind, give `GiBridgeState` an `IGiWorldHistory` implementation. It captures the full Gi image at the start of each frame and prepares the requested image in a separate world before sv and Bond rewind. The owner publishes the prepared world on commit and releases it on cancellation. A missing hook is reported in `BondDriver.RefusedBy`.
 
 ## Keeping the core copy in sync
 

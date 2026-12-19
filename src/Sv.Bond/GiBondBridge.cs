@@ -15,10 +15,11 @@ namespace Sv.Bond
 
     public class GiBridgeState : IDisposable
     {
+        public const sbyte MaxGain = 16;
         public byte WorldId { get; private set; }
-        public readonly byte GridId;
-        public readonly byte LayerId;
-        public readonly byte StampId;
+        public byte GridId { get; private set; }
+        public byte LayerId { get; private set; }
+        public byte StampId { get; private set; }
         public readonly ushort AreaId;
         public readonly short Threshold;
         public readonly sbyte DefaultGain;
@@ -26,6 +27,10 @@ namespace Sv.Bond
         public readonly int MaxSources;
         public readonly int SnapshotWindow;
         public readonly bool OwnsWorld;
+        public readonly bool SharedWithOwner;
+        public int ClampedGains { get; private set; }
+        public int AurasWithoutPlace { get; private set; }
+        public int RefusedPlaces { get; private set; }
         readonly IGiWorldHistory ownerHistory;
         byte? spareWorld;
         byte preparedWorld;
@@ -89,10 +94,14 @@ namespace Sv.Bond
             int trackedEntities = 64,
             int maxSources = 256,
             int snapshotWindow = 256,
-            IGiWorldHistory ownerHistory = null)
+            IGiWorldHistory ownerHistory = null,
+            bool sharedWithOwner = false)
         {
+            if (sharedWithOwner && ownerHistory != null)
+                throw new ArgumentException("a world shared with its owner keeps no owner history: bond restores only its own sources", nameof(ownerHistory));
             WorldId = worldId;
             this.ownerHistory = ownerHistory;
+            SharedWithOwner = sharedWithOwner;
             GridId = gridId;
             LayerId = layerId;
             StampId = stampId;
@@ -109,7 +118,7 @@ namespace Sv.Bond
             entityTracked = new bool[TrackedEntities];
             inArea = new bool[TrackedEntities];
             senseValues = new short[TrackedEntities];
-            if (ownerHistory != null)
+            if (ownerHistory != null || sharedWithOwner)
                 snapshots = NewSnapshots(false);
         }
 
@@ -195,6 +204,44 @@ namespace Sv.Bond
             positionVersion++;
         }
 
+        public bool TryEntityPosition(uint entity, out float x, out float y)
+        {
+            x = 0f;
+            y = 0f;
+            if (entity >= (uint)TrackedEntities || !entityTracked[entity]) return false;
+            x = entityX[entity];
+            y = entityY[entity];
+            return true;
+        }
+
+        public sbyte GainOf(int asked) => asked == 0 ? DefaultGain : ClampGain(asked);
+
+        public sbyte ClampGain(int asked)
+        {
+            if (asked <= MaxGain && asked >= -MaxGain) return (sbyte)asked;
+            ClampedGains++;
+            return asked > 0 ? MaxGain : (sbyte)(-MaxGain);
+        }
+
+        public void CountAuraWithoutPlace() => AurasWithoutPlace++;
+
+        public void Rebind(byte world, byte grid, byte layer, byte stamp)
+        {
+            if (disposed || OwnsWorld) return;
+            CancelRestore();
+            WorldId = world;
+            GridId = grid;
+            LayerId = layer;
+            StampId = stamp;
+            for (int i = 0; i < MaxSources; i++)
+            {
+                if (!sources[i].Active) continue;
+                ActiveSource wanted = sources[i];
+                sources[i] = default;
+                PlaceInto(i, wanted);
+            }
+        }
+
         public short QueryEntity(int entity)
         {
             if (disposed || (uint)entity >= (uint)TrackedEntities || !entityTracked[entity]) return 0;
@@ -239,21 +286,50 @@ namespace Sv.Bond
             {
                 if (!sources[i].Active)
                 {
-                    Gi.World.SourceId id = Gi.World.Place(WorldId, LayerId, x, y, StampId, gain, out Gi.World.WriteStatus status);
-                    if (status == Gi.World.WriteStatus.Applied)
-                    {
-                        sources[i] = new ActiveSource
-                        {
-                            Active = true,
-                            Key = key,
-                            Source = id,
-                            X = x,
-                            Y = y,
-                            Gain = gain,
-                        };
-                    }
+                    PlaceInto(i, new ActiveSource { Active = true, Key = key, X = x, Y = y, Gain = gain });
                     return;
                 }
+            }
+            RefusedPlaces++;
+        }
+
+        void PlaceInto(int index, ActiveSource wanted)
+        {
+            Gi.World.SourceId id = Gi.World.Place(WorldId, LayerId, wanted.X, wanted.Y, StampId, wanted.Gain, out Gi.World.WriteStatus status);
+            if (status != Gi.World.WriteStatus.Applied)
+            {
+                RefusedPlaces++;
+                return;
+            }
+            wanted.Active = true;
+            wanted.Source = id;
+            sources[index] = wanted;
+        }
+
+        void PutBackOwnSources(ActiveSource[] wanted)
+        {
+            for (int i = 0; i < MaxSources; i++)
+            {
+                ActiveSource now = sources[i];
+                if (!now.Active) continue;
+                ActiveSource then = wanted[i];
+                if (then.Active && then.Key == now.Key && then.Source.Equals(now.Source)) continue;
+                Gi.World.Remove(WorldId, now.Source);
+                sources[i] = default;
+            }
+            for (int i = 0; i < MaxSources; i++)
+            {
+                ActiveSource then = wanted[i];
+                if (!then.Active) continue;
+                ActiveSource now = sources[i];
+                if (!now.Active)
+                {
+                    PlaceInto(i, then);
+                    continue;
+                }
+                if (now.X != then.X || now.Y != then.Y) Gi.World.Move(WorldId, now.Source, then.X, then.Y);
+                if (now.Gain != then.Gain) Gi.World.SetGain(WorldId, now.Source, then.Gain);
+                sources[i] = then;
             }
         }
 
@@ -274,6 +350,17 @@ namespace Sv.Bond
             if (idx < 0) return;
             Gi.World.SetGain(WorldId, sources[idx].Source, gain);
             sources[idx].Gain = gain;
+        }
+
+        public void RemoveOwnSources()
+        {
+            if (disposed) return;
+            for (int i = 0; i < MaxSources; i++)
+            {
+                if (!sources[i].Active) continue;
+                Gi.World.Remove(WorldId, sources[i].Source);
+                sources[i] = default;
+            }
         }
 
         public void RemoveSource(uint key)
@@ -305,7 +392,7 @@ namespace Sv.Bond
                     return;
                 snap.GiByteCount = written;
             }
-            else if (!ownerHistory.Capture(frame, WorldId))
+            else if (!SharedWithOwner && !ownerHistory.Capture(frame, WorldId))
             {
                 return;
             }
@@ -349,6 +436,10 @@ namespace Sv.Bond
                 if (!Gi.World.TryRestore(preparedWorld, new ReadOnlySpan<byte>(snap.GiBytes, 0, snap.GiByteCount)))
                     return false;
             }
+            else if (SharedWithOwner)
+            {
+                preparedWorld = WorldId;
+            }
             else if (!ownerHistory.PrepareRestore(frame, out preparedWorld))
             {
                 return false;
@@ -366,13 +457,14 @@ namespace Sv.Bond
                 Gi.World.Free(WorldId);
                 spareWorld = null;
             }
-            else
+            else if (!SharedWithOwner)
             {
                 ownerHistory.CommitRestore();
             }
             WorldId = preparedWorld;
 
-            Array.Copy(snap.Sources, sources, MaxSources);
+            if (SharedWithOwner) PutBackOwnSources(snap.Sources);
+            else Array.Copy(snap.Sources, sources, MaxSources);
             Array.Copy(snap.EntityX, entityX, TrackedEntities);
             Array.Copy(snap.EntityY, entityY, TrackedEntities);
             Array.Copy(snap.EntityTracked, entityTracked, TrackedEntities);
@@ -390,7 +482,7 @@ namespace Sv.Bond
                 Gi.World.Free(preparedWorld);
                 spareWorld = null;
             }
-            else
+            else if (!SharedWithOwner)
             {
                 ownerHistory.CancelRestore();
             }
@@ -400,7 +492,7 @@ namespace Sv.Bond
         public unsafe void Step(List<Edge> outEdges)
         {
             if (disposed) return;
-            Gi.World.Process(WorldId);
+            if (!SharedWithOwner) Gi.World.Process(WorldId);
             if ((OwnsWorld || GridId == 0) && TrackedEntities > 0)
             {
                 fixed (float* px = entityX, py = entityY)
@@ -503,21 +595,18 @@ namespace Sv.Bond
             {
                 case BondPorts.GiPlace:
                 {
+                    bool placed = (op.Flags & OpFlags.Placed) != 0;
+                    sbyte gain = State.GainOf(placed ? (short)op.A : op.Amount);
                     float x, y;
-                    sbyte gain;
-                    if (op.Grant == 0)
+                    if (placed)
                     {
                         x = op.Amount;
                         y = op.B;
-                        gain = State.DefaultGain;
-                        if (target != BondIds.NoSlot)
-                            State.SetEntityPosition((int)target, x, y);
                     }
-                    else
+                    else if (!State.TryEntityPosition(target, out x, out y))
                     {
-                        x = 0f;
-                        y = 0f;
-                        gain = op.Amount != 0 ? (sbyte)Math.Clamp(op.Amount, -127, 127) : State.DefaultGain;
+                        State.CountAuraWithoutPlace();
+                        break;
                     }
                     State.PlaceOrUpdate(key, x, y, gain);
                     break;
@@ -535,7 +624,7 @@ namespace Sv.Bond
                     State.RemoveSource(key);
                     break;
                 case BondPorts.GiSetGain:
-                    State.SetGain(key, (sbyte)Math.Clamp(op.Amount, -127, 127));
+                    State.SetGain(key, State.ClampGain(op.Amount));
                     break;
             }
         }
