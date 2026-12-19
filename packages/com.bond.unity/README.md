@@ -329,7 +329,7 @@ row it adds is:
 | **Profile** | your profile | |
 | **Layer** | Pull | |
 | **Stamp** | Leader Pull | |
-| **Gain** | 0 | the Aura clip sets it while the game runs |
+| **Gain** | 0 | the Aura clip adds its gain to this while the game runs; with 0 the Leader pulls only during the clip |
 | **Moves** | on | it walks |
 
 3. **Add Component > Playable Director**. Set **Playable** to **Leader Timeline** and tick **Play On Awake**.
@@ -374,8 +374,10 @@ Radius 30, Speed 8, Wander 0.35, Speed Spread 0.3, Seed 1). You set its prefab i
   less negative, or lower the footprint's **Gain**.
 - **The Leader does not move.** The Playable Director has no Playable, **Play On Awake** is off, or the Leader
   is not in the SubScene.
-- **The Leader moves but pulls nothing.** Its Gi Emitter is on the wrong layer, or the Aura clip's Gain is 0.
-- **A Gain above 16 does nothing more.** Gi stops at 16. Raise the **Value** of the Leader Pull stamp instead.
+- **The Leader moves but pulls nothing.** Its Gi Emitter is on the wrong layer, or the Aura clip's Gain is 0. An object
+  that plays Influence clips with no Gi Emitter Authoring at all gets a Console warning naming it.
+- **A Gain above 16 does nothing more.** Gi stops at 16, counting the clip's Gain plus the emitter's own Gain; the
+  Console says so once per object. Raise the **Value** of the Leader Pull stamp instead.
 - **The Console says "has no Crowd" or "no Follower Prefab".** Assign what it names. That object bakes nothing
   until you do.
 - **Nothing draws at all.** The project has no URP pipeline (step a).
@@ -477,7 +479,7 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/SvTl/`, `SvGi/`, `SvSa/` | Optional isolated host-library bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with no cross-library coupling. |
 | `Runtime/SvTl/BondTlStage.cs`, `BondTlClock.cs` | Rules on the scene's own timelines: the names, the requests, the clip edges and the snapshots; and the rate manager that lets tl run only the ticks Bond's frames allow. |
 | `Runtime/SvLego/BondUnitAuthoring.cs`, `Editor/Sv/BondUnit*.cs`, `Editor/SvTl/` | The *Bond Unit* component, its baker and Inspector, and *Bond > Build Timeline Unit Playground*. |
-| `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets `Emission.AuraGain` as its emitter gain whenever the aura changes (clamped to Gi's ±16), and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. Tl owns the gain of such an emitter. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
+| `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets its emitter's own authored gain plus `Emission.AuraGain` whenever the aura changes (clamped to Gi's ±16, with one Console warning per entity when it clamps; the authored gain is kept in `BondEmitterOwnGain`, so an idle clip leaves the emitter at its own gain). `BondInfluenceWarningSystem` warns once when objects play Influence clips without a `GiEmitter`, and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. The clip adds to the emitter's gain; it no longer replaces it. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
 | `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
 | `Editor/Timeline/` | Optional `BOND_TL_UNITY`-gated showcase timeline asset builder (`BondShowcaseTimelineBuilder`). |
 | `Runtime/InfluencePlayground/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) crowd for the Influence playground: `BondCrowdSettings`, the follower and spawner authoring, `BondCrowdSpawnSystem`, `BondFollowSystem` (walks up the sensed Gi slope) and `BondInfluencePlayerSmoke` (`-bondInfluenceSmokeSeconds`). |
@@ -526,8 +528,10 @@ With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlG
 
 | Test | What it proves |
 |---|---|
-| `TheAuraDrivesTheEmitterGainAndMarksReachGisPulseQueueAtTheEntity` | In an ECS world: an aura gain reaches `GiEmitter.Gain` and leaves an entity without `Emission` alone; a mark becomes one fading Gi pulse at the entity's x and z with its layer, stamp, gain and ticks; an unchanged column sends nothing. |
+| `TheAuraAddsToTheEmittersOwnGainAndMarksReachGisPulseQueueAtTheEntity` | In an ECS world: an aura gain is added to the emitter's own gain in `GiEmitter.Gain` (an idle clip leaves the own gain) and leaves an entity without `Emission` alone; a mark becomes one fading Gi pulse at the entity's x and z with its layer, stamp, gain and ticks; an unchanged column sends nothing. |
 | `AMarkLeftOnTheTimelineIsSentToGiOnceAndARewindSendsNothing` | A mark is sent once, a rewind to fewer marks sends nothing, and two marks in one tick become one pulse with the summed gain and the mean ticks. |
+| `AnAuraPastGisLimitIsWrittenAsTheLimitAndSaidOnce` | The clip's gain plus the emitter's own past 16 is written as 16 and warned about once. |
+| `InfluenceClipsWithoutAnEmitterAreSaidOnce` | An object with Influence clips and no `GiEmitter` gets one Console warning naming it. |
 | `ATimelineGainPastGisSixteenIsClampedToItNotWrapped` | A timeline gain past Gi's ±16 is clamped to it, never wrapped, so the emitter's gain is the one Gi applies. |
 
 The Influence playground's wiring (`Tests/EditModeInfluence`, same packages):
