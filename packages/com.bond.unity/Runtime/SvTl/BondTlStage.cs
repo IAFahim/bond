@@ -71,6 +71,8 @@ namespace Bond.Unity.Sv.Tl
         List<Edge> later = new List<Edge>(16);
         ushort[] liveIds = new ushort[16];
         ushort[] nowPlaying = new ushort[8];
+        readonly List<BondSvCue> cues = new List<BondSvCue>(8);
+        ulong cuedThrough;
         bool disposed;
 
         BondTlStage(World world, List<(int Unit, Entity Entity)> bound, int[] unitSlots, int historyFrames, int framesPerSecond, Action<string> note)
@@ -291,9 +293,19 @@ namespace Bond.Unity.Sv.Tl
             }
         }
 
+        public void TakeCues(List<BondSvCue> into)
+        {
+            into.AddRange(cues);
+            cues.Clear();
+        }
+
         void AfterTick()
         {
             if (disposed) return;
+            bool fresh = Clock.Tick > cuedThrough;
+            if (fresh) cuedThrough = Clock.Tick;
+            foreach (Actor actor in actors)
+                ReadCues(actor, fresh);
             foreach (Actor actor in actors)
             {
                 int now = Collect(actor, ref nowPlaying);
@@ -309,6 +321,24 @@ namespace Bond.Unity.Sv.Tl
                 actor.PlayingCount = now;
                 nowPlaying = was;
             }
+        }
+
+        void ReadCues(Actor actor, bool fresh)
+        {
+            if (!manager.Exists(actor.Entity) || !manager.HasComponent<BondCueInbox>(actor.Entity)) return;
+            BondCueInbox inbox = manager.GetComponentData<BondCueInbox>(actor.Entity);
+            if (inbox.Count == 0) return;
+            for (int i = 0; fresh && i < inbox.Count; i++)
+            {
+                BondCuePulse pulse = inbox.At(i);
+                if (pulse.Direction <= 0) continue;
+                if (pulse.Cue.Action == BondCueAction.PackCommand)
+                    cues.Add(new BondSvCue { Slot = actor.Slot, Command = pulse.Cue.ToCommand() });
+                else if (IsNews(actor.Slot, ushort.MaxValue))
+                    Tell("'" + NameOf(manager, actor.Entity) + "' has a Bond/Command clip set to " + pulse.Cue.Action + ", which only the arena runs. Set its Action to Pack Command and pick a verb.");
+            }
+            inbox.Clear();
+            manager.SetComponentData(actor.Entity, inbox);
         }
 
         int Collect(Actor actor, ref ushort[] into)

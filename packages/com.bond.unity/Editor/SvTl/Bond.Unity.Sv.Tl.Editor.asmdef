@@ -2,7 +2,9 @@
   "name": "Bond.Unity.Sv.Tl.Editor",
   "rootNamespace": "Bond.Unity.Sv.Tl.Editor",
   "references": [
+    "Bond.Core",
     "Bond.Unity.Editor",
+    "Bond.Unity.Timeline.Editor",
     "Bond.Unity.SvLego",
     "Bond.Unity.SvLego.Editor",
     "Sv.Engine.Core",

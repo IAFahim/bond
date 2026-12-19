@@ -12,6 +12,7 @@ namespace Bond.Unity.Timeline
     {
         Command = 0,
         Preset = 1,
+        PackCommand = 2,
     }
 
     [Serializable]
@@ -30,6 +31,24 @@ namespace Bond.Unity.Timeline
         public int Amount;
         public int Frames;
         public BondCueChoice Choice;
+
+        public readonly BondCommand ToCommand()
+        {
+            BondCommand cmd = default;
+            cmd.Verb = Verb;
+            cmd.Who = Who;
+            if (Amount != 0)
+            {
+                cmd.Presence |= Has.Amount;
+                cmd.Amount = Amount;
+            }
+            if (Frames != 0)
+            {
+                cmd.Presence |= Has.Frames;
+                cmd.Frames = Frames;
+            }
+            return cmd;
+        }
 
         public static bool Same(in BondCommandClip a, in BondCommandClip b)
         {

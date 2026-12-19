@@ -35,5 +35,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../packages/com.bond.unity/Runtime/SvLego/Generated/Bond/*.g.cs" Link="UnityLegoGenerated/%(Filename)%(Extension)" />
+    <Compile Include="../../packages/com.bond.unity/Runtime/SvLego/Needle/Generated/SayCommands.g.cs" Link="UnityLegoNeedle/SayCommands.g.cs" />
+    <Compile Include="../../packages/com.bond.unity/Runtime/SvLego/Needle/BondSayRules.cs" Link="UnityLegoNeedle/BondSayRules.cs" />
   </ItemGroup>
 </Project>

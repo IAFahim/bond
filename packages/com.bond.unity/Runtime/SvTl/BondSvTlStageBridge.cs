@@ -5,7 +5,7 @@ using Unity.Entities;
 
 namespace Bond.Unity.Sv.Tl
 {
-    public sealed class BondSvTlStageBridge : IBondSceneClips
+    public sealed class BondSvTlStageBridge : IBondSceneClips, IBondCueSource
     {
         public readonly BondTlStage Stage;
 
@@ -60,6 +60,8 @@ namespace Bond.Unity.Sv.Tl
         public void BeginReplay() => Stage.BeginReplay();
 
         public void EndReplay() => Stage.EndReplay();
+
+        public void TakeCues(List<BondSvCue> into) => Stage.TakeCues(into);
 
         public void Dispose() => Stage.Dispose();
     }

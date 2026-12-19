@@ -92,6 +92,8 @@ namespace Bond.Unity.Timeline.Editor
     {
         string[] verbNames;
         int[] verbValues;
+        string[] packVerbs;
+        int[] packVerbValues;
 
         public override float GetPropertyHeight(SerializedProperty property, GUIContent label)
         {
@@ -110,6 +112,11 @@ namespace Bond.Unity.Timeline.Editor
             if (action.intValue == (int)BondCueAction.Command)
             {
                 DrawVerb(position, data.FindPropertyRelative(nameof(BondCommandClip.Verb)));
+                return;
+            }
+            if (action.intValue == (int)BondCueAction.PackCommand)
+            {
+                DrawPackVerb(position, data.FindPropertyRelative(nameof(BondCommandClip.Verb)));
                 return;
             }
 
@@ -171,6 +178,26 @@ namespace Bond.Unity.Timeline.Editor
             }
             EditorGUI.BeginChangeCheck();
             int choice = EditorGUI.IntPopup(position, "Verb by Name", verb.intValue, verbNames, verbValues);
+            if (EditorGUI.EndChangeCheck()) verb.intValue = choice;
+        }
+
+        void DrawPackVerb(Rect position, SerializedProperty verb)
+        {
+            if (packVerbs == null)
+            {
+                packVerbs = TypeCache.GetTypesDerivedFrom<IBondCueVerbs>()
+                    .Where(type => !type.IsAbstract && type.GetConstructor(System.Type.EmptyTypes) != null)
+                    .Select(type => (IBondCueVerbs)System.Activator.CreateInstance(type))
+                    .OrderBy(verbs => verbs.PackName, System.StringComparer.Ordinal).FirstOrDefault()?.Verbs.ToArray() ?? new string[0];
+                packVerbValues = Enumerable.Range(0, packVerbs.Length).ToArray();
+            }
+            if (packVerbs.Length == 0)
+            {
+                EditorGUI.HelpBox(position, "No sv pack is installed. Install sv to pick a pack verb.", MessageType.Info);
+                return;
+            }
+            EditorGUI.BeginChangeCheck();
+            int choice = EditorGUI.IntPopup(position, "Pack Verb by Name", verb.intValue, packVerbs, packVerbValues);
             if (EditorGUI.EndChangeCheck()) verb.intValue = choice;
         }
 

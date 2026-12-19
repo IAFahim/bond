@@ -133,6 +133,10 @@ right:
   a lone "one" stays a word), because Needle 3 picks heal for "hit the beast for thirty" and hit for "...for 30". The
   box then sends the words to Needle like typed words.
   A microphone is needed for live speech; `BondSvLegoNeedle.HearClip` takes recorded 16 kHz samples the same way.
+- *Rule* next to *Say* turns the box to rules, said one part at a time with Needle's rule tools
+  (`BondGeneratedRuleCommands`): "when JumpButton is pressed", "then heal 15", "done" (the read-back shows the exact
+  rule and its loop check), then "confirm" arms it as the issuer on the left; "cancel" drops the draft. The rule
+  tools start a second Needle host the first time *Rule* is ticked.
 - Needle's model file and thread count are in `Assets/BondSvPlaygroundWords/BondSvLegoNeedle.asset`. Two threads by
   default: needle-cs#47 (a worker livelock seen at 4 threads) is still open.
 
@@ -172,6 +176,11 @@ What to know:
 - A rule that could never act is refused when you check it, with the reason: `stop_tl Retreat for 10 frames`, or
   `play_tl` without a name.
 - One playground runs per world. A second one says so in the Console and turns itself off.
+- A timeline can also give commands. Add a **Bond/Command** track, set a clip's **Action** to *Pack Command* and
+  pick the verb by name (the sv Lego pack's verbs). When the clip starts, its unit says that command as *Script*:
+  *me*, *my target* and *aimed* are the unit whose timeline it is. The trace shows `timeline on beast says
+  boost_power 80 for 60 frames -> Accepted`. Rewind and Back replay what it said, never say it twice. A clip left
+  on *Command* or *Preset* is the arena's and does nothing here; the trace says so, once.
 - With no Bond Unit in the scene nothing changes: `play_tl` still drives the 8 numbered stand-ins.
 
 ## The Influence playground: a Tl timeline leads a Gi crowd

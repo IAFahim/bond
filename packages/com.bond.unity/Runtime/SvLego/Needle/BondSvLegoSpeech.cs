@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using Bond.Lego;
+using Bond.Unity.Sv;
 
 namespace Bond.Unity.SvLego
 {
@@ -53,6 +54,68 @@ namespace Bond.Unity.SvLego
                 BondGeneratedCommands.Dispatch(ref sink, calls[i]);
                 last = sink.LastResult;
                 Tell(session, readBack, ReadBack(session, calls[i].Kind, sink.LastCommand, last, issuer, confidenceBp, sink.LastFix));
+            }
+            return last;
+        }
+
+        public static AdmitResult SpeakRule(BondSvLegoSession session, ref BondSaySink sink, ReadOnlySpan<BondGeneratedRuleCommand> calls, float confidence,
+            ushort issuer, List<string> readBack)
+        {
+            int confidenceBp = Math.Max(0, Math.Min(10000, Fixed.ConfidenceToBasisPoints(confidence)));
+            AdmitResult last = default;
+            if (calls.Length == 0)
+            {
+                last.Verdict = Verdict.Rejected;
+                last.Reason = Reason.UnknownVerb;
+                Tell(session, readBack, "Needle heard no rule clause it knows");
+                return last;
+            }
+            sink.Bond = session.Bond;
+            sink.Context = BondContext.Empty(session.Frame);
+            sink.Issuer = issuer;
+            sink.ConfidenceBp = (ushort)confidenceBp;
+            sink.Now = session.Frame;
+            sink.Sentence = null;
+            sink.SentenceLength = 0;
+            string who = BondSvLegoSession.IssuerNames[Math.Min((int)issuer, BondSvLegoSession.IssuerNames.Length - 1)] + " said (Needle: ";
+            for (int i = 0; i < calls.Length; i++)
+            {
+                BondSayRuleOutcome heard;
+                fixed (BondTables* tables = &session.Tables.Tables)
+                {
+                    sink.Tables = tables;
+                    heard = BondSayRules.Hear(ref sink, calls[i]);
+                    sink.Tables = null;
+                }
+                string line = who + calls[i].Kind + ", " + confidenceBp + " bp): ";
+                switch (heard.Step)
+                {
+                    case BondSayRuleStep.Arm:
+                        string exact = BondSvRules.Text(ref heard.Rule, ref session.Names);
+                        last = session.ArmRule(exact, issuer, confidenceBp);
+                        line += "arm \"" + exact + "\" -> " + last.Verdict + (last.Verdict == Verdict.Accepted ? "" : " (" + last.Reason + ")");
+                        break;
+                    case BondSayRuleStep.ConfirmPending:
+                        last = session.Confirm(issuer);
+                        line += "no rule is ready, so the pending command is confirmed -> " + last.Verdict;
+                        break;
+                    case BondSayRuleStep.Cancelled:
+                        session.Cancel(issuer);
+                        last = default;
+                        line += "the rule draft and the pending command are dropped";
+                        break;
+                    case BondSayRuleStep.Ready:
+                        BondSvRuleCheck check = session.CheckRule(BondSvRules.Text(ref heard.Rule, ref session.Names));
+                        line += check.Ok ? "rule ready: " + check.Exact + " | " + check.Summary + ". Say confirm to arm it." : "this rule cannot be armed: " + check.Summary;
+                        break;
+                    case BondSayRuleStep.NotReady:
+                        line += "the rule is not finished (" + heard.Reason + ")";
+                        break;
+                    default:
+                        line += heard.Reason == RuleReason.None ? "added to the rule" : "not added (" + heard.Reason + ")";
+                        break;
+                }
+                Tell(session, readBack, line);
             }
             return last;
         }

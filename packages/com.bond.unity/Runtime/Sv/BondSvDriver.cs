@@ -18,6 +18,17 @@ namespace Bond.Unity.Sv
     {
     }
 
+    public struct BondSvCue
+    {
+        public uint Slot;
+        public BondCommand Command;
+    }
+
+    public interface IBondCueSource
+    {
+        void TakeCues(List<BondSvCue> into);
+    }
+
     public struct BondSvTraceLine
     {
         public uint Frame;
@@ -36,6 +47,12 @@ namespace Bond.Unity.Sv
         public long FiresTotal => Bond.Stats.Fires;
 
         public readonly List<Edge> LastEdges = new List<Edge>(64);
+
+        public ushort CueIssuer;
+        public int CueConfidenceBp = 10000;
+        public Action<BondSvCue, AdmitResult> CueAdmitted;
+
+        readonly List<BondSvCue> cues = new List<BondSvCue>(8);
 
         readonly List<BondSvTraceLine> trace = new List<BondSvTraceLine>(256);
         readonly List<IBondHostBridge> unityBridges = new List<IBondHostBridge>(3);
@@ -96,6 +113,27 @@ namespace Bond.Unity.Sv
 
         public AdmitResult Close(uint grant, ushort issuer) => Bond.Close(grant, issuer, Bond.NextFrame);
 
+        public int AdmitCues()
+        {
+            if (IsDisposed) return 0;
+            cues.Clear();
+            for (int i = 0; i < unityBridges.Count; i++)
+                if (unityBridges[i] is IBondCueSource source) source.TakeCues(cues);
+            for (int i = 0; i < cues.Count; i++)
+            {
+                BondSvCue cue = cues[i];
+                BondCommand cmd = cue.Command;
+                BondContext ctx = BondContext.Empty(Bond.NextFrame);
+                ctx.Speaker = cue.Slot;
+                ctx.Target = cue.Slot;
+                ctx.Aimed = cue.Slot;
+                AdmitResult r = Admit(ref cmd, ref ctx, CueIssuer, CueConfidenceBp);
+                if (CueAdmitted != null) CueAdmitted(cue, r);
+                else Note("timeline cue on slot " + cue.Slot + ": verb " + cmd.Verb + " -> " + r.Verdict);
+            }
+            return cues.Count;
+        }
+
         public bool BeforeStep(float deltaTime)
         {
             stepping = false;
@@ -108,6 +146,7 @@ namespace Bond.Unity.Sv
                 accumulator -= period;
                 if (accumulator > period) accumulator = period;
             }
+            AdmitCues();
             ApplyNext();
             stepping = true;
             return true;
