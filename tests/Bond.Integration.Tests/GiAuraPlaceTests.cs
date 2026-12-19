@@ -7,6 +7,7 @@ using Sv.Host;
 using Sv.Kernels.Lego;
 using Xunit;
 using SvHostOptions = Sv.Host.HostOptions;
+using SayVerb = Bond.Integration.Tests.Generated.SayVerb;
 
 namespace Bond.Integration.Tests
 {
