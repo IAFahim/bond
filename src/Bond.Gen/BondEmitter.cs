@@ -300,6 +300,13 @@ namespace Bond.Gen
                 case EdgeKind.TriggerEnter:
                 case EdgeKind.TriggerLeave:
                     return (ushort)FindNamedId(cfg.Triggers, target, "trigger");
+                case EdgeKind.ValueDrop:
+                case EdgeKind.ValueRise:
+                {
+                    ValueDef lane = schema.FindByName(ValueClass.Stat, target) ?? schema.FindByName(ValueClass.Intrinsic, target);
+                    if (lane == null) throw new InvalidOperationException("Unknown value edge target: " + target);
+                    return (ushort)lane.Id;
+                }
                 default:
                     throw new InvalidOperationException("Unsupported EdgeKind in cause: " + kind);
             }
@@ -515,6 +522,11 @@ namespace Bond.Gen
             void PropagateLane(int vIdx, int laneId, bool atClose, HashSet<int> visitedLanes, HashSet<ushort> visitedEvents)
             {
                 if (!visitedLanes.Add(laneId)) return;
+                if ((uint)laneId <= ushort.MaxValue)
+                {
+                    addCause(vIdx, EdgeKind.ValueDrop, (ushort)laneId, atClose);
+                    addCause(vIdx, EdgeKind.ValueRise, (ushort)laneId, atClose);
+                }
                 if (laneToEvents.TryGetValue(laneId, out HashSet<ushort> evs))
                 {
                     foreach (ushort ev in evs)

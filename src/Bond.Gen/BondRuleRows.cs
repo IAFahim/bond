@@ -74,7 +74,8 @@ namespace Bond.Gen
             else if ((triggerName = Str(when, "area")) != null) { nameKind = NameKind.Area; kind = edge == null || edge == "entered" ? EdgeKind.AreaEnter : edge == "left" ? EdgeKind.AreaLeave : EdgeKind.None; }
             else if ((triggerName = Str(when, "touch")) != null) { nameKind = NameKind.Touch; kind = edge == null || edge == "starts" ? EdgeKind.ContactEnter : edge == "ends" ? EdgeKind.ContactLeave : EdgeKind.None; }
             else if ((triggerName = Str(when, "trigger")) != null) { nameKind = NameKind.Trigger; kind = edge == null || edge == "entered" ? EdgeKind.TriggerEnter : edge == "left" ? EdgeKind.TriggerLeave : EdgeKind.None; }
-            else { error = "\"when\" needs input, event, clip, area, touch or trigger"; return RuleReason.BadTrigger; }
+            else if ((triggerName = Str(when, "value")) != null) { nameKind = NameKind.Lane; kind = edge == "drops" ? EdgeKind.ValueDrop : edge == "rises" ? EdgeKind.ValueRise : EdgeKind.None; }
+            else { error = "\"when\" needs input, event, clip, area, touch, trigger or value"; return RuleReason.BadTrigger; }
             if (kind == EdgeKind.None) { error = "\"edge\": \"" + edge + "\" does not fit this trigger"; return RuleReason.BadTrigger; }
             if (!Find(ref names, nameKind, triggerName, out ushort triggerId, out error)) return RuleReason.BadTrigger;
             if ((why = draft.When(kind, triggerId)) != RuleReason.None) return why;
@@ -213,6 +214,11 @@ namespace Bond.Gen
                         case EdgeKind.TriggerLeave:
                             json.WriteString("trigger", NameOf(ref names, NameKind.Trigger, d.EdgeId));
                             json.WriteString("edge", d.Edge == EdgeKind.TriggerEnter ? "entered" : "left");
+                            break;
+                        case EdgeKind.ValueDrop:
+                        case EdgeKind.ValueRise:
+                            json.WriteString("value", NameOf(ref names, NameKind.Lane, d.EdgeId));
+                            json.WriteString("edge", d.Edge == EdgeKind.ValueDrop ? "drops" : "rises");
                             break;
                         default:
                             json.WriteString("area", NameOf(ref names, NameKind.Area, d.EdgeId));

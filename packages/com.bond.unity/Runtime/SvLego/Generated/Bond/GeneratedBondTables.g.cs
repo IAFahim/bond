@@ -6,9 +6,9 @@ namespace Bond.Lego
     public unsafe sealed class BondGeneratedTables : IDisposable
     {
         public const ulong GeneratedPackHash = 0x9A043301EA06000EUL;
-        public const ulong GeneratedBondHash = 0x7BD96E454FFDE216UL;
+        public const ulong GeneratedBondHash = 0x48B29B6D008CD268UL;
         public const int GeneratedVerbCount = 25;
-        public const int GeneratedCausedEdgeCount = 6;
+        public const int GeneratedCausedEdgeCount = 16;
 
         public BondTables Tables;
 
@@ -19,9 +19,9 @@ namespace Bond.Lego
             Tables.VerbCount = 25;
             Tables.IssuerClass = (byte*)Mem.Alloc(256);
             Tables.PackHash = 0x9A043301EA06000EUL;
-            Tables.BondHash = 0x7BD96E454FFDE216UL;
-            Tables.CausedEdges = (uint*)Mem.Alloc(6L * sizeof(uint));
-            Tables.CausedEdgeCount = 6;
+            Tables.BondHash = 0x48B29B6D008CD268UL;
+            Tables.CausedEdges = (uint*)Mem.Alloc(16L * sizeof(uint));
+            Tables.CausedEdgeCount = 16;
 
             Tables.AcceptAt[0] = 0; Tables.AskAt[0] = 0;
             Tables.AcceptAt[1] = 7500; Tables.AskAt[1] = 100;
@@ -290,6 +290,16 @@ namespace Bond.Lego
             Tables.CausedEdges[3] = 0x000204C0u;
             Tables.CausedEdges[4] = 0x000204C1u;
             Tables.CausedEdges[5] = 0x000204C2u;
+            Tables.CausedEdges[6] = 0x000C0001u;
+            Tables.CausedEdges[7] = 0x000C0008u;
+            Tables.CausedEdges[8] = 0x000C0013u;
+            Tables.CausedEdges[9] = 0x000C0019u;
+            Tables.CausedEdges[10] = 0x000C001Eu;
+            Tables.CausedEdges[11] = 0x000D0001u;
+            Tables.CausedEdges[12] = 0x000D0008u;
+            Tables.CausedEdges[13] = 0x000D0013u;
+            Tables.CausedEdges[14] = 0x000D0019u;
+            Tables.CausedEdges[15] = 0x000D001Eu;
 
             Tables.Verbs[0] = new VerbRow
             {
@@ -315,7 +325,7 @@ namespace Bond.Lego
                 DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
-                Causes = 0x0000000000000036UL,
+                Causes = 0x000000000000D6B6UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
             Tables.Verbs[1] = new VerbRow
@@ -342,7 +352,7 @@ namespace Bond.Lego
                 DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
-                Causes = 0x0000000000000036UL,
+                Causes = 0x00000000000010B6UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
             Tables.Verbs[2] = new VerbRow
@@ -369,7 +379,7 @@ namespace Bond.Lego
                 DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
-                Causes = 0x0000000000000036UL,
+                Causes = 0x00000000000094B6UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
             Tables.Verbs[3] = new VerbRow
@@ -378,7 +388,7 @@ namespace Bond.Lego
                 Risk = RiskClass.Low,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0086,
-                Flags = (VerbFlags)2,
+                Flags = (VerbFlags)34,
                 RecordKind = 0,
                 Channel = 0,
                 ChannelOff = 0,
@@ -396,8 +406,8 @@ namespace Bond.Lego
                 DefaultFrames = 120,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
-                Causes = 0x0000000000000000UL,
-                CausesAtClose = 0x0000000000000000UL,
+                Causes = 0x0000000000000840UL,
+                CausesAtClose = 0x0000000000000840UL,
             };
             Tables.Verbs[4] = new VerbRow
             {
@@ -423,7 +433,7 @@ namespace Bond.Lego
                 DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
-                Causes = 0x0000000000000009UL,
+                Causes = 0x0000000000002109UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
             Tables.Verbs[5] = new VerbRow
@@ -513,7 +523,7 @@ namespace Bond.Lego
                 Risk = RiskClass.Low,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0006,
-                Flags = (VerbFlags)2,
+                Flags = (VerbFlags)34,
                 RecordKind = 0,
                 Channel = 0,
                 ChannelOff = 0,
@@ -531,7 +541,7 @@ namespace Bond.Lego
                 DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
-                Causes = 0x0000000000000000UL,
+                Causes = 0x0000000000000840UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
             Tables.Verbs[9] = new VerbRow
@@ -540,7 +550,7 @@ namespace Bond.Lego
                 Risk = RiskClass.Low,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0001,
-                Flags = (VerbFlags)0,
+                Flags = (VerbFlags)32,
                 RecordKind = 0,
                 Channel = 0,
                 ChannelOff = 0,
@@ -558,7 +568,7 @@ namespace Bond.Lego
                 DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
-                Causes = 0x0000000000000000UL,
+                Causes = 0x0000000000000840UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
             Tables.Verbs[10] = new VerbRow
@@ -567,7 +577,7 @@ namespace Bond.Lego
                 Risk = RiskClass.High,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0001,
-                Flags = (VerbFlags)0,
+                Flags = (VerbFlags)32,
                 RecordKind = 0,
                 Channel = 0,
                 ChannelOff = 0,
@@ -585,7 +595,7 @@ namespace Bond.Lego
                 DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,
-                Causes = 0x0000000000000000UL,
+                Causes = 0x0000000000000840UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
             Tables.Verbs[11] = new VerbRow

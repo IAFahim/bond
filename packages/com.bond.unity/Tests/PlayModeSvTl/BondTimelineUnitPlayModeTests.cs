@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Bond.Unity.SvLego;
+using global::Sv.Unity;
 using NUnit.Framework;
 using Tl.Unity;
 using Unity.Entities;
@@ -72,6 +73,14 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
                 Assert.That(pg.BodyOf(0), Is.Not.Null, "units without an object keep their capsule");
                 Assert.That(pg.Panel.Root.Q<DropdownField>("command-timeline").choices, Is.EqualTo(new[] { "Retreat", "Return" }));
                 yield return Until(() => s.Frame > 2, 10f, "the first frames");
+                Assert.That(pg.UsesEcsWorld, Is.True);
+                var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+                using (var handles = manager.CreateEntityQuery(ComponentType.ReadOnly<SvWorldHandle>()))
+                {
+                    Assert.That(handles.CalculateEntityCount(), Is.EqualTo(1));
+                    Assert.That(SvEntities.ClockOf(manager, handles.GetSingletonEntity()), Is.EqualTo(SvClock.RenderFrame),
+                        "Loading the Timeline library must keep the Bond world between Apply and Observe.");
+                }
                 Assert.That(Z(pg), Is.EqualTo(0f).Within(1e-4f));
 
                 pg.Panel.SetRuleText("When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.");

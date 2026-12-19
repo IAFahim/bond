@@ -123,6 +123,9 @@ namespace Bond.Unity.SvLego
                 case EdgeKind.TriggerEnter:
                 case EdgeKind.TriggerLeave:
                     return Named(json, "trigger", ref names, NameKind.Trigger, rule.EdgeId, ref problem) && Edge(json, rule.Edge == EdgeKind.TriggerEnter ? "entered" : "left");
+                case EdgeKind.ValueDrop:
+                case EdgeKind.ValueRise:
+                    return Named(json, "value", ref names, NameKind.Lane, rule.EdgeId, ref problem) && Edge(json, rule.Edge == EdgeKind.ValueDrop ? "drops" : "rises");
                 default:
                     return Named(json, "area", ref names, NameKind.Area, rule.EdgeId, ref problem) && Edge(json, rule.Edge == EdgeKind.AreaEnter ? "entered" : "left");
             }

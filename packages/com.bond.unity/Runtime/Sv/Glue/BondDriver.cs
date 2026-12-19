@@ -54,6 +54,8 @@ namespace Sv.Bond
         readonly List<Edge> frameEdges = new List<Edge>(128);
         readonly List<Edge> bridgeEdges = new List<Edge>(64);
         readonly List<Edge> pendingInputs = new List<Edge>(16);
+        readonly ValueWatch values = new ValueWatch();
+        public ValueWatch ValueEdges => values;
         readonly Dictionary<uint, InputFrame> inputHistory = new Dictionary<uint, InputFrame>();
         Stack<Edge[]>[] freeInputFrames;
         readonly List<uint> forgetting = new List<uint>(16);
@@ -180,6 +182,7 @@ namespace Sv.Bond
             HostEvent* evs = Loop.Events;
             for (int i = 0; i < svEvents; i++)
                 frameEdges.Add(new Edge(evs[i].Entered ? EdgeKind.EventEnter : EdgeKind.EventLeave, (ushort)evs[i].Event, (uint)evs[i].Slot));
+            values.Observe(Bond.Reactors, Loop.World, frameEdges);
 
             inputHistory.TryGetValue(frame, out InputFrame earlier);
             if (earlier.Count != 0)
@@ -361,6 +364,7 @@ namespace Sv.Bond
                 }
                 if (failed != null)
                     throw new InvalidOperationException("Going back to " + svFrame + " passed its checks but " + failed + " could not restore it; sv, Bond and the other bridges are already back there.", cause);
+                values.Reseed(Bond.Reactors, Loop.World);
                 RefusedBy = null;
                 return true;
             }
