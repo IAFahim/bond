@@ -69,6 +69,8 @@ bash eng/bond-verify.sh integration   # also the tests against sv, tl, gi, sa, n
 bash eng/unity-sync.sh --check        # the Unity package's copies of src/ match
 ```
 
+CI runs these on every pull request and on main: `.github/workflows/bond-dotnet.yml` runs the sync check and the core gate on Linux x64, Linux arm64 and macOS, and the integration gate with each sibling checked out next to bond at its `eng/siblings.lock` commit. `.github/workflows/bond-unity.yml` runs the Unity suites on the self-hosted Linux and Windows runners on every push.
+
 `dotnet test tests/Bond.Tests -c Release` and `dotnet test tests/Bond.Bind.Tests -c Release` run the same console runners (they are not xUnit projects) and fail when a check fails; `bond-verify.sh` also covers the portable build.
 
 `eng/siblings.lock` lists each sibling as name, remote and commit. Each checkout sits next to this repo (`../sv`, `../tl`, ...); the integration run fails when one is missing, dirty or not at its pinned commit, unless `BOND_SIBLINGS=any`. After a green run against newer commits, re-pin with `bash eng/bond-verify.sh pin`.
