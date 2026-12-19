@@ -18,7 +18,8 @@
   "autoReferenced": true,
   "defineConstraints": [
     "BOND_TL_INFLUENCE",
-    "BOND_GI_ENTITIES"
+    "BOND_GI_ENTITIES",
+    "BOND_TL_UNITY"
   ],
   "versionDefines": [
     {
@@ -30,6 +31,11 @@
       "name": "com.gi.entities",
       "expression": "",
       "define": "BOND_GI_ENTITIES"
+    },
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
     }
   ],
   "noEngineReferences": false
