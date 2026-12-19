@@ -42,3 +42,11 @@ timeline called **Retreat**. You can change the timeline, the rule, and which ob
 | `WHEN clip Retreat ends THEN …` | the moment it ends or is stopped |
 
 A name that no timeline in the scene has is refused, and *Check* lists the ones it has.
+
+## A timeline that gives commands
+
+A timeline can say commands too. In the timeline, add a **Bond/Command** track and a clip on it. Set **Action** to
+**Pack Command**, pick the verb under **Pack Verb by Name**, and set Who, Amount and Frames. When the clip starts,
+the unit playing the timeline says it (as *Script*; *me* is that unit). The trace on the right shows each one.
+Rewind and Back replay it without saying it twice. **Command** and **Preset** are for the arena playground and do
+nothing here.

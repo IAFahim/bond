@@ -6,20 +6,20 @@ namespace Bond.Lego
     public unsafe sealed class BondGeneratedTables : IDisposable
     {
         public const ulong GeneratedPackHash = 0x9A043301EA06000EUL;
-        public const ulong GeneratedBondHash = 0x0C3D63683944CC13UL;
-        public const int GeneratedVerbCount = 18;
+        public const ulong GeneratedBondHash = 0xAF342D13FD2DC1D9UL;
+        public const int GeneratedVerbCount = 22;
         public const int GeneratedCausedEdgeCount = 6;
 
         public BondTables Tables;
 
         public BondGeneratedTables()
         {
-            int vCount = 18;
+            int vCount = 22;
             Tables.Verbs = (VerbRow*)Mem.Alloc((long)vCount * sizeof(VerbRow));
-            Tables.VerbCount = 18;
+            Tables.VerbCount = 22;
             Tables.IssuerClass = (byte*)Mem.Alloc(256);
             Tables.PackHash = 0x9A043301EA06000EUL;
-            Tables.BondHash = 0x0C3D63683944CC13UL;
+            Tables.BondHash = 0xAF342D13FD2DC1D9UL;
             Tables.CausedEdges = (uint*)Mem.Alloc(6L * sizeof(uint));
             Tables.CausedEdgeCount = 6;
 
@@ -482,7 +482,7 @@ namespace Bond.Lego
             };
             Tables.Verbs[7] = new VerbRow
             {
-                Recipe = Recipe.HostOp,
+                Recipe = Recipe.HostGrant,
                 Risk = RiskClass.Low,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0006,
@@ -494,7 +494,7 @@ namespace Bond.Lego
                 DefaultShape = 0,
                 Layer = 0,
                 HostKind = (OpKind)80,
-                HostUndoKind = (OpKind)0,
+                HostUndoKind = (OpKind)82,
                 A = 0,
                 RevokesVerb = 0,
                 Min = 0,
@@ -648,6 +648,114 @@ namespace Bond.Lego
                 Risk = RiskClass.Low,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0006,
+                Flags = (VerbFlags)66,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)82,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = 0,
+                Max = 8,
+                DefaultAmount = 0,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[14] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)2,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)74,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = 0,
+                Max = 1000000,
+                DefaultAmount = 0,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[15] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)10,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)73,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = 0,
+                Max = 1000000,
+                DefaultAmount = 0,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[16] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)2,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)76,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = -127,
+                Max = 127,
+                DefaultAmount = 25,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[17] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
                 Flags = (VerbFlags)2,
                 RecordKind = 0,
                 Channel = 0,
@@ -669,7 +777,7 @@ namespace Bond.Lego
                 Causes = 0x0000000000000000UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
-            Tables.Verbs[14] = new VerbRow
+            Tables.Verbs[18] = new VerbRow
             {
                 Recipe = Recipe.HostOp,
                 Risk = RiskClass.Low,
@@ -696,7 +804,7 @@ namespace Bond.Lego
                 Causes = 0x0000000000000000UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
-            Tables.Verbs[15] = new VerbRow
+            Tables.Verbs[19] = new VerbRow
             {
                 Recipe = Recipe.HostGrant,
                 Risk = RiskClass.Low,
@@ -723,7 +831,7 @@ namespace Bond.Lego
                 Causes = 0x0000000000000000UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
-            Tables.Verbs[16] = new VerbRow
+            Tables.Verbs[20] = new VerbRow
             {
                 Recipe = Recipe.HostGrant,
                 Risk = RiskClass.Medium,
@@ -750,7 +858,7 @@ namespace Bond.Lego
                 Causes = 0x0000000000000000UL,
                 CausesAtClose = 0x0000000000000000UL,
             };
-            Tables.Verbs[17] = new VerbRow
+            Tables.Verbs[21] = new VerbRow
             {
                 Recipe = Recipe.HostOp,
                 Risk = RiskClass.Low,

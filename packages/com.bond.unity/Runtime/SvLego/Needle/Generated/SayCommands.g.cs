@@ -38,11 +38,15 @@ namespace Bond.Lego
         RevokeAll = 10,
         ArmReactor = 11,
         StopTl = 12,
-        Launch = 13,
-        Shove = 14,
-        Phase = 15,
-        SlowTime = 16,
-        Teleport = 17,
+        StopMotion = 13,
+        RemoveAura = 14,
+        MoveAura = 15,
+        SetAuraGain = 16,
+        Launch = 17,
+        Shove = 18,
+        Phase = 19,
+        SlowTime = 20,
+        Teleport = 21,
     }
 
     public enum SayLane
@@ -130,7 +134,7 @@ namespace Bond.Lego
         [Tool("Place a Gi influence stamp")]
         void PlaceAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
         [Tool("Play an SA.Animation clip")]
-        void PlayMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0);
+        void PlayMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Revoke power buffs")]
         void RevokePower([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget);
         [Tool("Undo last command")]
@@ -139,6 +143,14 @@ namespace Bond.Lego
         void RevokeAll();
         [Tool("Stop a tl timeline")]
         void StopTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1);
+        [Tool("Stop an SA.Animation clip")]
+        void StopMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0);
+        [Tool("Remove a placed Gi aura")]
+        void RemoveAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0);
+        [Tool("Move a placed Gi aura")]
+        void MoveAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
+        [Tool("Change a placed Gi aura's strength")]
+        void SetAuraGain([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 25);
         [Tool("Push a unit up with a py impulse, in thousandths of a newton-second")]
         void Launch([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int impulse = 5000);
         [Tool("Push a unit along x with a py impulse, in thousandths of a newton-second")]
@@ -303,13 +315,15 @@ namespace Bond.Lego
             Admit(cmd);
         }
 
-        public void PlayMotion(SayWho who = SayWho.MyTarget, int amount = 0)
+        public void PlayMotion(SayWho who = SayWho.MyTarget, int amount = 0, int frames = 0)
         {
             BondCommand cmd = default;
             cmd.Verb = 7;
             cmd.Who = (Who)who;
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
+            cmd.Frames = frames;
+            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
@@ -347,10 +361,56 @@ namespace Bond.Lego
             Admit(cmd);
         }
 
-        public void Launch(SayWho who = SayWho.MyTarget, int impulse = 5000)
+        public void StopMotion(SayWho who = SayWho.MyTarget, int amount = 0)
         {
             BondCommand cmd = default;
             cmd.Verb = 13;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void RemoveAura(SayWho who = SayWho.MyTarget, int amount = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 14;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void MoveAura(SayWho who = SayWho.MyTarget, int amount = 0, int x = 0, int y = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 15;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Context.NoPlace = x == 0 && y == 0 ? (byte)1 : (byte)0;
+            Context.PlaceX = x;
+            Context.PlaceY = y;
+            cmd.Arg0 = unchecked((uint)x);
+            cmd.Arg1 = unchecked((uint)y);
+            cmd.Presence |= Has.Arg0 | Has.Arg1;
+            Admit(cmd);
+        }
+
+        public void SetAuraGain(SayWho who = SayWho.MyTarget, int amount = 25)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 16;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void Launch(SayWho who = SayWho.MyTarget, int impulse = 5000)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 17;
             cmd.Who = (Who)who;
             cmd.Amount = impulse;
             cmd.Presence |= Has.Amount;
@@ -360,7 +420,7 @@ namespace Bond.Lego
         public void Shove(SayWho who = SayWho.MyTarget, int impulse = 3000)
         {
             BondCommand cmd = default;
-            cmd.Verb = 14;
+            cmd.Verb = 18;
             cmd.Who = (Who)who;
             cmd.Amount = impulse;
             cmd.Presence |= Has.Amount;
@@ -370,7 +430,7 @@ namespace Bond.Lego
         public void Phase(SayWho who = SayWho.MyTarget, int amount = 0, int frames = 60)
         {
             BondCommand cmd = default;
-            cmd.Verb = 15;
+            cmd.Verb = 19;
             cmd.Who = (Who)who;
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
@@ -382,7 +442,7 @@ namespace Bond.Lego
         public void SlowTime(int permille = 500, int frames = 120)
         {
             BondCommand cmd = default;
-            cmd.Verb = 16;
+            cmd.Verb = 20;
             cmd.Who = Who.None;
             cmd.Amount = permille;
             cmd.Presence |= Has.Amount;
@@ -394,7 +454,7 @@ namespace Bond.Lego
         public void Teleport(SayWho who = SayWho.MyTarget, int anchor = 0)
         {
             BondCommand cmd = default;
-            cmd.Verb = 17;
+            cmd.Verb = 21;
             cmd.Who = (Who)who;
             cmd.Amount = anchor;
             cmd.Presence |= Has.Amount;

@@ -194,7 +194,8 @@ namespace Bond.Unity.Timeline
                 return;
             }
 
-            AdmitSimpleCommand(rt, cue.Verb, cue.Who, cue.Amount, cue.Frames, ref ctx, admitFrame);
+            if (cue.Action == BondCueAction.Command)
+                AdmitSimpleCommand(rt, cue.Verb, cue.Who, cue.Amount, cue.Frames, ref ctx, admitFrame);
         }
 
         private static bool TryFindPreset(DynamicBuffer<BondPresetRow> presets, in BondCommandClip cue, out BondPresetRow row)

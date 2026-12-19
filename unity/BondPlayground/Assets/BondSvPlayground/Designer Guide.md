@@ -89,6 +89,8 @@ what Needle picks happens at once, even for an off-topic sentence (Needle someti
 Player's command waits for *Confirm pending* with a read-back of what Bond understood. Each answer shows what Needle
 picked and what Bond did with it. Unit names are the names in the cast; when Needle answers "my_target" but your
 sentence names one unit, that unit is used and the read-back says so. Model file and threads: `Assets/BondSvPlaygroundWords/BondSvLegoNeedle`.
+Tick *Rule* to say a rule instead, one part per sentence: "when JumpButton is pressed", "if Shield is 0",
+"then heal 15", "done" (the box shows the exact rule), then "confirm" to arm it or "cancel" to drop it.
 With a microphone you can also speak: hold *Hold to talk*, say the command, let go; the words appear in the box and
 go to Needle. `bash eng/needle-unity.sh remove` takes Needle out again; do not commit `Packages/manifest.json` while it is in.
 

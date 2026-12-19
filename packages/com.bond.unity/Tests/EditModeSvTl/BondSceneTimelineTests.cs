@@ -2,12 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text;
 using System.Text.RegularExpressions;
+using Bond.Lego;
+using Bond.Unity.Timeline;
 using Bond.Unity.Sv.Tl.Editor;
 using Bond.Unity.SvLego;
 using Bond.Unity.SvLego.Editor;
 using NUnit.Framework;
 using Tl;
+using Tl.Generated;
 using Tl.Mathematics;
 using Tl.Unity;
 using Unity.Collections;
@@ -101,6 +105,15 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
 
             public void Register() => World.GetExistingSystemManaged<InitializationSystemGroup>().Update();
 
+            public void RunBondCueTracks()
+            {
+                Type jobs = Type.GetType("Tl.Generated.TlAuto_Bond_Unity_Timeline_Jobs, Bond.Unity.Timeline", true);
+                Type kind = typeof(TlKindSystem<>).MakeGenericType(jobs);
+                if (World.GetExistingSystem(kind) != SystemHandle.Null) return;
+                Group.AddSystemToUpdateList(World.CreateSystem(kind));
+                Group.SortSystems();
+            }
+
             public void Dispose()
             {
                 World.Dispose();
@@ -189,6 +202,78 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(s.Power(Beast), Is.EqualTo(power + 80), "the rule on the clip's end fired");
             using EntityQuery tick = stage.Entities.CreateEntityQuery(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<TimelineKindTick>() }, Options = EntityQueryOptions.IncludeSystems });
             Assert.That(tick.GetSingleton<TimelineKindTick>().DroppedStarts, Is.Zero);
+        }
+
+        TimelineAsset Cheer(string verbName, int amount, int frames)
+        {
+            Assert.That(default(GeneratedRuleNames).Find(NameKind.Verb, Encoding.UTF8.GetBytes(verbName), out uint verb), Is.True, verbName);
+            TlGeneratedBootstrap.InstallAll();
+            TimelineAsset timeline = Move("Cheer", 1f, 12);
+            var track = timeline.CreateTrack<TlTrack>(null, "Bond Commands");
+            track.Template = new Bond_Unity_Timeline_BondCommandClip_TlData();
+            TimelineClip clip = track.CreateClip<TlClip>();
+            clip.start = 0;
+            clip.duration = 0.1;
+            var cue = (Bond_Unity_Timeline_BondCommandClip_TlData)((TlClip)clip.asset).Data;
+            cue.Action = BondCueAction.PackCommand;
+            cue.Verb = (ushort)verb;
+            cue.Who = Who.Me;
+            cue.Amount = amount;
+            cue.Frames = frames;
+            return timeline;
+        }
+
+        static int TimelineCues(BondSvLegoSession s) => s.Driver.Trace.Count(line => line.Text.StartsWith("timeline on ", StringComparison.Ordinal));
+
+        [Test]
+        public void APackCommandClipSpeaksForItsUnitOnceAndAReplayRepeatsIt()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Cheer("boost_power", 80, 60)));
+            stage.RunBondCueTracks();
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Arm(s, "WHEN input HitButton THEN play_tl Cheer");
+            s.Step();
+            int power = s.Power(Beast);
+            s.PressInput("HitButton", Beast);
+            var first = new Dictionary<uint, string>();
+            while (s.Frame < 12)
+            {
+                s.Step();
+                first[s.Frame] = s.Power(Beast) + " " + s.World.Digest();
+            }
+            Assert.That(s.Power(Beast), Is.EqualTo(power + 80), "the clip's boost_power went to the unit whose timeline it is");
+            Assert.That(TimelineCues(s), Is.EqualTo(1), s.Driver.Trace.Last().Text);
+            StringAssert.Contains("timeline on " + s.Units[Beast].Name + " says boost_power 80 for 60 frames -> Accepted", s.Driver.Trace.First(line => line.Text.StartsWith("timeline on ", StringComparison.Ordinal)).Text);
+
+            Assert.That(s.GoBack(9), Is.True, s.Driver.Trace.Last().Text);
+            while (s.Frame < 12)
+            {
+                s.Step();
+                Assert.That(s.Power(Beast) + " " + s.World.Digest(), Is.EqualTo(first[s.Frame]), "frame " + s.Frame + " after going back");
+            }
+            Assert.That(s.RewindAndReplay(9), Is.True);
+            Assert.That(s.Power(Beast) + " " + s.World.Digest(), Is.EqualTo(first[12]));
+            Assert.That(TimelineCues(s), Is.EqualTo(1), "the replays heard the clip again and said nothing twice");
+        }
+
+        [Test]
+        public void AnArenaCommandClipInTheLegoSceneSaysWhatToChange()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            TimelineAsset timeline = Cheer("heal", 5, 0);
+            foreach (TrackAsset track in timeline.GetOutputTracks())
+                foreach (TimelineClip clip in track.GetClips())
+                    if (((TlClip)clip.asset).Data is Bond_Unity_Timeline_BondCommandClip_TlData cue) cue.Action = BondCueAction.Command;
+            using var stage = new Stage(Actor("Beast", settings, Beast, timeline));
+            stage.RunBondCueTracks();
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 6; i++) s.Step();
+            Assert.That(TimelineCues(s), Is.Zero);
+            Assert.That(s.Driver.Trace.Count(line => line.Text.Contains("Set its Action to Pack Command")), Is.EqualTo(1));
         }
 
         static int LiveGrants(BondSvLegoSession s)

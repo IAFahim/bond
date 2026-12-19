@@ -77,6 +77,8 @@ namespace Bond.Unity.SvLego
                     Units.Add(new LegoUnit { Slot = slot, Template = member.Template, Name = member.ShownName, PlaceX = px, PlaceY = py });
                     Bond.Names.Add(Hash64.Name(Encoding.UTF8.GetBytes(member.ShownName)), (uint)slot);
                 }
+                Driver.CueIssuer = Script;
+                Driver.CueAdmitted = NoteCue;
                 AttachOptionalBridges(sceneWorld, unitSlots, unitX, unitY, history);
                 Driver.Note("Lego pack: " + Units.Count + " units, " + Verbs.Count + " verbs, " + BondGeneratedRules.Count + " pack rules, " + history + " frames of history");
             }
@@ -407,7 +409,19 @@ namespace Bond.Unity.SvLego
             return r;
         }
 
-        public void Step() => Driver.Tick();
+        void NoteCue(BondSvCue cue, AdmitResult r)
+        {
+            BondCommand cmd = cue.Command;
+            Driver.Note("timeline on " + UnitNameOfSlot(cue.Slot) + " says " + (NameOf(NameKind.Verb, cmd.Verb) ?? "verb " + cmd.Verb)
+                        + ((cmd.Presence & Has.Amount) != 0 ? " " + cmd.Amount : "") + ((cmd.Presence & Has.Frames) != 0 ? " for " + cmd.Frames + " frames" : "")
+                        + " -> " + r.Verdict + (r.Verdict == Verdict.Accepted ? "" : " (" + r.Reason + ")"));
+        }
+
+        public void Step()
+        {
+            Driver.AdmitCues();
+            Driver.Tick();
+        }
 
         const uint FirstFrameWithTheCast = 1;
 
