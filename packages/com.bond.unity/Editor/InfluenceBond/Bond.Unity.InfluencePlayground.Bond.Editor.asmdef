@@ -15,6 +15,7 @@
     "Tl.Unity",
     "Tl.Unity.Editor",
     "Tl.Unity.Tracks",
+    "Tl.Unity.Tracks.Editor",
     "Tl.Pack.Influence",
     "Unity.Entities",
     "Unity.Scenes",
