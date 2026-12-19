@@ -122,11 +122,11 @@ namespace Bond.Unity.Sv.Sa.Tests.EditMode
         }
 
         [Test]
-        public void ClipEdgesNameTheUnitsSlot()
+        public void ClipEdgesNameTheUnitsSlotAndTheMotionRange()
         {
             StepFrames(2, () => Say(BondPorts.SaPlayClip, 1));
 
-            Assert.That(edges.Exists(e => e.Kind == EdgeKind.ClipStart && e.Slot == CharacterSlot), Is.True);
+            Assert.That(edges.Exists(e => e.Kind == EdgeKind.ClipStart && e.Slot == CharacterSlot && e.Id == BondPorts.SaClipEdge(1)), Is.True);
             Assert.That(edges.TrueForAll(e => e.Slot == CharacterSlot), Is.True);
         }
 

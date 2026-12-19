@@ -27,7 +27,7 @@ namespace Bond.Unity.Sv
     {
         public const int FirstId = 256;
 
-        public const int MaxClips = ushort.MaxValue - FirstId;
+        public const int MaxClips = BondPorts.SaClipEdgeFirst - FirstId;
 
         public static int IndexOf(uint clip, int count) => clip >= FirstId && clip - FirstId < (uint)count ? (int)(clip - FirstId) : -1;
     }

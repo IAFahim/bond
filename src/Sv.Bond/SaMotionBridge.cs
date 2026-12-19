@@ -266,6 +266,17 @@ namespace Sv.Bond
             Array.Clear(previousPlaying, first * playingScratch.Length, rows * playingScratch.Length);
         }
 
+        public void StepForBond(float deltaTime, List<Edge> outEdges)
+        {
+            int first = outEdges?.Count ?? 0;
+            Step(deltaTime, outEdges);
+            for (int i = first; outEdges != null && i < outEdges.Count; i++)
+            {
+                Edge clipEdge = outEdges[i];
+                outEdges[i] = new Edge(clipEdge.Kind, BondPorts.SaClipEdge(clipEdge.Id), clipEdge.Slot, clipEdge.Other);
+            }
+        }
+
         public void Step(float deltaTime, List<Edge> outEdges)
         {
             if (compactPlaying)
@@ -476,7 +487,7 @@ namespace Sv.Bond
 
         public void CaptureSnapshot(uint frame) => State.CaptureSnapshot(frame);
 
-        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Step(deltaTime, outEdges);
+        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.StepForBond(deltaTime, outEdges);
 
         public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
 

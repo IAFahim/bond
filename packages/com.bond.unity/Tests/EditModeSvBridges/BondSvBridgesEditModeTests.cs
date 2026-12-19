@@ -246,6 +246,24 @@ namespace Bond.Unity.SvBridges.Tests.EditMode
         }
 
         [Test]
+        public void ARuleOnAMotionHearsOnlyTheMotionAndARuleOnATimelineOnlyTheTimeline()
+        {
+            using var s = NewSession();
+            const int motionUnit = 3, timelineUnit = 4;
+            Assert.That(s.ArmRule("WHEN clip motion_1 starts THEN boost_power 5 for 60 frames").Verdict, Is.EqualTo(Verdict.Accepted));
+            Assert.That(s.ArmRule("WHEN clip IntroClip starts THEN boost_power 7 for 60 frames").Verdict, Is.EqualTo(Verdict.Accepted));
+            s.Step();
+            int motionBefore = s.Power(motionUnit), timelineBefore = s.Power(timelineUnit);
+
+            Assert.That(s.Say("play_motion", motionUnit, 1, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            Assert.That(s.Say("play_tl", timelineUnit, 1, 30, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            for (int i = 0; i < 4; i++) s.Step();
+
+            Assert.That(s.Power(motionUnit), Is.EqualTo(motionBefore + 5));
+            Assert.That(s.Power(timelineUnit), Is.EqualTo(timelineBefore + 7));
+        }
+
+        [Test]
         public void UndoStopsTheMotionAndRemoveAuraTakesTheAuraAway()
         {
             using var s = NewSession();
