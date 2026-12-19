@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
@@ -11,6 +13,9 @@ namespace Bond.Unity.Editor
         private string _scenarioOutput = string.Empty;
         private BondPlaygroundConfig _config;
         private Vector2 _scroll;
+        private List<IBondStudioPack> _packs;
+        private string[] _packNames;
+        private int _pack;
 
         [MenuItem("Bond/Bond Studio")]
         public static void ShowWindow()
@@ -26,12 +31,32 @@ namespace Bond.Unity.Editor
             EditorGUILayout.LabelField("Bond Lockstep & Rule Studio", EditorStyles.boldLabel);
             EditorGUILayout.Space(4f);
 
-            _config = (BondPlaygroundConfig)EditorGUILayout.ObjectField("Playground Config", _config, typeof(BondPlaygroundConfig), false);
+            FindPacks();
+            int chosen = EditorGUILayout.Popup(new GUIContent("Names from", "Which names the rule may use: the arena's, or a pack's generated names"), _pack, _packNames);
+            if (chosen != _pack)
+            {
+                _pack = chosen;
+                _canonicalOutput = _loopReport = _scenarioOutput = string.Empty;
+            }
+            IBondStudioPack pack = _pack > 0 ? _packs[_pack - 1] : null;
+            if (pack == null)
+                _config = (BondPlaygroundConfig)EditorGUILayout.ObjectField("Playground Config", _config, typeof(BondPlaygroundConfig), false);
+            else if (pack.Rules.Count > 0)
+            {
+                int rule = EditorGUILayout.Popup("Load a pack rule", -1, PackRuleLabels(pack));
+                if (rule >= 0)
+                {
+                    _ruleInput = pack.Rules[rule];
+                    GUI.FocusControl(null);
+                }
+            }
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Rule Sentence / Canonical Expression");
             _ruleInput = EditorGUILayout.TextArea(_ruleInput, GUILayout.MinHeight(46f));
-            EditorGUILayout.HelpBox("Checks this rule in the arena by itself. To check against armed rules, use Check in the Lego playground.", MessageType.Info);
+            EditorGUILayout.HelpBox(pack == null
+                ? "Checks this rule in the arena by itself. To check against armed rules, use Check in the Lego playground."
+                : "Checks this rule against " + pack.Name + " by itself. To check against armed rules or a scene's timelines, use Check in that playground.", MessageType.Info);
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -62,8 +87,38 @@ namespace Bond.Unity.Editor
             EditorGUILayout.EndScrollView();
         }
 
+        private void FindPacks()
+        {
+            if (_packs != null) return;
+            _packs = new List<IBondStudioPack>();
+            foreach (Type type in TypeCache.GetTypesDerivedFrom<IBondStudioPack>())
+                if (!type.IsAbstract && type.GetConstructor(Type.EmptyTypes) != null)
+                    _packs.Add((IBondStudioPack)Activator.CreateInstance(type));
+            _packs.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
+            _packNames = new string[_packs.Count + 1];
+            _packNames[0] = "Arena (Playground Config)";
+            for (int i = 0; i < _packs.Count; i++) _packNames[i + 1] = _packs[i].Name;
+            _pack = Mathf.Clamp(_pack, 0, _packs.Count);
+        }
+
+        private static string[] PackRuleLabels(IBondStudioPack pack)
+        {
+            var labels = new string[pack.Rules.Count];
+            for (int i = 0; i < labels.Length; i++) labels[i] = (i + 1) + ". " + pack.Rules[i].Replace("/", "\u2215");
+            return labels;
+        }
+
         private void AnalyzeCurrentRule()
         {
+            if (_pack > 0)
+            {
+                BondStudioCheck check = _packs[_pack - 1].Check(_ruleInput);
+                _canonicalOutput = check.Canonical ?? string.Empty;
+                _loopReport = check.Report ?? string.Empty;
+                _scenarioOutput = check.Scenario ?? string.Empty;
+                return;
+            }
+
             BondPlaygroundConfig tempConfig = null;
             BondArenaRuntime* rt = null;
             try
