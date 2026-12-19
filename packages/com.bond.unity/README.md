@@ -170,6 +170,9 @@ What to know:
 
 - `play_tl` with no duration plays to the timeline's own end and leaves no grant behind. `for 40 frames` stops it
   earlier, and so does `stop_tl`.
+- `pause_tl NAME` holds a timeline where it is and `resume_tl NAME` lets it go on; `reverse_tl NAME` plays it
+  backwards from where it is. With `for N frames` both let go by themselves (paused plays on, reversed plays
+  forwards), and both rewind and replay exactly.
 - Each unit plays its own timeline of that name. A unit that has none says so in the trace, once. Two different
   timelines with one name on one unit, two objects for one unit, and a unit outside the cast are errors that say what
   to change.

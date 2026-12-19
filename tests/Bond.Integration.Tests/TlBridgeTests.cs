@@ -103,6 +103,77 @@ namespace Bond.Integration.Tests
             }
         }
 
+        static PlaybackFlags FlagsOf(PlaybackTable players, int entity, ushort timeline)
+        {
+            PlaybackView view = players.View;
+            Playback* run = view.RunOf(entity);
+            for (int slot = 0; slot < view.CountOf(entity); slot++)
+                if (run[slot].Timeline == timeline) return run[slot].Flags;
+            throw new InvalidOperationException("timeline " + timeline + " is not playing on " + entity);
+        }
+
+        [Fact]
+        public void PauseAndReverseHoldForTheirFramesThenLetGoAndRewindExactly()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            using var tables = LiveTables.Build(plan, BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson()));
+            using var loop = new FrameLoop<HostKernels>(pack, new HostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+            using var world = new TimelineWorld(Library(2, 600, loop: true));
+            using var players = new PlaybackTable(64, 4);
+            using var tl = new TlBridgeState(world, players);
+            BondConfig config = BondConfig.Default;
+            config.InputDelay = 0;
+            var bond = BondLoop.Create(config, tables.Tables);
+            try
+            {
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                driver.AddBridge(new TlHostBridge(tl));
+                int entity = loop.Spawn(0);
+                BondContext context = BondContext.Empty(0);
+                context.Speaker = (uint)entity;
+                AdmitResult Say(string verb, int clip, int frames)
+                {
+                    var cmd = new BondCommand { Verb = (ushort)tables.VerbIndex(verb), Who = Who.Me, Amount = clip, Presence = Has.Amount };
+                    if (frames > 0) { cmd.Frames = frames; cmd.Presence |= Has.Frames; }
+                    return bond.Admit(ref cmd, ref context, 0, 10000, (uint)loop.Frame);
+                }
+
+                Assert.Equal(Verdict.Accepted, Say("play_tl", 1, 0).Verdict);
+                Assert.Equal(Verdict.Accepted, Say("play_tl", 2, 0).Verdict);
+                for (int i = 0; i < 3; i++) driver.Tick();
+                uint pauseFrame = (uint)loop.Frame;
+                Assert.Equal(Verdict.Accepted, Say("pause_tl", 1, 5).Verdict);
+                Assert.Equal(Verdict.Accepted, Say("reverse_tl", 2, 8).Verdict);
+                driver.Tick();
+                Assert.Equal(PlaybackFlags.Paused, FlagsOf(players, entity, 1) & PlaybackFlags.Paused);
+                Assert.Equal(PlaybackFlags.Reverse, FlagsOf(players, entity, 2) & PlaybackFlags.Reverse);
+
+                for (int i = 0; i < 5; i++) driver.Tick();
+                Assert.Equal(PlaybackFlags.None, FlagsOf(players, entity, 1) & PlaybackFlags.Paused);
+                Assert.Equal(PlaybackFlags.Reverse, FlagsOf(players, entity, 2) & PlaybackFlags.Reverse);
+                for (int i = 0; i < 3; i++) driver.Tick();
+                Assert.Equal(PlaybackFlags.None, FlagsOf(players, entity, 2) & PlaybackFlags.Reverse);
+                string straight = Playbacks(tl);
+                uint end = (uint)loop.Frame;
+
+                Assert.True(driver.TryGoBack(pauseFrame, out uint back), driver.RefusedBy);
+                Assert.Equal(pauseFrame, back);
+                while ((uint)loop.Frame < end) driver.Tick();
+                Assert.Equal(straight, Playbacks(tl));
+
+                Assert.Equal(Verdict.Accepted, Say("pause_tl", 1, 0).Verdict);
+                driver.Tick();
+                Assert.Equal(PlaybackFlags.Paused, FlagsOf(players, entity, 1) & PlaybackFlags.Paused);
+                Assert.Equal(Verdict.Accepted, Say("resume_tl", 1, 0).Verdict);
+                driver.Tick();
+                Assert.Equal(PlaybackFlags.None, FlagsOf(players, entity, 1) & PlaybackFlags.Paused);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
         [Theory]
         [InlineData(0u, OpFlags.None)]
         [InlineData(0u, OpFlags.Undo)]

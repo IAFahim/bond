@@ -111,6 +111,9 @@ namespace Bond.Lego
                         case 19: name = "phase"; break;
                         case 20: name = "slow_time"; break;
                         case 21: name = "teleport"; break;
+                        case 22: name = "pause_tl"; break;
+                        case 23: name = "resume_tl"; break;
+                        case 24: name = "reverse_tl"; break;
                     }
                     break;
                 case NameKind.Template:
@@ -273,6 +276,9 @@ namespace Bond.Lego
                         case 0xFF4D966BC22ED3B8UL: id = 19u; return true;
                         case 0xCADAD1B5C223D5E4UL: id = 20u; return true;
                         case 0x5A1A856AA0CFD6BEUL: id = 21u; return true;
+                        case 0xF221A4552CF77A1EUL: id = 22u; return true;
+                        case 0x7902412F3750B5B7UL: id = 23u; return true;
+                        case 0x8085DD71F7047646UL: id = 24u; return true;
                         case 0x703AEED8FAA1A0EFUL: id = 0u; return true;
                     }
                     break;
@@ -333,6 +339,9 @@ namespace Bond.Lego
             {
                 case 5:
                 case 12:
+                case 22:
+                case 23:
+                case 24:
                     return true;
                 default:
                     return false;

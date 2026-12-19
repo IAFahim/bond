@@ -286,7 +286,7 @@ namespace Sv.Bond
                 case BondPorts.TlReverse:
                 {
                     ushort revTl = op.A != 0 ? op.A : (ushort)op.B;
-                    if (revTl != 0) State.Players.Reverse(entity, revTl, op.Amount != 0);
+                    if (revTl != 0) State.Players.Reverse(entity, revTl, op.Amount != 0 && (op.Flags & OpFlags.Undo) == 0);
                     break;
                 }
                 case BondPorts.TlSetSpeed:
