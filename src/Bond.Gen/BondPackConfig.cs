@@ -17,6 +17,7 @@ namespace Bond.Gen
         public string ToolName;
         public string Description;
         public string ParamName;
+        public string WithName;
         public Recipe Recipe;
         public RiskClass Risk;
         public ushort IssuerClasses;
@@ -237,6 +238,7 @@ namespace Bond.Gen
                 ToolName = TryGetString(el, "tool", out string t) ? t : null,
                 Description = TryGetString(el, "description", out string d) ? d : null,
                 ParamName = TryGetString(el, "paramName", out string pn) ? pn : null,
+                WithName = TryGetString(el, "withName", out string wn) ? wn : null,
                 Recipe = ParseRecipe(TryGetString(el, "recipe", out string r) ? r : "None"),
                 Risk = ParseRisk(TryGetString(el, "risk", out string rk) ? rk : "Low"),
                 IssuerClasses = ParseIssuerMask(el),
@@ -389,6 +391,7 @@ namespace Bond.Gen
                 else if (string.Equals(s, "AmountAsHostId", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.AmountAsHostId;
                 else if (string.Equals(s, "AmountIsClip", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.AmountIsClip;
                 else if (string.Equals(s, "EndsItself", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.EndsItself;
+                else if (string.Equals(s, "WithIsOpAmount", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.WithIsOpAmount;
                 else if (string.Equals(s, "CausesKnown", StringComparison.OrdinalIgnoreCase)) f |= VerbFlags.CausesKnown;
                 else throw new InvalidOperationException("Unknown VerbFlags value: " + s);
             }

@@ -242,6 +242,7 @@ namespace Bond
         CausesKnown = 32,
         AmountIsClip = 128,
         EndsItself = 256,
+        WithIsOpAmount = 512,
     }
 
     [StructLayout(LayoutKind.Sequential)]

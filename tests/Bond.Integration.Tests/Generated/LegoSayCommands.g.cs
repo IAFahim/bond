@@ -50,6 +50,7 @@ namespace Bond.Integration.Tests.Generated
         PauseTl = 22,
         ResumeTl = 23,
         ReverseTl = 24,
+        SeekTl = 25,
     }
 
     public enum SayLane
@@ -170,6 +171,8 @@ namespace Bond.Integration.Tests.Generated
         void ResumeTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1);
         [Tool("Play a tl timeline backwards from where it is, for a while or for good")]
         void ReverseTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        [Tool("Jump a tl timeline to a frame and carry on from there")]
+        void SeekTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Frame")] int frame = 0);
     }
 
     [NeedleTools]
@@ -501,6 +504,18 @@ namespace Bond.Integration.Tests.Generated
             cmd.Presence |= Has.Amount;
             cmd.Frames = frames;
             cmd.Presence |= Has.Frames;
+            Admit(cmd);
+        }
+
+        public void SeekTl(SayWho who = SayWho.MyTarget, int amount = 1, int frame = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 25;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            cmd.Arg0 = unchecked((uint)frame);
+            cmd.Presence |= Has.Arg0;
             Admit(cmd);
         }
 
