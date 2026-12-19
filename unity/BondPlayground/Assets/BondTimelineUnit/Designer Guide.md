@@ -38,6 +38,9 @@ timeline called **Retreat**. You can change the timeline, the rule, and which ob
 | `play_tl Retreat` | plays it to its own end |
 | `play_tl Retreat for 40 frames` | stops it after 40 frames |
 | `stop_tl Retreat` | stops it now |
+| `pause_tl Retreat` / `pause_tl Retreat for 30 frames` | holds it where it is, until `resume_tl Retreat` or for 30 frames |
+| `resume_tl Retreat` | lets a held timeline play on |
+| `reverse_tl Retreat for 40 frames` | plays it backwards from where it is for 40 frames, then forwards again (with no duration, until `undo`) |
 | `WHEN clip Retreat starts THEN …` | the moment it starts |
 | `WHEN clip Retreat ends THEN …` | the moment it ends or is stopped |
 

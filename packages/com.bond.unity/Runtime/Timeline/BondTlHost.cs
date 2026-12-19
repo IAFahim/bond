@@ -70,7 +70,7 @@ namespace Bond.Unity.Timeline
                     if (tl != 0) buf.Add(TimelineRequest.Seek(-1, tl, (ushort)op.Amount));
                     break;
                 case BondPorts.TlReverse:
-                    if (tl != 0) buf.Add(TimelineRequest.Reverse(-1, tl, op.Amount != 0));
+                    if (tl != 0) buf.Add(TimelineRequest.Reverse(-1, tl, op.Amount != 0 && (op.Flags & OpFlags.Undo) == 0));
                     break;
                 case BondPorts.TlSetSpeed:
                     if (tl != 0) buf.Add(TimelineRequest.SetSpeed(-1, tl, (ushort)(op.Amount <= 0 ? 16 : op.Amount)));

@@ -47,6 +47,9 @@ namespace Bond.Lego
         Phase = 19,
         SlowTime = 20,
         Teleport = 21,
+        PauseTl = 22,
+        ResumeTl = 23,
+        ReverseTl = 24,
     }
 
     public enum SayLane
@@ -161,6 +164,12 @@ namespace Bond.Lego
         void SlowTime([Param("Magnitude")] int permille = 500, [Param("Duration in frames (0 for permanent)")] int frames = 120);
         [Tool("Move a unit to a py teleport anchor and stop it")]
         void Teleport([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int anchor = 0);
+        [Tool("Hold a tl timeline where it is, for a while or until resume_tl")]
+        void PauseTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Duration in frames (0 for permanent)")] int frames = 0);
+        [Tool("Let a held tl timeline play on")]
+        void ResumeTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1);
+        [Tool("Play a tl timeline backwards from where it is, for a while or for good")]
+        void ReverseTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1, [Param("Duration in frames (0 for permanent)")] int frames = 0);
     }
 
     [NeedleTools]
@@ -458,6 +467,40 @@ namespace Bond.Lego
             cmd.Who = (Who)who;
             cmd.Amount = anchor;
             cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void PauseTl(SayWho who = SayWho.MyTarget, int amount = 1, int frames = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 22;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            cmd.Frames = frames;
+            cmd.Presence |= Has.Frames;
+            Admit(cmd);
+        }
+
+        public void ResumeTl(SayWho who = SayWho.MyTarget, int amount = 1)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 23;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void ReverseTl(SayWho who = SayWho.MyTarget, int amount = 1, int frames = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 24;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            cmd.Frames = frames;
+            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
