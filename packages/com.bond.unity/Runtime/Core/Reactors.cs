@@ -93,6 +93,15 @@ namespace Bond
         public int DefCapacity { get { return h->DefCapacity; } }
         public ushort KindMask { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->ActiveKindMask; } }
         internal bool ListensForHeldEnd(EdgeKind kind) => h->HeldEndCount[(int)kind] != 0;
+
+        /// <summary>True when an armed reactor starts on this edge kind and id (an id past the direct table counts when any
+        /// reactor of that kind sits in the overflow list). Hosts use it to compute only the edges someone listens for.</summary>
+        public bool Listens(EdgeKind kind, ushort id)
+        {
+            if (h == null || kind == EdgeKind.None || kind >= EdgeKind.Count || h->KindCount[(int)kind] == 0) return false;
+            if (id < DirectEdgeIds) return (h->EdgeBits[((int)kind << 2) + (id >> 6)] & (1UL << (id & 63))) != 0;
+            return h->OverflowCount[(int)kind] != 0;
+        }
         public ulong* EdgeBitsPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->EdgeBits; } }
         public int* DirectStartPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectStart; } }
         public ushort* DirectCountPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectCount; } }

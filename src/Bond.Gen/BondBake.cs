@@ -170,6 +170,8 @@ namespace Bond.Gen
                 case EdgeKind.ContactLeave: return "it starts on a py touch; sv rows have no edge for a touch, so it stays a reactor";
                 case EdgeKind.TriggerEnter:
                 case EdgeKind.TriggerLeave: return "it starts on a py trigger; sv rows have no edge for a trigger, so it stays a reactor";
+                case EdgeKind.ValueDrop:
+                case EdgeKind.ValueRise: return "it starts when a value drops or rises; sv rows have no edge for that, so it stays a reactor";
                 default: return "it has no trigger";
             }
             if ((def.Flags & ReactorFlags.Once) != 0) return "\"once\" needs a memory of the first fire; an sv row has none";

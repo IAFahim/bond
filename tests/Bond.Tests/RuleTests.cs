@@ -35,6 +35,8 @@ namespace Bond.Tests
                 case EdgeKind.ContactLeave: return ToyNames.CountOf(NameKind.Touch);
                 case EdgeKind.TriggerEnter:
                 case EdgeKind.TriggerLeave: return ToyNames.CountOf(NameKind.Trigger);
+                case EdgeKind.ValueDrop:
+                case EdgeKind.ValueRise: return ToyNames.CountOf(NameKind.Lane);
                 default: return ToyNames.CountOf(NameKind.Area);
             }
         }
@@ -426,6 +428,23 @@ namespace Bond.Tests
             T.Equal(25, Parse("WHEN input Hit THEN Aura Nope", out d1).Position, "the error points at the clip name");
             T.Equal(TextError.Trailing, Parse("WHEN input Hit THEN Heal Nope", out d1).Error, "other verbs take no clip name");
             T.Equal(25, Parse("WHEN input Hit IF Health << 5 THEN Xyz", out d1).Position, "the error says where: byte 25 is the bad operator");
+        }
+
+        public static void Value_edges_read_and_write()
+        {
+            T.Begin("value edges in text and words");
+            T.Check(Parse("WHEN value Health drops THEN Heal 5", out ReactorDef drop).Ok, "a value that drops is a trigger");
+            T.Equal(EdgeKind.ValueDrop, drop.Edge, "drops is ValueDrop");
+            T.Equal((ushort)0, drop.EdgeId, "on the Health lane");
+            T.Equal("WHEN value Health drops THEN Heal 5", Text(ref drop), "it reads back the same");
+            T.Check(Parse("WHEN value Aura rises ON template Archer THEN Heal 5", out ReactorDef rise).Ok, "a value that rises is a trigger");
+            T.Equal(EdgeKind.ValueRise, rise.Edge, "rises is ValueRise");
+            T.Equal(TextError.Expected, Parse("WHEN value Health falls THEN Heal 5", out _).Error, "only drops or rises");
+            T.Check(!Parse("WHILE value Health drops THEN Heal 5", out _).Ok, "a value change is a moment, so it cannot be held");
+            ToyNames names = default;
+            T.Check(RuleWords.Write(ref drop, ref names, out string words).Ok, "it can be said in words");
+            T.Equal("When Health drops, then Heal 5.", words, "in words it is the value's name and the change");
+            T.Check(RuleWords.Parse(words, ref names, out ReactorDef back).Ok && RuleForm.Same(ref back, ref drop), "and the words parse back to the rule");
         }
 
         public static void Rule_words_round_trip()

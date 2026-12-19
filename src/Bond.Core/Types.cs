@@ -360,7 +360,9 @@ namespace Bond
         ContactLeave = 9,
         TriggerEnter = 10,
         TriggerLeave = 11,
-        Count = 12,
+        ValueDrop = 12,
+        ValueRise = 13,
+        Count = 14,
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 12)]

@@ -492,7 +492,7 @@ The grammar (from `docs/BOND-CORE.md`, section 3b):
 ```text
 rule    :=  WHEN trigger [ON class] [IF cond {AND cond}] THEN effect {AND effect} [ONCE]
 trigger :=  event NAME (starts|ends)  |  input NAME  |  clip NAME (starts|ends)  |  area NAME (entered|left)
-        |   touch NAME (starts|ends)  |  trigger NAME (entered|left)
+        |   touch NAME (starts|ends)  |  trigger NAME (entered|left)  |  value NAME (drops|rises)
 class   :=  unit NUMBER  |  template NAME  |  holders of NAME
 cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME          cmp: <  <=  >  >=  =  !=
 effect  :=  NAME [NUMBER] [for NUMBER frames] [to other] [with NUMBER]             RATIO: 20%  or  3/7
@@ -509,6 +509,8 @@ These are the names the playground arena knows:
 | Lanes | `Health`, `MaxHealth`, `Shield`, `Speed`, `Thorns`, `PosX`, `PosY`, `Invuln` |
 | Verbs | `Hit`, `Heal`, `Shield`, `Thorns`, `Speed`, `Invisible`, `MoveTo`, `SlowMo`, `Nuke`, `RevokeShield`, `RevokeAll`, `DamagePulse`, `AreaEnter`, `AreaLeave`, `ArmReactor`, `Undo` |
 | Templates | `Hero`, `Knight`, `Turret` |
+
+`value NAME drops` (in words: "When Health drops") fires on a unit whose sv value went down in that frame, and `rises` when it went up: "hit taken" is `WHEN value Health drops`. Bond's sv driver reads only the lanes an armed rule listens to, rewinds and replays them exactly, and never fires a newly armed rule on an older change. The sv playgrounds have it; the arena playground has no sv values to watch.
 
 A rule is refused before it arms if it is malformed, or if it uses a name the arena doesn't have. It is also refused if one of its effects falls outside the verb's limits: each verb has a minimum and maximum amount and a maximum duration, set in `BondPlaygroundConfig`. A rule that closes a loop still arms (the depth cap stops it at run time), but the loop badge shows the cycle before you arm it.
 

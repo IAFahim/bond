@@ -17,7 +17,7 @@ namespace Bond.Author
                 case "A": case "UNIT": case "ENTERS": case "LEAVES": case "FOR": case "EVERY": case "HOLDERS": case "OF":
                 case "IF": case "AND": case "IT": case "IN": case "NOT": case "BELOW": case "ABOVE": case "AT":
                 case "MOST": case "LEAST": case "EXACTLY": case "THEN": case "FRAMES": case "TO": case "OTHER": case "WITH":
-                case "ONLY": case "ONCE": case "TOUCH": case "TRIGGER": case "UNTIL":
+                case "ONLY": case "ONCE": case "TOUCH": case "TRIGGER": case "UNTIL": case "DROPS": case "RISES":
                     return true;
                 default:
                     return false;
@@ -98,6 +98,15 @@ namespace Bond.Author
                     if (edge == "entered") AppendName(sb.Append("a unit enters trigger "), name);
                     else if (edge == "left") AppendName(sb.Append("a unit leaves trigger "), name);
                     else return null;
+                    break;
+                }
+                case "value":
+                {
+                    if (i + 1 >= t.Count) return null;
+                    Token name = t[i++];
+                    string edge = t[i++].Text;
+                    if (edge != "drops" && edge != "rises") return null;
+                    AppendName(sb, name).Append(' ').Append(edge);
                     break;
                 }
                 default: return null;
@@ -257,8 +266,17 @@ namespace Bond.Author
             else
             {
                 if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
-                if (!Word("is") || !Word("pressed")) { Fail(TextError.Expected, i); return r; }
-                w.Key("input", n.Start).Name(n);
+                string change = Is(t, i, "drops", false) ? "drops" : Is(t, i, "rises", false) ? "rises" : null;
+                if (change != null)
+                {
+                    i++;
+                    w.Key("value", n.Start).Name(n).Key(change, t[i - 1].Start);
+                }
+                else
+                {
+                    if (!Word("is") || !Word("pressed")) { Fail(TextError.Expected, i); return r; }
+                    w.Key("input", n.Start).Name(n);
+                }
             }
 
             Comma();
