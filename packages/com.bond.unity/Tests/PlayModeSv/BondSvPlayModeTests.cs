@@ -28,6 +28,7 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 ScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(ScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var pgs = Object.FindObjectsByType<BondSvLegoPlayground>();
@@ -95,8 +96,9 @@ namespace Bond.Unity.Sv.Tests.PlayMode
             finally
             {
                 if (scene.IsValid() && scene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                    unloading = UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
 #else
             Assert.Ignore("editor only");
             yield break;
@@ -125,6 +127,7 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 ScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(ScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var pg = Object.FindAnyObjectByType<BondSvLegoPlayground>();
@@ -183,8 +186,9 @@ namespace Bond.Unity.Sv.Tests.PlayMode
             finally
             {
                 if (scene.IsValid() && scene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                    unloading = UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
 #else
             Assert.Ignore("editor only");
             yield break;
@@ -203,6 +207,7 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 ScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(ScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var pg = Object.FindAnyObjectByType<BondSvLegoPlayground>();
@@ -217,8 +222,9 @@ namespace Bond.Unity.Sv.Tests.PlayMode
             finally
             {
                 if (scene.IsValid() && scene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                    unloading = UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
 #else
             Assert.Ignore("editor only");
             yield break;
@@ -269,6 +275,8 @@ namespace Bond.Unity.Sv.Tests.PlayMode
             BondSvLegoPlayground a = null, b = null;
             try
             {
+                Assert.That(BondSvEntities.HasDriver(global::Unity.Entities.World.DefaultGameObjectInjectionWorld.EntityManager), Is.False,
+                    "an earlier test left a playground running in the default world (wait for its scene to unload)");
                 a = MakePlayground("pg-default", world, look, null);
                 b = MakePlayground("pg-second", world, look, second);
                 yield return Wait(0.3f);

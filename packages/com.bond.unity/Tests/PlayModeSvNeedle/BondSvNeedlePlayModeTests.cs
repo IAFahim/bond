@@ -28,6 +28,7 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
                 WordsScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(WordsScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var needle = Object.FindAnyObjectByType<BondSvLegoNeedle>();
@@ -57,8 +58,9 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
             finally
             {
                 if (scene.IsValid() && scene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                    unloading = UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
 #else
             Assert.Ignore("editor only");
             yield break;
@@ -77,6 +79,7 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
                 WordsScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(WordsScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var needle = Object.FindAnyObjectByType<BondSvLegoNeedle>();
@@ -103,8 +106,9 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
             finally
             {
                 if (scene.IsValid() && scene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                    unloading = UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
 #else
             Assert.Ignore("editor only");
             yield break;
@@ -123,6 +127,7 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
                 WordsScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(WordsScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var needle = Object.FindAnyObjectByType<BondSvLegoNeedle>();
@@ -143,8 +148,9 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
             finally
             {
                 if (scene.IsValid() && scene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                    unloading = UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
 #else
             Assert.Ignore("editor only");
             yield break;

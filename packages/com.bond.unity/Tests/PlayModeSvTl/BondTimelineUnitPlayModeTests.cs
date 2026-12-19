@@ -44,6 +44,7 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
             var load = EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             Scene scene = SceneManager.GetSceneByPath(ScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var pg = scene.GetRootGameObjects().Select(g => g.GetComponent<BondSvLegoPlayground>()).Single(p => p != null);
@@ -133,8 +134,9 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
             }
             finally
             {
-                SceneManager.UnloadSceneAsync(scene);
+                unloading = SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
             yield return null;
             yield return null;
             Assert.That(World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<global::Tl.TlSimulationGroup>().RateManager, Is.Null, "tl runs on its own clock again");

@@ -160,6 +160,7 @@ namespace Bond.Unity.Tests.PlayMode
                 PlaygroundScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(PlaygroundScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 var ctrls = Object.FindObjectsByType<BondLockstepController>();
@@ -204,8 +205,9 @@ namespace Bond.Unity.Tests.PlayMode
             finally
             {
                 if (scene.IsValid() && scene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                    unloading = UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
         }
 
         [UnityTest]
@@ -218,6 +220,7 @@ namespace Bond.Unity.Tests.PlayMode
                 PlaygroundScenePath, new UnityEngine.SceneManagement.LoadSceneParameters(UnityEngine.SceneManagement.LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
             var scene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(PlaygroundScenePath);
+            UnityEngine.AsyncOperation unloading = null;
             try
             {
                 yield return null;
@@ -234,8 +237,9 @@ namespace Bond.Unity.Tests.PlayMode
             finally
             {
                 if (scene.IsValid() && scene.isLoaded)
-                    UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
+                    unloading = UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene);
             }
+            while (unloading != null && !unloading.isDone) yield return null;
         }
     }
 }
