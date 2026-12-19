@@ -1191,6 +1191,7 @@ namespace Bond.Gen
                 }
                 if (mm.hasPlace)
                 {
+                    sb.AppendLine("            Context.NoPlace = x == 0 && y == 0 ? (byte)1 : (byte)0;");
                     sb.AppendLine("            Context.PlaceX = x;");
                     sb.AppendLine("            Context.PlaceY = y;");
                     sb.AppendLine("            cmd.Arg0 = unchecked((uint)x);");

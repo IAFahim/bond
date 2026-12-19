@@ -739,11 +739,13 @@ namespace Bond
                         op.Amount = amount;
                         op.B = grant ? frames : (int)arg1;
                         if (!masked && units != 0) op.Target = targets[u];
-                        if (!grant && (row->Flags & VerbFlags.WithPlace) != 0 && ctx != null)
+                        if (!grant && (row->Flags & VerbFlags.WithPlace) != 0 && ctx != null && ctx->NoPlace == 0)
                         {
+                            op.A = (ushort)(short)(amount < short.MinValue ? short.MinValue : amount > short.MaxValue ? short.MaxValue : amount);
                             op.Amount = ctx->PlaceX;
                             op.B = ctx->PlaceY;
                             op.Source = (uint)ctx->PlaceZ;
+                            op.Flags |= OpFlags.Placed;
                         }
                         if (grant)
                         {

@@ -176,6 +176,32 @@ namespace Bond.Unity.SvBridges.Tests.EditMode
         }
 
         [Test]
+        public void WithoutABondGiAuraInTheSceneAurasGoToBondsOwnField()
+        {
+            using var world = new World("bond-gi-no-aura");
+            using var s = new BondSvLegoSession(ScriptableObject.CreateInstance<BondSvLegoWorldSettings>(), world);
+            Assert.That(s.Driver.FindBridge<BondSvGiBridge>(), Is.Not.Null);
+            Assert.That(s.Driver.FindBridge<BondSvGiSceneBridge>(), Is.Null);
+        }
+
+        [Test]
+        public void ABondGiAuraSendsAurasToTheScenesFieldAndHoldsThemWhileThatFieldIsNotRunning()
+        {
+            using var world = new World("bond-gi-scene-aura");
+            Entity aura = world.EntityManager.CreateEntity(typeof(BondGiAura));
+            world.EntityManager.SetComponentData(aura, new BondGiAura { Gain = 4, AreaThreshold = 1 });
+            using var s = new BondSvLegoSession(ScriptableObject.CreateInstance<BondSvLegoWorldSettings>(), world);
+            var gi = s.Driver.FindBridge<BondSvGiSceneBridge>();
+            Assert.That(gi, Is.Not.Null);
+            Assert.That(s.Driver.FindBridge<BondSvGiBridge>(), Is.Null);
+
+            Assert.That(s.Say("place_aura", 0, 0, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            s.Step();
+            s.Step();
+            Assert.That(gi.DroppedWhileNotRunning, Is.EqualTo(1));
+        }
+
+        [Test]
         public void PlayMotionDrivesSaAnimationAndRewindsExactly()
         {
             using var s = NewSession();
