@@ -90,8 +90,7 @@ namespace Bond.Unity.Sv
         }
     }
 
-    [UpdateInGroup(typeof(SimulationSystemGroup), OrderFirst = true)]
-    [UpdateAfter(typeof(SvStepSystem))]
+    [UpdateInGroup(typeof(SimulationSystemGroup), OrderLast = true)]
     public partial struct BondSvObserveSystem : ISystem
     {
         EntityQuery drivers;
