@@ -137,6 +137,40 @@ namespace Bond.Unity.Sv.Tests
         }
 
         [Test]
+        public void TheStudioChecksEveryPackRuleWithThePacksNames()
+        {
+            var pack = new global::Bond.Unity.SvLego.Editor.BondLegoStudioPack();
+            for (int i = 0; i < BondGeneratedRules.Count; i++)
+            {
+                global::Bond.Unity.Editor.BondStudioCheck check = pack.Check(BondGeneratedRules.Texts[i]);
+                Assert.That(check.Report, Does.Not.StartWith("error"), BondGeneratedRules.Names[i]);
+                Assert.That(check.Canonical, Does.StartWith(BondGeneratedRules.Texts[i]));
+            }
+            Assert.That(pack.Check("WHEN input Hit THEN Shield 80 for 60 frames").Report, Does.StartWith("error"));
+        }
+
+        [Test]
+        public void ExportWritesTypedArmedRulesAndLeavesOutPackRules()
+        {
+            using var s = NewSession();
+            Assert.That(s.ArmPackRule(0, out _).Verdict, Is.EqualTo(Verdict.Accepted));
+            Assert.That(s.ArmRule("WHEN input JumpButton IF Shield = 0 THEN heal 15").Verdict, Is.EqualTo(Verdict.Accepted));
+            s.Step();
+            var skipped = new System.Collections.Generic.List<string>();
+            var rows = s.ArmedRuleRows(skipped);
+            Assert.That(rows.Count, Is.EqualTo(1));
+            Assert.That(rows[0], Does.Contain("\"when\":{\"input\":\"JumpButton\"}"));
+            Assert.That(rows[0], Does.Contain("\"then\":[{\"verb\":\"heal\",\"amount\":15}]"));
+            Assert.That(skipped.Count, Is.EqualTo(1));
+            Assert.That(skipped[0], Does.Contain("already a pack rule"));
+            string file = BondRuleExport.AppendRows("{\n  \"rules\": [\n    { \"name\": \"a\" }\n  ]\n}\n", rows, out int added);
+            Assert.That(added, Is.EqualTo(1));
+            Assert.That(file, Does.Contain("{ \"name\": \"a\" },\n    {\"name\":\"armed_"));
+            Assert.That(BondRuleExport.AppendRows(file, s.ArmedRuleRows(null), out added), Is.EqualTo(file));
+            Assert.That(added, Is.EqualTo(0));
+        }
+
+        [Test]
         public void WordsAndExactTextArmTheSameRule()
         {
             using var s = NewSession();

@@ -157,6 +157,8 @@ namespace Bond.Unity.Timeline.Editor
             }
             if (selected == 0)
                 EditorGUI.HelpBox(help, "This clip’s preset is missing. Choose a preset.", MessageType.Warning);
+            else if (!string.IsNullOrWhiteSpace(entries[choices[selected]].Subtitle))
+                EditorGUI.HelpBox(help, entries[choices[selected]].Subtitle, MessageType.None);
         }
 
         void DrawVerb(Rect position, SerializedProperty verb)

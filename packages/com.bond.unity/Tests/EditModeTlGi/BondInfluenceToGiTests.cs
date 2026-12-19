@@ -1,10 +1,13 @@
 using Gi.Entities;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Tl.Pack.Influence;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.Transforms;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Bond.Influence.Tests
 {
@@ -41,7 +44,7 @@ namespace Bond.Influence.Tests
         }
 
         [Test]
-        public void TheAuraDrivesTheEmitterGainAndMarksReachGisPulseQueueAtTheEntity()
+        public void TheAuraAddsToTheEmittersOwnGainAndMarksReachGisPulseQueueAtTheEntity()
         {
             using var world = new World("BondInfluenceToGi");
             var entities = world.EntityManager;
@@ -58,14 +61,16 @@ namespace Bond.Influence.Tests
             entities.SetComponentData(walker, new Emission { AuraGain = 11 });
             system.Update(world.Unmanaged);
             entities.CompleteAllTrackedJobs();
-            Assert.AreEqual(11, entities.GetComponentData<GiEmitter>(walker).Gain);
+            Assert.AreEqual(15, entities.GetComponentData<GiEmitter>(walker).Gain, "the emitter's own 4 plus the clip's 11");
+            Assert.AreEqual(4, entities.GetComponentData<BondEmitterOwnGain>(walker).Gain);
             Assert.AreEqual(4, entities.GetComponentData<GiEmitter>(bystander).Gain);
+            Assert.IsFalse(entities.HasComponent<BondEmitterOwnGain>(bystander));
             Assert.AreEqual(0, queue.Count);
 
             entities.SetComponentData(walker, new Emission { AuraGain = 0, MarksLeft = 1, MarkGainSum = -6, MarkTicksSum = 45 });
             system.Update(world.Unmanaged);
             entities.CompleteAllTrackedJobs();
-            Assert.AreEqual(0, entities.GetComponentData<GiEmitter>(walker).Gain);
+            Assert.AreEqual(4, entities.GetComponentData<GiEmitter>(walker).Gain, "an idle clip leaves the emitter at its own gain");
             Assert.AreEqual(1, queue.Count);
             var mark = queue.Dequeue();
             Assert.AreEqual((2, 3), ((int)mark.Layer.Index, (int)mark.Stamp.Index));
@@ -75,6 +80,76 @@ namespace Bond.Influence.Tests
             system.Update(world.Unmanaged);
             entities.CompleteAllTrackedJobs();
             Assert.AreEqual(0, queue.Count);
+        }
+    
+        [Test]
+        public void AnAuraPastGisLimitIsWrittenAsTheLimitAndSaidOnce()
+        {
+            using var world = new World("BondInfluenceToGiClamp");
+            var entities = world.EntityManager;
+            var walker = entities.CreateEntity(typeof(Emission), typeof(GiEmitter), typeof(LocalToWorld));
+            entities.SetComponentData(walker, new GiEmitter { Gain = 6 });
+            var copy = world.CreateSystem<BondInfluenceToGiSystem>();
+            var warn = world.CreateSystem<BondInfluenceWarningSystem>();
+
+            var said = CountWarnings("asks for more than Gi's limit of 16");
+            entities.SetComponentData(walker, new Emission { AuraGain = 14 });
+            LogAssert.Expect(LogType.Warning, new Regex("limit of 16"));
+            copy.Update(world.Unmanaged);
+            entities.CompleteAllTrackedJobs();
+            warn.Update(world.Unmanaged);
+            Assert.AreEqual(16, entities.GetComponentData<GiEmitter>(walker).Gain);
+            Assert.IsTrue(entities.GetComponentData<BondEmitterOwnGain>(walker).Clamped);
+
+            entities.SetComponentData(walker, new Emission { AuraGain = 20 });
+            copy.Update(world.Unmanaged);
+            entities.CompleteAllTrackedJobs();
+            warn.Update(world.Unmanaged);
+            Assert.AreEqual(16, entities.GetComponentData<GiEmitter>(walker).Gain);
+            Assert.AreEqual(1, said.Stop(), "the clamp is said once per object");
+        }
+
+        [Test]
+        public void InfluenceClipsWithoutAnEmitterAreSaidOnce()
+        {
+            using var world = new World("BondInfluenceWithoutEmitter");
+            var entities = world.EntityManager;
+            var lone = entities.CreateEntity(typeof(Emission));
+            entities.SetName(lone, "Lone Walker");
+            var warn = world.CreateSystem<BondInfluenceWarningSystem>();
+
+            var said = CountWarnings("'Lone Walker'");
+            LogAssert.Expect(LogType.Warning, new Regex("Lone Walker.*Gi Emitter Authoring"));
+            warn.Update(world.Unmanaged);
+            warn.Update(world.Unmanaged);
+            Assert.AreEqual(1, said.Stop(), "a missing emitter is said once");
+        }
+
+        // Other worlds in the editor can log their own Bond warnings while a test
+        // runs, so the tests count only the warnings about their own objects.
+        static WarningCount CountWarnings(string about) => new WarningCount(about);
+
+        sealed class WarningCount
+        {
+            readonly string about;
+            int count;
+
+            public WarningCount(string about)
+            {
+                this.about = about;
+                Application.logMessageReceived += Seen;
+            }
+
+            void Seen(string message, string stackTrace, LogType type)
+            {
+                if (type == LogType.Warning && message.Contains(about)) count++;
+            }
+
+            public int Stop()
+            {
+                Application.logMessageReceived -= Seen;
+                return count;
+            }
         }
     }
 }
