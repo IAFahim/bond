@@ -1,0 +1,80 @@
+name: Bond .NET
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bond-dotnet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Core gate (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 10.0.x
+      - name: The Unity package's copies of src/ match
+        shell: bash
+        run: bash eng/unity-sync.sh --check
+      - name: bond-verify (portable and vector paths, netstandard2.1 + net10.0)
+        shell: bash
+        run: bash eng/bond-verify.sh
+
+  integration:
+    name: Integration gate (siblings at eng/siblings.lock)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: bond
+          persist-credentials: false
+      - name: Check out each sibling next to bond at its pinned commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          while read -r name url pin; do
+            case "$name" in ''|'#'*) continue ;; esac
+            git init -q "$name"
+            git -C "$name" remote add origin "$url"
+            git -C "$name" fetch -q --depth=1 origin "$pin"
+            git -C "$name" checkout -q --detach FETCH_HEAD
+            echo "$name $(git -C "$name" rev-parse HEAD)"
+          done < bond/eng/siblings.lock
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: 10.0.x
+      - name: bond-verify integration
+        shell: bash
+        run: bash bond/eng/bond-verify.sh integration
+      - name: The generated Unity Lego code matches packs/lego and sv's Lego pack
+        shell: bash
+        run: |
+          bash bond/eng/gen-unity-lego.sh
+          git -C bond diff --exit-code -- packages/com.bond.unity
+          made=$(git -C bond ls-files --others --exclude-standard -- packages/com.bond.unity)
+          if [ -n "$made" ]; then
+            echo "gen-unity-lego made files that are not committed:"; echo "$made"; exit 1
+          fi
