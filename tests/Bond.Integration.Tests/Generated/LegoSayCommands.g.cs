@@ -371,6 +371,7 @@ namespace Bond.Integration.Tests.Generated
             cmd.Who = (Who)who;
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
+            Context.NoPlace = x == 0 && y == 0 ? (byte)1 : (byte)0;
             Context.PlaceX = x;
             Context.PlaceY = y;
             cmd.Arg0 = unchecked((uint)x);
