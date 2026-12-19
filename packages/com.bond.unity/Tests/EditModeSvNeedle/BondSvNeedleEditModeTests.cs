@@ -68,9 +68,9 @@ namespace Bond.Unity.SvNeedle.Tests
         public void ThePlayerSchemaHasEveryPlayerVerbAndNoRuleTools()
         {
             string schema = System.Text.Encoding.UTF8.GetString(BondGeneratedCommands.Schema.ToArray());
-            Assert.That(BondGeneratedCommands.ToolCount, Is.EqualTo(12));
+            Assert.That(BondGeneratedCommands.ToolCount, Is.EqualTo(16));
             Assert.That(schema, Does.Not.Contain("rule_"));
-            foreach (string verb in new[] { "hit", "heal", "fire_hit", "boost_power", "stun", "undo", "play_tl", "stop_tl" })
+            foreach (string verb in new[] { "hit", "heal", "fire_hit", "boost_power", "stun", "undo", "play_tl", "stop_tl", "stop_motion", "remove_aura", "move_aura", "set_aura_gain" })
                 Assert.That(schema, Does.Contain("\"" + verb + "\""), verb);
         }
     }

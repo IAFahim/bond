@@ -106,9 +106,10 @@
     {
       "name": "play_motion",
       "description": "Play an SA.Animation clip",
-      "recipe": "HostOp",
+      "recipe": "HostGrant",
       "risk": "Low",
       "hostKind": "SaPlayClip",
+      "hostUndoKind": "SaStop",
       "flags": [ "AmountAsHostId" ],
       "min": 0,
       "max": 8,
@@ -156,6 +157,48 @@
       "min": 1,
       "max": 8,
       "defaultAmount": 1,
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "stop_motion",
+      "description": "Stop an SA.Animation clip",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "SaStop",
+      "flags": [ "NeedsTarget", "AmountAsHostId" ],
+      "min": 0,
+      "max": 8,
+      "defaultAmount": 0,
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "remove_aura",
+      "description": "Remove a placed Gi aura",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "GiRemove",
+      "flags": [ "NeedsTarget" ],
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "move_aura",
+      "description": "Move a placed Gi aura",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "GiMove",
+      "flags": [ "NeedsTarget" ],
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "set_aura_gain",
+      "description": "Change a placed Gi aura's strength",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "GiSetGain",
+      "flags": [ "NeedsTarget" ],
+      "min": -127,
+      "max": 127,
+      "defaultAmount": 25,
       "who": [ "Me", "MyTarget" ]
     }
   ]

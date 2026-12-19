@@ -98,7 +98,7 @@ ring while it has a shield. The white disc marks the target.
 | Top bar | frame, sv digest, rule fires; Pause/Run, one Step, speed (1 to 60 frames per second by default), *Rewind 30 & replay* (proves the replay gives the same world), *Back 30* (go back and stay; running on replays what was said), *Reset* (starts again from frame 0 with the settings as they are now) |
 | Units (left) | every unit's Health/MaxHealth, Shield, Power and its events (LowHealth, Stunned, Dead), read from sv every frame. Click a unit to make it the target. *Speaker* is who says the command. |
 | Say a command (left) | pick the issuer (Designer, Dev, Player, Script) and the confidence, optionally an amount and a duration, then a verb. A Low-risk verb from an unsure issuer waits for *Confirm pending*; under the ask threshold it is refused. The result shows the verdict and the reason. When `com.tl.unity`, `com.gi.entities`, and `com.sa.motion.unity` are installed, `play_tl`, `place_aura`, and `play_motion` drive their optional host bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with snapshot and restore on rewind. `place_aura` goes on the target; with a Bond Gi Aura in the scene it writes into the scene's Gi field (see *Auras in the scene's Gi field*). |
-| Issuer grants (left) | *Remove My Last Active Grant* and *Remove All My Active Grants* take back the selected issuer's boosts and rules. Damage and healing stay in the simulation. |
+| Issuer grants (left) | *Remove My Last Active Grant* and *Remove All My Active Grants* take back the selected issuer's boosts, motions and rules (`play_motion` stops its clip when taken back; `play_motion 2 for 60 frames` stops by itself). Damage and healing stay in the simulation. Auras are taken back with `remove_aura`; `move_aura` and `set_aura_gain` change one, and `stop_motion` stops a clip. |
 | Inputs (left) | *Press HitButton* / *Press JumpButton* on the target: an input edge, which rules can trigger on. |
 | Rules (right) | type a rule as exact text (`WHEN input HitButton THEN boost_power 35 for 180 frames`) or in words (`When HitButton is pressed, then boost_power 35 for 180 frames.`). *Check* shows the exact text you would confirm, the words, and whether it can loop with the rules already armed. *Arm rule* arms it. |
 | Pack rules (right) | the rules in `packs/lego/rules.bond.json`, each with *Arm*. The trace says whether the armed rule has its row's hash. |
@@ -119,7 +119,7 @@ Build Sv Lego Playground*: besides the usual scene it builds `Assets/BondSvPlayg
 (not in git, so designers without Needle never see a missing script). Its HUD has a *Say it in words* box at the top
 right:
 
-- The sentence goes to Needle 3 with the Lego player schema (`BondGeneratedCommands`, 11 tools, every tool in the
+- The sentence goes to Needle 3 with the Lego player schema (`BondGeneratedCommands`, 16 tools, every tool in the
   shortlist, each sentence on its own).
 - Needle's call goes to Bond as the issuer chosen on the left, at Needle's confidence. A Designer is trusted; a
   Player's unsure call waits for *Confirm pending*, and under the ask threshold it is refused.
@@ -559,6 +559,7 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `WithoutABondGiAuraInTheSceneAurasGoToBondsOwnField` | With no Bond Gi Aura in the scene world, the session attaches the private `BondSvGiBridge`. |
 | `ABondGiAuraSendsAurasToTheScenesFieldAndHoldsThemWhileThatFieldIsNotRunning` | With a Bond Gi Aura, the session attaches `BondSvGiSceneBridge`, and an aura sent while the scene has no running Gi field is held back and counted, not written anywhere. |
 | `PlayMotionDrivesSaAnimationAndRewindsExactly` | `play_motion` drives `com.sa.motion.unity` `Playback`, rewinds cleanly, and replays to the exact normalized time. |
+| `UndoStopsTheMotionAndRemoveAuraTakesTheAuraAway` | `undo` takes back a `play_motion` grant and stops its clip; `remove_aura` takes the target's aura out of the field. |
 | `MultiLibraryEcsRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` | Driven through `SvStepSystem`, `BondSvApplySystem`, and `BondSvObserveSystem`, `sv`, `tl.unity`, `Gi`, `SA.Animation`, and `Bond` rewind and replay bit-exactly. |
 
 With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlGi`):

@@ -102,6 +102,10 @@ namespace Bond.Lego
                         case 10: name = "revoke_all"; break;
                         case 11: name = "arm_reactor"; break;
                         case 12: name = "stop_tl"; break;
+                        case 13: name = "stop_motion"; break;
+                        case 14: name = "remove_aura"; break;
+                        case 15: name = "move_aura"; break;
+                        case 16: name = "set_aura_gain"; break;
                     }
                     break;
                 case NameKind.Template:
@@ -243,6 +247,10 @@ namespace Bond.Lego
                         case 0x0A1B0E8256AD613FUL: id = 10u; return true;
                         case 0x1F05A85A27649468UL: id = 11u; return true;
                         case 0xB95E7378C4F91A66UL: id = 12u; return true;
+                        case 0x036E5AD51C63FC1CUL: id = 13u; return true;
+                        case 0x4BFDE98D40D37E85UL: id = 14u; return true;
+                        case 0x7A39ED04121E8922UL: id = 15u; return true;
+                        case 0xB63187B893053893UL: id = 16u; return true;
                         case 0x703AEED8FAA1A0EFUL: id = 0u; return true;
                     }
                     break;
