@@ -144,7 +144,6 @@ namespace Bond.Integration.Tests
                     using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
                     using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
                     driver.AddBridge(new GiHostBridge(bridge));
-                    loop.Spawn(0);
                     driver.Tick();
                     driver.Tick();
                     ulong sv = loop.Digest();
@@ -342,7 +341,6 @@ namespace Bond.Integration.Tests
                 driver.AddBridge(new GiHostBridge(bridge));
                 var lastBridge = new PreparingBridge();
                 driver.AddBridge(lastBridge);
-                loop.Spawn(0);
                 driver.Tick();
                 Gi.World.Move(owner.World, external, 32f, 32f);
                 bridge.MoveSource(1, 40f, 40f);
