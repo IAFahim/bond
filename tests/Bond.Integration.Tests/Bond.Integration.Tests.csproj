@@ -8,6 +8,12 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Bond.Integration.Tests</RootNamespace>
     <IsPackable>false</IsPackable>
+    <!-- The warm-allocation tests read GC.GetAllocatedBytesForCurrentThread over a few frames.
+         With tiered compilation a method can move to its next tier inside that window, and on a
+         loaded machine the window then sometimes counts a few KB that the frame code never
+         allocates (seen 1-5 KB in 3 of 14 full runs, never in 21 with tiering off).
+         Fully optimized code from the first call is also what the steady state measures. -->
+    <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
