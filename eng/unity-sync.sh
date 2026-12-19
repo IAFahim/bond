@@ -28,7 +28,7 @@ case "$dest" in
   *) dest="$root/$dest" ;;
 esac
 
-sv_glue="SvBondSink.cs SvBondSource.cs SvStateReader.cs IHostBridge.cs BondDriver.cs"
+sv_glue="SvBondSink.cs SvBondSource.cs SvStateReader.cs IHostBridge.cs BondDriver.cs ValueWatch.cs"
 gi_glue="GiBondBridge.cs"
 sa_glue="SaMotionBridge.cs"
 py_glue="PyBondBridge.cs"

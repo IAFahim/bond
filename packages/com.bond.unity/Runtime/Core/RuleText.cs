@@ -64,6 +64,9 @@ namespace Bond
         static ReadOnlySpan<byte> KwClip => new byte[] { (byte)'c', (byte)'l', (byte)'i', (byte)'p' };
         static ReadOnlySpan<byte> KwArea => new byte[] { (byte)'a', (byte)'r', (byte)'e', (byte)'a' };
         static ReadOnlySpan<byte> KwTouch => new byte[] { (byte)'t', (byte)'o', (byte)'u', (byte)'c', (byte)'h' };
+        static ReadOnlySpan<byte> KwValue => new byte[] { (byte)'v', (byte)'a', (byte)'l', (byte)'u', (byte)'e' };
+        static ReadOnlySpan<byte> KwDrops => new byte[] { (byte)'d', (byte)'r', (byte)'o', (byte)'p', (byte)'s' };
+        static ReadOnlySpan<byte> KwRises => new byte[] { (byte)'r', (byte)'i', (byte)'s', (byte)'e', (byte)'s' };
         static ReadOnlySpan<byte> KwTrigger => new byte[] { (byte)'t', (byte)'r', (byte)'i', (byte)'g', (byte)'g', (byte)'e', (byte)'r' };
         static ReadOnlySpan<byte> KwStarts => new byte[] { (byte)'s', (byte)'t', (byte)'a', (byte)'r', (byte)'t', (byte)'s' };
         static ReadOnlySpan<byte> KwEnds => new byte[] { (byte)'e', (byte)'n', (byte)'d', (byte)'s' };
@@ -257,6 +260,9 @@ namespace Bond
                         case (byte)'i': return token.SequenceEqual(KwInput);
                         case (byte)'o': return token.SequenceEqual(KwOther);
                         case (byte)'t': return token.SequenceEqual(KwTouch);
+                        case (byte)'v': return token.SequenceEqual(KwValue);
+                        case (byte)'d': return token.SequenceEqual(KwDrops);
+                        case (byte)'r': return token.SequenceEqual(KwRises);
                         default: return false;
                     }
                 case 6:
@@ -308,6 +314,8 @@ namespace Bond
                 case EdgeKind.ContactLeave: return NameKind.Touch;
                 case EdgeKind.TriggerEnter:
                 case EdgeKind.TriggerLeave: return NameKind.Trigger;
+                case EdgeKind.ValueDrop:
+                case EdgeKind.ValueRise: return NameKind.Lane;
                 default: return NameKind.Area;
             }
         }
@@ -332,7 +340,9 @@ namespace Bond
                 case EdgeKind.ContactEnter: w.Word(KwTouch); w.Name(NameKind.Touch, d.EdgeId, ref names); w.Word(KwStarts); break;
                 case EdgeKind.ContactLeave: w.Word(KwTouch); w.Name(NameKind.Touch, d.EdgeId, ref names); w.Word(KwEnds); break;
                 case EdgeKind.TriggerEnter: w.Word(KwTrigger); w.Name(NameKind.Trigger, d.EdgeId, ref names); w.Word(KwEntered); break;
-                default: w.Word(KwTrigger); w.Name(NameKind.Trigger, d.EdgeId, ref names); w.Word(KwLeft); break;
+                case EdgeKind.TriggerLeave: w.Word(KwTrigger); w.Name(NameKind.Trigger, d.EdgeId, ref names); w.Word(KwLeft); break;
+                case EdgeKind.ValueDrop: w.Word(KwValue); w.Name(NameKind.Lane, d.EdgeId, ref names); w.Word(KwDrops); break;
+                default: w.Word(KwValue); w.Name(NameKind.Lane, d.EdgeId, ref names); w.Word(KwRises); break;
             }
             switch (d.Class)
             {
@@ -644,6 +654,15 @@ namespace Bond
                 if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
                 if (dirTok.SequenceEqual(KwEntered)) { r.Take(dirAfter); d.Edge = EdgeKind.TriggerEnter; }
                 else if (dirTok.SequenceEqual(KwLeft)) { r.Take(dirAfter); d.Edge = EdgeKind.TriggerLeave; }
+                else return TextError.Expected;
+            }
+            else if (trigTok.SequenceEqual(KwValue))
+            {
+                r.Take(trigAfter);
+                if ((e = Name(ref r, NameKind.Lane, ref names, out id)) != TextError.None) return e;
+                if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
+                if (dirTok.SequenceEqual(KwDrops)) { r.Take(dirAfter); d.Edge = EdgeKind.ValueDrop; }
+                else if (dirTok.SequenceEqual(KwRises)) { r.Take(dirAfter); d.Edge = EdgeKind.ValueRise; }
                 else return TextError.Expected;
             }
             else return TextError.Expected;

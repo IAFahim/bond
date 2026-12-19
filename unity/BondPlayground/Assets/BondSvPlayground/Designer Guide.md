@@ -48,6 +48,9 @@ Exact text: `WHEN input HitButton IF Health < 50% of MaxHealth THEN boost_power 
 
 Words: `When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames.`
 
+When a unit takes a hit: `WHEN value Health drops THEN boost_power 20 for 60 frames` (words: `When Health drops, then
+boost_power 20 for 60 frames.`). Any value works, and `rises` is the other way.
+
 *Check* shows both forms, the test cases on each boundary and whether the rule can loop with the armed ones.
 Rules armed in the HUD last until Reset. To keep them, press *Export armed rules*: it adds them to the pack's
 `rules.bond.json`, and `bash eng/gen-unity-lego.sh` makes them pack rules. *Bond > Bond Studio* checks a rule

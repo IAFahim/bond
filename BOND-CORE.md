@@ -141,7 +141,7 @@ bond.Admit(ref armCommand, ref context, issuer, confidenceBp, f); // arming is a
 ```text
 rule    :=  WHEN trigger [ON class] [IF cond {AND cond}] THEN effect {AND effect} [ONCE] [HELD]
 trigger :=  event NAME (starts|ends)  |  input NAME  |  clip NAME (starts|ends)  |  area NAME (entered|left)
-        |   touch NAME (starts|ends)  |  trigger NAME (entered|left)
+        |   touch NAME (starts|ends)  |  trigger NAME (entered|left)  |  value NAME (drops|rises)
 class   :=  unit NUMBER  |  template NAME  |  holders of NAME
 cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME          cmp: <  <=  >  >=  =  !=
 effect  :=  NAME [NUMBER] [for NUMBER frames] [to other] [with NUMBER]             RATIO: 20%  or  3/7
@@ -420,7 +420,7 @@ Compiled and tested. `Bond.Core` references neither sv nor Needle.
 
 ## `src/Bond.Core/Types.cs`
 
-Ops, commands, tables, edges, reactor definitions, and the seams to the host. Read this one first. (484 lines)
+Ops, commands, tables, edges, reactor definitions, and the seams to the host. Read this one first. (486 lines)
 
 ```csharp
 using System;
@@ -785,7 +785,9 @@ namespace Bond
         ContactLeave = 9,
         TriggerEnter = 10,
         TriggerLeave = 11,
-        Count = 12,
+        ValueDrop = 12,
+        ValueRise = 13,
+        Count = 14,
     }
 
     [StructLayout(LayoutKind.Sequential, Pack = 4, Size = 12)]
@@ -3339,7 +3341,7 @@ namespace Bond
 
 ## `src/Bond.Core/Reactors.cs`
 
-When / if / then as data. (426 lines)
+When / if / then as data. (435 lines)
 
 ```csharp
 using System.Runtime.CompilerServices;
@@ -3437,6 +3439,15 @@ namespace Bond
         public int DefCapacity { get { return h->DefCapacity; } }
         public ushort KindMask { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->ActiveKindMask; } }
         internal bool ListensForHeldEnd(EdgeKind kind) => h->HeldEndCount[(int)kind] != 0;
+
+        /// <summary>True when an armed reactor starts on this edge kind and id (an id past the direct table counts when any
+        /// reactor of that kind sits in the overflow list). Hosts use it to compute only the edges someone listens for.</summary>
+        public bool Listens(EdgeKind kind, ushort id)
+        {
+            if (h == null || kind == EdgeKind.None || kind >= EdgeKind.Count || h->KindCount[(int)kind] == 0) return false;
+            if (id < DirectEdgeIds) return (h->EdgeBits[((int)kind << 2) + (id >> 6)] & (1UL << (id & 63))) != 0;
+            return h->OverflowCount[(int)kind] != 0;
+        }
         public ulong* EdgeBitsPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->EdgeBits; } }
         public int* DirectStartPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectStart; } }
         public ushort* DirectCountPtr { [MethodImpl(MethodImplOptions.AggressiveInlining)] get { return h->DirectCount; } }
@@ -4508,7 +4519,7 @@ namespace Bond
 
 ## `src/Bond.Core/RuleText.cs`
 
-A rule as exact text, both ways: the read-back and the typed door. (727 lines)
+A rule as exact text, both ways: the read-back and the typed door. (746 lines)
 
 ```csharp
 using System;
@@ -4577,6 +4588,9 @@ namespace Bond
         static ReadOnlySpan<byte> KwClip => new byte[] { (byte)'c', (byte)'l', (byte)'i', (byte)'p' };
         static ReadOnlySpan<byte> KwArea => new byte[] { (byte)'a', (byte)'r', (byte)'e', (byte)'a' };
         static ReadOnlySpan<byte> KwTouch => new byte[] { (byte)'t', (byte)'o', (byte)'u', (byte)'c', (byte)'h' };
+        static ReadOnlySpan<byte> KwValue => new byte[] { (byte)'v', (byte)'a', (byte)'l', (byte)'u', (byte)'e' };
+        static ReadOnlySpan<byte> KwDrops => new byte[] { (byte)'d', (byte)'r', (byte)'o', (byte)'p', (byte)'s' };
+        static ReadOnlySpan<byte> KwRises => new byte[] { (byte)'r', (byte)'i', (byte)'s', (byte)'e', (byte)'s' };
         static ReadOnlySpan<byte> KwTrigger => new byte[] { (byte)'t', (byte)'r', (byte)'i', (byte)'g', (byte)'g', (byte)'e', (byte)'r' };
         static ReadOnlySpan<byte> KwStarts => new byte[] { (byte)'s', (byte)'t', (byte)'a', (byte)'r', (byte)'t', (byte)'s' };
         static ReadOnlySpan<byte> KwEnds => new byte[] { (byte)'e', (byte)'n', (byte)'d', (byte)'s' };
@@ -4770,6 +4784,9 @@ namespace Bond
                         case (byte)'i': return token.SequenceEqual(KwInput);
                         case (byte)'o': return token.SequenceEqual(KwOther);
                         case (byte)'t': return token.SequenceEqual(KwTouch);
+                        case (byte)'v': return token.SequenceEqual(KwValue);
+                        case (byte)'d': return token.SequenceEqual(KwDrops);
+                        case (byte)'r': return token.SequenceEqual(KwRises);
                         default: return false;
                     }
                 case 6:
@@ -4821,6 +4838,8 @@ namespace Bond
                 case EdgeKind.ContactLeave: return NameKind.Touch;
                 case EdgeKind.TriggerEnter:
                 case EdgeKind.TriggerLeave: return NameKind.Trigger;
+                case EdgeKind.ValueDrop:
+                case EdgeKind.ValueRise: return NameKind.Lane;
                 default: return NameKind.Area;
             }
         }
@@ -4845,7 +4864,9 @@ namespace Bond
                 case EdgeKind.ContactEnter: w.Word(KwTouch); w.Name(NameKind.Touch, d.EdgeId, ref names); w.Word(KwStarts); break;
                 case EdgeKind.ContactLeave: w.Word(KwTouch); w.Name(NameKind.Touch, d.EdgeId, ref names); w.Word(KwEnds); break;
                 case EdgeKind.TriggerEnter: w.Word(KwTrigger); w.Name(NameKind.Trigger, d.EdgeId, ref names); w.Word(KwEntered); break;
-                default: w.Word(KwTrigger); w.Name(NameKind.Trigger, d.EdgeId, ref names); w.Word(KwLeft); break;
+                case EdgeKind.TriggerLeave: w.Word(KwTrigger); w.Name(NameKind.Trigger, d.EdgeId, ref names); w.Word(KwLeft); break;
+                case EdgeKind.ValueDrop: w.Word(KwValue); w.Name(NameKind.Lane, d.EdgeId, ref names); w.Word(KwDrops); break;
+                default: w.Word(KwValue); w.Name(NameKind.Lane, d.EdgeId, ref names); w.Word(KwRises); break;
             }
             switch (d.Class)
             {
@@ -5157,6 +5178,15 @@ namespace Bond
                 if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
                 if (dirTok.SequenceEqual(KwEntered)) { r.Take(dirAfter); d.Edge = EdgeKind.TriggerEnter; }
                 else if (dirTok.SequenceEqual(KwLeft)) { r.Take(dirAfter); d.Edge = EdgeKind.TriggerLeave; }
+                else return TextError.Expected;
+            }
+            else if (trigTok.SequenceEqual(KwValue))
+            {
+                r.Take(trigAfter);
+                if ((e = Name(ref r, NameKind.Lane, ref names, out id)) != TextError.None) return e;
+                if (!r.Peek(out ReadOnlySpan<byte> dirTok, out bool dirQuoted, out int dirAfter) || dirQuoted) return TextError.Expected;
+                if (dirTok.SequenceEqual(KwDrops)) { r.Take(dirAfter); d.Edge = EdgeKind.ValueDrop; }
+                else if (dirTok.SequenceEqual(KwRises)) { r.Take(dirAfter); d.Edge = EdgeKind.ValueRise; }
                 else return TextError.Expected;
             }
             else return TextError.Expected;
@@ -7262,7 +7292,7 @@ namespace Bond.Author
 
 ## `src/Bond.Author/RuleWords.cs`
 
-A friendlier wording of the exact rule text, both ways, through the exact text. (479 lines)
+A friendlier wording of the exact rule text, both ways, through the exact text. (497 lines)
 
 ```csharp
 using System;
@@ -7284,7 +7314,7 @@ namespace Bond.Author
                 case "A": case "UNIT": case "ENTERS": case "LEAVES": case "FOR": case "EVERY": case "HOLDERS": case "OF":
                 case "IF": case "AND": case "IT": case "IN": case "NOT": case "BELOW": case "ABOVE": case "AT":
                 case "MOST": case "LEAST": case "EXACTLY": case "THEN": case "FRAMES": case "TO": case "OTHER": case "WITH":
-                case "ONLY": case "ONCE": case "TOUCH": case "TRIGGER": case "UNTIL":
+                case "ONLY": case "ONCE": case "TOUCH": case "TRIGGER": case "UNTIL": case "DROPS": case "RISES":
                     return true;
                 default:
                     return false;
@@ -7365,6 +7395,15 @@ namespace Bond.Author
                     if (edge == "entered") AppendName(sb.Append("a unit enters trigger "), name);
                     else if (edge == "left") AppendName(sb.Append("a unit leaves trigger "), name);
                     else return null;
+                    break;
+                }
+                case "value":
+                {
+                    if (i + 1 >= t.Count) return null;
+                    Token name = t[i++];
+                    string edge = t[i++].Text;
+                    if (edge != "drops" && edge != "rises") return null;
+                    AppendName(sb, name).Append(' ').Append(edge);
                     break;
                 }
                 default: return null;
@@ -7524,8 +7563,17 @@ namespace Bond.Author
             else
             {
                 if (!TakeName(out n)) { Fail(TextError.Expected, i); return r; }
-                if (!Word("is") || !Word("pressed")) { Fail(TextError.Expected, i); return r; }
-                w.Key("input", n.Start).Name(n);
+                string change = Is(t, i, "drops", false) ? "drops" : Is(t, i, "rises", false) ? "rises" : null;
+                if (change != null)
+                {
+                    i++;
+                    w.Key("value", n.Start).Name(n).Key(change, t[i - 1].Start);
+                }
+                else
+                {
+                    if (!Word("is") || !Word("pressed")) { Fail(TextError.Expected, i); return r; }
+                    w.Key("input", n.Start).Name(n);
+                }
             }
 
             Comma();
@@ -10078,7 +10126,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/RuleTests.cs`
 
-The road of a rule: builder, canonical form, text, generated cases, loop check. (909 lines)
+The road of a rule: builder, canonical form, text, generated cases, loop check. (928 lines)
 
 ```csharp
 using System;
@@ -10118,6 +10166,8 @@ namespace Bond.Tests
                 case EdgeKind.ContactLeave: return ToyNames.CountOf(NameKind.Touch);
                 case EdgeKind.TriggerEnter:
                 case EdgeKind.TriggerLeave: return ToyNames.CountOf(NameKind.Trigger);
+                case EdgeKind.ValueDrop:
+                case EdgeKind.ValueRise: return ToyNames.CountOf(NameKind.Lane);
                 default: return ToyNames.CountOf(NameKind.Area);
             }
         }
@@ -10509,6 +10559,23 @@ namespace Bond.Tests
             T.Equal(25, Parse("WHEN input Hit THEN Aura Nope", out d1).Position, "the error points at the clip name");
             T.Equal(TextError.Trailing, Parse("WHEN input Hit THEN Heal Nope", out d1).Error, "other verbs take no clip name");
             T.Equal(25, Parse("WHEN input Hit IF Health << 5 THEN Xyz", out d1).Position, "the error says where: byte 25 is the bad operator");
+        }
+
+        public static void Value_edges_read_and_write()
+        {
+            T.Begin("value edges in text and words");
+            T.Check(Parse("WHEN value Health drops THEN Heal 5", out ReactorDef drop).Ok, "a value that drops is a trigger");
+            T.Equal(EdgeKind.ValueDrop, drop.Edge, "drops is ValueDrop");
+            T.Equal((ushort)0, drop.EdgeId, "on the Health lane");
+            T.Equal("WHEN value Health drops THEN Heal 5", Text(ref drop), "it reads back the same");
+            T.Check(Parse("WHEN value Aura rises ON template Archer THEN Heal 5", out ReactorDef rise).Ok, "a value that rises is a trigger");
+            T.Equal(EdgeKind.ValueRise, rise.Edge, "rises is ValueRise");
+            T.Equal(TextError.Expected, Parse("WHEN value Health falls THEN Heal 5", out _).Error, "only drops or rises");
+            T.Check(!Parse("WHILE value Health drops THEN Heal 5", out _).Ok, "a value change is a moment, so it cannot be held");
+            ToyNames names = default;
+            T.Check(RuleWords.Write(ref drop, ref names, out string words).Ok, "it can be said in words");
+            T.Equal("When Health drops, then Heal 5.", words, "in words it is the value's name and the change");
+            T.Check(RuleWords.Parse(words, ref names, out ReactorDef back).Ok && RuleForm.Same(ref back, ref drop), "and the words parse back to the rule");
         }
 
         public static void Rule_words_round_trip()
@@ -12651,7 +12718,7 @@ namespace Bond.Tests
 
 ## `tests/Bond.Tests/Program.cs`
 
-The runner. (124 lines)
+The runner. (125 lines)
 
 ```csharp
 using System;
@@ -12735,6 +12802,7 @@ namespace Bond.Tests
             Run("canonical form (brute force)", RuleTests.Canonical_form_matches_brute_force);
             Run("rule text round trips", RuleTests.Rule_text_round_trips);
             Run("rule words round trip", RuleTests.Rule_words_round_trip);
+            Run("value edges in text and words", RuleTests.Value_edges_read_and_write);
             Run("rule words scratch", RuleTests.Rule_words_bounds_and_failure_allocation);
             Run("spoken targets: a name the sentence says", SpokenTargetTests.A_name_the_sentence_says_beats_a_generic_my_target);
             Run("spoken targets against their slow form", SpokenTargetTests.Spoken_targets_match_their_slow_form);

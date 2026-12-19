@@ -138,7 +138,7 @@ bond.Admit(ref armCommand, ref context, issuer, confidenceBp, f); // arming is a
 ```text
 rule    :=  WHEN trigger [ON class] [IF cond {AND cond}] THEN effect {AND effect} [ONCE] [HELD]
 trigger :=  event NAME (starts|ends)  |  input NAME  |  clip NAME (starts|ends)  |  area NAME (entered|left)
-        |   touch NAME (starts|ends)  |  trigger NAME (entered|left)
+        |   touch NAME (starts|ends)  |  trigger NAME (entered|left)  |  value NAME (drops|rises)
 class   :=  unit NUMBER  |  template NAME  |  holders of NAME
 cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME          cmp: <  <=  >  >=  =  !=
 effect  :=  NAME [NUMBER] [for NUMBER frames] [to other] [with NUMBER]             RATIO: 20%  or  3/7
