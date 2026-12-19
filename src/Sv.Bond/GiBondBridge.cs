@@ -58,12 +58,14 @@ namespace Sv.Bond
         readonly short[] senseValues;
         readonly Snapshot[] snapshots;
         int positionVersion;
+        uint nextMark;
         bool disposed;
 
         sealed class Snapshot
         {
             public uint Frame;
             public bool Valid;
+            public uint NextMark;
             public int PositionVersion = -1;
             public byte[] GiBytes;
             public int GiByteCount;
@@ -224,6 +226,17 @@ namespace Sv.Bond
         }
 
         public void CountAuraWithoutPlace() => AurasWithoutPlace++;
+
+        public int UnknownOps { get; private set; }
+
+        public void CountUnknownOp() => UnknownOps++;
+
+        public uint NextMarkKey()
+        {
+            uint key = 0xC0000000u | nextMark;
+            nextMark = nextMark + 1 >= 0x3FFFFFFFu ? 0u : nextMark + 1;
+            return key;
+        }
 
         public void Rebind(byte world, byte grid, byte layer, byte stamp)
         {
@@ -398,6 +411,7 @@ namespace Sv.Bond
             }
             snap.Frame = frame;
             snap.Valid = true;
+            snap.NextMark = nextMark;
             Array.Copy(sources, snap.Sources, MaxSources);
             if (snap.PositionVersion != positionVersion)
             {
@@ -469,6 +483,7 @@ namespace Sv.Bond
             Array.Copy(snap.EntityY, entityY, TrackedEntities);
             Array.Copy(snap.EntityTracked, entityTracked, TrackedEntities);
             Array.Copy(snap.InArea, inArea, TrackedEntities);
+            nextMark = snap.NextMark;
             positionVersion++;
             preparedSnapshot = null;
             return true;
@@ -548,6 +563,8 @@ namespace Sv.Bond
 
         public string Name => "gi";
 
+        public bool Takes(byte kind) => GiBondBridge.Takes(kind);
+
         public void Handle(ref BondOp op, uint target)
         {
             if (!BondPorts.IsGi((byte)op.Kind)) return;
@@ -594,23 +611,13 @@ namespace Sv.Bond
             switch ((byte)op.Kind)
             {
                 case BondPorts.GiPlace:
-                {
-                    bool placed = (op.Flags & OpFlags.Placed) != 0;
-                    sbyte gain = State.GainOf(placed ? (short)op.A : op.Amount);
-                    float x, y;
-                    if (placed)
-                    {
-                        x = op.Amount;
-                        y = op.B;
-                    }
-                    else if (!State.TryEntityPosition(target, out x, out y))
-                    {
-                        State.CountAuraWithoutPlace();
-                        break;
-                    }
-                    State.PlaceOrUpdate(key, x, y, gain);
+                    if (Where(ref op, target, out float placeX, out float placeY, out sbyte placeGain))
+                        State.PlaceOrUpdate(key, placeX, placeY, placeGain);
                     break;
-                }
+                case BondPorts.GiStamp:
+                    if (Where(ref op, target, out float markX, out float markY, out sbyte markGain))
+                        State.PlaceOrUpdate(op.Grant != 0 ? op.Grant : State.NextMarkKey(), markX, markY, markGain);
+                    break;
                 case BondPorts.GiMove:
                 {
                     float x = op.Amount;
@@ -626,7 +633,27 @@ namespace Sv.Bond
                 case BondPorts.GiSetGain:
                     State.SetGain(key, State.ClampGain(op.Amount));
                     break;
+                default:
+                    State.CountUnknownOp();
+                    break;
             }
         }
+
+        bool Where(ref BondOp op, uint target, out float x, out float y, out sbyte gain)
+        {
+            bool placed = (op.Flags & OpFlags.Placed) != 0;
+            gain = State.GainOf(placed ? (short)op.A : op.Amount);
+            if (placed)
+            {
+                x = op.Amount;
+                y = op.B;
+                return true;
+            }
+            if (State.TryEntityPosition(target, out x, out y)) return true;
+            State.CountAuraWithoutPlace();
+            return false;
+        }
+
+        public static bool Takes(byte kind) => kind >= BondPorts.GiPlace && kind <= BondPorts.GiSetGain;
     }
 }
