@@ -67,6 +67,8 @@ namespace Bond.Unity.Sv.Gi
 
         public string Name => "com.gi.entities";
 
+        public bool Takes(byte kind) => GiBondBridge.Takes(kind);
+
         [UnityEngine.Scripting.Preserve]
 
         public static IBondHostBridge Create(int[] unitSlots, float[] unitX, float[] unitY, int historyFrames)
@@ -180,6 +182,8 @@ namespace Bond.Unity.Sv.Gi
         }
 
         public string Name => "com.gi.entities (scene field)";
+
+        public bool Takes(byte kind) => GiBondBridge.Takes(kind);
 
         bool Ready()
         {

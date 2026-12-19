@@ -42,6 +42,9 @@ namespace Bond.Unity.Sv
         float accumulator;
         bool stepping;
         long frameBeforeStep;
+        long untakenTold;
+
+        public Func<ushort, string> NameVerb;
 
         public BondSvDriver(BondLoop bond, SvWorld<TKernels> world, THost host = default, int maxEdges = 4096)
             : base(bond, LoopOf(world), host, 1f / 60f, maxEdges)
@@ -72,6 +75,8 @@ namespace Bond.Unity.Sv
                 if (unityBridges[i] is T match) return match;
             return null;
         }
+
+        public string VerbText(ushort verb) => NameVerb != null ? NameVerb(verb) : "verb " + verb;
 
         public void Note(string text)
         {
@@ -129,6 +134,11 @@ namespace Bond.Unity.Sv
         {
             frameBeforeStep = World.Frame;
             if (LastApply != FrameResult.Ok) Note("Apply frame " + frame + ": " + LastApply);
+            if (UntakenOps != untakenTold)
+            {
+                Note(UntakenOps - untakenTold + " op(s) of " + VerbText(LastUntakenVerb) + " (host port " + LastUntakenKind + ") reached no host bridge and did nothing; install the package that handles it");
+                untakenTold = UntakenOps;
+            }
         }
 
         protected override void Observed(uint frame)
