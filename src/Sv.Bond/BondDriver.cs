@@ -39,6 +39,8 @@ namespace Sv.Bond
         public long LastFired { get; private set; }
         public string RefusedBy { get; private set; }
 
+        public long HostChangedAt { get; private set; } = -1;
+
         protected bool ForwardOpsToBridges = true;
 
         const int InputForgetInterval = 64;
@@ -123,6 +125,7 @@ namespace Sv.Bond
         public void ApplyNext()
         {
             uint frame = Bond.NextFrame;
+            NoteHostChanges();
             appliedFrame = frame;
             frameOpen = true;
             long started = Stopwatch.GetTimestamp();
@@ -260,6 +263,11 @@ namespace Sv.Bond
                 RefusedBy = "sv";
                 return false;
             }
+            if (HostChangedAt >= begin)
+            {
+                RefusedBy = "the host's own sv spawns and kills, which Bond cannot replay";
+                return false;
+            }
             start = (uint)begin;
             if (!Bond.CanRewind(start))
             {
@@ -273,6 +281,14 @@ namespace Sv.Bond
                     return false;
                 }
             return true;
+        }
+
+        void NoteHostChanges()
+        {
+            long frame = Loop.World.Frame;
+            Loop.Log.Commands(frame, out int count);
+            if (count != 0)
+                HostChangedAt = frame;
         }
 
         public bool TryGoBack(uint targetFrame, out uint at)
