@@ -1,0 +1,71 @@
+{
+  "name": "Bond.Unity.InfluencePlayground.Bond.Tests.EditMode",
+  "rootNamespace": "Bond.Influence.Playground.Tests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Bond.Unity.SvLego",
+    "Bond.Unity.Sv.Tl",
+    "Bond.Unity.InfluencePlayground.Bond.Editor",
+    "Bond.Unity.InfluencePlayground.Builder",
+    "Sv.Engine.Core",
+    "Sv.Engine.Host",
+    "Sv.Unity.V4",
+    "Tl.Core",
+    "Tl.Unity",
+    "Tl.Unity.Tracks",
+    "Tl.Pack.Influence",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Timeline"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_SV_UNITY",
+    "BOND_TL_INFLUENCE",
+    "BOND_GI_ENTITIES",
+    "BOND_TL_MOTION",
+    "BOND_TL_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.tl.pack.influence",
+      "expression": "",
+      "define": "BOND_TL_INFLUENCE"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    },
+    {
+      "name": "com.tl.pack.motion",
+      "expression": "",
+      "define": "BOND_TL_MOTION"
+    },
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "BOND_TL_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}

@@ -985,7 +985,7 @@ namespace Bond.Unity
 
             SetVerb(v + BondArenaIds.VerbInvisible, Recipe.FlagGrant, RiskClass.Medium, allCls, whoTarget,
                 VerbFlags.NeedsTarget | VerbFlags.CausesKnown,
-                min: 0, max: 1, defAmt: 1, maxFrames: maxF, defFrames: p.InvisibleDefaultFrames, maxTargets: maxT);
+                min: 0, max: 1, defAmt: 1, maxFrames: p.InvisibleMaxFrames > 0 ? Math.Min(maxF, p.InvisibleMaxFrames) : maxF, defFrames: p.InvisibleDefaultFrames, maxTargets: maxT);
 
             SetVerb(v + BondArenaIds.VerbMoveTo, Recipe.HostOp, RiskClass.Low, allCls, whoTarget,
                 VerbFlags.NeedsTarget | VerbFlags.CausesKnown | VerbFlags.WithPlace,

@@ -202,6 +202,9 @@ namespace Bond.Unity.SvLego
             rules.Add(Text("ARMED RULES", "bond-section"));
             armedList = Scroll("bond-sv-armed");
             rules.Add(armedList);
+            var export = new Button(() => summaryLabel.text = pg.ExportArmedRules()) { text = "Export armed rules", name = "bond-sv-export-rules" };
+            export.AddToClassList("bond-btn");
+            rules.Add(export);
             right.Add(rules);
 
             var bottom = Panel();

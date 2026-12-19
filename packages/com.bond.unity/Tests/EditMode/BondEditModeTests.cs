@@ -15,6 +15,36 @@ namespace Bond.Unity.Tests.EditMode
     public sealed unsafe class BondEditModeTests
     {
         [Test]
+        public void InvisibleMaxFramesCapsHowLongInvisibilityMayBeAskedFor()
+        {
+            var config = BondPlaygroundConfig.CreateRuntimeDefault();
+            VerbSpecSettings verbs = config.Verbs;
+            verbs.InvisibleMaxFrames = 40;
+            config.Verbs = verbs;
+            BondArenaRuntime* runtime = BondArenaRuntime.Create(config.ToUnmanagedParams());
+            try
+            {
+                AdmitResult Ask(int frames)
+                {
+                    var ctx = BondContext.Empty(runtime->CurrentFrame);
+                    ctx.Speaker = 0;
+                    var cmd = new BondCommand { Verb = BondArenaIds.VerbInvisible, Who = Who.Me, Presence = Has.Frames, Frames = frames };
+                    return runtime->Loop.Admit(ref cmd, ref ctx, BondArenaIds.IssuerDev, 10000, runtime->CurrentFrame);
+                }
+
+                Assert.That(Ask(40).Verdict, Is.EqualTo(Verdict.Accepted));
+                AdmitResult tooLong = Ask(41);
+                Assert.That(tooLong.Verdict, Is.EqualTo(Verdict.Rejected));
+                Assert.That(tooLong.Reason, Is.EqualTo(Reason.DurationOutOfRange));
+            }
+            finally
+            {
+                BondArenaRuntime.Destroy(runtime);
+                UnityEngine.Object.DestroyImmediate(config);
+            }
+        }
+
+        [Test]
         public void OverlappingInvisibilityGrantsEndOnlyWhenTheLastExpires()
         {
             var config = BondPlaygroundConfig.CreateRuntimeDefault();
