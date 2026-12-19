@@ -69,6 +69,8 @@ bash eng/bond-verify.sh integration   # also the tests against sv, tl, gi, sa, n
 bash eng/unity-sync.sh --check        # the Unity package's copies of src/ match
 ```
 
+`dotnet test tests/Bond.Tests -c Release` and `dotnet test tests/Bond.Bind.Tests -c Release` run the same console runners (they are not xUnit projects) and fail when a check fails; `bond-verify.sh` also covers the portable build.
+
 `eng/siblings.lock` lists each sibling as name, remote and commit. Each checkout sits next to this repo (`../sv`, `../tl`, ...); the integration run fails when one is missing, dirty or not at its pinned commit, unless `BOND_SIBLINGS=any`. After a green run against newer commits, re-pin with `bash eng/bond-verify.sh pin`.
 
 Unity: `unity/BondPlayground` is the project to open and to test from (see `packages/com.bond.unity/README.md`). Run EditMode and PlayMode with the field notes' `unity-batch.sh`, read the XML counts and grep the log for `error CS` and own-code warnings.

@@ -300,6 +300,12 @@ namespace Sv.Bond
             return true;
         }
 
+        static bool SinkTakes(ref BondOp op)
+        {
+            if (op.Kind != OpKind.StatAdd && op.Kind != OpKind.StatRemoveSource) return true;
+            return op.Grant != 0 && op.Grant <= SvBondSource.GrantMask;
+        }
+
         void NoteHostChanges()
         {
             long frame = Loop.World.Frame;
@@ -414,6 +420,9 @@ namespace Sv.Bond
             var buf = new Span<BondOp>(remoteOps, maxRemoteOps);
             if (!BondWire.ReadFrame(pkt, out pktFrame, out ulong packHash, out _, buf, out int count) || packHash != PackHash)
                 return false;
+            for (int i = 0; i < count; i++)
+                if (!SinkTakes(ref remoteOps[i]))
+                    return false;
 
             uint resumeTo = Bond.NextFrame;
             int added = 0;

@@ -50,7 +50,15 @@ jobs:
         run: python eng/unity-gate.py test
       - name: Verify Unity did not change the pinned project
         if: ${{ !cancelled() }}
-        run: git diff --exit-code HEAD -- unity/BondPlayground packages/com.bond.unity
+        shell: bash
+        run: |
+          git diff --exit-code HEAD -- unity/BondPlayground packages/com.bond.unity
+          made=$(git ls-files --others --exclude-standard -- unity/BondPlayground packages/com.bond.unity)
+          if [ -n "$made" ]; then
+            echo "Unity made files that are not committed; commit the .meta files it made:"
+            echo "$made"
+            exit 1
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
