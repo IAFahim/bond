@@ -1,0 +1,37 @@
+name: Compare the Bond timeline assertions on two sv versions
+on:
+  push:
+    branches: [codex/bond-timeline-report-1]
+permissions:
+  actions: read
+jobs:
+  results:
+    if: github.repository == 'IAFahim/bond' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && !github.event.deleted
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Download the Bond PlayMode reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in 50533785866 50541321847; do
+            gh run download "$id" --repo IAFahim/bond --pattern 'bond-unity-*' --dir "results/$id"
+          done
+      - name: Compare the timeline test results and Unity diagnostics
+        shell: python
+        run: |
+          import pathlib, re, xml.etree.ElementTree as ET
+          for xml in pathlib.Path("results").glob("**/PlayMode.xml"):
+              print("Report",xml)
+              for case in ET.parse(xml).getroot().iter("test-case"):
+                  if "BondTimelineUnitPlayModeTests" in case.get("fullname",""):
+                      print("Timeline",case.get("fullname"),case.get("result"),case.get("duration"))
+                      for path in ["failure/message","output","reason/message"]:
+                          s=" ".join((case.findtext(path) or "").split())[:450]
+                          if s and not re.search("token|password|https?://",s,re.I): print("Assertion",s)
+              pattern=r'BondTimelineUnit|BondTlStage|BondSvApplySystem|BondSvObserveSystem|SvStepSystem|SvPackWorld|TimelineRequest|DroppedStarts|already has an sv world|another playground|has no object in the scene|no timeline called|did not step after Apply|InvalidOperationException|ArgumentOutOfRangeException|NullReferenceException|ordering|Burst.*(error|exception)|BOND_SV_SMOKE'
+              lines=xml.with_suffix(".log").read_text(errors="replace").splitlines()
+              indices=sorted(set(j for i,s in enumerate(lines) if re.search(pattern,s) and len(s)<500 for j in range(max(0,i-1),min(len(lines),i+3))))
+              for index in indices[-55:]:
+                  line=lines[index]
+                  if line.strip() and not re.search('token|password|https?://|com.unity.burst@|COMMAND LINE',line,re.I):print("Editor",line[:220])
