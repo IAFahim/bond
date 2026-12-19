@@ -16,6 +16,13 @@ namespace Bond.Unity.Sv
         bool TryGetEntity(int unit, out Entity entity);
     }
 
+    public interface IBondSceneMotions : IBondHostBridge
+    {
+        int MostClips { get; }
+
+        IReadOnlyList<string> Characters { get; }
+    }
+
     public static class BondSceneClips
     {
         public const int FirstId = 256;

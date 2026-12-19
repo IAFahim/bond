@@ -48,10 +48,20 @@ namespace Bond.Unity.Sv.Sa
     {
         public readonly BondSaHostState State;
 
+        readonly bool[] playedElsewhere;
+
         public BondSvSaBridge(BondSaHostState state)
         {
             State = state ?? throw new ArgumentNullException(nameof(state));
+            playedElsewhere = new bool[state.TrackedEntities];
         }
+
+        public void PlayElsewhere(uint slot)
+        {
+            if (slot < (uint)playedElsewhere.Length) playedElsewhere[slot] = true;
+        }
+
+        public bool PlaysElsewhere(uint slot) => slot < (uint)playedElsewhere.Length && playedElsewhere[slot];
 
         public string Name => "com.sa.motion.unity";
 
@@ -73,7 +83,7 @@ namespace Bond.Unity.Sv.Sa
 
         public void Handle(ref BondOp op, uint target)
         {
-            if (!BondPorts.IsSa((byte)op.Kind)) return;
+            if (!BondPorts.IsSa((byte)op.Kind) || PlaysElsewhere(target)) return;
             var host = new BondSaHost(State);
             host.Handle(ref op, target);
         }

@@ -98,6 +98,9 @@ namespace Bond.Unity.SvLego
             if (sceneWorld == null || !TryAttach(names, GiBridge, "CreateForScene", new object[] { sceneWorld, unitSlots, unitX, unitY, history, (Action<string>)Driver.Note }))
                 TryAttach(names, GiBridge, "Create", new object[] { unitSlots, unitX, unitY, history });
             TryAttach(names, "Bond.Unity.Sv.Sa.BondSvSaBridge, Bond.Unity.Sv.Sa", "Create", new object[] { unitSlots, history });
+            if (sceneWorld != null)
+                TryAttach(names, "Bond.Unity.Sv.SaScene.BondSvSaSceneBridge, Bond.Unity.Sv.SaScene", "CreateForScene", new object[] { sceneWorld, unitSlots, history, Driver.Bridges, (Action<string>)Driver.Note });
+            UseSceneMotions(Driver.FindBridge<IBondSceneMotions>());
             if (names.Count > 0)
                 Driver.Note("host bridges: " + string.Join(", ", names));
             Driver.NameVerb = v => v < Verbs.Count ? Verbs[v] : "verb " + v;
@@ -132,6 +135,18 @@ namespace Bond.Unity.SvLego
                 row->Max = BondSceneClips.FirstId + found.ClipNames.Count - 1;
             }
             Driver.Note(found.ClipNames.Count == 0 ? "timelines in the scene: none" : "timelines in the scene: " + string.Join(", ", found.ClipNames));
+        }
+
+        void UseSceneMotions(IBondSceneMotions found)
+        {
+            if (found == null) return;
+            for (int v = 0; v < Tables.Tables.VerbCount; v++)
+            {
+                VerbRow* row = Tables.Tables.Verbs + v;
+                bool namesAMotion = row->HostKind == (OpKind)BondPorts.SaPlayClip || row->HostKind == (OpKind)BondPorts.SaTransition || row->HostKind == (OpKind)BondPorts.SaStop;
+                if (namesAMotion && row->Max < found.MostClips - 1) row->Max = found.MostClips - 1;
+            }
+            Driver.Note("SA characters in the scene: " + string.Join(", ", found.Characters));
         }
 
         public static bool SceneIsLoading(global::Unity.Entities.World world)
@@ -339,6 +354,34 @@ namespace Bond.Unity.SvLego
                 result.Add((grants[i], BondSvRules.Text(ref d, ref Names)));
             }
             return result;
+        }
+
+        public List<string> ArmedRuleRows(List<string> skipped)
+        {
+            var rows = new List<string>();
+            List<ReactorDef> defs = BondSvRules.Armed(Bond, out List<uint> grants);
+            for (int i = 0; i < defs.Count; i++)
+            {
+                ReactorDef d = defs[i];
+                ulong hash = RuleForm.Hash(ref d);
+                string shown = "rule " + grants[i];
+                if (Array.IndexOf(BondGeneratedRules.Hashes, hash) >= 0) { skipped?.Add(shown + ": already a pack rule"); continue; }
+                if (UsesSceneTimeline(ref d)) { skipped?.Add(shown + ": names a timeline of this scene, which the pack does not have"); continue; }
+                if (BondRuleExport.TryWriteRow(BondRuleExport.NameFor(hash), ref d, ref Names, out string row, out string problem)) rows.Add(row);
+                else skipped?.Add(shown + ": " + problem);
+            }
+            return rows;
+        }
+
+        bool UsesSceneTimeline(ref ReactorDef def)
+        {
+            if ((def.Edge == EdgeKind.ClipStart || def.Edge == EdgeKind.ClipEnd) && def.EdgeId >= BondSceneClips.FirstId) return true;
+            for (int i = 0; i < def.EffectCount; i++)
+            {
+                Effect effect = i == 0 ? def.E0 : i == 1 ? def.E1 : i == 2 ? def.E2 : def.E3;
+                if (Names.TakesClip(effect.Verb) && effect.Amount >= BondSceneClips.FirstId) return true;
+            }
+            return false;
         }
 
         public AdmitResult Revoke(uint grant)

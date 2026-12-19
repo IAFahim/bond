@@ -1,0 +1,51 @@
+{
+  "name": "Bond.Unity.Sv.Sa.Tests.EditMode",
+  "rootNamespace": "Bond.Unity.Sv.Sa.Tests.EditMode",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Core",
+    "Bond.Unity.Sv",
+    "Bond.Unity.Sv.Sa",
+    "Bond.Unity.Sv.SaScene",
+    "SA.Runtime",
+    "Unity.Entities",
+    "Unity.Collections"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "SA.Animation.dll",
+    "SA.Motion.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_SV_UNITY",
+    "BOND_SA_MOTION",
+    "BOND_SA_UNITY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.sa.motion.unity",
+      "expression": "",
+      "define": "BOND_SA_MOTION"
+    },
+    {
+      "name": "com.sa.unity",
+      "expression": "",
+      "define": "BOND_SA_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}
