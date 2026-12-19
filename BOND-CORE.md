@@ -10,12 +10,12 @@ The second part (section 3b, and the second table of section 4) is the road of a
 **Status, plainly**
 
 - It compiles for `netstandard2.1` and `net10.0`, C# 9, warnings as errors, no dependencies.
-- 83 tests, 4,766,576 checks, all green (2026-12-19; Bond.Bind.Tests adds 14 tests, 15,254 checks), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
+- 83 tests, 4,757,121 checks, all green (2026-12-19, after the December 18 audit fixes; Bond.Bind.Tests adds 14 tests, 15,254 checks), on the normal build and again on the portable code paths that the `netstandard2.1` build uses.
 - I broke the code on purpose in 45 different ways. The tests caught 45 of 45 (section 6).
 - `Bond.Core` references neither sv nor Needle by design (law 1 of the plan), which is why it can be built and tested alone.
-- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence, sa-motion and py), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (127 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion`, `needle-cs` and `py`. Two of them tie the .NET run to the rest: `SynergyFrameTests` runs 4,096 units through sv, tl, Gi, SA and Bond in one `BondSession` frame with 0 B warm allocation, rewinds 30 frames to the same state in every library, and prints where the frame time goes (`BondSession.Times`); `UnitySmokeParityTests` plays the sv playground's smoke script in plain .NET, with the Unity package's generated tables, and must print the Unity Editor's `BOND_SV_SMOKE` line. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit. The tl bridge (`TlBridgeState`) raises a `clip NAME starts` or `ends` edge for every timeline id, ticks timelines that feed kinds through tl's `KindStore`, reads them through `PlaybackTable.SystemView` so tl's horizon fast path stays on, and rewinds exactly with tl's `PlaybackTable.Save/Restore` (one native `PlaybackImage` per frame in its window, kind rows, pulses and request queues included). `TlBridgeState` is `IDisposable` and frees those images.
+- **Against the real libraries (in .NET only).** `src/Sv.Bond` (sinks and bridges for sv, tl, grid-influence, sa-motion and py), `src/Bond.Gen` (the generator and the cause verifier) and `tests/Bond.Integration.Tests` (157 tests) run against sibling checkouts of `sv`, `tl`, `grid-influence`, `sa-motion`, `needle-cs` and `py`. Two of them tie the .NET run to the rest: `SynergyFrameTests` runs 4,096 units through sv, tl, Gi, SA and Bond in one `BondSession` frame with 0 B warm allocation, rewinds 30 frames to the same state in every library, and prints where the frame time goes (`BondSession.Times`); `UnitySmokeParityTests` plays the sv playground's smoke script in plain .NET, with the Unity package's generated tables, and must print the Unity Editor's `BOND_SV_SMOKE` line. `bash eng/bond-verify.sh integration` runs them against the commits pinned in `eng/siblings.lock`, and it stops if a sibling is missing, dirty or at a different commit. The tl bridge (`TlBridgeState`) raises a `clip NAME starts` or `ends` edge for every timeline id, ticks timelines that feed kinds through tl's `KindStore`, reads them through `PlaybackTable.SystemView` so tl's horizon fast path stays on, and rewinds exactly with tl's `PlaybackTable.Save/Restore` (one native `PlaybackImage` per frame in its window, kind rows, pulses and request queues included). `TlBridgeState` is `IDisposable` and frees those images.
 - **Set it up in Unity, step by step:** [the Influence playground](packages/com.bond.unity/README.md#the-influence-playground-a-tl-timeline-leads-a-gi-crowd) (a Tl timeline leads a Gi crowd, built from empty) and [the sv playground](packages/com.bond.unity/README.md#the-sv-playground-bond-on-the-real-lego-pack-for-designers).
-- **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests pass in Unity 7000.0.0a22 on Linux (2026-12-02). Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). With sv's Unity packages installed, the package also drives the **real sv world**: Bond applies before sv's `SvStepSystem` and observes after it, and a designer playground on the Lego pack lets a designer say commands, type rules as exact text or words, arm the pack's rules, confirm, and rewind. **To try it, open `unity/BondPlayground` in Unity 7000.0.0a20**: it fetches sv from GitHub at the commit in `eng/siblings.lock`, and its `Assets/BondSvPlayground/Designer Guide.md` says what to change where (the cast, speed, history, colours live in two settings assets). tl, gi and sa are not yet wired inside Unity (issue #14), and Windows and macOS players have not been built. The open work for designers is tracked in issue #18.
+- **In Unity.** `packages/com.bond.unity` runs the core under Entities and Burst in a playground scene with a HUD (see its README). Its EditMode and PlayMode tests run in Unity 7000.0.0a22 on Linux and Windows on every push (`.github/workflows`, `eng/unity-gate.py`); on 2026-12-19 that was 82 of 82 EditMode and 14 of 15 PlayMode (1 skipped). Linux players built with CoreCLR and with IL2CPP run the same 600-frame script with Burst on, and give the same state hash as the Editor (see "Player build" in the package README). With sv's Unity packages installed, the package also drives the **real sv world**: Bond applies before sv's `SvStepSystem` and observes after it, and a designer playground on the Lego pack lets a designer say commands, type rules as exact text or words, arm the pack's rules, confirm, and rewind. **To try it, open `unity/BondPlayground` in Unity 7000.0.0a22**: it fetches sv, tl, Gi and SA from GitHub at the commits in its `Packages/manifest.json` (these are the Unity packages' commits and can differ from the .NET checkouts pinned in `eng/siblings.lock`), and its `Assets/BondSvPlayground/Designer Guide.md` says what to change where (the cast, speed, history, colours live in two settings assets). In Unity, tl is wired: `play_tl` and `WHEN clip NAME starts` play and hear an object's own timelines by name when it has a **Bond Unit** (package README, "Rules play your own timelines"). Gi and SA reach the scene too: `place_aura` goes on its target and, with a **Bond Gi Aura** in the SubScene, writes into the scene's own Gi field (package README, "Auras in the scene's Gi field"); `play_motion` plays a Bond Unit's own SA character ("play_motion plays your own SA character"), and `undo`, `stop_motion` and `remove_aura` take them back. Without those scene parts they run in bond's own bridge worlds and still rewind exactly. With py installed (`bash eng/py-unity.sh`) and a *Physics Stage* set, the playground runs py physics too (`launch`, `shove`, `phase`, `slow_time`, `teleport`, touch and trigger rules). Windows and macOS players have not been built. The open work for designers is tracked in issue #41.
 - **Needle into Bond.** A recorded Needle reply (a `ChannelReply` filled the way `NeedleHost` fills it) goes through generated dispatch, the confidence gate, read-back and Confirm into the input journal and onto the sv unit (`NeedleReplyConfirmTests`). When `../needle-cs/ref/hf/needle3.cact` is present, the same test runs the real Needle 3 model. The old uncompiled `glue/SvNeedleGlue.example.cs` was deleted (#6): its sv half is `src/Sv.Bond`, its Needle half is these tests. Open work is tracked in the GitHub issues of this repo.
 - **Two spoken schemas, one sink.** The generator writes the player tools on the pack's `commandInterface` (`ISayCommands` by default; the Lego test pack's is `IBondGeneratedCommands`, schema `BondGeneratedCommands.Schema`) and, with `includeRuleVerbs`, the ten `rule_*` authoring tools on their own interface, named with `Rule` before `Commands` (`ISayRuleCommands`, `IBondGeneratedRuleCommands` with schema `BondGeneratedRuleCommands.Schema`). `BondSaySink` implements both. A player's session is opened on the player schema and never sees `rule_*` tools; a designer's session is opened on the rule schema (#11). Open the player session with `RetrievalTopK = BondGeneratedCommands.ToolCount`: Needle's default shortlist of 5 dropped the right verb on 10 of 18 test sentences of the Lego pack; at the tool count Needle 3 picks the right verb on 15 of 18 with needle-cs 7fb1928 and the tick-based stun schema (`LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb`). Target and `who` arguments carry `[Arg(Inferred = true)]`, so Needle's argument repair leaves them to bond's spoken-target correction. Targets are weaker: a named unit usually becomes `my_target`, and head confidence does not separate those calls from right ones, so the Lego pack keeps `askAt[Low] = 3000` and the read-back catches a wrong target (numbers in #11; the wording work is #12).
 - **Rules as pack rows, and in words.** `src/Bond.Gen/BondRuleRows.cs` reads a pack's `rules.bond.json`: each row says what the exact text says, as JSON fields, and is built through the same `RuleDraft` as Needle's rule tools, so a row, its text and its tool calls give the same `RuleForm.Hash` and arm the same reactor (`RuleRowsTests`, and `RuleScenarioRunnerTests` plays the rows' generated cases in sv). `BondRuleRows.Write` turns an armed rule back into a row. `src/Bond.Author/RuleWords.cs` is the friendlier wording a player reads next to the exact text ("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames."); it parses through the exact text, so the two cannot mean different things.
@@ -69,7 +69,7 @@ bash eng/bond-verify.sh bench
 ```
 
 ```bash
-bash eng/bond-verify.sh integration   # also the 127 tests against real sv, tl, grid-influence, sa-motion, needle-cs, py
+bash eng/bond-verify.sh integration   # also the 157 tests against real sv, tl, grid-influence, sa-motion, needle-cs, py
 ```
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
@@ -211,7 +211,7 @@ The sessions are checked to be busy (thousands of accepted commands, hundreds of
 ```text
 $ bash eng/bond-verify.sh
 portable code paths (BOND_PORTABLE)
-Bond.Tests: all green (51 tests, 4,543,681 checks)
+Bond.Tests: all green (83 tests, 4,757,121 checks)
 built for netstandard2.1 and net10.0
 layer alone, against its slow form
   ok    journal                                                  630,999 checks     82 ms
@@ -276,7 +276,7 @@ rules: from clauses to a live, checked rule
   ok    host ports and wire codec                                     84 checks      0 ms
   ok    chunkmask tail and scalar differential                     2,956 checks      1 ms
 
-Bond.Tests: all green (51 tests, 4,543,681 checks)
+Bond.Tests: all green (83 tests, 4,757,121 checks)
 bond-verify: all green
 ```
 
@@ -420,7 +420,7 @@ Compiled and tested. `Bond.Core` references neither sv nor Needle.
 
 ## `src/Bond.Core/Types.cs`
 
-Ops, commands, tables, edges, reactor definitions, and the seams to the host. Read this one first. (482 lines)
+Ops, commands, tables, edges, reactor definitions, and the seams to the host. Read this one first. (484 lines)
 
 ```csharp
 using System;
@@ -451,6 +451,7 @@ namespace Bond
         Masked = 1,
         Derived = 2,
         Undo = 4,
+        Placed = 8,
     }
 
     public enum GrantKind : byte
@@ -563,6 +564,7 @@ namespace Bond
         public ushort SetMask;
         public fixed uint Selection[BondIds.MaxTargets];
         public int PlaceX, PlaceY, PlaceZ;
+        public byte NoPlace;
 
         public static BondContext Empty(uint frame)
         {
@@ -909,7 +911,7 @@ namespace Bond
 
 ## `src/Bond.Core/BondLoop.cs`
 
-The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,769 lines)
+The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,771 lines)
 
 ```csharp
 using System;
@@ -1642,7 +1644,7 @@ namespace Bond
                     if (row->HostKind < OpKind.HostFirst) return Reason.UnknownVerb;
                     bool endsItself = (row->Flags & VerbFlags.EndsItself) != 0 && frames == 0 && !held;
                     bool grant = row->Recipe == Recipe.HostGrant && !endsItself;
-                    bool amountAsHostId = !grant && (row->Flags & VerbFlags.AmountAsHostId) != 0;
+                    bool amountAsHostId = (row->Flags & VerbFlags.AmountAsHostId) != 0;
                     if (amountAsHostId && (uint)amount > ushort.MaxValue) return Reason.AmountOutOfRange;
                     int count = units == 0 ? 1 : units;
                     for (int u = 0; u < count; u++)
@@ -1653,11 +1655,13 @@ namespace Bond
                         op.Amount = amount;
                         op.B = grant ? frames : (int)arg1;
                         if (!masked && units != 0) op.Target = targets[u];
-                        if (!grant && (row->Flags & VerbFlags.WithPlace) != 0 && ctx != null)
+                        if (!grant && (row->Flags & VerbFlags.WithPlace) != 0 && ctx != null && ctx->NoPlace == 0)
                         {
+                            op.A = (ushort)(short)(amount < short.MinValue ? short.MinValue : amount > short.MaxValue ? short.MaxValue : amount);
                             op.Amount = ctx->PlaceX;
                             op.B = ctx->PlaceY;
                             op.Source = (uint)ctx->PlaceZ;
+                            op.Flags |= OpFlags.Placed;
                         }
                         if (grant)
                         {
@@ -2189,7 +2193,7 @@ namespace Bond
                     if (row->HostUndoKind >= OpKind.HostFirst)
                     {
                         undo.Kind = row->HostUndoKind;
-                        undo.A = row->A;
+                        undo.A = (row->Flags & VerbFlags.AmountAsHostId) != 0 ? (ushort)g->Amount : row->A;
                         undo.Amount = g->Amount;
                         Emit(&undo, ref sink);
                     }
@@ -6200,7 +6204,7 @@ namespace Bond
 
 ## `src/Bond.Core/HostPorts.cs`
 
-Host-op port ranges (OpKind 64..255) and BondWire frame packets. (169 lines)
+Host-op port ranges (OpKind 64..255) and BondWire frame packets. (178 lines)
 
 ```csharp
 using System;
@@ -6246,6 +6250,15 @@ namespace Bond
         public const byte PyLast = 119;
 
         public const byte CustomFirst = 128;
+
+        public const ushort SaClipEdgeFirst = 0x8000;
+        public const ushort SaClipEdgeLast = 0xFFFE;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static ushort SaClipEdge(ushort clip) { return clip <= SaClipEdgeLast - SaClipEdgeFirst ? (ushort)(SaClipEdgeFirst + clip) : ushort.MaxValue; }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static bool IsSaClipEdge(uint id) { return id >= SaClipEdgeFirst && id <= SaClipEdgeLast; }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsTl(byte kind) { return kind >= TlStart && kind <= TlReset; }
