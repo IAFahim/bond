@@ -1,0 +1,36 @@
+{
+  "name": "Bond.Unity.Sv.Gi.Editor",
+  "rootNamespace": "Bond.Unity.Sv.Gi.Editor",
+  "references": [
+    "Bond.Unity.Sv.Gi",
+    "Gi.Entities",
+    "Gi.Entities.Authoring",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_GI_ENTITIES"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    }
+  ],
+  "noEngineReferences": false
+}

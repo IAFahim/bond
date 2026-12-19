@@ -89,6 +89,7 @@ namespace Bond.Unity.SvLego
 
         const string TlBridge = "Bond.Unity.Sv.Tl.BondSvTlBridge, Bond.Unity.Sv.Tl";
         const string PyBridge = "Bond.Unity.Sv.Py.BondSvPyBridge, Bond.Unity.Sv.Py";
+        const string GiBridge = "Bond.Unity.Sv.Gi.BondSvGiBridge, Bond.Unity.Sv.Gi";
 
         void AttachOptionalBridges(global::Unity.Entities.World sceneWorld, int[] unitSlots, float[] unitX, float[] unitY, int history)
         {
@@ -96,7 +97,8 @@ namespace Bond.Unity.SvLego
             if (sceneWorld == null || !TryAttach(names, TlBridge, "CreateForScene", new object[] { sceneWorld, unitSlots, history, Settings.StepsPerSecond, (Action<string>)Driver.Note }))
                 TryAttach(names, TlBridge, "Create", new object[] { unitSlots, history });
             UseSceneClips(Driver.FindBridge<IBondSceneClips>());
-            TryAttach(names, "Bond.Unity.Sv.Gi.BondSvGiBridge, Bond.Unity.Sv.Gi", "Create", new object[] { unitSlots, unitX, unitY, history });
+            if (sceneWorld == null || !TryAttach(names, GiBridge, "CreateForScene", new object[] { sceneWorld, unitSlots, unitX, unitY, history, (Action<string>)Driver.Note }))
+                TryAttach(names, GiBridge, "Create", new object[] { unitSlots, unitX, unitY, history });
             TryAttach(names, "Bond.Unity.Sv.Sa.BondSvSaBridge, Bond.Unity.Sv.Sa", "Create", new object[] { unitSlots, history });
             if (Settings.PhysicsStage != null && !TryAttach(names, PyBridge, "Create", new object[] { unitSlots, unitX, unitY, history, Settings.PhysicsStage }))
                 Driver.Note("no py physics: the Physics Stage is set, but the py bridge did not start (is com.iafahim.py installed?)");
@@ -233,12 +235,7 @@ namespace Bond.Unity.SvLego
             ctx.Speaker = (uint)Units[Clamp(speaker)].Slot;
             ctx.Target = (uint)Units[Clamp(target)].Slot;
             ctx.Aimed = ctx.Target;
-            if ((row->Flags & VerbFlags.WithPlace) != 0)
-            {
-                LegoUnit targetUnit = Units[Clamp(target)];
-                ctx.PlaceX = targetUnit.PlaceX;
-                ctx.PlaceY = targetUnit.PlaceY;
-            }
+            ctx.NoPlace = 1;
             r = Driver.Admit(ref cmd, ref ctx, issuer, confidenceBp);
             string on = cmd.Who == Who.MyTarget ? " on " + Units[Clamp(target)].Name : cmd.Who == Who.Me ? " on " + Units[Clamp(speaker)].Name : "";
             Driver.Note(IssuerNames[Math.Min(issuer, (ushort)3)] + " says " + verbName + (amount != 0 ? " " + amount : "") + (frames != 0 ? " for " + frames + " frames" : "")
