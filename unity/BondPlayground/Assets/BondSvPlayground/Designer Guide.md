@@ -76,4 +76,6 @@ go to Needle. `bash eng/needle-unity.sh remove` takes Needle out again; do not c
 - A command says *Needs confirm*: the issuer is not sure enough for that verb's risk. Press *Confirm pending*.
 - The HUD shows boxes but no text: someone added `com.unity.ugui` to the project. Remove it, or import
   *Window > TextMeshPro > Import TMP Essential Resources*.
-- `play_tl`, `place_aura` and `play_motion` are accepted but do nothing yet (bond issue #14).
+- `play_tl` plays a timeline only on an object with a **Bond Unit** (see `Assets/BondTimelineUnit/Designer Guide.md`);
+  without one it drives 8 numbered stand-ins you cannot see. `place_aura` and `play_motion` are accepted and rewind,
+  but they write into bond's own Gi and SA worlds, so nothing changes in the scene yet.

@@ -14,6 +14,6 @@ namespace Bond.Unity.SvLego
         [Tooltip("The Whistle speech model for Hold to talk: a file in Assets/StreamingAssets. Empty: no voice.")]
         public string WhistleModelFile = "whistle.cact";
         [Tooltip("Words Whistle should expect besides the cast's unit names: the verbs players say")]
-        public string[] SpokenWords = { "hit", "heal", "burn", "fire", "stun", "boost", "power", "undo", "attack", "strike" };
+        public string[] SpokenWords = { "hit", "heal", "burn", "fire", "stun", "boost", "power", "undo", "attack", "strike", "play", "stop", "timeline", "aura", "place", "motion", "animate" };
     }
 }
