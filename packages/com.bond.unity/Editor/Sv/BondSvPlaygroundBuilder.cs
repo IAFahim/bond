@@ -18,6 +18,8 @@ namespace Bond.Unity.SvLego.Editor
         public const string WordsFolder = "Assets/BondSvPlaygroundWords";
         public const string WordsScenePath = WordsFolder + "/BondSvPlaygroundWords.unity";
         public const string NeedleSettingsPath = WordsFolder + "/BondSvLegoNeedle.asset";
+        public const string PhysicsStagePath = SettingsFolder + "/BondPyStage.asset";
+        const string PhysicsStage = "Bond.Unity.Sv.Py.BondPyStageSettings, Bond.Unity.Sv.Py";
         const string PackageUssPath = "Packages/com.bond.unity/Runtime/UI/BondPanel.uss";
         const string NeedleComponent = "Bond.Unity.SvLego.BondSvLegoNeedle, Bond.Unity.SvLego.Needle";
         const string NeedleSettings = "Bond.Unity.SvLego.BondSvNeedleSettings, Bond.Unity.SvLego.Needle";
@@ -35,6 +37,8 @@ namespace Bond.Unity.SvLego.Editor
             string wordsPath = hasWords && !File.Exists(WordsScenePath) ? WordsScenePath : null;
             if (scenePath == null && wordsPath == null)
             {
+                EnsurePhysicsStage();
+                AssetDatabase.SaveAssets();
                 BondPlaygroundBuilder.InstallDesignerGuide(OutputFolder);
                 EditorSceneManager.OpenScene(hasWords && EditorSceneManager.GetActiveScene().path == WordsScenePath
                     ? WordsScenePath : ScenePath);
@@ -71,8 +75,21 @@ namespace Bond.Unity.SvLego.Editor
             BondPlaygroundBuilder.LoadOrCreatePanelSettings();
             LoadOrCreate(typeof(BondSvLegoWorldSettings), WorldSettingsPath);
             LoadOrCreate(typeof(BondSvLegoLook), LookPath);
+            EnsurePhysicsStage();
             AssetDatabase.SaveAssets();
             BondPlaygroundBuilder.EnsureUrpIfInstalled();
+        }
+
+        static void EnsurePhysicsStage()
+        {
+            Type stageType = Type.GetType(PhysicsStage);
+            var world = AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(WorldSettingsPath);
+            if (stageType == null || world == null) return;
+            BondPlaygroundBuilder.EnsureFolder(OutputFolder, "Settings");
+            ScriptableObject stage = LoadOrCreate(stageType, PhysicsStagePath);
+            if (world.PhysicsStage != null) return;
+            world.PhysicsStage = stage;
+            EditorUtility.SetDirty(world);
         }
 
         static void BuildScenes(string scenePath, string wordsPath, Type needleComponent, Type needleSettings)

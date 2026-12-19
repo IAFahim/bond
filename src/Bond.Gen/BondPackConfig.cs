@@ -31,6 +31,7 @@ namespace Bond.Gen
         public byte HostKind;
         public byte HostUndoKind;
         public byte HostGrant;
+        public int HostArg = -1;
         public string Stat;
         public string RevokesVerb;
         public int Min;
@@ -250,6 +251,7 @@ namespace Bond.Gen
                 HostKind = TryGetString(el, "hostKind", out string hk) ? ParseHostPort(hk) : (TryGetInt(el, "hostKind", out int hki) ? (byte)hki : (byte)0),
                 HostUndoKind = TryGetString(el, "hostUndoKind", out string huk) ? ParseHostPort(huk) : (TryGetInt(el, "hostUndoKind", out int huki) ? (byte)huki : (byte)0),
                 HostGrant = ParseHostGrant(el),
+                HostArg = TryGetInt(el, "hostArg", out int ha) ? ha : -1,
                 Stat = TryGetString(el, "stat", out string st) ? st : null,
                 RevokesVerb = TryGetString(el, "revokesVerb", out string rv) ? rv : null,
                 Min = TryGetInt(el, "min", out int min) ? min : 0,

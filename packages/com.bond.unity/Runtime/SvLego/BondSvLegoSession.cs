@@ -34,6 +34,7 @@ namespace Bond.Unity.SvLego
 
         readonly ushort armVerb;
         IBondSceneClips scene;
+        IBondBodyPlaces bodies;
         bool disposed;
 
         public BondSvLegoSession(BondSvLegoWorldSettings settings, global::Unity.Entities.World sceneWorld = null)
@@ -89,6 +90,7 @@ namespace Bond.Unity.SvLego
         }
 
         const string TlBridge = "Bond.Unity.Sv.Tl.BondSvTlBridge, Bond.Unity.Sv.Tl";
+        const string PyBridge = "Bond.Unity.Sv.Py.BondSvPyBridge, Bond.Unity.Sv.Py";
         const string GiBridge = "Bond.Unity.Sv.Gi.BondSvGiBridge, Bond.Unity.Sv.Gi";
 
         void AttachOptionalBridges(global::Unity.Entities.World sceneWorld, int[] unitSlots, float[] unitX, float[] unitY, int history)
@@ -100,6 +102,9 @@ namespace Bond.Unity.SvLego
             if (sceneWorld == null || !TryAttach(names, GiBridge, "CreateForScene", new object[] { sceneWorld, unitSlots, unitX, unitY, history, (Action<string>)Driver.Note }))
                 TryAttach(names, GiBridge, "Create", new object[] { unitSlots, unitX, unitY, history });
             TryAttach(names, "Bond.Unity.Sv.Sa.BondSvSaBridge, Bond.Unity.Sv.Sa", "Create", new object[] { unitSlots, history });
+            if (Settings.PhysicsStage != null && !TryAttach(names, PyBridge, "Create", new object[] { unitSlots, unitX, unitY, history, Settings.PhysicsStage }))
+                Driver.Note("no py physics: the Physics Stage is set, but the py bridge did not start (is com.iafahim.py installed?)");
+            bodies = Driver.FindBridge<IBondBodyPlaces>();
             if (sceneWorld != null)
                 TryAttach(names, "Bond.Unity.Sv.SaScene.BondSvSaSceneBridge, Bond.Unity.Sv.SaScene", "CreateForScene", new object[] { sceneWorld, unitSlots, history, Driver.Bridges, (Action<string>)Driver.Note });
             UseSceneMotions(Driver.FindBridge<IBondSceneMotions>());
@@ -163,6 +168,15 @@ namespace Bond.Unity.SvLego
         {
             entity = default;
             return scene != null && scene.TryGetEntity(unit, out entity);
+        }
+
+        public bool HasPhysics => bodies != null;
+
+        public bool TryGetBodyPlace(int unit, out UnityEngine.Vector3 position, out UnityEngine.Quaternion rotation)
+        {
+            position = default;
+            rotation = UnityEngine.Quaternion.identity;
+            return bodies != null && unit >= 0 && unit < Units.Count && bodies.TryGetPlace((uint)Units[unit].Slot, out position, out rotation);
         }
 
         public bool TakesClip(string verbName) => TryVerb(verbName, out ushort verb) && Names.TakesClip(verb);
@@ -236,6 +250,8 @@ namespace Bond.Unity.SvLego
             string on = cmd.Who == Who.MyTarget ? " on " + Units[Clamp(target)].Name : cmd.Who == Who.Me ? " on " + Units[Clamp(speaker)].Name : "";
             Driver.Note(IssuerNames[Math.Min(issuer, (ushort)3)] + " says " + verbName + (amount != 0 ? " " + amount : "") + (frames != 0 ? " for " + frames + " frames" : "")
                         + on + " at " + confidenceBp + " bp -> " + r.Verdict + (r.Verdict == Verdict.Accepted ? "" : " (" + r.Reason + ")"));
+            if (bodies == null && BondPorts.IsPy((byte)row->HostKind))
+                Driver.Note(verbName + " moves py bodies, and this session has none: install com.iafahim.py and set the world settings' Physics Stage.");
             return r;
         }
 

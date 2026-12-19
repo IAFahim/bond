@@ -31,6 +31,7 @@ esac
 sv_glue="SvBondSink.cs SvBondSource.cs SvStateReader.cs IHostBridge.cs BondDriver.cs"
 gi_glue="GiBondBridge.cs"
 sa_glue="SaMotionBridge.cs"
+py_glue="PyBondBridge.cs"
 
 sources() {
   (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
@@ -38,6 +39,7 @@ sources() {
   for f in $sv_glue; do printf 'Runtime/Sv/Glue/%s\n' "$f"; done
   for f in $gi_glue; do printf 'Runtime/SvGi/Glue/%s\n' "$f"; done
   for f in $sa_glue; do printf 'Runtime/SvSa/Glue/%s\n' "$f"; done
+  for f in $py_glue; do printf 'Runtime/SvPy/Glue/%s\n' "$f"; done
 }
 
 src_of() {
@@ -47,6 +49,7 @@ src_of() {
     Runtime/Sv/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/Sv/Glue/}" ;;
     Runtime/SvGi/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvGi/Glue/}" ;;
     Runtime/SvSa/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvSa/Glue/}" ;;
+    Runtime/SvPy/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvPy/Glue/}" ;;
     *) return 1 ;;
   esac
 }
@@ -96,8 +99,8 @@ sums() {
 
 if [ "$mode" = sync ]; then
   wanted=$(sources)
-  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author" "$dest/Runtime/Sv/Glue" "$dest/Runtime/SvGi/Glue" "$dest/Runtime/SvSa/Glue"
-  for area in Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue; do
+  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author" "$dest/Runtime/Sv/Glue" "$dest/Runtime/SvGi/Glue" "$dest/Runtime/SvSa/Glue" "$dest/Runtime/SvPy/Glue"
+  for area in Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue; do
     [ -d "$dest/$area" ] || continue
     (cd "$dest" && find "$area" -type f -name '*.cs' | sort) | while read -r present; do
       if ! printf '%s\n' "$wanted" | grep -qxF "$present"; then
@@ -141,7 +144,7 @@ done < "$dest/SHA256SUMS"
 
 extras=$(
   {
-    (cd "$dest" && { find Runtime/Core Runtime/Author -type f -not -name '*.meta'; find Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue -type f -not -name '*.meta'; } 2>/dev/null | sort)
+    (cd "$dest" && { find Runtime/Core Runtime/Author -type f -not -name '*.meta'; find Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue -type f -not -name '*.meta'; } 2>/dev/null | sort)
     cut -c 67- "$dest/SHA256SUMS" | sort
   } | sort | uniq -u
 )

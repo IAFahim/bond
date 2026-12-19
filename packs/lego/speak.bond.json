@@ -200,6 +200,77 @@
       "max": 127,
       "defaultAmount": 25,
       "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "launch",
+      "description": "Push a unit up with a py impulse, in thousandths of a newton-second",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "PyImpulse",
+      "hostArg": 1,
+      "paramName": "impulse",
+      "flags": [ "NeedsTarget" ],
+      "min": 1,
+      "max": 50000,
+      "defaultAmount": 5000,
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "shove",
+      "description": "Push a unit along x with a py impulse, in thousandths of a newton-second",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "PyImpulse",
+      "hostArg": 0,
+      "paramName": "impulse",
+      "flags": [ "NeedsTarget" ],
+      "min": -50000,
+      "max": 50000,
+      "defaultAmount": 3000,
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "phase",
+      "description": "Let a unit pass through every py body for a while",
+      "recipe": "HostGrant",
+      "risk": "Low",
+      "hostKind": "PySetEnable",
+      "hostUndoKind": "PySetEnable",
+      "flags": [ "NeedsTarget" ],
+      "min": 0,
+      "max": 0,
+      "defaultAmount": 0,
+      "maxFrames": 600,
+      "defaultFrames": 60,
+      "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "slow_time",
+      "description": "Run py physics at this many thousandths of normal speed for a while",
+      "recipe": "HostGrant",
+      "risk": "Medium",
+      "hostKind": "PySetTimeScale",
+      "hostUndoKind": "PySetTimeScale",
+      "paramName": "permille",
+      "min": 0,
+      "max": 4000,
+      "defaultAmount": 500,
+      "maxFrames": 600,
+      "defaultFrames": 120,
+      "who": [ "None" ]
+    },
+    {
+      "name": "teleport",
+      "description": "Move a unit to a py teleport anchor and stop it",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "PyTeleport",
+      "paramName": "anchor",
+      "flags": [ "NeedsTarget", "AmountAsHostId" ],
+      "min": 0,
+      "max": 3,
+      "defaultAmount": 0,
+      "who": [ "Me", "MyTarget" ]
     }
   ]
 }

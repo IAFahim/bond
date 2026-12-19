@@ -49,6 +49,9 @@ namespace Bond.Unity.SvLego
         [Tooltip("How many frames the HUD's Rewind and Back buttons go back. At most History Frames.")]
         [Min(1)] public int RewindButtonFrames = 30;
 
+        [Header("Physics (py)")]
+        [Tooltip("A BondPyStageSettings asset (Create > Bond > Py Stage Settings): the ground, the trigger pad, the teleport anchors and each unit's box. Used only when the py package (com.iafahim.py) is installed. Empty: no physics.")]
+        public ScriptableObject PhysicsStage;
         [Header("Saving rules")]
         [Tooltip("Where the HUD's Export armed rules button adds the armed rules, relative to the Unity project folder. The default is the Lego pack's rules.bond.json in the bond repo; run bash eng/gen-unity-lego.sh there to make them pack rules.")]
         public string ArmedRulesFile = "../../packs/lego/rules.bond.json";
@@ -70,6 +73,8 @@ namespace Bond.Unity.SvLego
             var problems = new List<string>();
             if (Cast.Count == 0) problems.Add("The cast is empty: the playground has no units to try rules on.");
             if (RewindButtonFrames > HistoryFrames) problems.Add("Rewind Button Frames is more than History Frames: the buttons go back " + HistoryFrames + " frames.");
+            if (PhysicsStage != null && PhysicsStage.GetType().FullName != "Bond.Unity.Sv.Py.BondPyStageSettings")
+                problems.Add("Physics Stage is a " + PhysicsStage.GetType().Name + ", not a BondPyStageSettings (Create > Bond > Py Stage Settings): no physics.");
             if (FastestStepsPerSecond < StepsPerSecond) problems.Add("Fastest Steps Per Second is below Steps Per Second: the slider cannot show the start speed.");
             return problems;
         }

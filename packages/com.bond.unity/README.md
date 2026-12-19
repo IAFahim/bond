@@ -522,6 +522,7 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/UI/` | HUD (`BondPanel.uxml`, `.uss`, `BondPanelController`). |
 | `Runtime/Timeline/` | Optional `BOND_TL_UNITY`-gated `tl.unity` track/clip (`BondCommandClip`), Burst `BondCueSystem`, and `BondTlHost : IHostOpHandler` with exact snapshot/restore. |
 | `Runtime/SvTl/`, `SvGi/`, `SvSa/` | Optional isolated host-library bridges (`Bond.Unity.Sv.Tl`, `Bond.Unity.Sv.Gi`, `Bond.Unity.Sv.Sa`), auto-attached by `BondSvLegoSession` with no cross-library coupling. |
+| `Runtime/SvPy/` | Optional (`com.iafahim.py` installed, `BOND_PY`) py physics bridge `Bond.Unity.Sv.Py`: `BondSvPyBridge` wraps the synced `PyBondBridge.cs` (ports 104 to 110, contact and trigger edges, py snapshots on rewind) and builds the stage from a `BondPyStageSettings` asset (ground, trigger pad, teleport anchors, one box per unit). `BondSvLegoSession` attaches it when the world settings' *Physics Stage* is set, and the playground draws each unit where its py body is. `bash eng/py-unity.sh` adds py to `unity/BondPlayground` (`remove` takes it out; never commit the manifest while it is in). |
 | `Runtime/SvSaScene/` | `Bond.Unity.Sv.SaScene` (with `com.sa.unity`): `play_motion` on a Bond Unit's own SA character, shown in its `ClipState` buffer. |
 | `Runtime/SvTl/BondTlStage.cs`, `BondTlClock.cs` | Rules on the scene's own timelines: the names, the requests, the clip edges and the snapshots; and the rate manager that lets tl run only the ticks Bond's frames allow. |
 | `Runtime/SvLego/BondUnitAuthoring.cs`, `Editor/Sv/BondUnit*.cs`, `Editor/SvTl/` | The *Bond Unit* component, its baker and Inspector, and *Bond > Build Timeline Unit Playground*. |
@@ -565,7 +566,7 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit` | Baked `[TlClip("Bond/Command")]` tracks admit via Burst `BondCueSystem` as `IssuerTimeline`, rewind on backward scrub, and replay without double-submitting. |
 | `BondCommandClipRegistersMenuStub` | `BondCommandClip` registers its Timeline `+` menu stub through `TlMenuStubFiles.Wanted()`. |
 | `SessionAutoAttachesTlGiAndSaBridges` | `BondSvLegoSession` attaches `BondSvTlBridge`, `BondSvGiBridge`, and `BondSvSaBridge` via reflection without cross-library references. |
-| `EveryLegoHostVerbIsTakenByABridgeAndAPortNoneTakesIsNot` | Each Lego verb's host port is taken by an attached bridge (`BondDriver.HostTakes`), `GiStamp` included, and `KernelSetParam` is not. |
+| `EveryLegoHostVerbIsTakenByABridgeAndAPortNoneTakesIsNot` | Each Lego verb's host port is taken by an attached bridge (`BondDriver.HostTakes`), `GiStamp` included, and `KernelSetParam` is not. py's ports (`launch`, `teleport`) are left to `Tests/EditModeSvPy`: without a *Physics Stage* no bridge takes them. |
 | `PlayTlDrivesTlUnityEntitiesRaisesClipEdgesAndRewindsExactly` | `play_tl` drives `tl.unity` entities, raises `ClipStart` edges into `sv`, rewinds prior to execution, and replays to the same hash and tick. |
 | `PlaceAuraDrivesGiEntitiesRaisesAreaEnterAndRewindsExactly` | `place_aura` drives `com.gi.entities`, raises `AreaEnter` into `sv`, and restores/replays its Gi world snapshot identically. |
 | `WithoutABondGiAuraInTheSceneAurasGoToBondsOwnField` | With no Bond Gi Aura in the scene world, the session attaches the private `BondSvGiBridge`. |
@@ -584,6 +585,15 @@ With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlG
 | `AnAuraPastGisLimitIsWrittenAsTheLimitAndSaidOnce` | The clip's gain plus the emitter's own past 16 is written as 16 and warned about once. |
 | `InfluenceClipsWithoutAnEmitterAreSaidOnce` | An object with Influence clips and no `GiEmitter` gets one Console warning naming it. |
 | `ATimelineGainPastGisSixteenIsClampedToItNotWrapped` | A timeline gain past Gi's ±16 is clamped to it, never wrapped, so the emitter's gain is the one Gi applies. |
+
+With `com.sv.unity.v4` and `com.iafahim.py` installed (`Tests/EditModeSvPy`):
+
+| Test | What it proves |
+|---|---|
+| `EveryUnitStandsOnThePyGroundOnItsRing` | With a *Physics Stage*, the session attaches the py bridge and every cast unit has a py body on the ground at its place. |
+| `LaunchLiftsTheTargetAndRewindPutsItBack` | `launch` (port 104) lifts only its target, and *Back* puts the body back. |
+| `TeleportToTheMiddleEntersThePadAndArmedTriggerRuleFires` | `teleport 0` (port 110) moves a unit into the trigger pad, and an armed `WHEN trigger Pad entered` rule fires. |
+| `NoStageNoPhysics` | Without a *Physics Stage* the session runs as before. |
 
 The Influence playground's wiring (`Tests/EditModeInfluence`, same packages):
 

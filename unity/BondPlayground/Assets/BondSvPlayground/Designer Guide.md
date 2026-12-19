@@ -55,6 +55,24 @@ without Play: set *Names from* to the sv Lego pack.
 Names you can use: inputs `HitButton`, `JumpButton`; events `LowHealth`, `Stunned`, `Dead`; values such as
 `Health`, `MaxHealth`, `Shield`, `Power`; the verbs on the buttons.
 
+## Physics (py)
+
+With py's Unity package in the project (`bash eng/py-unity.sh` in the bond repo, then *Bond > Build Sv Lego Playground*),
+each unit gets a py body: it stands on a ground, can be pushed, passes through a trigger pad in the middle and can be
+teleported. The bodies are drawn where py has them.
+
+| I want to change | Open | Field | Shows |
+|---|---|---|---|
+| use physics or not | `Settings/BondSvLegoWorld` | Physics Stage (empty: no physics) | on Reset |
+| ground size, unit box size and mass, gravity | `Settings/BondPyStage` | Ground, Unit bodies, World | on Reset |
+| where the pad is and how big | `Settings/BondPyStage` | Trigger pad | on Reset |
+| where `teleport N` sends a unit | `Settings/BondPyStage` | Teleport: Anchors (N is the index) | on Reset |
+
+Verbs: `launch` (up, in thousandths of a newton-second), `shove` (along x), `phase` (passes through everything for a
+while), `slow_time` (py runs at this many thousandths of normal speed for a while), `teleport N`.
+Rule names: `WHEN touch Ground starts` / `ends` (a unit lands on or leaves the ground), `WHEN trigger Pad entered` /
+`left`. Example: `WHEN trigger Pad entered THEN boost_power 50 for 120 frames`.
+
 ## Say it in words (Needle)
 
 Commands can also be typed as a sentence, the way a player would say them ("hit the beast for 30", "heal me",

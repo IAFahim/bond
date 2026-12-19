@@ -9,6 +9,11 @@ namespace Bond.Unity.Sv
         public int Index;
     }
 
+    public interface IBondBodyPlaces : IBondHostBridge
+    {
+        bool TryGetPlace(uint slot, out UnityEngine.Vector3 position, out UnityEngine.Quaternion rotation);
+    }
+
     public interface IBondSceneClips : IBondHostBridge
     {
         IReadOnlyList<string> ClipNames { get; }

@@ -42,6 +42,11 @@ namespace Bond.Lego
         RemoveAura = 14,
         MoveAura = 15,
         SetAuraGain = 16,
+        Launch = 17,
+        Shove = 18,
+        Phase = 19,
+        SlowTime = 20,
+        Teleport = 21,
     }
 
     public enum SayLane
@@ -107,6 +112,8 @@ namespace Bond.Lego
         ClipIntroClip = 5,
         ClipLoopClip = 6,
         AreaFireZone = 7,
+        TouchGround = 8,
+        TriggerPad = 9,
     }
 
     [NeedleTools]
@@ -144,6 +151,16 @@ namespace Bond.Lego
         void MoveAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
         [Tool("Change a placed Gi aura's strength")]
         void SetAuraGain([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 25);
+        [Tool("Push a unit up with a py impulse, in thousandths of a newton-second")]
+        void Launch([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int impulse = 5000);
+        [Tool("Push a unit along x with a py impulse, in thousandths of a newton-second")]
+        void Shove([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int impulse = 3000);
+        [Tool("Let a unit pass through every py body for a while")]
+        void Phase([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 60);
+        [Tool("Run py physics at this many thousandths of normal speed for a while")]
+        void SlowTime([Param("Magnitude")] int permille = 500, [Param("Duration in frames (0 for permanent)")] int frames = 120);
+        [Tool("Move a unit to a py teleport anchor and stop it")]
+        void Teleport([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int anchor = 0);
     }
 
     [NeedleTools]
@@ -390,6 +407,60 @@ namespace Bond.Lego
             Admit(cmd);
         }
 
+        public void Launch(SayWho who = SayWho.MyTarget, int impulse = 5000)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 17;
+            cmd.Who = (Who)who;
+            cmd.Amount = impulse;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void Shove(SayWho who = SayWho.MyTarget, int impulse = 3000)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 18;
+            cmd.Who = (Who)who;
+            cmd.Amount = impulse;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void Phase(SayWho who = SayWho.MyTarget, int amount = 0, int frames = 60)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 19;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            cmd.Frames = frames;
+            cmd.Presence |= Has.Frames;
+            Admit(cmd);
+        }
+
+        public void SlowTime(int permille = 500, int frames = 120)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 20;
+            cmd.Who = Who.None;
+            cmd.Amount = permille;
+            cmd.Presence |= Has.Amount;
+            cmd.Frames = frames;
+            cmd.Presence |= Has.Frames;
+            Admit(cmd);
+        }
+
+        public void Teleport(SayWho who = SayWho.MyTarget, int anchor = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 21;
+            cmd.Who = (Who)who;
+            cmd.Amount = anchor;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
         public void RuleWhen(SayTrigger trigger, bool ends = false)
         {
             EdgeKind kind;
@@ -404,6 +475,8 @@ namespace Bond.Lego
                 case 5: kind = ends ? EdgeKind.ClipEnd : EdgeKind.ClipStart; id = 1; break;
                 case 6: kind = ends ? EdgeKind.ClipEnd : EdgeKind.ClipStart; id = 2; break;
                 case 7: kind = ends ? EdgeKind.AreaLeave : EdgeKind.AreaEnter; id = 0; break;
+                case 8: kind = ends ? EdgeKind.ContactLeave : EdgeKind.ContactEnter; id = 0; break;
+                case 9: kind = ends ? EdgeKind.TriggerLeave : EdgeKind.TriggerEnter; id = 0; break;
                 default: LastRuleReason = RuleReason.BadTrigger; return;
             }
             LastRuleReason = Draft.When(kind, id);

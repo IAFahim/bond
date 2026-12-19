@@ -88,6 +88,8 @@ namespace Bond.Gen
                     var st = schema.FindByName(ValueClass.Stat, s.Stat) ?? schema.FindByName(ValueClass.Intrinsic, s.Stat);
                     row.A = (ushort)st.Id;
                 }
+                else if (s.HostArg >= 0)
+                    row.A = (ushort)s.HostArg;
                 if (!string.IsNullOrEmpty(s.RevokesVerb))
                     row.RevokesVerb = (ushort)emitted.VerbIndexByName[s.RevokesVerb];
                 if (((byte)row.HostKind >= BondPorts.GiPlace && (byte)row.HostKind <= BondPorts.GiMove) || (byte)row.HostKind == BondPorts.GiStamp)
