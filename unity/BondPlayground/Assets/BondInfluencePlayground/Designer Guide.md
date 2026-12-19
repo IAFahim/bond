@@ -51,6 +51,29 @@ its Gi Sensor.
 A missing reference on a spawner or follower is an error in the Console that names what to assign; that object then
 bakes nothing.
 
+## Tell the Leader what to do (Bond)
+
+*Bond > Build Influence Playground with Bond* makes `Influence Playground with Bond.unity` next to the other scene.
+It is the same field and crowd, plus Bond's HUD: the Leader is unit **leader** of the Lego cast (a **Bond Unit** on
+the Leader in `Bond/Influence Bond Objects`), so rules and verbs can play its timelines by name.
+
+1. Press Play. Click **leader** in the list of units on the left.
+2. Press **Arm rule** on the right: the box holds `When HitButton is pressed, then play_tl Scatter.`
+3. Press **Press HitButton**. The Leader plays **Scatter** for 3 seconds: its Aura clip adds -32 to the walk's pull,
+   so the Leader pushes and the crowd scatters, then gathers again.
+4. Pick **Pull Hard** under *Timeline (play_tl, stop_tl)* and press **play_tl**: it adds 16 for 6 seconds, so the
+   Leader pulls on the fourth side too, where its own timeline lets go. **Leader Timeline** restarts the walk.
+
+| I want to change | Open | Field |
+|---|---|---|
+| how hard Scatter pushes, how long | `Bond/Scatter`, track **Pull the crowd** | the Aura clip's Gain and length |
+| how hard Pull Hard pulls, how long | `Bond/Pull Hard` | the same |
+| which timelines Bond can play on the Leader | the Leader in `Bond/Influence Bond Objects` | **Tl Also Plays** |
+| which unit the Leader is, the rule in the box | `Bond/Influence Bond World` | Cast, HUD starts with |
+
+Rewind and Back move the Leader and its pull back, but not the followers or the marks already in the field: Gi
+is not rewound here.
+
 ## How the pieces fit
 
 | Piece | Made of | Job |

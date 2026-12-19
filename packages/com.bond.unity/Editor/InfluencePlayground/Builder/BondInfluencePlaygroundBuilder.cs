@@ -38,7 +38,7 @@ namespace Bond.Influence.Playground.Editor
         public const string FollowerPrefabPath = CrowdFolder + "/Follower.prefab";
         public const string FollowerMaterialPath = CrowdFolder + "/Follower.mat";
         const string LitShader = "Universal Render Pipeline/Lit";
-        const int TicksPerSecond = 60;
+        public const int TicksPerSecond = 60;
 
         [MenuItem("Bond/Build Influence Playground")]
         public static void BuildAndOpen()
@@ -338,14 +338,14 @@ namespace Bond.Influence.Playground.Editor
             return timeline;
         }
 
-        static TlTrack Track(TimelineAsset timeline, string name, TlClipData template)
+        public static TlTrack Track(TimelineAsset timeline, string name, TlClipData template)
         {
             var track = timeline.CreateTrack<TlTrack>(null, name);
             track.Template = template;
             return track;
         }
 
-        static T Clip<T>(TlTrack track, int startTick, int endTick, string name) where T : TlClipData
+        public static T Clip<T>(TlTrack track, int startTick, int endTick, string name) where T : TlClipData
         {
             var clip = track.CreateClip<TlClip>();
             clip.displayName = name;
@@ -355,7 +355,7 @@ namespace Bond.Influence.Playground.Editor
             return (T)((TlClip)clip.asset).Data;
         }
 
-        static AnimationCurve Curve(params float[] timeValuePairs)
+        public static AnimationCurve Curve(params float[] timeValuePairs)
         {
             var keys = new Keyframe[timeValuePairs.Length / 2];
             for (var i = 0; i < keys.Length; i++)
@@ -381,7 +381,7 @@ namespace Bond.Influence.Playground.Editor
             return material;
         }
 
-        static void BuildObjectsScene(GiProfile profile, BondCrowdSettings crowd, GameObject leaderPrefab, string objectsPath)
+        public static void BuildObjectsScene(GiProfile profile, BondCrowdSettings crowd, GameObject leaderPrefab, string objectsPath, Action<GameObject> dressLeader = null)
         {
             var grid = profile.Grids[0];
             var centre = grid.Origin + new Vector2(grid.Size, grid.Size) * 0.5f;
@@ -392,6 +392,7 @@ namespace Bond.Influence.Playground.Editor
             spawner.Crowd = crowd;
             var leader = (GameObject)PrefabUtility.InstantiatePrefab(leaderPrefab, objects);
             leader.transform.position = new Vector3(centre.x, leader.transform.position.y, centre.y);
+            dressLeader?.Invoke(leader);
             if (!EditorSceneManager.SaveScene(objects, objectsPath))
                 throw new IOException("Could not save " + objectsPath);
         }

@@ -251,6 +251,17 @@ Set it back to 8.
 Every other setting (the crowd size, how far the pull reaches, how far apart followers keep, colours) is in
 that folder's [`Designer Guide.md`](../../unity/BondPlayground/Assets/BondInfluencePlayground/Designer%20Guide.md).
 
+#### Bond tells the Leader what to do
+
+With sv installed too, **Bond > Build Influence Playground with Bond** makes
+`Assets/BondInfluencePlayground/Influence Playground with Bond.unity`: the same Leader and crowd with the sv
+playground's HUD. The Leader carries a **Bond Unit** (unit `leader`) and **Tl Also Plays** with two more
+timelines, **Scatter** (an Aura of -32 for 3 s) and **Pull Hard** (16 for 6 s). Aura gains add up while
+timelines play, so `When HitButton is pressed, then play_tl Scatter.` turns the pull into a push, and the
+HUD's play_tl starts any of the three by name. The Bond clock runs every tl timeline in that world (see
+"Rules play your own timelines"); Gi and the followers are not rewound with it. Steps are in that folder's
+Designer Guide.
+
 #### 3. Build it yourself, from an empty scene
 
 These are the steps **Bond > Build Influence Playground** runs in code (`BondInfluencePlaygroundBuilder`).
