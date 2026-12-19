@@ -38,6 +38,10 @@ namespace Bond.Integration.Tests.Generated
         RevokeAll = 10,
         ArmReactor = 11,
         StopTl = 12,
+        StopMotion = 13,
+        RemoveAura = 14,
+        MoveAura = 15,
+        SetAuraGain = 16,
     }
 
     public enum SayLane
@@ -123,7 +127,7 @@ namespace Bond.Integration.Tests.Generated
         [Tool("Place a Gi influence stamp")]
         void PlaceAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
         [Tool("Play an SA.Animation clip")]
-        void PlayMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0);
+        void PlayMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Duration in frames (0 for permanent)")] int frames = 0);
         [Tool("Revoke power buffs")]
         void RevokePower([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget);
         [Tool("Undo last command")]
@@ -132,6 +136,14 @@ namespace Bond.Integration.Tests.Generated
         void RevokeAll();
         [Tool("Stop a tl timeline")]
         void StopTl([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 1);
+        [Tool("Stop an SA.Animation clip")]
+        void StopMotion([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0);
+        [Tool("Remove a placed Gi aura")]
+        void RemoveAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0);
+        [Tool("Move a placed Gi aura")]
+        void MoveAura([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 0, [Param("Grid/world X coordinate")] int x = 0, [Param("Grid/world Y coordinate")] int y = 0);
+        [Tool("Change a placed Gi aura's strength")]
+        void SetAuraGain([global::Needle.Arg(Inferred = true), Param("Who this targets")] SayWho who = SayWho.MyTarget, [Param("Magnitude")] int amount = 25);
     }
 
     [NeedleTools]
@@ -286,13 +298,15 @@ namespace Bond.Integration.Tests.Generated
             Admit(cmd);
         }
 
-        public void PlayMotion(SayWho who = SayWho.MyTarget, int amount = 0)
+        public void PlayMotion(SayWho who = SayWho.MyTarget, int amount = 0, int frames = 0)
         {
             BondCommand cmd = default;
             cmd.Verb = 7;
             cmd.Who = (Who)who;
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;
+            cmd.Frames = frames;
+            cmd.Presence |= Has.Frames;
             Admit(cmd);
         }
 
@@ -324,6 +338,52 @@ namespace Bond.Integration.Tests.Generated
         {
             BondCommand cmd = default;
             cmd.Verb = 12;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void StopMotion(SayWho who = SayWho.MyTarget, int amount = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 13;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void RemoveAura(SayWho who = SayWho.MyTarget, int amount = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 14;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Admit(cmd);
+        }
+
+        public void MoveAura(SayWho who = SayWho.MyTarget, int amount = 0, int x = 0, int y = 0)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 15;
+            cmd.Who = (Who)who;
+            cmd.Amount = amount;
+            cmd.Presence |= Has.Amount;
+            Context.NoPlace = x == 0 && y == 0 ? (byte)1 : (byte)0;
+            Context.PlaceX = x;
+            Context.PlaceY = y;
+            cmd.Arg0 = unchecked((uint)x);
+            cmd.Arg1 = unchecked((uint)y);
+            cmd.Presence |= Has.Arg0 | Has.Arg1;
+            Admit(cmd);
+        }
+
+        public void SetAuraGain(SayWho who = SayWho.MyTarget, int amount = 25)
+        {
+            BondCommand cmd = default;
+            cmd.Verb = 16;
             cmd.Who = (Who)who;
             cmd.Amount = amount;
             cmd.Presence |= Has.Amount;

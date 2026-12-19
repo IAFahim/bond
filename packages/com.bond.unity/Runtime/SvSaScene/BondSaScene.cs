@@ -6,6 +6,7 @@ using Bond.Unity.Sv.Sa;
 using SA;
 using Sv.Bond;
 using Unity.Burst;
+using Unity.Burst.Intrinsics;
 using Unity.Collections;
 using Unity.Entities;
 using PortableClip = SA.Animation.ClipIndex;
@@ -28,18 +29,49 @@ namespace Bond.Unity.Sv.SaScene
     [UpdateBefore(typeof(CpuPoseSystem))]
     public partial struct BondSaClipsShownSystem : ISystem
     {
-        [BurstCompile]
-        public void OnUpdate(ref SystemState state) =>
-            state.Dependency = new ShowBondClipsJob().ScheduleParallel(state.Dependency);
+        EntityQuery charactersShowingBondClips;
+        BufferTypeHandle<BondSaClip> clipsBondPlaysHandle;
+        BufferTypeHandle<ClipState> clipsTheRigShowsHandle;
+
+        public void OnCreate(ref SystemState state)
+        {
+            charactersShowingBondClips = state.GetEntityQuery(ComponentType.ReadOnly<BondSaClip>(), ComponentType.ReadWrite<ClipState>());
+            clipsBondPlaysHandle = state.GetBufferTypeHandle<BondSaClip>(true);
+            clipsTheRigShowsHandle = state.GetBufferTypeHandle<ClipState>();
+            state.RequireForUpdate(charactersShowingBondClips);
+        }
 
         [BurstCompile]
-        partial struct ShowBondClipsJob : IJobEntity
+        public void OnUpdate(ref SystemState state)
         {
-            void Execute(in DynamicBuffer<BondSaClip> clipsBondPlays, ref DynamicBuffer<ClipState> clipsTheRigShows)
+            clipsBondPlaysHandle.Update(ref state);
+            clipsTheRigShowsHandle.Update(ref state);
+            state.Dependency = new ShowBondClipsJob
             {
-                clipsTheRigShows.Clear();
-                for (int i = 0; i < clipsBondPlays.Length; i++)
-                    clipsTheRigShows.Add(clipsBondPlays[i].Value);
+                ClipsBondPlays = clipsBondPlaysHandle,
+                ClipsTheRigShows = clipsTheRigShowsHandle,
+            }.ScheduleParallel(charactersShowingBondClips, state.Dependency);
+        }
+
+        [BurstCompile]
+        struct ShowBondClipsJob : IJobChunk
+        {
+            [ReadOnly] public BufferTypeHandle<BondSaClip> ClipsBondPlays;
+            public BufferTypeHandle<ClipState> ClipsTheRigShows;
+
+            public void Execute(in ArchetypeChunk chunk, int unfilteredChunkIndex, bool useEnabledMask, in v128 chunkEnabledMask)
+            {
+                var clipsBondPlaysPerEntity = chunk.GetBufferAccessorRO(ref ClipsBondPlays);
+                var clipsTheRigShowsPerEntity = chunk.GetBufferAccessor(ref ClipsTheRigShows);
+                var entities = new ChunkEntityEnumerator(useEnabledMask, chunkEnabledMask, chunk.Count);
+                while (entities.NextEntityIndex(out int entityInChunk))
+                {
+                    var clipsBondPlays = clipsBondPlaysPerEntity[entityInChunk];
+                    var clipsTheRigShows = clipsTheRigShowsPerEntity[entityInChunk];
+                    clipsTheRigShows.Clear();
+                    for (int i = 0; i < clipsBondPlays.Length; i++)
+                        clipsTheRigShows.Add(clipsBondPlays[i].Value);
+                }
             }
         }
     }

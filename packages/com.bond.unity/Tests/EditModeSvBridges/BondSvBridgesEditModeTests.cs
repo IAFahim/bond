@@ -264,6 +264,28 @@ namespace Bond.Unity.SvBridges.Tests.EditMode
         }
 
         [Test]
+        public void UndoStopsTheMotionAndRemoveAuraTakesTheAuraAway()
+        {
+            using var s = NewSession();
+            var sa = s.Driver.FindBridge<BondSvSaBridge>();
+            var gi = s.Driver.FindBridge<BondSvGiBridge>();
+            const int unit = 2;
+            int slot = s.Units[unit].Slot;
+
+            Assert.That(s.Say("play_motion", unit, 1, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            Assert.That(s.Say("place_aura", unit, 0, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            for (int i = 0; i < 3; i++) s.Step();
+            Assert.That(sa.State.IsPlaying(slot, 1), Is.True);
+            Assert.That(gi.State.QuerySlot(slot), Is.GreaterThan(0));
+
+            Assert.That(s.Say("remove_aura", unit, 0, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            Assert.That(s.Say("undo", unit, 0, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            for (int i = 0; i < 3; i++) s.Step();
+            Assert.That(sa.State.IsPlaying(slot, 1), Is.False);
+            Assert.That(gi.State.QuerySlot(slot), Is.EqualTo(0));
+        }
+
+        [Test]
         public void MultiLibraryEcsRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond()
         {
             using var world = new World("bond-multi-lib-ecs-test");

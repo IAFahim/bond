@@ -64,13 +64,42 @@ namespace Bond.Unity.SvNeedle.Tests
             Assert.That(none.Verdict, Is.EqualTo(Verdict.Rejected));
         }
 
+        static BondGeneratedRuleCommand RuleCall(string tool, string argumentsJson)
+        {
+            Assert.That(BondGeneratedRuleCommands.TryBind(new FunctionCall(tool, argumentsJson), out BondGeneratedRuleCommand command), Is.True, tool + " " + argumentsJson);
+            return command;
+        }
+
+        [Test]
+        public void ARuleSaidInPartsIsReadBackAndArmedOnConfirm()
+        {
+            using var s = new BondSvLegoSession(ScriptableObject.CreateInstance<BondSvLegoWorldSettings>());
+            var readBack = new List<string>();
+            var sink = default(BondSaySink);
+            BondSvLegoSpeech.SpeakRule(s, ref sink, new[] { RuleCall("rule_when", "{\"trigger\":\"input_jump_button\"}") }, 0.9f, BondSvLegoSession.Designer, readBack);
+            BondSvLegoSpeech.SpeakRule(s, ref sink, new[] { RuleCall("rule_then", "{\"verb\":\"heal\",\"amount\":15}") }, 0.9f, BondSvLegoSession.Designer, readBack);
+            BondSvLegoSpeech.SpeakRule(s, ref sink, new[] { RuleCall("rule_done", "{}") }, 0.9f, BondSvLegoSession.Designer, readBack);
+            Assert.That(readBack[0], Does.Contain("added to the rule"), readBack[0]);
+            Assert.That(readBack[2], Does.Contain("rule ready: WHEN input JumpButton THEN heal 15"), readBack[2]);
+            Assert.That(s.ArmedRules(), Is.Empty, "nothing is armed before confirm");
+
+            AdmitResult armed = BondSvLegoSpeech.SpeakRule(s, ref sink, new[] { RuleCall("rule_confirm", "{}") }, 0.9f, BondSvLegoSession.Designer, readBack);
+            Assert.That(armed.Verdict, Is.EqualTo(Verdict.Accepted), readBack[3]);
+            Assert.That(s.ArmedRules().Count, Is.EqualTo(1));
+            Assert.That(s.ArmedRules()[0].Text, Does.StartWith("WHEN input JumpButton THEN heal 15"));
+
+            readBack.Clear();
+            BondSvLegoSpeech.SpeakRule(s, ref sink, new[] { RuleCall("rule_when", "{\"trigger\":\"event_low_health\"}"), RuleCall("rule_cancel", "{}"), RuleCall("rule_done", "{}") }, 0.9f, BondSvLegoSession.Designer, readBack);
+            Assert.That(readBack[2], Does.Contain("not finished"), readBack[2]);
+        }
+
         [Test]
         public void ThePlayerSchemaHasEveryPlayerVerbAndNoRuleTools()
         {
             string schema = System.Text.Encoding.UTF8.GetString(BondGeneratedCommands.Schema.ToArray());
-            Assert.That(BondGeneratedCommands.ToolCount, Is.EqualTo(12));
+            Assert.That(BondGeneratedCommands.ToolCount, Is.EqualTo(16));
             Assert.That(schema, Does.Not.Contain("rule_"));
-            foreach (string verb in new[] { "hit", "heal", "fire_hit", "boost_power", "stun", "undo", "play_tl", "stop_tl" })
+            foreach (string verb in new[] { "hit", "heal", "fire_hit", "boost_power", "stun", "undo", "play_tl", "stop_tl", "stop_motion", "remove_aura", "move_aura", "set_aura_gain" })
                 Assert.That(schema, Does.Contain("\"" + verb + "\""), verb);
         }
     }

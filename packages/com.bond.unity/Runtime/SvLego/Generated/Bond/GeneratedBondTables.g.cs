@@ -6,20 +6,20 @@ namespace Bond.Lego
     public unsafe sealed class BondGeneratedTables : IDisposable
     {
         public const ulong GeneratedPackHash = 0x9A043301EA06000EUL;
-        public const ulong GeneratedBondHash = 0x62427A32F1169F36UL;
-        public const int GeneratedVerbCount = 13;
+        public const ulong GeneratedBondHash = 0xD3704C47E3FD5553UL;
+        public const int GeneratedVerbCount = 17;
         public const int GeneratedCausedEdgeCount = 6;
 
         public BondTables Tables;
 
         public BondGeneratedTables()
         {
-            int vCount = 13;
+            int vCount = 17;
             Tables.Verbs = (VerbRow*)Mem.Alloc((long)vCount * sizeof(VerbRow));
-            Tables.VerbCount = 13;
+            Tables.VerbCount = 17;
             Tables.IssuerClass = (byte*)Mem.Alloc(256);
             Tables.PackHash = 0x9A043301EA06000EUL;
-            Tables.BondHash = 0x62427A32F1169F36UL;
+            Tables.BondHash = 0xD3704C47E3FD5553UL;
             Tables.CausedEdges = (uint*)Mem.Alloc(6L * sizeof(uint));
             Tables.CausedEdgeCount = 6;
 
@@ -482,7 +482,7 @@ namespace Bond.Lego
             };
             Tables.Verbs[7] = new VerbRow
             {
-                Recipe = Recipe.HostOp,
+                Recipe = Recipe.HostGrant,
                 Risk = RiskClass.Low,
                 IssuerClasses = 0xFFFF,
                 WhoMask = 0x0006,
@@ -494,7 +494,7 @@ namespace Bond.Lego
                 DefaultShape = 0,
                 Layer = 0,
                 HostKind = (OpKind)80,
-                HostUndoKind = (OpKind)0,
+                HostUndoKind = (OpKind)82,
                 A = 0,
                 RevokesVerb = 0,
                 Min = 0,
@@ -635,6 +635,114 @@ namespace Bond.Lego
                 Min = 1,
                 Max = 8,
                 DefaultAmount = 1,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[13] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)66,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)82,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = 0,
+                Max = 8,
+                DefaultAmount = 0,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[14] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)2,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)74,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = 0,
+                Max = 1000000,
+                DefaultAmount = 0,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[15] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)10,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)73,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = 0,
+                Max = 1000000,
+                DefaultAmount = 0,
+                MaxFrames = 36000,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[16] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)2,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)76,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = -127,
+                Max = 127,
+                DefaultAmount = 25,
                 MaxFrames = 36000,
                 DefaultFrames = 0,
                 MaxTargets = 16,
