@@ -90,7 +90,7 @@ namespace Bond.Gen
                 }
                 if (!string.IsNullOrEmpty(s.RevokesVerb))
                     row.RevokesVerb = (ushort)emitted.VerbIndexByName[s.RevokesVerb];
-                if ((byte)row.HostKind >= BondPorts.GiPlace && (byte)row.HostKind <= BondPorts.GiMove)
+                if (((byte)row.HostKind >= BondPorts.GiPlace && (byte)row.HostKind <= BondPorts.GiMove) || (byte)row.HostKind == BondPorts.GiStamp)
                     row.Flags |= VerbFlags.WithPlace;
 
                 tables.Verbs[i] = row;

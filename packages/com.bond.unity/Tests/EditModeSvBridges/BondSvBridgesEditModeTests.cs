@@ -1,3 +1,4 @@
+using Bond;
 using System.Collections.Generic;
 using Bond.Lego;
 using Bond.Unity.Sv;
@@ -105,6 +106,24 @@ namespace Bond.Unity.SvBridges.Tests.EditMode
             Assert.That(s.Driver.FindBridge<BondSvTlBridge>(), Is.Not.Null);
             Assert.That(s.Driver.FindBridge<BondSvGiBridge>(), Is.Not.Null);
             Assert.That(s.Driver.FindBridge<BondSvSaBridge>(), Is.Not.Null);
+        }
+
+        [Test]
+        public void EveryLegoHostVerbIsTakenByABridgeAndAPortNoneTakesIsNot()
+        {
+            using var s = NewSession();
+            for (int v = 0; v < s.Verbs.Count; v++)
+            {
+                ushort verb = (ushort)v;
+                Recipe recipe = s.RecipeOf(verb);
+                if (recipe != Recipe.HostOp && recipe != Recipe.HostGrant) continue;
+                unsafe
+                {
+                    Assert.That(s.Driver.HostTakes((byte)s.Tables.Tables.Verbs[v].HostKind), Is.True, s.Verbs[v]);
+                }
+            }
+            Assert.That(s.Driver.HostTakes(BondPorts.KernelSetParam), Is.False);
+            Assert.That(s.Driver.HostTakes(BondPorts.GiStamp), Is.True);
         }
 
         [Test]

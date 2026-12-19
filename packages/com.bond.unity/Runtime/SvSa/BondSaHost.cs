@@ -65,6 +65,8 @@ namespace Bond.Unity.Sv.Sa
 
         public string Name => "com.sa.motion.unity";
 
+        public bool Takes(byte kind) => kind >= BondPorts.SaPlayClip && kind <= BondPorts.SaSetSpeed;
+
         [UnityEngine.Scripting.Preserve]
 
         public static IBondHostBridge Create(int[] unitSlots, int historyFrames)
