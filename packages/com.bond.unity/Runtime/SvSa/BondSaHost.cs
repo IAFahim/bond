@@ -88,7 +88,7 @@ namespace Bond.Unity.Sv.Sa
 
         public void CaptureSnapshot(uint frame) => State.CaptureSnapshot(frame);
 
-        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.Step(deltaTime, outEdges);
+        public void Step(uint frame, float deltaTime, List<Edge> outEdges) => State.StepForBond(deltaTime, outEdges);
 
         public bool RestoreSnapshot(uint frame) => State.RestoreSnapshot(frame);
 

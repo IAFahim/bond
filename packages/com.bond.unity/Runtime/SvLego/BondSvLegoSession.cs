@@ -300,7 +300,7 @@ namespace Bond.Unity.SvLego
 
         string ClipProblem(ref ReactorDef def)
         {
-            if (def.Edge == EdgeKind.ClipStart || def.Edge == EdgeKind.ClipEnd)
+            if ((def.Edge == EdgeKind.ClipStart || def.Edge == EdgeKind.ClipEnd) && !BondPorts.IsSaClipEdge(def.EdgeId))
                 if (BondSceneClips.IndexOf(def.EdgeId, SceneClips.Count) < 0) return NotInScene(def.EdgeId);
             for (int i = 0; i < def.EffectCount; i++)
             {
