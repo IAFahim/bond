@@ -23,7 +23,7 @@ namespace Bond.Unity.SvLego
         public string LastHeard { get; private set; } = "";
         public int Answers { get; private set; }
         public bool Ready => host != null;
-        public bool Waiting => waitingForTicket || transcription != null;
+        public bool Waiting => waitingForTicket || waitingForRuleTicket || transcription != null;
         public bool CanListen => whistle != null;
         public bool Talking => talking;
         public readonly List<string> LastReadBack = new List<string>();
@@ -33,6 +33,12 @@ namespace Bond.Unity.SvLego
         byte[] queryBytes;
         ulong ticket;
         bool waitingForTicket;
+        NeedleHost ruleHost;
+        NeedleChannel ruleChannel;
+        ulong ruleTicket;
+        bool waitingForRuleTicket;
+        BondSaySink ruleSink;
+        Toggle rulesToggle;
         BondSvLegoPanel hudItIsShownOn;
         Label statusLabel;
         VisualElement readBackBox;
@@ -195,6 +201,39 @@ namespace Bond.Unity.SvLego
             Status = "Needle is ready: type what should happen and press Say";
         }
 
+        public bool SpeaksRules { get; private set; }
+
+        public void SpeakRules(bool rules)
+        {
+            if (rules && host != null && ruleHost == null)
+            {
+                var starting = new NeedleHost();
+                try
+                {
+                    ruleChannel = starting.StartTyped<BondGeneratedRuleSink, BondGeneratedRuleCommand>(new HostOptions
+                    {
+                        ModelPath = Path.Combine(Application.streamingAssetsPath, Settings.ModelFile ?? ""),
+                        ToolsJson = Encoding.UTF8.GetString(BondGeneratedRuleCommands.Schema.ToArray()),
+                        StatelessQueries = true,
+                        Session = new NeedleOptions
+                        {
+                            Threading = ThreadPolicy.Game.WithThreads(Mathf.Clamp(Settings.Threads, 1, 4)),
+                            RetrievalTopK = BondGeneratedRuleCommands.ToolCount,
+                        },
+                    });
+                    ruleHost = starting;
+                }
+                catch (Exception failed)
+                {
+                    starting.Dispose();
+                    Status = "Needle could not start for rules: " + failed.Message;
+                }
+            }
+            SpeaksRules = rules && ruleHost != null;
+            if (rulesToggle != null) rulesToggle.SetValueWithoutNotify(SpeaksRules);
+            if (SpeaksRules) Status = "Say a rule one part at a time: when, if, then, done, then confirm";
+        }
+
         public bool Say(string sentence)
         {
             if (host == null || string.IsNullOrWhiteSpace(sentence)) return false;
@@ -204,9 +243,16 @@ namespace Bond.Unity.SvLego
                 return false;
             }
             int length = Encoding.UTF8.GetBytes(sentence, 0, sentence.Length, queryBytes, 0);
+            LastHeard = sentence;
+            if (SpeaksRules)
+            {
+                if (waitingForRuleTicket) ruleHost.Cancel(ruleTicket);
+                waitingForRuleTicket = ruleChannel.TrySubmitQuery(new ReadOnlySpan<byte>(queryBytes, 0, length), out ruleTicket);
+                Status = waitingForRuleTicket ? "Needle is reading a rule in: " + sentence : "Needle is busy; try again";
+                return waitingForRuleTicket;
+            }
             if (waitingForTicket) host.Cancel(ticket);
             waitingForTicket = channel.TrySubmitQuery(new ReadOnlySpan<byte>(queryBytes, 0, length), out ticket);
-            LastHeard = sentence;
             Status = waitingForTicket ? "Needle is thinking about: " + sentence : "Needle is busy; try again";
             return waitingForTicket;
         }
@@ -225,6 +271,22 @@ namespace Bond.Unity.SvLego
             readBackVersion++;
             Status = result.Verdict == Verdict.NeedsConfirm ? "Needs confirm: press Confirm pending (left)"
                 : result.Verdict == Verdict.Accepted ? "Done" : "Refused: " + result.Reason;
+            return result;
+        }
+
+        public AdmitResult HearRule(string sentence, ReadOnlySpan<BondGeneratedRuleCommand> calls, float confidence)
+        {
+            LastHeard = sentence ?? "";
+            LastReadBack.Clear();
+            BondSvLegoSession session = Playground.Session;
+            if (session == null)
+            {
+                Status = "The playground is not running";
+                return default;
+            }
+            AdmitResult result = BondSvLegoSpeech.SpeakRule(session, ref ruleSink, calls, confidence, Playground.Issuer, LastReadBack);
+            readBackVersion++;
+            Status = result.Verdict == Verdict.NeedsConfirm ? "Needs confirm: say confirm, or press Confirm pending (left)" : "Say the next part of the rule";
             return result;
         }
 
@@ -254,6 +316,27 @@ namespace Bond.Unity.SvLego
                     }
                 }
             }
+            if (ruleHost != null)
+            {
+                while (ruleChannel.TryReceive(out ChannelReply reply))
+                {
+                    if (!waitingForRuleTicket || reply.Ticket != ruleTicket) continue;
+                    waitingForRuleTicket = false;
+                    Answers++;
+                    if (reply.Reply.HasCalls)
+                    {
+                        ReadOnlySpan<BondGeneratedRuleCommand> calls = MemoryMarshal.Cast<byte, BondGeneratedRuleCommand>(Utf8.AsSpan(ref reply.Calls, reply.Reply.Utf8Length));
+                        HearRule(LastHeard, calls, reply.Reply.Confidence);
+                    }
+                    else
+                    {
+                        LastReadBack.Clear();
+                        LastReadBack.Add("Needle made no rule clause (" + reply.Reply.Status + (reply.Reply.Failure != FailureReason.None ? ", " + reply.Reply.Failure : "") + ")");
+                        readBackVersion++;
+                        Status = "Try other words";
+                    }
+                }
+            }
             RefreshHud();
         }
 
@@ -274,6 +357,9 @@ namespace Bond.Unity.SvLego
             say.AddToClassList("bond-btn-primary");
             row.Add(sentenceField);
             row.Add(say);
+            rulesToggle = new Toggle("Rule") { value = SpeaksRules, name = "needle-rules", tooltip = "Say a rule one part at a time (when, if, then, done, confirm) instead of a command" };
+            rulesToggle.RegisterValueChangedCallback(change => SpeakRules(change.newValue));
+            row.Add(rulesToggle);
             if (whistle != null)
             {
                 var talk = new Button { text = "Hold to talk", name = "needle-talk" };
@@ -329,6 +415,11 @@ namespace Bond.Unity.SvLego
             host?.Dispose();
             host = null;
             waitingForTicket = false;
+            ruleHost?.Dispose();
+            ruleHost = null;
+            waitingForRuleTicket = false;
+            SpeaksRules = false;
+            ruleSink = default;
         }
     }
 }
