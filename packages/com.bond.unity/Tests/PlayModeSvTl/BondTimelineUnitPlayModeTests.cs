@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Bond.Unity.SvLego;
+using global::Sv.Unity;
 using NUnit.Framework;
 using Tl.Unity;
 using Unity.Entities;
@@ -27,14 +28,30 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
             return ground.z;
         }
 
-        static IEnumerator Until(System.Func<bool> done, float seconds, string what)
+        static IEnumerator Until(System.Func<bool> done, float seconds, string what, System.Func<string> context = null)
         {
             float until = Time.realtimeSinceStartup + seconds;
             while (!done())
             {
-                if (Time.realtimeSinceStartup > until) Assert.Fail("waited " + seconds + " s for " + what);
+                if (Time.realtimeSinceStartup > until)
+                    Assert.Fail("waited " + seconds + " s for " + what + (context == null ? "" : "\n" + context()));
                 yield return null;
             }
+        }
+
+        static string StartContext(BondSvLegoSession session, Entity actor, uint pressed, long fires, long untaken, bool sawInput)
+        {
+            EntityManager entities = World.DefaultGameObjectInjectionWorld.EntityManager;
+            var clock = session.Driver.FindBridge<BondSvTlStageBridge>()?.Stage.Clock;
+            int requests = entities.HasBuffer<TimelineRequest>(actor) ? entities.GetBuffer<TimelineRequest>(actor).Length : -1;
+            int playbacks = entities.HasBuffer<Playback>(actor) ? entities.GetBuffer<Playback>(actor).Length : -1;
+            using EntityQuery tick = entities.CreateEntityQuery(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<TimelineKindTick>() }, Options = EntityQueryOptions.IncludeSystems });
+            string dropped = tick.CalculateEntityCount() == 1 ? tick.GetSingleton<TimelineKindTick>().DroppedStarts.ToString() : "unavailable";
+            return $"Bond frame {pressed}->{session.Frame}, input observed {sawInput}, fires {session.Bond.Stats.Fires - fires}, " +
+                   $"untaken {session.Driver.UntakenOps - untaken}, apply {session.Driver.LastApply}, observe {session.Driver.LastObserve}, " +
+                   $"health {session.Health(Beast)}/{session.MaxHealth(Beast)}, tl tick {clock?.Tick}/{clock?.Owed}, " +
+                   $"requests {requests}, playbacks {playbacks}, dropped starts {dropped}\n" +
+                   string.Join("\n", session.Driver.Trace.TakeLast(20).Select(line => line.Frame + " " + line.Text));
         }
 
         [UnityTest]
@@ -56,13 +73,21 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
                 Assert.That(pg.BodyOf(0), Is.Not.Null, "units without an object keep their capsule");
                 Assert.That(pg.Panel.Root.Q<DropdownField>("command-timeline").choices, Is.EqualTo(new[] { "Retreat", "Return" }));
                 yield return Until(() => s.Frame > 2, 10f, "the first frames");
+                Assert.That(pg.UsesEcsWorld, Is.True);
+                var manager = World.DefaultGameObjectInjectionWorld.EntityManager;
+                using (var handles = manager.CreateEntityQuery(ComponentType.ReadOnly<SvWorldHandle>()))
+                {
+                    Assert.That(handles.CalculateEntityCount(), Is.EqualTo(1));
+                    Assert.That(SvEntities.ClockOf(manager, handles.GetSingletonEntity()), Is.EqualTo(SvClock.RenderFrame),
+                        "Loading the Timeline library must keep the Bond world between Apply and Observe.");
+                }
                 Assert.That(Z(pg), Is.EqualTo(0f).Within(1e-4f));
 
                 pg.Panel.SetRuleText("When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.");
                 Assert.That(pg.Panel.ArmRule().Verdict, Is.EqualTo(Verdict.Accepted), pg.Panel.ResultText);
                 Assert.That(pg.Panel.ExactText, Is.EqualTo("WHEN input HitButton IF Health < 50% of MaxHealth THEN play_tl Retreat"));
 
-                s.PressInput("HitButton", Beast);
+                Assert.That(s.PressInput("HitButton", Beast), Is.True);
                 uint pressed = s.Frame;
                 yield return Until(() => s.Frame > pressed + 3, 10f, "three frames");
                 Assert.That(Z(pg), Is.EqualTo(0f).Within(1e-4f), "a healthy beast stays");
@@ -73,17 +98,25 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
 
                 var edges = new List<string>();
                 uint last = s.Frame;
+                bool sawInput = false;
                 void Listen()
                 {
                     if (s.Frame == last) return;
                     Assert.That(s.Frame, Is.EqualTo(last + 1), "no frame was missed");
                     last = s.Frame;
                     foreach (Edge e in s.Driver.LastEdges)
+                    {
+                        if (e.Kind == EdgeKind.Input) sawInput = true;
                         if (e.Kind == EdgeKind.ClipStart || e.Kind == EdgeKind.ClipEnd) edges.Add(e.Kind + " " + s.NameOf(NameKind.Clip, e.Id));
+                    }
                 }
 
-                s.PressInput("HitButton", Beast);
-                yield return Until(() => { Listen(); return edges.Count > 0; }, 10f, "the timeline to start");
+                long fires = s.Bond.Stats.Fires;
+                long untaken = s.Driver.UntakenOps;
+                uint retreatPress = s.Frame;
+                Assert.That(s.PressInput("HitButton", Beast), Is.True);
+                yield return Until(() => { Listen(); return edges.Count > 0; }, 10f, "the timeline to start",
+                    () => StartContext(s, beast, retreatPress, fires, untaken, sawInput));
                 Assert.That(edges[0], Is.EqualTo("ClipStart Retreat"));
                 yield return Until(() => { Listen(); return Z(pg) > 1f; }, 10f, "the beast to move");
                 yield return Until(() => { Listen(); return edges.Count > 1; }, 10f, "the timeline to end");

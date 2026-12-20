@@ -103,7 +103,7 @@ namespace Bond.Unity.SvLego
             if (UsesEcsWorld)
             {
                 EntityManager em = ecs.EntityManager;
-                svHandle = SvEntities.Publish(em, Session.World);
+                svHandle = SvEntities.Publish(em, Session.World, SvClock.RenderFrame);
                 bondHandle = BondSvEntities.Publish(em, Session.Driver);
             }
             Session.Driver.Note(UsesEcsWorld ? "stepping through SvStepSystem in world '" + ecs.Name + "' with Bond's systems around it" : "stepping without ECS");
