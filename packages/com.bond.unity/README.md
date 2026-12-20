@@ -173,6 +173,8 @@ What to know:
 - `pause_tl NAME` holds a timeline where it is and `resume_tl NAME` lets it go on; `reverse_tl NAME` plays it
   backwards from where it is. With `for N frames` both let go by themselves (paused plays on, reversed plays
   forwards), and both rewind and replay exactly.
+- `seek_tl NAME with FRAME` jumps a timeline to that frame and plays on from there, in one command or one rule
+  effect: `WHEN value Health drops THEN seek_tl Recoil with 12`. Needle gets it as one tool with a `frame` argument.
 - Each unit plays its own timeline of that name. A unit that has none says so in the trace, once. Two different
   timelines with one name on one unit, two objects for one unit, and a unit outside the cast are errors that say what
   to change.
@@ -362,6 +364,9 @@ row it adds is:
 | Side 4 | 36 | 12 | (-25.6, 1.5, 25.6) | (-25.6, 1.5, -25.6) |
 
    On each one, click **Ease** and draw a straight line from (0, 0) to (1, 1).
+   **Motion/Step** is the relative form: its clip moves the object by **By** from wherever it stands (a hop back
+   is **By** (0, 0, -2)), lands on the full offset on its last frame, and walks the same path back when the
+   timeline plays in reverse. It adds to a **Motion/Move** on the same object, after it.
 5. Click **+** and pick **Influence/Aura**. Add one clip: **Start** 0, **Duration** 36, **Gain** 16, and an
    **Envelope** with keys at (0, 0), (0.1, 1), (0.9, 1) and (1, 0).
 6. Click **+** and pick **Influence/Mark**. Add four clips, at **Start** 6, 18, 30 and 42, each

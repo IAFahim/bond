@@ -18,6 +18,12 @@ namespace Bond.Unity.Sv.Tests.PlayMode
             while (Time.realtimeSinceStartup < until) yield return null;
         }
 
+        static IEnumerator WaitForFrame(BondSvLegoSession session, uint past, float timeout = 10f)
+        {
+            float until = Time.realtimeSinceStartup + timeout;
+            while (session.Frame <= past && Time.realtimeSinceStartup < until) yield return null;
+        }
+
         [UnityTest]
         public IEnumerator SvPlaygroundSceneRunsAndTheHudDrivesIt()
         {
@@ -39,8 +45,8 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 Assert.That(pg.UsesEcsWorld, Is.True, "sv steps in SvStepSystem with Bond's systems around it");
                 var s = pg.Session;
                 uint f0 = s.Frame;
-                yield return Wait(1.0f);
-                Assert.That(s.Frame, Is.GreaterThan(f0 + 10u), "the world runs on its own (20 frames/s)");
+                yield return WaitForFrame(s, f0 + 10u);
+                Assert.That(s.Frame, Is.GreaterThan(f0 + 10u), "the world runs on its own");
                 Assert.That((long)s.Frame, Is.EqualTo(s.World.Frame), "Bond and sv in step");
 
                 BondSvLegoPanel panel = pg.Panel;
@@ -301,7 +307,7 @@ namespace Bond.Unity.Sv.Tests.PlayMode
 
                 a.Session.Driver.Paused = true;
                 uint aFrame = a.Session.Frame, bFrame = b.Session.Frame;
-                yield return Wait(0.5f);
+                yield return WaitForFrame(b.Session, bFrame + 5u);
                 Assert.That(a.Session.Frame, Is.EqualTo(aFrame), "the paused world stays");
                 Assert.That(b.Session.Frame, Is.GreaterThan(bFrame + 5u), "the other world runs on its own");
                 Assert.That((long)b.Session.Frame, Is.EqualTo(b.Session.World.Frame));

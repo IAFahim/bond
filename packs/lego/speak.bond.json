@@ -311,6 +311,19 @@
       "defaultAmount": 1,
       "maxFrames": 600,
       "who": [ "Me", "MyTarget" ]
+    },
+    {
+      "name": "seek_tl",
+      "description": "Jump a tl timeline to a frame and carry on from there",
+      "recipe": "HostOp",
+      "risk": "Low",
+      "hostKind": "TlSeek",
+      "flags": [ "NeedsTarget", "AmountIsClip", "AmountAsHostId", "WithIsOpAmount" ],
+      "withName": "frame",
+      "min": 1,
+      "max": 8,
+      "defaultAmount": 1,
+      "who": [ "Me", "MyTarget" ]
     }
   ]
 }

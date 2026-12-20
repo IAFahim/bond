@@ -5,6 +5,7 @@ using Bond.Unity.Sv;
 using Py;
 using Sv.Bond;
 using UnityEngine;
+using Pose = global::Py.Pose;
 using PyWorld = global::Py.World;
 
 [assembly: UnityEngine.Scripting.AlwaysLinkAssembly]

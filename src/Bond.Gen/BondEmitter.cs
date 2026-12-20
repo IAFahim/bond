@@ -259,6 +259,10 @@ namespace Bond.Gen
             }
             if ((s.Flags & VerbFlags.AmountIsClip) != 0 && s.Recipe != Recipe.HostOp && s.Recipe != Recipe.HostGrant)
                 throw new InvalidOperationException("Verb '" + s.Name + "': AmountIsClip needs recipe HostOp or HostGrant.");
+            if ((s.Flags & VerbFlags.WithIsOpAmount) != 0 && (s.Recipe != Recipe.HostOp || (s.Flags & VerbFlags.AmountAsHostId) == 0 || (s.Flags & VerbFlags.WithPlace) != 0))
+                throw new InvalidOperationException("Verb '" + s.Name + "': WithIsOpAmount needs recipe HostOp with AmountAsHostId, so the amount names the host thing and the second number rides in the op's amount.");
+            if (!string.IsNullOrEmpty(s.WithName) && (s.Flags & VerbFlags.WithIsOpAmount) == 0)
+                throw new InvalidOperationException("Verb '" + s.Name + "': withName names the second number, so it needs WithIsOpAmount.");
             if ((s.Flags & VerbFlags.EndsItself) != 0 && (s.Recipe != Recipe.HostGrant || s.DefaultFrames != 0))
                 throw new InvalidOperationException("Verb '" + s.Name + "': EndsItself needs recipe HostGrant and no defaultFrames.");
             byte hostKind = s.HostKind != 0 ? s.HostKind : s.HostGrant;
@@ -1005,6 +1009,7 @@ namespace Bond.Gen
                 bool hasPlace = (verbs[i].Flags & VerbFlags.WithPlace) != 0;
                 bool hasAmount = v.Recipe == Recipe.Send || v.Recipe == Recipe.StatGrant || v.Recipe == Recipe.HostOp || v.Recipe == Recipe.HostGrant;
                 bool hasFrames = v.MaxFrames > 0 && (v.Recipe == Recipe.FlagGrant || v.Recipe == Recipe.StatGrant || v.Recipe == Recipe.HostGrant);
+                bool hasWith = (verbs[i].Flags & VerbFlags.WithIsOpAmount) != 0;
                 bool allowsNamed = !isRevokeAll && !isUndo && hasTarget && (v.WhoMask & (1u << (int)Who.Named)) != 0;
                 bool onlyNamed = allowsNamed && (v.WhoMask & ~((1u << (int)Who.None) | (1u << (int)Who.Named))) == 0;
 
@@ -1046,6 +1051,11 @@ namespace Bond.Gen
                         AppendSep();
                         string pName = string.IsNullOrEmpty(v.ParamName) ? "amount" : MakeIdentifierLower(v.ParamName);
                         sb.Append("[Param(\"Magnitude\")] int ").Append(pName).Append(" = ").Append(v.DefaultAmount);
+                    }
+                    if (hasWith)
+                    {
+                        AppendSep();
+                        sb.Append("[Param(\"").Append(Escape(WithDoc(v))).Append("\")] int ").Append(WithParam(v)).Append(" = 0");
                     }
                     if (hasFrames)
                     {
@@ -1159,6 +1169,12 @@ namespace Bond.Gen
                     string pName = string.IsNullOrEmpty(v.ParamName) ? "amount" : MakeIdentifierLower(v.ParamName);
                     sb.Append("int ").Append(pName).Append(" = ").Append(v.DefaultAmount);
                 }
+                bool sayWith = (v.Flags & VerbFlags.WithIsOpAmount) != 0;
+                if (sayWith)
+                {
+                    AppendSep();
+                    sb.Append("int ").Append(WithParam(v)).Append(" = 0");
+                }
                 if (mm.hasFrames)
                 {
                     AppendSep();
@@ -1207,6 +1223,11 @@ namespace Bond.Gen
                     string pName = string.IsNullOrEmpty(v.ParamName) ? "amount" : MakeIdentifierLower(v.ParamName);
                     sb.Append("            cmd.Amount = ").Append(pName).AppendLine(";");
                     sb.AppendLine("            cmd.Presence |= Has.Amount;");
+                }
+                if (sayWith)
+                {
+                    sb.Append("            cmd.Arg0 = unchecked((uint)").Append(WithParam(v)).AppendLine(");");
+                    sb.AppendLine("            cmd.Presence |= Has.Arg0;");
                 }
                 if (mm.hasFrames)
                 {
@@ -1456,6 +1477,10 @@ namespace Bond.Gen
                 ident = baseIdent + "_" + n++;
             return ident;
         }
+
+        static string WithParam(VerbSpec v) => string.IsNullOrEmpty(v.WithName) ? "withValue" : MakeIdentifierLower(v.WithName);
+
+        static string WithDoc(VerbSpec v) => string.IsNullOrEmpty(v.WithName) ? "Second number" : char.ToUpperInvariant(v.WithName[0]) + v.WithName.Substring(1);
 
         static string MakeIdentifierLower(string raw)
         {

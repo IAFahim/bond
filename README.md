@@ -144,6 +144,8 @@ cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME        
 effect  :=  NAME [NUMBER] [for NUMBER frames] [to other] [with NUMBER]             RATIO: 20%  or  3/7
 ```
 
+`with NUMBER` is the second number of a verb that takes two. A pack marks such a verb `WithIsOpAmount` (recipe `HostOp` with `AmountAsHostId`) and may name the number with `withName`; the generated say method and Needle tool then take it as their own argument. The Lego pack's `seek_tl NAME with FRAME` uses it: the clip is the amount and the frame rides in the op's amount, the shape tl's seek port reads. A frame above 65535 is refused.
+
 **Generated cases (`RuleChecks.cs`).** From the rule itself: the plain case where everything holds, and for each condition the pair on its boundary. For "Health below 20% of MaxHealth" with MaxHealth 100000 that is 19999 (must fire) and 20000 (must not). A wrong "below" for "at most" cannot pass both. A condition that never decides, because the others already imply it, is reported. `Relate` says how two rules stand: same, one inside the other, overlapping, disjoint.
 
 **Loop check and a precise cap (`Loops.cs`, `RuleForm.Feeds`, the marks in `BondLoop`).** A cause list says which verb can raise which edge ("a hit can start LowHealth", "the end of an Invisible grant ends Invisible"). The generator derives it from the pack. With it:

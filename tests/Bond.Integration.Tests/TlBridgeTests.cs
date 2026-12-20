@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text;
 using Bond;
 using Bond.Gen;
 using Sv.Bond;
@@ -167,6 +168,90 @@ namespace Bond.Integration.Tests
                 Assert.Equal(Verdict.Accepted, Say("resume_tl", 1, 0).Verdict);
                 driver.Tick();
                 Assert.Equal(PlaybackFlags.None, FlagsOf(players, entity, 1) & PlaybackFlags.Paused);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        static uint TickOf(PlaybackTable players, int entity, ushort timeline)
+        {
+            PlaybackView view = players.View;
+            Playback* run = view.RunOf(entity);
+            for (int slot = 0; slot < view.CountOf(entity); slot++)
+                if (run[slot].Timeline == timeline) return run[slot].Tick;
+            throw new InvalidOperationException("timeline " + timeline + " is not playing on " + entity);
+        }
+
+        [Fact]
+        public void SeekTakesTheClipAndTheFrameFromOneCommandOrRuleAndRewindsExactly()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            var config = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var tables = LiveTables.Build(plan, config);
+            var names = new PackRuleNames(plan.Schema, config, tables.Output.VerbIndexByName);
+            using var loop = new FrameLoop<HostKernels>(pack, new HostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+            using var world = new TimelineWorld(Library(2, 600, loop: true));
+            using var players = new PlaybackTable(64, 4);
+            using var tl = new TlBridgeState(world, players);
+            BondConfig bondConfig = BondConfig.Default;
+            bondConfig.InputDelay = 0;
+            var bond = BondLoop.Create(bondConfig, tables.Tables);
+            try
+            {
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                driver.AddBridge(new TlHostBridge(tl));
+                int entity = loop.Spawn(0);
+                BondContext context = BondContext.Empty(0);
+                context.Speaker = (uint)entity;
+                context.Target = (uint)entity;
+                AdmitResult Say(string verb, int amount, int with = -1)
+                {
+                    var cmd = new BondCommand { Verb = (ushort)tables.VerbIndex(verb), Who = Who.Me, Amount = amount, Presence = Has.Amount };
+                    if (with >= 0) { cmd.Arg0 = (uint)with; cmd.Presence |= Has.Arg0; }
+                    return bond.Admit(ref cmd, ref context, 0, 10000, (uint)loop.Frame);
+                }
+
+                Assert.Equal(Verdict.Accepted, Say("play_tl", 1).Verdict);
+                Assert.Equal(Verdict.Accepted, Say("play_tl", 2).Verdict);
+                for (int i = 0; i < 5; i++) driver.Tick();
+                uint before = TickOf(players, entity, 1);
+                Assert.True(TickOf(players, entity, 2) < 40, "clip 2 is already past the frame the test seeks to");
+
+                uint seekFrame = (uint)loop.Frame;
+                Assert.Equal(Verdict.Accepted, Say("seek_tl", 2, 400).Verdict);
+                driver.Tick();
+                uint landed = TickOf(players, entity, 2);
+                Assert.InRange(landed, 400u, 402u);
+                Assert.Equal(before + 1, TickOf(players, entity, 1));
+                Assert.NotEqual(Verdict.Accepted, Say("seek_tl", 2, 70000).Verdict);
+
+                TextResult parsed = RuleText.Parse(Encoding.UTF8.GetBytes("WHEN value Health drops THEN seek_tl IntroClip with 300"), ref names, out ReactorDef def);
+                Assert.True(parsed.Ok, parsed.Error + " at " + parsed.Position);
+                var text = new byte[256];
+                TextResult written = RuleText.Write(ref def, text, ref names);
+                Assert.True(written.Ok, written.Error.ToString());
+                Assert.Equal("WHEN value Health drops THEN seek_tl IntroClip with 300", Encoding.UTF8.GetString(text, 0, written.Position));
+                int id = bond.DefineReactor(ref def);
+                Assert.True(id >= 0);
+                var arm = new BondCommand { Verb = (ushort)tables.VerbIndex("arm_reactor"), Who = Who.None, Presence = Has.Arg0, Arg0 = (uint)id };
+                Assert.Equal(Verdict.Accepted, bond.Admit(ref arm, ref context, 0, 10000, (uint)loop.Frame).Verdict);
+                for (int i = 0; i < 3; i++) driver.Tick();
+                Assert.True(TickOf(players, entity, 1) < 300, "the rule fired before any hit");
+
+                var hit = new BondCommand { Verb = (ushort)tables.VerbIndex("hit"), Who = Who.MyTarget, Amount = 10, Presence = Has.Amount };
+                Assert.Equal(Verdict.Accepted, bond.Admit(ref hit, ref context, 0, 10000, (uint)loop.Frame).Verdict);
+                for (int i = 0; i < 4; i++) driver.Tick();
+                Assert.InRange(TickOf(players, entity, 1), 300u, 305u);
+                string straight = Playbacks(tl);
+                uint end = (uint)loop.Frame;
+
+                Assert.True(driver.TryGoBack(seekFrame, out uint back), driver.RefusedBy);
+                Assert.Equal(seekFrame, back);
+                Assert.True(TickOf(players, entity, 2) < 40, "rewind left clip 2 where the seek put it");
+                while ((uint)loop.Frame < end) driver.Tick();
+                Assert.Equal(straight, Playbacks(tl));
             }
             finally
             {
