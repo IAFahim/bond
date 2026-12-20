@@ -50,11 +50,11 @@
       "hash": "eff683362fd93dcc86060091c3c493ac66c67d65"
     },
     "com.tl.pack.influence": {
-      "version": "https://github.com/IAFahim/tl.git?path=/packs/Influence#390cb7e4027bb65e82f05a047444f543fffae710",
+      "version": "https://github.com/IAFahim/tl.git?path=/packs/Influence#2aec33748632d800500d211db90a8c277fb80fd5",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "390cb7e4027bb65e82f05a047444f543fffae710"
+      "hash": "2aec33748632d800500d211db90a8c277fb80fd5"
     },
     "com.tl.pack.motion": {
       "version": "https://github.com/IAFahim/tl.git?path=/packs/Motion#2aec33748632d800500d211db90a8c277fb80fd5",
