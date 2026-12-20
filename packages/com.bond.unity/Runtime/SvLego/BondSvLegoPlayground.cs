@@ -25,7 +25,7 @@ namespace Bond.Unity.SvLego
         public StyleSheet Style;
         [Tooltip("Where the unit bodies are made. Empty: under this object.")]
         public Transform UnitsRoot;
-        [Tooltip("Painted in the Look's floor colour")]
+        [Tooltip("Painted in the Look's floor colour. The units, shields and marker use its material, so they also draw in a player build")]
         public Renderer Floor;
         [Tooltip("On: sv steps in SvStepSystem with Bond's systems around it. Off: this component steps it (no ECS).")]
         public bool UseEcs = true;
@@ -218,6 +218,7 @@ namespace Bond.Unity.SvLego
                 {
                     GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
                     body.name = "Unit " + i + " " + Session.Units[i].Name;
+                    UseFloorMaterial(body);
                     body.transform.SetParent(root, false);
                     body.transform.localPosition = groundPosition + Vector3.up;
                     bodies.Add(body.transform);
@@ -225,6 +226,7 @@ namespace Bond.Unity.SvLego
 
                 GameObject ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 ring.name = "Shield " + i;
+                UseFloorMaterial(ring);
                 RemoveCollider(ring);
                 ring.transform.SetParent(root, false);
                 ring.transform.localPosition = groundPosition + Vector3.up * 0.05f;
@@ -234,11 +236,17 @@ namespace Bond.Unity.SvLego
             if (Floor != null) Paint(Floor.transform, Look.Floor);
             GameObject m = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             m.name = "Target Marker";
+            UseFloorMaterial(m);
             RemoveCollider(m);
             m.transform.SetParent(root, false);
             m.transform.localScale = new Vector3(Look.TargetMarkerSize, 0.02f, Look.TargetMarkerSize);
             marker = m.transform;
             Paint(marker, Look.TargetMarker);
+        }
+
+        void UseFloorMaterial(GameObject go)
+        {
+            if (Floor != null && Floor.sharedMaterial != null) go.GetComponent<Renderer>().sharedMaterial = Floor.sharedMaterial;
         }
 
         static void RemoveCollider(GameObject go)
