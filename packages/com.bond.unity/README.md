@@ -364,6 +364,9 @@ row it adds is:
 | Side 4 | 36 | 12 | (-25.6, 1.5, 25.6) | (-25.6, 1.5, -25.6) |
 
    On each one, click **Ease** and draw a straight line from (0, 0) to (1, 1).
+   **Motion/Step** is the relative form: its clip moves the object by **By** from wherever it stands (a hop back
+   is **By** (0, 0, -2)), lands on the full offset on its last frame, and walks the same path back when the
+   timeline plays in reverse. It adds to a **Motion/Move** on the same object, after it.
 5. Click **+** and pick **Influence/Aura**. Add one clip: **Start** 0, **Duration** 36, **Gain** 16, and an
    **Envelope** with keys at (0, 0), (0.1, 1), (0.9, 1) and (1, 0).
 6. Click **+** and pick **Influence/Mark**. Add four clips, at **Start** 6, 18, 30 and 42, each
