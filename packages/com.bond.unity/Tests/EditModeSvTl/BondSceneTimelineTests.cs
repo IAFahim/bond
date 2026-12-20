@@ -96,7 +96,8 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
                 utility.GetMethod("BakeGameObjects", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
                     .Invoke(null, new object[] { World, roots, settings });
                 DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(World, DefaultWorldInitialization.GetAllSystems(WorldSystemFilterFlags.Default)
-                    .Where(t => t.Assembly.GetName().Name.StartsWith("Tl.", StringComparison.Ordinal)).ToList());
+                    .Where(t => t == typeof(FixedStepSimulationSystemGroup) ||
+                        t.Assembly.GetName().Name.StartsWith("Tl.", StringComparison.Ordinal)).ToList());
             }
 
             public EntityManager Entities => World.EntityManager;

@@ -61,7 +61,8 @@ namespace Bond.Influence.Playground.Tests
                 utility.GetMethod("BakeGameObjects", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)
                     .Invoke(null, new object[] { World, new[] { root }, settings });
                 DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(World, DefaultWorldInitialization.GetAllSystems(WorldSystemFilterFlags.Default)
-                    .Where(t => t.Assembly.GetName().Name.StartsWith("Tl.", StringComparison.Ordinal)).ToList());
+                    .Where(t => t == typeof(FixedStepSimulationSystemGroup) ||
+                        t.Assembly.GetName().Name.StartsWith("Tl.", StringComparison.Ordinal)).ToList());
                 World.GetExistingSystemManaged<InitializationSystemGroup>().Update();
             }
 
