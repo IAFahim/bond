@@ -593,6 +593,7 @@ With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlG
 | `TheAuraAddsToTheEmittersOwnGainAndMarksReachGisPulseQueueAtTheEntity` | In an ECS world: an aura gain is added to the emitter's own gain in `GiEmitter.Gain` (an idle clip leaves the own gain) and leaves an entity without `Emission` alone; a mark becomes one fading Gi pulse at the entity's x and z with its layer, stamp, gain and ticks; an unchanged column sends nothing. |
 | `AMarkLeftOnTheTimelineIsSentToGiOnceAndARewindSendsNothing` | A mark is sent once, a rewind to fewer marks sends nothing, and two marks in one tick become one pulse with the summed gain and the mean ticks. |
 | `AnAuraPastGisLimitIsWrittenAsTheLimitAndSaidOnce` | The clip's gain plus the emitter's own past 16 is written as 16 and warned about once. |
+| `AnAuthoredEmitterIsNotMissingWhenEnabledOrPaused` | A present `GiEmitter` can be active or paused without triggering the missing authoring warning. |
 | `InfluenceClipsWithoutAnEmitterAreSaidOnce` | An object with Influence clips and no `GiEmitter` gets one Console warning naming it. |
 | `ATimelineGainPastGisSixteenIsClampedToItNotWrapped` | A timeline gain past Gi's ±16 is clamped to it, never wrapped, so the emitter's gain is the one Gi applies. |
 
