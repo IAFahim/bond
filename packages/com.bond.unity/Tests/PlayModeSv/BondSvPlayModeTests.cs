@@ -54,6 +54,16 @@ namespace Bond.Unity.Sv.Tests.PlayMode
                 Assert.That(pg.Document.panelSettings, Is.Not.Null, "a UIDocument without panel settings draws nothing");
                 Assert.That(panel.UnitRowCount, Is.EqualTo(s.Units.Count), "one HUD row per unit");
                 Assert.That(panel.Root.Q<Button>("verb-hit"), Is.Not.Null, "a button per verb");
+                var commands = panel.Root.Q<ScrollView>(className: "bond-sv-left");
+                Assert.That(commands, Is.Not.Null);
+                Assert.That(panel.Root.Q<ScrollView>(className: "bond-sv-right"), Is.Not.Null);
+                var verbs = commands.Q("command-verbs");
+                var inputs = commands.Q("command-inputs");
+                Assert.That(verbs, Is.Not.Null);
+                Assert.That(inputs, Is.Not.Null);
+                if (inputs.worldBound.height > 0)
+                    foreach (var button in verbs.Children())
+                        Assert.That(button.worldBound.yMax, Is.LessThanOrEqualTo(inputs.worldBound.yMin + 1f), button.name);
                 panel.Refresh(1f);
                 Assert.That(panel.FrameText, Does.StartWith("FRAME "));
 
