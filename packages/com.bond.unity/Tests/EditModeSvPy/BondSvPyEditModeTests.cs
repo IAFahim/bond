@@ -40,14 +40,20 @@ namespace Bond.Unity.SvPy.Tests.EditMode
         {
             using var s = NewSession(out _);
             const int unit = 2;
+            s.Step();
+            Assert.That(s.Frame, Is.EqualTo(1u));
             float standing = HeightOf(s, unit);
             Assert.That(s.Say("launch", unit, 6000, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Bond.Verdict.Accepted));
             for (int i = 0; i < 6; i++) s.Step();
-            Assert.That(HeightOf(s, unit), Is.GreaterThan(standing + 0.2f));
+            float airborne = HeightOf(s, unit);
+            Assert.That(airborne, Is.GreaterThan(standing + 0.2f));
             Assert.That(HeightOf(s, 0), Is.EqualTo(standing).Within(0.05f));
 
             Assert.That(s.GoBack(6), Is.True);
-            Assert.That(HeightOf(s, unit), Is.EqualTo(standing).Within(0.05f));
+            Assert.That(s.Frame, Is.EqualTo(1u));
+            Assert.That(HeightOf(s, unit), Is.EqualTo(standing));
+            for (int i = 0; i < 6; i++) s.Step();
+            Assert.That(HeightOf(s, unit), Is.EqualTo(airborne));
         }
 
         [Test]
