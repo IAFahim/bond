@@ -173,6 +173,8 @@ What to know:
 - `pause_tl NAME` holds a timeline where it is and `resume_tl NAME` lets it go on; `reverse_tl NAME` plays it
   backwards from where it is. With `for N frames` both let go by themselves (paused plays on, reversed plays
   forwards), and both rewind and replay exactly.
+- `seek_tl NAME with FRAME` jumps a timeline to that frame and plays on from there, in one command or one rule
+  effect: `WHEN value Health drops THEN seek_tl Recoil with 12`. Needle gets it as one tool with a `frame` argument.
 - Each unit plays its own timeline of that name. A unit that has none says so in the trace, once. Two different
   timelines with one name on one unit, two objects for one unit, and a unit outside the cast are errors that say what
   to change.

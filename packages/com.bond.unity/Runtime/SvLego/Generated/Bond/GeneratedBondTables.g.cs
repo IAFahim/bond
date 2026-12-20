@@ -6,20 +6,20 @@ namespace Bond.Lego
     public unsafe sealed class BondGeneratedTables : IDisposable
     {
         public const ulong GeneratedPackHash = 0x9A043301EA06000EUL;
-        public const ulong GeneratedBondHash = 0x48B29B6D008CD268UL;
-        public const int GeneratedVerbCount = 25;
+        public const ulong GeneratedBondHash = 0x0A4C3BB8B102CF41UL;
+        public const int GeneratedVerbCount = 26;
         public const int GeneratedCausedEdgeCount = 16;
 
         public BondTables Tables;
 
         public BondGeneratedTables()
         {
-            int vCount = 25;
+            int vCount = 26;
             Tables.Verbs = (VerbRow*)Mem.Alloc((long)vCount * sizeof(VerbRow));
-            Tables.VerbCount = 25;
+            Tables.VerbCount = 26;
             Tables.IssuerClass = (byte*)Mem.Alloc(256);
             Tables.PackHash = 0x9A043301EA06000EUL;
-            Tables.BondHash = 0x48B29B6D008CD268UL;
+            Tables.BondHash = 0x0A4C3BB8B102CF41UL;
             Tables.CausedEdges = (uint*)Mem.Alloc(16L * sizeof(uint));
             Tables.CausedEdgeCount = 16;
 
@@ -970,6 +970,33 @@ namespace Bond.Lego
                 Max = 8,
                 DefaultAmount = 1,
                 MaxFrames = 600,
+                DefaultFrames = 0,
+                MaxTargets = 16,
+                MaxAgeFrames = 60,
+                Causes = 0x0000000000000000UL,
+                CausesAtClose = 0x0000000000000000UL,
+            };
+            Tables.Verbs[25] = new VerbRow
+            {
+                Recipe = Recipe.HostOp,
+                Risk = RiskClass.Low,
+                IssuerClasses = 0xFFFF,
+                WhoMask = 0x0006,
+                Flags = (VerbFlags)706,
+                RecordKind = 0,
+                Channel = 0,
+                ChannelOff = 0,
+                ShapeMask = 1,
+                DefaultShape = 0,
+                Layer = 0,
+                HostKind = (OpKind)68,
+                HostUndoKind = (OpKind)0,
+                A = 0,
+                RevokesVerb = 0,
+                Min = 1,
+                Max = 8,
+                DefaultAmount = 1,
+                MaxFrames = 36000,
                 DefaultFrames = 0,
                 MaxTargets = 16,
                 MaxAgeFrames = 60,

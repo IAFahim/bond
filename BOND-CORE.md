@@ -147,6 +147,8 @@ cond    :=  NAME cmp NUMBER  |  NAME cmp RATIO of NAME  |  [not] in NAME        
 effect  :=  NAME [NUMBER] [for NUMBER frames] [to other] [with NUMBER]             RATIO: 20%  or  3/7
 ```
 
+`with NUMBER` is the second number of a verb that takes two. A pack marks such a verb `WithIsOpAmount` (recipe `HostOp` with `AmountAsHostId`) and may name the number with `withName`; the generated say method and Needle tool then take it as their own argument. The Lego pack's `seek_tl NAME with FRAME` uses it: the clip is the amount and the frame rides in the op's amount, the shape tl's seek port reads. A frame above 65535 is refused.
+
 **Generated cases (`RuleChecks.cs`).** From the rule itself: the plain case where everything holds, and for each condition the pair on its boundary. For "Health below 20% of MaxHealth" with MaxHealth 100000 that is 19999 (must fire) and 20000 (must not). A wrong "below" for "at most" cannot pass both. A condition that never decides, because the others already imply it, is reported. `Relate` says how two rules stand: same, one inside the other, overlapping, disjoint.
 
 **Loop check and a precise cap (`Loops.cs`, `RuleForm.Feeds`, the marks in `BondLoop`).** A cause list says which verb can raise which edge ("a hit can start LowHealth", "the end of an Invisible grant ends Invisible"). The generator derives it from the pack. With it:
@@ -420,7 +422,7 @@ Compiled and tested. `Bond.Core` references neither sv nor Needle.
 
 ## `src/Bond.Core/Types.cs`
 
-Ops, commands, tables, edges, reactor definitions, and the seams to the host. Read this one first. (486 lines)
+Ops, commands, tables, edges, reactor definitions, and the seams to the host. Read this one first. (487 lines)
 
 ```csharp
 using System;
@@ -667,6 +669,7 @@ namespace Bond
         CausesKnown = 32,
         AmountIsClip = 128,
         EndsItself = 256,
+        WithIsOpAmount = 512,
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -913,7 +916,7 @@ namespace Bond
 
 ## `src/Bond.Core/BondLoop.cs`
 
-The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,771 lines)
+The Bond: Admit, Confirm, Apply, Observe, Rewind. (1,773 lines)
 
 ```csharp
 using System;
@@ -1648,13 +1651,15 @@ namespace Bond
                     bool grant = row->Recipe == Recipe.HostGrant && !endsItself;
                     bool amountAsHostId = (row->Flags & VerbFlags.AmountAsHostId) != 0;
                     if (amountAsHostId && (uint)amount > ushort.MaxValue) return Reason.AmountOutOfRange;
+                    bool withIsOpAmount = !grant && (row->Flags & VerbFlags.WithIsOpAmount) != 0;
+                    if (withIsOpAmount && hasArg0 && arg0 > ushort.MaxValue) return Reason.BadArgument;
                     int count = units == 0 ? 1 : units;
                     for (int u = 0; u < count; u++)
                     {
                         BondOp op = proto;
                         op.Kind = row->HostKind;
                         op.A = amountAsHostId ? (ushort)amount : row->A;
-                        op.Amount = amount;
+                        op.Amount = withIsOpAmount ? (hasArg0 ? (int)arg0 : 0) : amount;
                         op.B = grant ? frames : (int)arg1;
                         if (!masked && units != 0) op.Target = targets[u];
                         if (!grant && (row->Flags & VerbFlags.WithPlace) != 0 && ctx != null && ctx->NoPlace == 0)

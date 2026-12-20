@@ -730,13 +730,15 @@ namespace Bond
                     bool grant = row->Recipe == Recipe.HostGrant && !endsItself;
                     bool amountAsHostId = (row->Flags & VerbFlags.AmountAsHostId) != 0;
                     if (amountAsHostId && (uint)amount > ushort.MaxValue) return Reason.AmountOutOfRange;
+                    bool withIsOpAmount = !grant && (row->Flags & VerbFlags.WithIsOpAmount) != 0;
+                    if (withIsOpAmount && hasArg0 && arg0 > ushort.MaxValue) return Reason.BadArgument;
                     int count = units == 0 ? 1 : units;
                     for (int u = 0; u < count; u++)
                     {
                         BondOp op = proto;
                         op.Kind = row->HostKind;
                         op.A = amountAsHostId ? (ushort)amount : row->A;
-                        op.Amount = amount;
+                        op.Amount = withIsOpAmount ? (hasArg0 ? (int)arg0 : 0) : amount;
                         op.B = grant ? frames : (int)arg1;
                         if (!masked && units != 0) op.Target = targets[u];
                         if (!grant && (row->Flags & VerbFlags.WithPlace) != 0 && ctx != null && ctx->NoPlace == 0)
