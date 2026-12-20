@@ -242,6 +242,8 @@
 }
 
 .bond-sv-body {
+    flex-basis: 0;
+    min-height: 0;
     flex-direction: row;
     flex-grow: 1;
     margin-top: 8px;
@@ -262,12 +264,13 @@
 }
 
 .bond-root .bond-sv-panel {
+    flex-shrink: 0;
     width: auto;
     margin-bottom: 8px;
 }
 
 .bond-root .bond-sv-units {
-    max-height: 300px;
+    max-height: 210px;
 }
 
 .bond-root .bond-sv-presets {
@@ -288,6 +291,7 @@
 }
 
 .bond-sv-verbs {
+    flex-shrink: 0;
     flex-direction: row;
     flex-wrap: wrap;
 }

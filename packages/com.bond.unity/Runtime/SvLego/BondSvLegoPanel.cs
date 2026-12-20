@@ -73,10 +73,12 @@ namespace Bond.Unity.SvLego
 
             var body = Box("bond-sv-body");
             root.Add(body);
-            var left = Box("bond-sv-left");
+            var left = new ScrollView(ScrollViewMode.Vertical);
+            left.AddToClassList("bond-sv-left");
             var gap = Box("bond-sv-gap");
             gap.pickingMode = PickingMode.Ignore;
-            var right = Box("bond-sv-right");
+            var right = new ScrollView(ScrollViewMode.Vertical);
+            right.AddToClassList("bond-sv-right");
             rightColumn = right;
             body.Add(left); body.Add(gap); body.Add(right);
 
@@ -123,6 +125,7 @@ namespace Bond.Unity.SvLego
             }
             say.Add(Wrapped(Text("Leave Amount or Duration blank to use the command's default.", "bond-metric-small")));
             var verbs = Box("bond-sv-verbs");
+            verbs.name = "command-verbs";
             var grants = Box("bond-sv-verbs");
             for (int v = 0; v < S.Verbs.Count; v++)
             {
@@ -149,6 +152,7 @@ namespace Bond.Unity.SvLego
             say.Add(verbs);
             say.Add(Text("INPUTS (rules can trigger on these)", "bond-section"));
             var inputs = Row("bond-row");
+            inputs.name = "command-inputs";
             foreach (string input in S.InputNames())
             {
                 string captured = input;
