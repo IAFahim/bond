@@ -196,8 +196,7 @@ namespace Bond.Influence
 
         public void OnCreate(ref SystemState state)
         {
-            _clipsWithoutEmitter = new EntityQueryBuilder(Allocator.Temp).WithAll<Emission>().WithNone<GiEmitter>()
-                .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState).Build(ref state);
+            _clipsWithoutEmitter = new EntityQueryBuilder(Allocator.Temp).WithAll<Emission>().WithAbsent<GiEmitter>().Build(ref state);
             _ownGains = new EntityQueryBuilder(Allocator.Temp).WithAll<BondEmitterOwnGain>()
                 .WithOptions(EntityQueryOptions.IgnoreComponentEnabledState).Build(ref state);
             _ownGains.SetChangedVersionFilter(ComponentType.ReadOnly<BondEmitterOwnGain>());
