@@ -24,8 +24,9 @@ namespace Bond.Elements
 
     public struct ElementsStamp
     {
-        public int RadiusCells;
+        public int Radius;
         public int Value;
+        public int Per;
     }
 
     public sealed class ElementsVerb
@@ -37,6 +38,7 @@ namespace Bond.Elements
 
     public sealed class ElementsTuning
     {
+        public float GiUnitsPerMeter;
         public ElementsStamp HeatStamp;
         public ElementsStamp ColdStamp;
         public ElementsStamp WetStamp;

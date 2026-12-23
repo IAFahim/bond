@@ -77,6 +77,8 @@ namespace Bond.Elements
         readonly short* field;
         readonly int fieldCells;
         readonly Snapshot[] ring;
+        readonly float scale;
+        readonly int[] per = new int[Layers];
 
         sealed class Snapshot
         {
@@ -99,6 +101,7 @@ namespace Bond.Elements
             Pack = ElementsPack.Compose(lawJson, materials).Compile();
             Ids = new ElementsLanes(Pack);
             History = tuning.HistoryFrames;
+            scale = tuning.GiUnitsPerMeter > 0f ? tuning.GiUnitsPerMeter : 1f;
             Count = scene.Things.Count;
 
             var byName = new Dictionary<string, ElementsMaterial>();
@@ -153,12 +156,16 @@ namespace Bond.Elements
             for (int i = 0; i < scene.Water.Count; i++) Volumes.Water.Add(scene.Water[i]);
 
             gi = GiWorld.New();
-            grid = GiGrid.New(gi, scene.GridPower, scene.GridX, scene.GridZ, scene.GridSize);
+            grid = GiGrid.New(gi, scene.GridPower, scene.GridX * scale, scene.GridZ * scale, scene.GridSize * scale);
             for (int l = 0; l < Layers; l++) layer[l] = GiLayer.New(gi);
-            stamp[HeatLayer] = GiStamp.Cone(gi, (ushort)tuning.HeatStamp.RadiusCells, (sbyte)tuning.HeatStamp.Value);
-            stamp[ColdLayer] = GiStamp.Cone(gi, (ushort)tuning.ColdStamp.RadiusCells, (sbyte)tuning.ColdStamp.Value);
-            stamp[WetLayer] = GiStamp.Cone(gi, (ushort)tuning.WetStamp.RadiusCells, (sbyte)tuning.WetStamp.Value);
-            stamp[ShockLayer] = GiStamp.Cone(gi, (ushort)tuning.ShockStamp.RadiusCells, (sbyte)tuning.ShockStamp.Value);
+            per[HeatLayer] = Math.Max(1, tuning.HeatStamp.Per);
+            per[ColdLayer] = Math.Max(1, tuning.ColdStamp.Per);
+            per[WetLayer] = Math.Max(1, tuning.WetStamp.Per);
+            per[ShockLayer] = Math.Max(1, tuning.ShockStamp.Per);
+            stamp[HeatLayer] = GiStamp.Cone(gi, (ushort)tuning.HeatStamp.Radius, (sbyte)tuning.HeatStamp.Value);
+            stamp[ColdLayer] = GiStamp.Cone(gi, (ushort)tuning.ColdStamp.Radius, (sbyte)tuning.ColdStamp.Value);
+            stamp[WetLayer] = GiStamp.Cone(gi, (ushort)tuning.WetStamp.Radius, (sbyte)tuning.WetStamp.Value);
+            stamp[ShockLayer] = GiStamp.Cone(gi, (ushort)tuning.ShockStamp.Radius, (sbyte)tuning.ShockStamp.Value);
 
             xs = (float*)Mem.Alloc(Math.Max(1, Count) * 4L);
             ys = (float*)Mem.Alloc(Math.Max(1, Count) * 4L);
@@ -195,8 +202,8 @@ namespace Bond.Elements
                 baseMaterial[r] = 0;
                 if (thing.Body == ElementsBody.Dynamic) movingRows.Add(r);
                 if (m.Conducts > 0) conductorRows.Add(r);
-                xs[r] = thing.Position.x;
-                ys[r] = thing.Position.z;
+                xs[r] = thing.Position.x * scale;
+                ys[r] = thing.Position.z * scale;
                 V3 offset = Downwind(thing.Position);
                 if (m.Burns > 0) sources[r * Layers + HeatLayer] = GiWorld.Place(gi, layer[HeatLayer], xs[r] + offset.x, ys[r] + offset.z, stamp[HeatLayer], 0);
                 if (m.ColdAura > 0) sources[r * Layers + ColdLayer] = GiWorld.Place(gi, layer[ColdLayer], xs[r], ys[r], stamp[ColdLayer], 0);
@@ -431,8 +438,8 @@ namespace Bond.Elements
             {
                 int r = moving[k];
                 V3 p = Py.Bodies.Ptr[bodyOf[r]].Pose.pos;
-                xs[r] = p.x;
-                ys[r] = p.z;
+                xs[r] = p.x * scale;
+                ys[r] = p.z * scale;
             }
 
             bool any = moving.Length > 0;
@@ -453,7 +460,7 @@ namespace Bond.Elements
                 int lane = l == HeatLayer ? Ids.HeatSensed : l == ColdLayer ? Ids.ColdSensed : l == WetLayer ? Ids.WetSensed : Ids.ShockSensed;
                 for (int r = 0; r < Count; r++)
                 {
-                    int v = values[r] > 0 ? values[r] : 0;
+                    int v = values[r] > 0 ? values[r] / per[l] : 0;
                     if (view.Get(slotOf[r], lane) != v) sets[n++] = new ColumnLaneSet(slotOf[r], lane, v);
                 }
 
@@ -683,7 +690,7 @@ namespace Bond.Elements
             {
                 Aabb a = scene.Wind[i].Region;
                 if (p.x >= a.min.x && p.x <= a.max.x && p.y >= a.min.y && p.y <= a.max.y && p.z >= a.min.z && p.z <= a.max.z)
-                    return new V3(scene.Wind[i].Velocity.x * tuning.DownwindSeconds, 0f, scene.Wind[i].Velocity.z * tuning.DownwindSeconds);
+                    return new V3(scene.Wind[i].Velocity.x * tuning.DownwindSeconds * scale, 0f, scene.Wind[i].Velocity.z * tuning.DownwindSeconds * scale);
             }
 
             return default;

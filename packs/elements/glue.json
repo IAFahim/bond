@@ -1,0 +1,21 @@
+{
+  "giUnitsPerMeter": 2,
+  "heatStamp": { "radius": 4, "value": 100, "per": 100 },
+  "coldStamp": { "radius": 4, "value": 100, "per": 100 },
+  "wetStamp": { "radius": 4, "value": 100, "per": 100 },
+  "shockStamp": { "radius": 8, "value": 100, "per": 20 },
+  "chargePerShockGain": 5,
+  "downwindSeconds": 0.15,
+  "updraftSpeed": 6,
+  "updraftHeight": 4,
+  "updraftHalfWidth": 0.6,
+  "updraftDrag": 2,
+  "frozenFriction": 0.05,
+  "charredFriction": 0.9,
+  "historyFrames": 128,
+  "verbs": [
+    { "name": "light", "channel": "Spark", "maxAmount": 2000 },
+    { "name": "splash", "channel": "Soak", "maxAmount": 1000 },
+    { "name": "strike", "channel": "StrikeTime", "maxAmount": 600 }
+  ]
+}
