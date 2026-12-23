@@ -1,0 +1,76 @@
+{
+  "lanes": [
+    { "name": "Heat", "default": 0 },
+    { "name": "HeatSensed", "default": 0 },
+    { "name": "ColdSensed", "default": 0 },
+    { "name": "WetSensed", "default": 0 },
+    { "name": "ShockSensed", "default": 0 },
+    { "name": "InWater", "default": 0 },
+    { "name": "Wet", "default": 0 },
+    { "name": "Burning", "default": 0 },
+    { "name": "Fuel", "default": 0 },
+    { "name": "Health", "default": 100 },
+    { "name": "Charge", "default": 0 },
+    { "name": "Struck", "default": 0 },
+    { "name": "Matter", "default": 1 },
+    { "name": "Burns", "default": 0 },
+    { "name": "IgniteAt", "default": 0 },
+    { "name": "FlameHeat", "default": 0 },
+    { "name": "Conducts", "default": 0 },
+    { "name": "Freezes", "default": 0 },
+    { "name": "FreezeAt", "default": 0 },
+    { "name": "ThawAt", "default": 0 },
+    { "name": "ColdAura", "default": 0 },
+    { "name": "WetAura", "default": 0 }
+  ],
+  "channels": ["Warming", "Flame", "Spark", "Cooling", "Soak", "Drying", "Kindle", "BurnTick", "Douse", "Char", "Shock", "Strike", "StrikeTime", "Discharge"],
+  "kinds": ["None"],
+  "cards": [
+    { "name": "matter", "lane": "Matter", "ops": [
+      { "channel": "Cooling", "amount": -4, "when": "Heat >= 4" },
+      { "channel": "Cooling", "amount": 4, "when": "Heat <= -4" },
+      { "channel": "Soak", "amount": 1, "times": "WetSensed" },
+      { "channel": "Soak", "amount": 40, "when": "InWater > 0" },
+      { "channel": "Drying", "amount": -1, "when": "Heat >= 200" },
+      { "channel": "Kindle", "amount": 1, "times": "Fuel", "when": "entered Ignite" },
+      { "channel": "Shock", "amount": 1, "times": "ShockSensed", "when": "Conducts > 0" },
+      { "channel": "Shock", "amount": 1, "times": "ShockSensed", "when": "Conducts <= 0 and Wet > 0" },
+      { "channel": "Discharge", "amount": -1, "times": "Charge" }
+    ] },
+    { "name": "burning", "lane": "Burning", "ops": [
+      { "channel": "BurnTick", "amount": -1 },
+      { "channel": "Flame", "amount": 1, "times": "FlameHeat" },
+      { "channel": "Char", "amount": -1 },
+      { "channel": "Douse", "amount": -1, "times": "Burning", "when": "Wet > 0" }
+    ] },
+    { "name": "struck", "lane": "Struck", "ops": [
+      { "channel": "Strike", "amount": 600 },
+      { "channel": "StrikeTime", "amount": -1 }
+    ] }
+  ],
+  "templates": [],
+  "rules": [
+    { "flow": { "lane": "Heat", "add": ["Warming", "Flame", "Spark", "Cooling"] } },
+    { "flow": { "lane": "Wet", "add": ["Soak", "Drying"] } },
+    { "flow": { "lane": "Burning", "add": ["Kindle", "BurnTick", "Douse"] } },
+    { "flow": { "lane": "Fuel", "add": ["BurnTick"] } },
+    { "flow": { "lane": "Health", "add": ["Char"] } },
+    { "flow": { "lane": "Charge", "add": ["Shock", "Strike", "Discharge"] } },
+    { "flow": { "lane": "Struck", "add": ["StrikeTime"] } },
+    { "bounds": { "lane": "Heat", "floor": -400, "ceiling": 1500 } },
+    { "bounds": { "lane": "Wet", "floor": 0, "ceiling": 1000 } },
+    { "bounds": { "lane": "Burning", "floor": 0 } },
+    { "bounds": { "lane": "Fuel", "floor": 0 } },
+    { "bounds": { "lane": "Health", "floor": 0 } },
+    { "bounds": { "lane": "Charge", "floor": 0, "ceiling": 30000 } },
+    { "bounds": { "lane": "Struck", "floor": 0 } },
+    { "event": { "name": "Ignite", "enter": "Burns > 0 and Heat >= IgniteAt and Fuel > 0 and Wet <= 0 and Burning <= 0" } },
+    { "event": { "name": "OnFire", "enter": "Burning > 0" } },
+    { "event": { "name": "Extinguished", "enter": "Burning <= 0 and Fuel > 0 and event OnFire" } },
+    { "event": { "name": "BurnedOut", "enter": "Burns > 0 and Fuel <= 0" } },
+    { "event": { "name": "Frozen", "enter": "Freezes > 0 and Wet > 0 and Heat <= FreezeAt", "stay": "Heat < ThawAt" } },
+    { "event": { "name": "Thawed", "enter": "event Frozen and Heat >= ThawAt" } },
+    { "event": { "name": "Charged", "enter": "Charge >= 10" } },
+    { "event": { "name": "Ash", "enter": "Burns > 0 and Health <= 0" } }
+  ]
+}
