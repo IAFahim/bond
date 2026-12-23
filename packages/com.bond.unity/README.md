@@ -573,6 +573,7 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | Test | What it proves |
 |---|---|
 | `BondTlHostHandlesEveryVerbAndEmitsClipEdgesAndRewindsExactly` | `BondTlHost` drives `tl.unity` entities across every `BondPorts.Tl*` verb, emits `ClipStart`/`ClipEnd` edges, and snapshot-rewinds bit-exactly. |
+| `BondTlWorldReadsTheRealTickOfARowThatStoresItAgainstAClock` | `BondTlWorld.TickOf` and `PlayingSummary` give a timeline's real tick when tl stores it against a clock, as its lazy and packed rows do. |
 | `ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit` | Baked `[TlClip("Bond/Command")]` tracks admit via Burst `BondCueSystem` as `IssuerTimeline`, rewind on backward scrub, and replay without double-submitting. |
 | `BondCommandClipRegistersMenuStub` | `BondCommandClip` registers its Timeline `+` menu stub through `TlMenuStubFiles.Wanted()`. |
 | `SessionAutoAttachesTlGiAndSaBridges` | `BondSvLegoSession` attaches `BondSvTlBridge`, `BondSvGiBridge`, and `BondSvSaBridge` via reflection without cross-library references. |

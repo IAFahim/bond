@@ -153,6 +153,29 @@ namespace Bond.Unity.Timeline.Tests.EditMode
         }
 
         [Test]
+        public void BondTlWorldReadsTheRealTickOfARowThatStoresItAgainstAClock()
+        {
+            using var tlWorld = new BondTlWorld(new[] { 1 });
+            var start = TlOp(BondPorts.TlStart, 2);
+            tlWorld.Handle(ref start, 1);
+            for (int i = 0; i < 5; i++)
+                tlWorld.Step(null);
+            Assert.That(tlWorld.TickOf(1, 2), Is.EqualTo(5));
+            string summary = tlWorld.PlayingSummary(1);
+
+            const ushort rowClock = 3;
+            var manager = tlWorld.EcsWorld.EntityManager;
+            var row = tlWorld.SlotToEntity[1];
+            manager.AddComponentData(row, new TimelineClock { Value = rowClock });
+            var stored = manager.GetBuffer<global::Tl.Unity.Playback>(row);
+            TimelineTicks.Encode((global::Tl.Playback*)stored.GetUnsafePtr(), stored.Length, rowClock);
+
+            Assert.That(stored[0].Tick, Is.Not.EqualTo(5), "the row stores its tick against its clock");
+            Assert.That(tlWorld.TickOf(1, 2), Is.EqualTo(5));
+            Assert.That(tlWorld.PlayingSummary(1), Is.EqualTo(summary));
+        }
+
+        [Test]
         public void ShowcaseBuilderKeepsAnExistingTimelineWithoutBondTracks()
         {
             var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
