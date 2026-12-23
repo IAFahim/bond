@@ -9,6 +9,7 @@ namespace Bond.Elements.Sample
     {
         static int Main(string[] args)
         {
+            if (args.Length > 0 && args[0] == "bench") return Bench.Run(args.Length > 1 ? args[1] : FindPacks());
             string packs = args.Length > 0 ? args[0] : FindPacks();
             int frames = args.Length > 1 ? int.Parse(args[1]) : 900;
             int every = args.Length > 2 ? int.Parse(args[2]) : 60;
@@ -69,7 +70,7 @@ namespace Bond.Elements.Sample
 
         static string Hex(ulong v) => v.ToString("x16");
 
-        static string FindPacks()
+        internal static string FindPacks()
         {
             string dir = AppContext.BaseDirectory;
             for (int i = 0; i < 8 && dir != null; i++)

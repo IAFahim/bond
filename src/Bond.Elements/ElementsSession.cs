@@ -339,6 +339,15 @@ namespace Bond.Elements
         public void Tick()
         {
             uint frame = Loop.NextFrame;
+            if (Count == 0 && scriptFrame.Length == 0)
+            {
+                var idle = new SvReader { Sv = Sv };
+                var none = new SvSink { Writer = Sv.Writer(0) };
+                Loop.Apply(frame, ref none);
+                Loop.Observe(frame, edges, 0, ref idle);
+                return;
+            }
+
             if (History > 0) Capture(frame);
             if (frame >= furthest) Admit(frame);
             var sink = new SvSink { Writer = Sv.Writer(0) };

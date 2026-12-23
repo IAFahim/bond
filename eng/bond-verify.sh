@@ -66,6 +66,11 @@ dotnet tests/Bond.Bind.Tests/bin/Release/net10.0/Bond.Bind.Tests.dll
 if [ "$mode" = "bench" ]; then
   echo
   dotnet tests/Bond.Tests/bin/Release/net10.0/Bond.Tests.dll bench
+  if [ -e ../sv/.git ] && [ -e ../grid-influence/.git ] && [ -e ../py/.git ]; then
+    echo
+    dotnet build samples/Elements -c Release -v quiet --nologo > /dev/null
+    dotnet samples/Elements/bin/Release/net10.0/Elements.dll bench packs/elements
+  fi
 fi
 
 if [ "$mode" = "integration" ]; then
@@ -79,6 +84,21 @@ if [ "$mode" = "integration" ]; then
     echo "bond-verify: INTEGRATION TESTS FAILED"; exit 1
   fi
   grep -E "Passed!|Total tests|Passed:" "$log" | tail -1
+  if ! dotnet build tests/Bond.Elements.Tests -c Release -v quiet --nologo > "$log" 2>&1 \
+     || ! dotnet build samples/Elements -c Release -v quiet --nologo >> "$log" 2>&1; then
+    grep -E "error" "$log" | sort -u | head -20; rm -f "$log"
+    echo "bond-verify: ELEMENTS BUILD FAILED"; exit 1
+  fi
+  if ! dotnet test tests/Bond.Elements.Tests -c Release --no-build --nologo > "$log" 2>&1; then
+    grep -E "Failed |error|Assert" "$log" | head -30; rm -f "$log"
+    echo "bond-verify: ELEMENTS TESTS FAILED"; exit 1
+  fi
+  grep -E "Passed!|Total tests|Passed:" "$log" | tail -1
+  if ! dotnet samples/Elements/bin/Release/net10.0/Elements.dll packs/elements 900 60 > "$log" 2>&1; then
+    tail -3 "$log"; rm -f "$log"
+    echo "bond-verify: ELEMENTS SAMPLE REWIND MISMATCH"; exit 1
+  fi
+  tail -1 "$log"
   rm -f "$log"
   echo "bond-verify: integration green against the siblings above"
 fi
