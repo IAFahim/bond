@@ -60,13 +60,14 @@ namespace Bond.Elements.Tests
         }
     }
 
+    [Collection("Gi worlds")]
     public class LawTests
     {
         [Fact]
         public void EveryMaterialBecomesATemplate()
         {
             var materials = Packs.Materials();
-            var pack = ElementsPack.Compose(Packs.Law, materials).Compile();
+            using var pack = ElementsPack.Compose(Packs.Law, materials).Compile();
             foreach (var m in materials) Assert.True(pack.Template(m.Name) >= 0);
             Assert.Equal(7, materials.Count);
         }
@@ -158,6 +159,52 @@ namespace Bond.Elements.Tests
         }
 
         [Fact]
+        public void HeatMeltsIceAndRestoresItsPhysicsMaterial()
+        {
+            var scene = Packs.Empty(0f);
+            scene.Things.Add(Packs.Tile("ice", "ice", 0f, 0f));
+            scene.Script.Add(Packs.Say(5, "light", "ice", 600));
+            using var s = Packs.Open(scene);
+            int id = s.BodyOf(0);
+            ushort original = s.Py.Bodies[id].Material;
+            s.Run(4);
+            Assert.True(s.Level(0, s.Ids.Frozen));
+            Assert.NotEqual(0u, s.Py.Bodies[id].Mode & Modes.Frozen);
+            Assert.Equal(Packs.Tuning().FrozenFriction, s.Py.Materials[s.Py.Bodies[id].Material].Friction);
+            s.Run(2);
+            Assert.True(s.Level(0, s.Ids.Thawed));
+            Assert.Equal(0u, s.Py.Bodies[id].Mode & Modes.Frozen);
+            Assert.Equal(original, s.Py.Bodies[id].Material);
+            Assert.False(s.Level(0, s.Ids.OnFire));
+        }
+
+        [Fact]
+        public void WetConductionEndsWhenTheLinkDries()
+        {
+            var scene = Packs.Empty(0f);
+            scene.Things.Add(Packs.Tile("left", "metal", 0f, 0f));
+            scene.Things.Add(Packs.Tile("link", "cloth", 2f, 0f));
+            scene.Things.Add(Packs.Tile("right", "metal", 4f, 0f));
+            scene.Script.Add(Packs.Say(0, "strike", "left", 50));
+            scene.Script.Add(Packs.Say(8, "splash", "link", 5));
+            scene.Script.Add(Packs.Say(16, "light", "link", 600));
+            var materials = Packs.Materials();
+            materials.Find(m => m.Name == "cloth").ConductsWhenWet = true;
+            using var s = new ElementsSession(Packs.Law, materials, Packs.Tuning(), scene);
+            int right = s.RowOf("right");
+            s.Run(6);
+            Assert.False(s.Level(right, s.Ids.Charged));
+            s.Run(8);
+            Assert.True(s.Level(right, s.Ids.Charged));
+            s.Run(16);
+            Assert.True(s.Level(s.RowOf("left"), s.Ids.Charged));
+            Assert.False(s.Level(right, s.Ids.Charged));
+            ulong end = s.Digest();
+            s.RewindAndReplay(5);
+            Assert.Equal(end, s.Digest());
+        }
+
+        [Fact]
         public void ColdFreezesAWetCrateAndFireThawsIt()
         {
             var scene = Packs.Empty(0f);
@@ -205,6 +252,45 @@ namespace Bond.Elements.Tests
         }
 
         [Fact]
+        public void ContactWithThePondSoaksABodyWhoseCentreIsAboveTheSurface()
+        {
+            var scene = Packs.Empty(0f);
+            scene.Water.Add(new WaterVolume { Region = new Aabb(new V3(-2f, -2f, -2f), new V3(2f, 0.4f, 2f)), Up = new V3(0f, 1f, 0f), Surface = 0.3f, Density = 600f, Filter = Filter.Default });
+            scene.Things.Add(Packs.Crate("edge", 2.2f, 0f));
+            scene.Things.Add(Packs.Crate("dry", 3.4f, 0f));
+            using var s = Packs.Open(scene);
+            s.Tick();
+            Assert.True(s.Lane(s.RowOf("edge"), s.Ids.Wet) > 0);
+            Assert.Equal(0, s.Lane(s.RowOf("dry"), s.Ids.Wet));
+        }
+
+        [Fact]
+        public void ZeroHeatReachLeavesTheTorchBurningAlone()
+        {
+            var tuning = Packs.Tuning();
+            tuning.HeatStamp.Radius = 0;
+            using var s = new ElementsSession(Packs.Law, Packs.Materials(), tuning, Packs.Scene());
+            s.Run(300);
+            Assert.True(s.Level(s.RowOf("torch"), s.Ids.OnFire));
+            for (int r = 0; r < s.Count; r++)
+                if (s.GroupOf(r) == "grass") Assert.Equal(0, s.FlagsOf(r) & (ElementsSession.Burning | ElementsSession.Charred));
+        }
+
+        [Fact]
+        public void AShortHistoryRefusesOnlyExpiredFrames()
+        {
+            var tuning = Packs.Tuning();
+            tuning.HistoryFrames = 5;
+            using var s = new ElementsSession(Packs.Law, Packs.Materials(), tuning, Packs.Scene());
+            s.Run(15);
+            ulong end = s.Digest();
+            Assert.False(s.CanRewind(9));
+            Assert.Throws<InvalidOperationException>(() => s.Rewind(9));
+            s.RewindAndReplay(10);
+            Assert.Equal(end, s.Digest());
+        }
+
+        [Fact]
         public void AFloatingThingGetsWet()
         {
             var scene = Packs.Empty(0f);
@@ -216,6 +302,7 @@ namespace Bond.Elements.Tests
         }
     }
 
+    [Collection("Gi worlds")]
     public class SceneTests
     {
         const string PinnedDigest = "ee94ed0b480d6548";
@@ -285,6 +372,85 @@ namespace Bond.Elements.Tests
             ulong end = s.Digest();
             s.RewindAndReplay(390);
             Assert.Equal(end.ToString("x16"), s.Digest().ToString("x16"));
+        }
+
+        [Fact]
+        public void RewindToZeroRestoresSpawnsAndReplaysTheScriptOnce()
+        {
+            var scene = Packs.Scene();
+            using var s = Packs.Open(scene);
+            ulong start = s.Digest();
+            s.Run(60);
+            ulong end = s.Digest();
+            s.Rewind(0);
+            Assert.Equal(scene.Things.Count, s.Sv.Count);
+            Assert.Equal(start, s.Digest());
+            s.Run(60);
+            Assert.Equal(end, s.Digest());
+            Assert.Equal(0, s.AdmitRefusals);
+            Assert.Equal(0L, s.Sv.Dropped);
+        }
+
+        [Fact]
+        public void RewindRestoresTheGridClockAndItsPublishedState()
+        {
+            using var s = Packs.Open(Packs.Scene());
+            s.Run(150);
+            int tick = Gi.World.Tick(s.GiWorldId);
+            byte[] image = new byte[Gi.World.SnapshotSize(s.GiWorldId)];
+            Assert.True(Gi.World.TrySnapshot(s.GiWorldId, image, out _));
+            s.Run(60);
+            s.Rewind(150);
+            Assert.Equal(tick, Gi.World.Tick(s.GiWorldId));
+            byte[] restored = new byte[Gi.World.SnapshotSize(s.GiWorldId)];
+            Assert.True(Gi.World.TrySnapshot(s.GiWorldId, restored, out _));
+            Assert.Equal(image, restored);
+        }
+
+        [Fact]
+        public void WindAboveAFireEndsWhenDousedAndReturnsOnRewind()
+        {
+            var scene = Packs.Empty(0f);
+            scene.Things.Add(Packs.Post("torch", "wood", 0f, 0f));
+            scene.Script.Add(Packs.Say(0, "light", "torch", 600));
+            scene.Script.Add(Packs.Say(10, "splash", "torch", 500));
+            using var s = Packs.Open(scene);
+            s.Run(5);
+            Assert.Equal(1, s.Volumes.Wind.Length);
+            var updraft = s.Volumes.Wind[0];
+            Assert.Equal(Packs.Tuning().UpdraftSpeed, updraft.Velocity.y);
+            Assert.Equal(s.PositionOf(0).y, updraft.Region.min.y);
+            s.Run(15);
+            Assert.Equal(0, s.Volumes.Wind.Length);
+            s.Rewind(5);
+            Assert.Equal(1, s.Volumes.Wind.Length);
+            Assert.Equal(updraft, s.Volumes.Wind[0]);
+        }
+
+        [Fact]
+        public void EmptyHistoryCanRewindWithoutRunningPhysics()
+        {
+            using var s = Packs.Open(Packs.Empty());
+            s.Run(120);
+            ulong end = s.Digest();
+            s.RewindAndReplay(60);
+            Assert.Equal(end, s.Digest());
+        }
+
+        [Fact]
+        public void WaterCarriesAStrikeBeyondItsSourceAndDoesNotLatch()
+        {
+            var scene = Packs.Empty(0f);
+            for (int i = 0; i < 6; i++) scene.Things.Add(Packs.Tile("water." + i, "water", i, 0f));
+            scene.Things.Add(Packs.Post("far", "metal", 7f, 0f));
+            scene.Things.Add(Packs.Tile("isolated", "water", -6f, 0f));
+            scene.Script.Add(Packs.Say(0, "strike", "water.0", 40));
+            using var s = Packs.Open(scene);
+            s.Run(10);
+            Assert.True(s.Level(s.RowOf("far"), s.Ids.Charged));
+            Assert.False(s.Level(s.RowOf("isolated"), s.Ids.Charged));
+            s.Run(40);
+            for (int i = 0; i < s.Count; i++) Assert.Equal(0, s.Lane(i, s.Ids.Charge));
         }
 
         [Fact]

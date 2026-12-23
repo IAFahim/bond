@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Text;
-using Bond.Elements;
 
 namespace Bond.Elements.Sample
 {
@@ -11,31 +10,55 @@ namespace Bond.Elements.Sample
         {
             if (args.Length > 0 && args[0] == "bench") return Bench.Run(args.Length > 1 ? args[1] : FindPacks());
             string packs = args.Length > 0 ? args[0] : FindPacks();
-            int frames = args.Length > 1 ? int.Parse(args[1]) : 900;
-            int every = args.Length > 2 ? int.Parse(args[2]) : 60;
+            int frames = 900, every = 60;
+            if ((args.Length > 1 && !int.TryParse(args[1], out frames)) ||
+                (args.Length > 2 && !int.TryParse(args[2], out every)) || frames < 1 || every < 1 || args.Length > 3)
+            {
+                Console.Error.WriteLine("Usage: Elements [pack folder] [positive frame count] [positive print interval]");
+                return 2;
+            }
+
             using ElementsSession session = ElementsFiles.Open(packs);
-            Console.WriteLine("elements: " + session.Count + " things, wind from the west, " + frames + " frames");
-            ulong[] digests = new ulong[frames + 1];
+            Console.WriteLine("elements: " + session.Count + " things, " + frames + " frames");
+            int depth = Math.Min(Math.Min(60, frames), session.History);
+            ulong[] replay = new ulong[depth];
             for (int f = 0; f < frames; f++)
             {
                 session.Tick();
-                digests[session.Frame] = session.Digest();
-                if (session.Frame % every == 0) Console.WriteLine(Line(session));
+                if (f >= frames - depth) replay[f - (frames - depth)] = session.Digest();
+                if (session.Frame % every == 0 || session.Frame == frames) Console.WriteLine(Line(session));
+            }
+
+            if (depth == 0)
+            {
+                Console.WriteLine("rewind disabled by historyFrames");
+                return 0;
             }
 
             uint end = session.Frame;
-            ulong before = session.Digest();
-            uint back = end - 60;
-            session.RewindAndReplay(back);
-            ulong after = session.Digest();
-            Console.WriteLine("rewind 60 frames to " + back + " and replay to " + end + ": " + Hex(before) + (before == after ? " == " : " != ") + Hex(after));
-            return before == after ? 0 : 1;
+            uint back = end - (uint)depth;
+            session.Rewind(back);
+            ulong after = 0;
+            for (int i = 0; i < depth; i++)
+            {
+                session.Tick();
+                after = session.Digest();
+                if (after != replay[i])
+                {
+                    Console.Error.WriteLine("replay mismatch at frame " + session.Frame + ": " + Hex(replay[i]) + " != " + Hex(after));
+                    return 1;
+                }
+            }
+
+            Console.WriteLine("rewind " + depth + " frames to " + back + " and replay to " + end + ": " + Hex(replay[depth - 1]) + " == " + Hex(after));
+            return 0;
         }
 
         static string Line(ElementsSession s)
         {
             var burning = new StringBuilder();
-            int grassBurning = 0, grassBurnt = 0, grassWet = 0, frozen = 0, charged = 0, wet = 0;
+            int grassBurning = 0, grassBurnt = 0, grassWet = 0, grassCharged = 0, pondCharged = 0;
+            var wet = new StringBuilder();
             var frozenNames = new StringBuilder();
             var chargedNames = new StringBuilder();
             for (int r = 0; r < s.Count; r++)
@@ -53,18 +76,19 @@ namespace Bond.Elements.Sample
                     if (isWet) grassWet++;
                 }
                 else if (onFire) burning.Append(burning.Length > 0 ? "," : "").Append(s.NameOf(r));
-                if (isWet && group != "pond" && group != "ice") wet++;
-                if (isFrozen && group != "ice" && group != "pond") { frozen++; frozenNames.Append(frozenNames.Length > 0 ? "," : "").Append(s.NameOf(r)); }
-                if (isCharged) { charged++; if (group != "pond") chargedNames.Append(chargedNames.Length > 0 ? "," : "").Append(s.NameOf(r)); }
+                if (isWet && group != "grass" && group != "pond" && group != "ice") wet.Append(wet.Length > 0 ? "," : "").Append(s.NameOf(r));
+                if (isFrozen && group != "ice" && group != "pond") frozenNames.Append(frozenNames.Length > 0 ? "," : "").Append(s.NameOf(r));
+                if (isCharged && group == "pond") pondCharged++;
+                else if (isCharged && group == "grass") grassCharged++;
+                else if (isCharged) chargedNames.Append(chargedNames.Length > 0 ? "," : "").Append(s.NameOf(r));
             }
 
-            int pondCharged = 0;
-            for (int r = 0; r < s.Count; r++) if (s.GroupOf(r) == "pond" && s.Level(r, s.Ids.Charged)) pondCharged++;
             return "f" + s.Frame.ToString().PadLeft(4) + " grass burning " + grassBurning.ToString().PadLeft(3) + " burnt " + grassBurnt.ToString().PadLeft(3)
                 + " | burning " + (burning.Length > 0 ? burning.ToString() : "-")
-                + " | wet " + wet + " (grass " + grassWet + ")"
+                + " | wet " + (wet.Length > 0 ? wet.ToString() : "-") + " (grass " + grassWet + ")"
                 + " | frozen " + (frozenNames.Length > 0 ? frozenNames.ToString() : "-")
-                + " | charged " + (chargedNames.Length > 0 ? chargedNames.ToString() : "-") + (pondCharged > 0 ? " +" + pondCharged + " water" : "")
+                + " | charged " + (chargedNames.Length > 0 ? chargedNames.ToString() : "-")
+                + (grassCharged > 0 ? " +" + grassCharged + " grass" : "") + (pondCharged > 0 ? " +" + pondCharged + " water" : "")
                 + " | " + Hex(s.Digest());
         }
 

@@ -12,6 +12,7 @@ namespace Bond.Elements
         public int FlameHeat;
         public int HeatRate;
         public int Conducts;
+        public bool ConductsWhenWet;
         public int Freezes;
         public int FreezeAt;
         public int ThawAt;

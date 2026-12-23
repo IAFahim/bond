@@ -8,19 +8,20 @@ namespace Bond.Elements
 {
     public static class ElementsJson
     {
-        static readonly string[] MaterialKeys = { "name", "burns", "igniteAt", "fuel", "flameHeat", "heatRate", "conducts", "freezes", "freezeAt", "thawAt", "coldAura", "wetAura", "wet", "heat", "health" };
-        static readonly string[] TuningKeys = { "giUnitsPerMeter", "heatStamp", "coldStamp", "wetStamp", "shockStamp", "chargePerShockGain", "conductReach", "downwindSeconds", "updraftSpeed", "updraftHeight", "updraftHalfWidth", "updraftDrag", "frozenFriction", "charredFriction", "historyFrames", "verbs" };
-        static readonly string[] SceneKeys = { "grid", "groundHalfSize", "gravity", "things", "fields", "wind", "water", "script" };
+        static string[] MaterialKeys => new[] { "name", "burns", "igniteAt", "fuel", "flameHeat", "heatRate", "conducts", "conductsWhenWet", "freezes", "freezeAt", "thawAt", "coldAura", "wetAura", "wet", "heat", "health" };
+        static string[] TuningKeys => new[] { "giUnitsPerMeter", "heatStamp", "coldStamp", "wetStamp", "shockStamp", "chargePerShockGain", "conductReach", "downwindSeconds", "updraftSpeed", "updraftHeight", "updraftHalfWidth", "updraftDrag", "frozenFriction", "charredFriction", "historyFrames", "verbs" };
+        static string[] SceneKeys => new[] { "grid", "groundHalfSize", "gravity", "things", "fields", "wind", "water", "script" };
 
         public static List<ElementsMaterial> Materials(string json)
         {
             var root = Object(Parse(json), "materials.json");
             Known(root, new[] { "materials" }, "materials.json");
+            string[] keys = MaterialKeys;
             var list = new List<ElementsMaterial>();
             foreach (object item in Array(root, "materials", "materials.json"))
             {
                 var m = Object(item, "material");
-                Known(m, MaterialKeys, "material");
+                Known(m, keys, "material");
                 list.Add(new ElementsMaterial
                 {
                     Name = Text(m, "name"),
@@ -30,6 +31,7 @@ namespace Bond.Elements
                     FlameHeat = Int(m, "flameHeat"),
                     HeatRate = Int(m, "heatRate"),
                     Conducts = Int(m, "conducts"),
+                    ConductsWhenWet = Bool(m, "conductsWhenWet"),
                     Freezes = Int(m, "freezes"),
                     FreezeAt = Int(m, "freezeAt"),
                     ThawAt = Int(m, "thawAt"),
