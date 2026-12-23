@@ -15,6 +15,7 @@ namespace Bond.Elements
         public const int Layers = 4;
         public const int HeatLayer = 0, ColdLayer = 1, WetLayer = 2, ShockLayer = 3;
         public const byte Burning = 1, Frozen = 2, Charred = 4;
+        public const int MaxGain = 16;
 
         public readonly CompiledPack Pack;
         public readonly ElementsLanes Ids;
@@ -34,6 +35,9 @@ namespace Bond.Elements
         readonly int[] bodyOf;
         readonly int[] moving;
         readonly int[] conductors;
+        readonly int[] networkOf;
+        readonly int[] networkLevel;
+        readonly bool[] isConductor;
         readonly sbyte[] flameGain;
         readonly sbyte[] coldGain;
         readonly sbyte[] wetGain;
@@ -216,6 +220,22 @@ namespace Bond.Elements
             Py.MarkSpansDirty();
             moving = movingRows.ToArray();
             conductors = conductorRows.ToArray();
+            isConductor = new bool[Count];
+            networkOf = new int[conductors.Length];
+            for (int k = 0; k < conductors.Length; k++) { isConductor[conductors[k]] = true; networkOf[k] = k; }
+            float reach = tuning.ConductReach * tuning.ConductReach;
+            for (int a = 0; a < conductors.Length; a++)
+                for (int b = a + 1; b < conductors.Length; b++)
+                {
+                    V3 pa = scene.Things[order[conductors[a]]].Position, pb = scene.Things[order[conductors[b]]].Position;
+                    float dx = pa.x - pb.x, dy = pa.y - pb.y, dz = pa.z - pb.z;
+                    if (dx * dx + dy * dy + dz * dz > reach) continue;
+                    int ra = Root(networkOf, a), rb = Root(networkOf, b);
+                    if (ra != rb) networkOf[ra > rb ? ra : rb] = ra < rb ? ra : rb;
+                }
+
+            for (int k = 0; k < conductors.Length; k++) networkOf[k] = Root(networkOf, k);
+            networkLevel = new int[conductors.Length];
             for (int r = 0; r < Count; r++) SetGain(r, WetLayer, wetGain[r]);
             GiWorld.Process(gi);
 
@@ -442,7 +462,7 @@ namespace Bond.Elements
                 ys[r] = p.z * scale;
             }
 
-            bool any = moving.Length > 0;
+            bool any = moving.Length > 0 || conductors.Length > 0;
             bool* sense = stackalloc bool[Layers];
             for (int l = 0; l < Layers; l++)
             {
@@ -460,11 +480,31 @@ namespace Bond.Elements
                 int lane = l == HeatLayer ? Ids.HeatSensed : l == ColdLayer ? Ids.ColdSensed : l == WetLayer ? Ids.WetSensed : Ids.ShockSensed;
                 for (int r = 0; r < Count; r++)
                 {
+                    if (l == ShockLayer && isConductor[r]) continue;
                     int v = values[r] > 0 ? values[r] / per[l] : 0;
                     if (view.Get(slotOf[r], lane) != v) sets[n++] = new ColumnLaneSet(slotOf[r], lane, v);
                 }
 
                 sensedLast[l] = active[l] > 0;
+            }
+
+            if (conductors.Length > 0)
+            {
+                for (int k = 0; k < conductors.Length; k++) networkLevel[k] = 0;
+                for (int k = 0; k < conductors.Length; k++)
+                {
+                    int slot = slotOf[conductors[k]];
+                    if (view.Get(slot, Ids.Struck) <= 0) continue;
+                    int charge = view.Get(slot, Ids.Charge);
+                    if (charge > networkLevel[networkOf[k]]) networkLevel[networkOf[k]] = charge;
+                }
+
+                for (int k = 0; k < conductors.Length; k++)
+                {
+                    int slot = slotOf[conductors[k]];
+                    int v = view.Get(slot, Ids.Struck) > 0 ? 0 : networkLevel[networkOf[k]];
+                    if (view.Get(slot, Ids.ShockSensed) != v) sets[n++] = new ColumnLaneSet(slot, Ids.ShockSensed, v);
+                }
             }
 
             for (int k = 0; k < moving.Length; k++)
@@ -709,7 +749,13 @@ namespace Bond.Elements
             return false;
         }
 
-        static sbyte Clamp(int v) => (sbyte)(v < 0 ? 0 : v > 127 ? 127 : v);
+        static int Root(int[] parent, int i)
+        {
+            while (parent[i] != i) i = parent[i];
+            return i;
+        }
+
+        static sbyte Clamp(int v) => (sbyte)(v < 0 ? 0 : v > MaxGain ? MaxGain : v);
 
         static int Tz(ulong v)
         {

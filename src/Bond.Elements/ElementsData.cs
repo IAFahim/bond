@@ -44,6 +44,7 @@ namespace Bond.Elements
         public ElementsStamp WetStamp;
         public ElementsStamp ShockStamp;
         public int ChargePerShockGain;
+        public float ConductReach;
         public float DownwindSeconds;
         public float UpdraftSpeed;
         public float UpdraftHeight;

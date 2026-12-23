@@ -48,6 +48,7 @@ namespace Bond.Elements
         public readonly int Fuel;
         public readonly int Health;
         public readonly int Charge;
+        public readonly int Struck;
         public readonly int FlameHeat;
         public readonly int ColdAura;
         public readonly int WetAura;
@@ -73,6 +74,7 @@ namespace Bond.Elements
             Fuel = pack.Lane("Fuel");
             Health = pack.Lane("Health");
             Charge = pack.Lane("Charge");
+            Struck = pack.Lane("Struck");
             FlameHeat = pack.Lane("FlameHeat");
             ColdAura = pack.Lane("ColdAura");
             WetAura = pack.Lane("WetAura");

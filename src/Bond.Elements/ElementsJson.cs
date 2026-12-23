@@ -9,7 +9,7 @@ namespace Bond.Elements
     public static class ElementsJson
     {
         static readonly string[] MaterialKeys = { "name", "burns", "igniteAt", "fuel", "flameHeat", "heatRate", "conducts", "freezes", "freezeAt", "thawAt", "coldAura", "wetAura", "wet", "heat", "health" };
-        static readonly string[] TuningKeys = { "giUnitsPerMeter", "heatStamp", "coldStamp", "wetStamp", "shockStamp", "chargePerShockGain", "downwindSeconds", "updraftSpeed", "updraftHeight", "updraftHalfWidth", "updraftDrag", "frozenFriction", "charredFriction", "historyFrames", "verbs" };
+        static readonly string[] TuningKeys = { "giUnitsPerMeter", "heatStamp", "coldStamp", "wetStamp", "shockStamp", "chargePerShockGain", "conductReach", "downwindSeconds", "updraftSpeed", "updraftHeight", "updraftHalfWidth", "updraftDrag", "frozenFriction", "charredFriction", "historyFrames", "verbs" };
         static readonly string[] SceneKeys = { "grid", "groundHalfSize", "gravity", "things", "fields", "wind", "water", "script" };
 
         public static List<ElementsMaterial> Materials(string json)
@@ -55,6 +55,7 @@ namespace Bond.Elements
                 WetStamp = Stamp(t, "wetStamp"),
                 ShockStamp = Stamp(t, "shockStamp"),
                 ChargePerShockGain = Int(t, "chargePerShockGain"),
+                ConductReach = Float(t, "conductReach"),
                 DownwindSeconds = Float(t, "downwindSeconds"),
                 UpdraftSpeed = Float(t, "updraftSpeed"),
                 UpdraftHeight = Float(t, "updraftHeight"),
