@@ -437,6 +437,16 @@ namespace Bond.Elements
             return h;
         }
 
+        public int FieldSide => 1 << scene.GridPower;
+
+        public float FieldOriginX => scene.GridX;
+
+        public float FieldOriginZ => scene.GridZ;
+
+        public float FieldSize => scene.GridSize;
+
+        public void CopyField(int which, short* destination) => GiWorld.QueryRegion(gi, grid, layer[which], 0, 0, FieldSide, FieldSide, destination);
+
         public short FieldAt(int which, int cellX, int cellY)
         {
             short v;

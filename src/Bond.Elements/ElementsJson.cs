@@ -1,7 +1,7 @@
-#if NET
 using System;
 using System.Collections.Generic;
-using System.Text.Json;
+using System.Globalization;
+using System.Text;
 using Py;
 
 namespace Bond.Elements
@@ -14,10 +14,12 @@ namespace Bond.Elements
 
         public static List<ElementsMaterial> Materials(string json)
         {
-            using JsonDocument doc = Parse(json);
+            var root = Object(Parse(json), "materials.json");
+            Known(root, new[] { "materials" }, "materials.json");
             var list = new List<ElementsMaterial>();
-            foreach (JsonElement m in Array(doc.RootElement, "materials", "materials.json"))
+            foreach (object item in Array(root, "materials", "materials.json"))
             {
+                var m = Object(item, "material");
                 Known(m, MaterialKeys, "material");
                 list.Add(new ElementsMaterial
                 {
@@ -35,7 +37,7 @@ namespace Bond.Elements
                     WetAura = Int(m, "wetAura"),
                     Wet = Int(m, "wet"),
                     Heat = Int(m, "heat"),
-                    Health = Int(m, "health", 100),
+                    Health = Int(m, "health"),
                 });
             }
 
@@ -44,8 +46,7 @@ namespace Bond.Elements
 
         public static ElementsTuning Tuning(string json)
         {
-            using JsonDocument doc = Parse(json);
-            JsonElement t = doc.RootElement;
+            var t = Object(Parse(json), "glue.json");
             Known(t, TuningKeys, "glue.json");
             var tuning = new ElementsTuning
             {
@@ -65,8 +66,9 @@ namespace Bond.Elements
                 CharredFriction = Float(t, "charredFriction"),
                 HistoryFrames = Int(t, "historyFrames"),
             };
-            foreach (JsonElement v in Array(t, "verbs", "glue.json"))
+            foreach (object item in Array(t, "verbs", "glue.json"))
             {
+                var v = Object(item, "verb");
                 Known(v, new[] { "name", "channel", "maxAmount" }, "verb");
                 tuning.Verbs.Add(new ElementsVerb { Name = Text(v, "name"), Channel = Text(v, "channel"), MaxAmount = Int(v, "maxAmount") });
             }
@@ -76,10 +78,9 @@ namespace Bond.Elements
 
         public static ElementsScene Scene(string json)
         {
-            using JsonDocument doc = Parse(json);
-            JsonElement s = doc.RootElement;
+            var s = Object(Parse(json), "scene.json");
             Known(s, SceneKeys, "scene.json");
-            JsonElement g = s.GetProperty("grid");
+            var g = Object(Field(s, "grid") ?? throw new FormatException("scene.json needs a grid"), "grid");
             Known(g, new[] { "power", "x", "z", "size" }, "grid");
             var scene = new ElementsScene
             {
@@ -90,22 +91,23 @@ namespace Bond.Elements
                 GroundHalfSize = Float(s, "groundHalfSize"),
                 Gravity = Vec(s, "gravity"),
             };
-            if (s.TryGetProperty("fields", out JsonElement fields))
+            if (Field(s, "fields") != null)
             {
-                foreach (JsonElement f in fields.EnumerateArray())
+                foreach (object item in Array(s, "fields", "scene.json"))
                 {
+                    var f = Object(item, "field");
                     Known(f, new[] { "name", "group", "material", "from", "count", "step", "y", "half", "body", "solid", "mass" }, "field");
-                    JsonElement from = f.GetProperty("from"), count = f.GetProperty("count");
+                    var from = Numbers(f, "from", 2);
+                    var count = Numbers(f, "count", 2);
                     float step = Float(f, "step");
-                    int nx = count[0].GetInt32(), nz = count[1].GetInt32();
-                    for (int z = 0; z < nz; z++)
-                        for (int x = 0; x < nx; x++)
+                    for (int z = 0; z < (int)count[1]; z++)
+                        for (int x = 0; x < (int)count[0]; x++)
                             scene.Things.Add(new ElementsThing
                             {
-                                Name = Text(f, "name") + "." + x + "." + z,
+                                Name = Text(f, "name") + "." + x.ToString(CultureInfo.InvariantCulture) + "." + z.ToString(CultureInfo.InvariantCulture),
                                 Group = Text(f, "group"),
                                 Material = Text(f, "material"),
-                                Position = new V3(from[0].GetSingle() + x * step, Float(f, "y"), from[1].GetSingle() + z * step),
+                                Position = new V3((float)from[0] + x * step, Float(f, "y"), (float)from[1] + z * step),
                                 HalfSize = Vec(f, "half"),
                                 Body = Body(f),
                                 Solid = Bool(f, "solid"),
@@ -114,10 +116,11 @@ namespace Bond.Elements
                 }
             }
 
-            if (s.TryGetProperty("things", out JsonElement things))
+            if (Field(s, "things") != null)
             {
-                foreach (JsonElement t in things.EnumerateArray())
+                foreach (object item in Array(s, "things", "scene.json"))
                 {
+                    var t = Object(item, "thing");
                     Known(t, new[] { "name", "group", "material", "at", "half", "body", "solid", "mass" }, "thing");
                     scene.Things.Add(new ElementsThing
                     {
@@ -133,19 +136,21 @@ namespace Bond.Elements
                 }
             }
 
-            if (s.TryGetProperty("wind", out JsonElement wind))
+            if (Field(s, "wind") != null)
             {
-                foreach (JsonElement w in wind.EnumerateArray())
+                foreach (object item in Array(s, "wind", "scene.json"))
                 {
+                    var w = Object(item, "wind");
                     Known(w, new[] { "min", "max", "velocity", "drag" }, "wind");
                     scene.Wind.Add(new WindVolume { Region = new Aabb(Vec(w, "min"), Vec(w, "max")), Velocity = Vec(w, "velocity"), Drag = Float(w, "drag"), Filter = Filter.Default });
                 }
             }
 
-            if (s.TryGetProperty("water", out JsonElement water))
+            if (Field(s, "water") != null)
             {
-                foreach (JsonElement w in water.EnumerateArray())
+                foreach (object item in Array(s, "water", "scene.json"))
                 {
+                    var w = Object(item, "water");
                     Known(w, new[] { "min", "max", "surface", "density", "linearDrag", "angularDrag", "current" }, "water");
                     scene.Water.Add(new WaterVolume
                     {
@@ -161,10 +166,11 @@ namespace Bond.Elements
                 }
             }
 
-            if (s.TryGetProperty("script", out JsonElement script))
+            if (Field(s, "script") != null)
             {
-                foreach (JsonElement c in script.EnumerateArray())
+                foreach (object item in Array(s, "script", "scene.json"))
                 {
+                    var c = Object(item, "script");
                     Known(c, new[] { "frame", "verb", "target", "amount" }, "script");
                     scene.Script.Add(new ElementsCommand { Frame = Int(c, "frame"), Verb = Text(c, "verb"), Target = Text(c, "target"), Amount = Int(c, "amount") });
                 }
@@ -173,42 +179,221 @@ namespace Bond.Elements
             return scene;
         }
 
-        static JsonDocument Parse(string json) => JsonDocument.Parse(json, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-
-        static JsonElement.ArrayEnumerator Array(JsonElement e, string name, string where)
+        public static object Parse(string json)
         {
-            if (!e.TryGetProperty(name, out JsonElement a) || a.ValueKind != JsonValueKind.Array) throw new FormatException(where + " needs an array named " + name);
-            return a.EnumerateArray();
+            var reader = new Reader(json);
+            object value = reader.Value();
+            reader.End();
+            return value;
         }
 
-        static void Known(JsonElement e, string[] keys, string where)
+        static Dictionary<string, object> Object(object value, string where) =>
+            value as Dictionary<string, object> ?? throw new FormatException(where + " must be an object");
+
+        static object Field(Dictionary<string, object> o, string name) => o.TryGetValue(name, out object v) ? v : null;
+
+        static List<object> Array(Dictionary<string, object> o, string name, string where) =>
+            Field(o, name) as List<object> ?? throw new FormatException(where + " needs an array named " + name);
+
+        static void Known(Dictionary<string, object> o, string[] keys, string where)
         {
-            foreach (JsonProperty p in e.EnumerateObject())
-                if (System.Array.IndexOf(keys, p.Name) < 0) throw new FormatException(where + " has an unknown key " + p.Name);
+            foreach (string key in o.Keys)
+                if (System.Array.IndexOf(keys, key) < 0) throw new FormatException(where + " has an unknown key " + key);
         }
 
-        static string Text(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) ? v.GetString() : throw new FormatException("missing " + name);
+        static string Text(Dictionary<string, object> o, string name) =>
+            Field(o, name) as string ?? throw new FormatException("missing text " + name);
 
-        static int Int(JsonElement e, string name, int fallback = 0) => e.TryGetProperty(name, out JsonElement v) ? v.GetInt32() : fallback;
-
-        static float Float(JsonElement e, string name, float fallback = 0f) => e.TryGetProperty(name, out JsonElement v) ? v.GetSingle() : fallback;
-
-        static bool Bool(JsonElement e, string name) => e.TryGetProperty(name, out JsonElement v) && v.GetBoolean();
-
-        static V3 Vec(JsonElement e, string name)
+        static int Int(Dictionary<string, object> o, string name, int fallback = 0)
         {
-            if (!e.TryGetProperty(name, out JsonElement v)) return default;
-            return new V3(v[0].GetSingle(), v[1].GetSingle(), v[2].GetSingle());
+            object v = Field(o, name);
+            if (v == null) return fallback;
+            if (!(v is double d) || d != Math.Floor(d) || d < int.MinValue || d > int.MaxValue) throw new FormatException(name + " must be a whole number");
+            return (int)d;
         }
 
-        static ElementsStamp Stamp(JsonElement e, string name)
+        static float Float(Dictionary<string, object> o, string name, float fallback = 0f)
         {
-            JsonElement s = e.GetProperty(name);
+            object v = Field(o, name);
+            if (v == null) return fallback;
+            return v is double d ? (float)d : throw new FormatException(name + " must be a number");
+        }
+
+        static bool Bool(Dictionary<string, object> o, string name)
+        {
+            object v = Field(o, name);
+            if (v == null) return false;
+            return v is bool b ? b : throw new FormatException(name + " must be true or false");
+        }
+
+        static double[] Numbers(Dictionary<string, object> o, string name, int count)
+        {
+            if (!(Field(o, name) is List<object> list) || list.Count != count) throw new FormatException(name + " must be " + count + " numbers");
+            var result = new double[count];
+            for (int i = 0; i < count; i++) result[i] = list[i] is double d ? d : throw new FormatException(name + " must be numbers");
+            return result;
+        }
+
+        static V3 Vec(Dictionary<string, object> o, string name)
+        {
+            if (Field(o, name) == null) return default;
+            double[] v = Numbers(o, name, 3);
+            return new V3((float)v[0], (float)v[1], (float)v[2]);
+        }
+
+        static ElementsStamp Stamp(Dictionary<string, object> o, string name)
+        {
+            var s = Object(Field(o, name) ?? throw new FormatException("glue.json needs " + name), name);
             Known(s, new[] { "radius", "value", "per" }, name);
             return new ElementsStamp { Radius = Int(s, "radius"), Value = Int(s, "value"), Per = Int(s, "per", 1) };
         }
 
-        static ElementsBody Body(JsonElement e) => e.TryGetProperty("body", out JsonElement b) && b.GetString() == "dynamic" ? ElementsBody.Dynamic : ElementsBody.Static;
+        static ElementsBody Body(Dictionary<string, object> o)
+        {
+            object b = Field(o, "body");
+            if (b == null) return ElementsBody.Static;
+            string text = b as string;
+            if (text == "dynamic") return ElementsBody.Dynamic;
+            if (text == "static") return ElementsBody.Static;
+            throw new FormatException("body must be static or dynamic");
+        }
+
+        sealed class Reader
+        {
+            readonly string text;
+            int at;
+
+            public Reader(string text) { this.text = text; }
+
+            public void End()
+            {
+                Skip();
+                if (at != text.Length) throw Error("text after the end");
+            }
+
+            public object Value()
+            {
+                Skip();
+                if (at >= text.Length) throw Error("the text ended early");
+                char c = text[at];
+                if (c == '{') return ObjectValue();
+                if (c == '[') return ArrayValue();
+                if (c == '"') return StringValue();
+                if (c == 't') { Word("true"); return true; }
+                if (c == 'f') { Word("false"); return false; }
+                if (c == 'n') { Word("null"); return null; }
+                return NumberValue();
+            }
+
+            Dictionary<string, object> ObjectValue()
+            {
+                var o = new Dictionary<string, object>();
+                at++;
+                Skip();
+                if (Peek('}')) { at++; return o; }
+                while (true)
+                {
+                    Skip();
+                    if (!Peek('"')) throw Error("a key must be text");
+                    string key = StringValue();
+                    Skip();
+                    Expect(':');
+                    if (o.ContainsKey(key)) throw Error("the key " + key + " appears twice");
+                    o[key] = Value();
+                    Skip();
+                    if (Peek(',')) { at++; continue; }
+                    Expect('}');
+                    return o;
+                }
+            }
+
+            List<object> ArrayValue()
+            {
+                var list = new List<object>();
+                at++;
+                Skip();
+                if (Peek(']')) { at++; return list; }
+                while (true)
+                {
+                    list.Add(Value());
+                    Skip();
+                    if (Peek(',')) { at++; continue; }
+                    Expect(']');
+                    return list;
+                }
+            }
+
+            string StringValue()
+            {
+                at++;
+                var sb = new StringBuilder();
+                while (true)
+                {
+                    if (at >= text.Length) throw Error("text is not closed");
+                    char c = text[at++];
+                    if (c == '"') return sb.ToString();
+                    if (c != '\\') { sb.Append(c); continue; }
+                    if (at >= text.Length) throw Error("text is not closed");
+                    char e = text[at++];
+                    switch (e)
+                    {
+                        case '"': sb.Append('"'); break;
+                        case '\\': sb.Append('\\'); break;
+                        case '/': sb.Append('/'); break;
+                        case 'b': sb.Append('\b'); break;
+                        case 'f': sb.Append('\f'); break;
+                        case 'n': sb.Append('\n'); break;
+                        case 'r': sb.Append('\r'); break;
+                        case 't': sb.Append('\t'); break;
+                        case 'u':
+                            if (at + 4 > text.Length) throw Error("a short \\u escape");
+                            sb.Append((char)int.Parse(text.Substring(at, 4), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+                            at += 4;
+                            break;
+                        default: throw Error("an unknown escape");
+                    }
+                }
+            }
+
+            double NumberValue()
+            {
+                int start = at;
+                while (at < text.Length && "+-0123456789.eE".IndexOf(text[at]) >= 0) at++;
+                if (start == at) throw Error("a value was expected");
+                if (!double.TryParse(text.Substring(start, at - start), NumberStyles.Float, CultureInfo.InvariantCulture, out double d)) throw Error("a bad number");
+                return d;
+            }
+
+            void Word(string word)
+            {
+                if (at + word.Length > text.Length || string.CompareOrdinal(text, at, word, 0, word.Length) != 0) throw Error("a value was expected");
+                at += word.Length;
+            }
+
+            void Skip()
+            {
+                while (at < text.Length)
+                {
+                    char c = text[at];
+                    if (c == ' ' || c == '\t' || c == '\n' || c == '\r') { at++; continue; }
+                    break;
+                }
+            }
+
+            bool Peek(char c) => at < text.Length && text[at] == c;
+
+            void Expect(char c)
+            {
+                if (!Peek(c)) throw Error("'" + c + "' was expected");
+                at++;
+            }
+
+            FormatException Error(string what)
+            {
+                int line = 1;
+                for (int i = 0; i < at && i < text.Length; i++) if (text[i] == '\n') line++;
+                return new FormatException("json line " + line + ": " + what);
+            }
+        }
     }
 }
-#endif

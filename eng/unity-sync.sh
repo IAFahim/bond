@@ -32,6 +32,8 @@ sv_glue="SvBondSink.cs SvBondSource.cs SvStateReader.cs IHostBridge.cs BondDrive
 gi_glue="GiBondBridge.cs"
 sa_glue="SaMotionBridge.cs"
 py_glue="PyBondBridge.cs"
+el_glue="ElementsData.cs ElementsJson.cs ElementsPack.cs ElementsSession.cs"
+el_data="elements.sv.json materials.json glue.json scene.json"
 
 sources() {
   (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
@@ -40,6 +42,8 @@ sources() {
   for f in $gi_glue; do printf 'Runtime/SvGi/Glue/%s\n' "$f"; done
   for f in $sa_glue; do printf 'Runtime/SvSa/Glue/%s\n' "$f"; done
   for f in $py_glue; do printf 'Runtime/SvPy/Glue/%s\n' "$f"; done
+  for f in $el_glue; do printf 'Runtime/Elements/Glue/%s\n' "$f"; done
+  for f in $el_data; do printf 'Runtime/Elements/Data/%s\n' "$f"; done
 }
 
 src_of() {
@@ -50,6 +54,8 @@ src_of() {
     Runtime/SvGi/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvGi/Glue/}" ;;
     Runtime/SvSa/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvSa/Glue/}" ;;
     Runtime/SvPy/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvPy/Glue/}" ;;
+    Runtime/Elements/Glue/*) printf '%s' "$root/src/Bond.Elements/${1#Runtime/Elements/Glue/}" ;;
+    Runtime/Elements/Data/*) printf '%s' "$root/packs/elements/${1#Runtime/Elements/Data/}" ;;
     *) return 1 ;;
   esac
 }
@@ -99,10 +105,10 @@ sums() {
 
 if [ "$mode" = sync ]; then
   wanted=$(sources)
-  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author" "$dest/Runtime/Sv/Glue" "$dest/Runtime/SvGi/Glue" "$dest/Runtime/SvSa/Glue" "$dest/Runtime/SvPy/Glue"
-  for area in Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue; do
+  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author" "$dest/Runtime/Sv/Glue" "$dest/Runtime/SvGi/Glue" "$dest/Runtime/SvSa/Glue" "$dest/Runtime/SvPy/Glue" "$dest/Runtime/Elements/Glue" "$dest/Runtime/Elements/Data"
+  for area in Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue Runtime/Elements/Glue Runtime/Elements/Data; do
     [ -d "$dest/$area" ] || continue
-    (cd "$dest" && find "$area" -type f -name '*.cs' | sort) | while read -r present; do
+    (cd "$dest" && find "$area" -type f \( -name '*.cs' -o -name '*.json' \) | sort) | while read -r present; do
       if ! printf '%s\n' "$wanted" | grep -qxF "$present"; then
         rm -f "$dest/$present" "$dest/$present.meta"
       fi
@@ -121,9 +127,9 @@ if [ "$mode" = sync ]; then
 
   printf '%s\n' "$wanted" | sums > "$dest/SHA256SUMS"
   (cd "$root" && {
-    c=$(git log -1 --format=%H -- src/Bond.Core src/Bond.Author src/Sv.Bond 2>/dev/null) || c=""
+    c=$(git log -1 --format=%H -- src/Bond.Core src/Bond.Author src/Sv.Bond src/Bond.Elements packs/elements 2>/dev/null) || c=""
     if [ -z "$c" ]; then printf 'uncommitted\n'
-    elif [ -n "$(git status --porcelain -- src/Bond.Core src/Bond.Author src/Sv.Bond)" ]; then printf '%s-dirty\n' "$c"
+    elif [ -n "$(git status --porcelain -- src/Bond.Core src/Bond.Author src/Sv.Bond src/Bond.Elements packs/elements)" ]; then printf '%s-dirty\n' "$c"
     else printf '%s\n' "$c"; fi
   }) > "$dest/SOURCE_COMMIT"
   echo "synced $(wc -l < "$dest/SHA256SUMS") files into $dest"
@@ -144,7 +150,7 @@ done < "$dest/SHA256SUMS"
 
 extras=$(
   {
-    (cd "$dest" && { find Runtime/Core Runtime/Author -type f -not -name '*.meta'; find Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue -type f -not -name '*.meta'; } 2>/dev/null | sort)
+    (cd "$dest" && { find Runtime/Core Runtime/Author -type f -not -name '*.meta'; find Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue Runtime/Elements/Glue Runtime/Elements/Data -type f -not -name '*.meta'; } 2>/dev/null | sort)
     cut -c 67- "$dest/SHA256SUMS" | sort
   } | sort | uniq -u
 )
