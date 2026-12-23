@@ -6,6 +6,6 @@
     { "name": "metal", "heatRate": 3, "conducts": 1, "health": 200 },
     { "name": "stone", "heatRate": 1, "health": 300 },
     { "name": "ice", "heatRate": 1, "freezes": 1, "freezeAt": -50, "thawAt": 0, "coldAura": 16, "wet": 1000, "heat": -350, "health": 100 },
-    { "name": "water", "heatRate": 1, "freezes": 1, "freezeAt": -150, "thawAt": -40, "wetAura": 16, "wet": 1000, "health": 100 }
+    { "name": "water", "heatRate": 1, "conductsWhenWet": true, "freezes": 1, "freezeAt": -150, "thawAt": -40, "wetAura": 16, "wet": 1000, "health": 100 }
   ]
 }
