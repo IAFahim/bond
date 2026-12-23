@@ -13,7 +13,7 @@
   "updraftDrag": 2,
   "frozenFriction": 0.05,
   "charredFriction": 0.9,
-  "historyFrames": 128,
+  "historyFrames": 96,
   "verbs": [
     { "name": "light", "channel": "Spark", "maxAmount": 2000 },
     { "name": "splash", "channel": "Soak", "maxAmount": 1000 },

@@ -54,9 +54,13 @@ namespace Bond.Elements
         readonly Dictionary<string, int> rowByName = new Dictionary<string, int>();
 
         byte gi;
-        readonly byte grid;
+        byte grid;
         readonly byte[] layer = new byte[Layers];
         readonly byte[] stamp = new byte[Layers];
+        readonly float[] emitX;
+        readonly float[] emitY;
+        readonly bool[] emits;
+        readonly int[] movingSource;
         readonly SourceId[] sources;
         readonly sbyte[] gains;
         readonly byte[] flags;
@@ -90,9 +94,8 @@ namespace Bond.Elements
             public bool Valid;
             public byte* Py;
             public int PyCapacity;
-            public byte[] Gi = new byte[0];
-            public int GiCount;
-            public SourceId[] Sources;
+            public float[] MoveX;
+            public float[] MoveY;
             public sbyte[] Gains;
             public byte[] Flags;
             public int[] Scalars;
@@ -159,17 +162,13 @@ namespace Bond.Elements
             Volumes = VolumeSet.Create(scene.Wind.Count + Count + 1);
             for (int i = 0; i < scene.Water.Count; i++) Volumes.Water.Add(scene.Water[i]);
 
-            gi = GiWorld.New();
-            grid = GiGrid.New(gi, scene.GridPower, scene.GridX * scale, scene.GridZ * scale, scene.GridSize * scale);
-            for (int l = 0; l < Layers; l++) layer[l] = GiLayer.New(gi);
             per[HeatLayer] = Math.Max(1, tuning.HeatStamp.Per);
             per[ColdLayer] = Math.Max(1, tuning.ColdStamp.Per);
             per[WetLayer] = Math.Max(1, tuning.WetStamp.Per);
             per[ShockLayer] = Math.Max(1, tuning.ShockStamp.Per);
-            stamp[HeatLayer] = GiStamp.Cone(gi, (ushort)tuning.HeatStamp.Radius, (sbyte)tuning.HeatStamp.Value);
-            stamp[ColdLayer] = GiStamp.Cone(gi, (ushort)tuning.ColdStamp.Radius, (sbyte)tuning.ColdStamp.Value);
-            stamp[WetLayer] = GiStamp.Cone(gi, (ushort)tuning.WetStamp.Radius, (sbyte)tuning.WetStamp.Value);
-            stamp[ShockLayer] = GiStamp.Cone(gi, (ushort)tuning.ShockStamp.Radius, (sbyte)tuning.ShockStamp.Value);
+            emitX = new float[Count * Layers];
+            emitY = new float[Count * Layers];
+            emits = new bool[Count * Layers];
 
             xs = (float*)Mem.Alloc(Math.Max(1, Count) * 4L);
             ys = (float*)Mem.Alloc(Math.Max(1, Count) * 4L);
@@ -209,11 +208,12 @@ namespace Bond.Elements
                 xs[r] = thing.Position.x * scale;
                 ys[r] = thing.Position.z * scale;
                 V3 offset = Downwind(thing.Position);
-                if (m.Burns > 0) sources[r * Layers + HeatLayer] = GiWorld.Place(gi, layer[HeatLayer], xs[r] + offset.x, ys[r] + offset.z, stamp[HeatLayer], 0);
-                if (m.ColdAura > 0) sources[r * Layers + ColdLayer] = GiWorld.Place(gi, layer[ColdLayer], xs[r], ys[r], stamp[ColdLayer], 0);
-                if (m.WetAura > 0) sources[r * Layers + WetLayer] = GiWorld.Place(gi, layer[WetLayer], xs[r], ys[r], stamp[WetLayer], 0);
-                if (m.Conducts > 0) sources[r * Layers + ShockLayer] = GiWorld.Place(gi, layer[ShockLayer], xs[r], ys[r], stamp[ShockLayer], 0);
-                for (int l = 0; l < Layers; l++) excludes[l * Count + r] = sources[r * Layers + l];
+                Emit(r, HeatLayer, m.Burns > 0, xs[r] + offset.x, ys[r] + offset.z);
+                Emit(r, ColdLayer, m.ColdAura > 0, xs[r], ys[r]);
+                Emit(r, WetLayer, m.WetAura > 0, xs[r], ys[r]);
+                Emit(r, ShockLayer, m.Conducts > 0, xs[r], ys[r]);
+                gains[r * Layers + WetLayer] = m.WetAura > 0 ? wetGain[r] : (sbyte)0;
+                if (gains[r * Layers + WetLayer] != 0) active[WetLayer]++;
                 if (InWater(thing.Position)) Sv.Set(slotOf[r], Ids.InWater, 1);
             }
 
@@ -236,8 +236,12 @@ namespace Bond.Elements
 
             for (int k = 0; k < conductors.Length; k++) networkOf[k] = Root(networkOf, k);
             networkLevel = new int[conductors.Length];
-            for (int r = 0; r < Count; r++) SetGain(r, WetLayer, wetGain[r]);
-            GiWorld.Process(gi);
+            var movingSources = new List<int>();
+            for (int k = 0; k < moving.Length; k++)
+                for (int l = 0; l < Layers; l++)
+                    if (emits[moving[k] * Layers + l]) movingSources.Add(moving[k] * Layers + l);
+            movingSource = movingSources.ToArray();
+            BuildGi();
 
             watched = new[] { Ids.Ignite, Ids.OnFire, Ids.Extinguished, Ids.BurnedOut, Ids.Frozen, Ids.Thawed, Ids.Charged, Ids.Ash };
             int[] glueLanes = { Ids.HeatSensed, Ids.ColdSensed, Ids.WetSensed, Ids.ShockSensed, Ids.InWater };
@@ -303,7 +307,7 @@ namespace Bond.Elements
 
             ring = new Snapshot[History];
             for (int i = 0; i < History; i++)
-                ring[i] = new Snapshot { Sources = new SourceId[sources.Length], Gains = new sbyte[gains.Length], Flags = new byte[flags.Length], Scalars = new int[scalars.Length] };
+                ring[i] = new Snapshot { MoveX = new float[movingSource.Length], MoveY = new float[movingSource.Length], Gains = new sbyte[gains.Length], Flags = new byte[flags.Length], Scalars = new int[scalars.Length] };
         }
 
         public uint Frame => Loop.NextFrame;
@@ -377,20 +381,18 @@ namespace Bond.Elements
             Snapshot s = ring[frame % (uint)History];
             Sv.Rewind((int)frame);
             Py.Restore(s.Py);
-            byte fresh = GiWorld.New();
-            if (!GiWorld.TryRestore(fresh, new ReadOnlySpan<byte>(s.Gi, 0, s.GiCount)))
+            for (int k = 0; k < movingSource.Length; k++)
             {
-                GiWorld.Free(fresh);
-                throw new InvalidOperationException("Gi refused its own snapshot of frame " + frame);
+                emitX[movingSource[k]] = s.MoveX[k];
+                emitY[movingSource[k]] = s.MoveY[k];
             }
 
-            GiWorld.Free(gi);
-            gi = fresh;
-            Array.Copy(s.Sources, sources, sources.Length);
             Array.Copy(s.Gains, gains, gains.Length);
             Array.Copy(s.Flags, flags, flags.Length);
             Array.Copy(s.Scalars, scalars, scalars.Length);
             LoadScalars();
+            GiWorld.Free(gi);
+            BuildGi();
             if (!Loop.Rewind(frame)) throw new InvalidOperationException("bond refused to rewind to frame " + frame);
         }
 
@@ -568,6 +570,8 @@ namespace Bond.Elements
                         y += o.z;
                     }
 
+                    emitX[r * Layers + l] = x;
+                    emitY[r * Layers + l] = y;
                     GiWorld.Move(gi, id, x, y);
                 }
             }
@@ -644,16 +648,46 @@ namespace Bond.Elements
             }
 
             Py.Capture(s.Py);
-            int giSize = GiWorld.SnapshotSize(gi);
-            if (s.Gi.Length < giSize) s.Gi = new byte[giSize + (giSize >> 1) + 4096];
-            if (!GiWorld.TrySnapshot(gi, s.Gi, out s.GiCount)) throw new InvalidOperationException("Gi could not snapshot frame " + frame);
+            for (int k = 0; k < movingSource.Length; k++)
+            {
+                s.MoveX[k] = emitX[movingSource[k]];
+                s.MoveY[k] = emitY[movingSource[k]];
+            }
+
             SaveScalars();
-            Array.Copy(sources, s.Sources, sources.Length);
             Array.Copy(gains, s.Gains, gains.Length);
             Array.Copy(flags, s.Flags, flags.Length);
             Array.Copy(scalars, s.Scalars, scalars.Length);
             s.Frame = frame;
             s.Valid = true;
+        }
+
+        void Emit(int r, int l, bool on, float x, float y)
+        {
+            int at = r * Layers + l;
+            emits[at] = on;
+            emitX[at] = x;
+            emitY[at] = y;
+        }
+
+        void BuildGi()
+        {
+            gi = GiWorld.New();
+            grid = GiGrid.New(gi, scene.GridPower, scene.GridX * scale, scene.GridZ * scale, scene.GridSize * scale);
+            for (int l = 0; l < Layers; l++) layer[l] = GiLayer.New(gi);
+            stamp[HeatLayer] = GiStamp.Cone(gi, (ushort)tuning.HeatStamp.Radius, (sbyte)tuning.HeatStamp.Value);
+            stamp[ColdLayer] = GiStamp.Cone(gi, (ushort)tuning.ColdStamp.Radius, (sbyte)tuning.ColdStamp.Value);
+            stamp[WetLayer] = GiStamp.Cone(gi, (ushort)tuning.WetStamp.Radius, (sbyte)tuning.WetStamp.Value);
+            stamp[ShockLayer] = GiStamp.Cone(gi, (ushort)tuning.ShockStamp.Radius, (sbyte)tuning.ShockStamp.Value);
+            for (int r = 0; r < Count; r++)
+                for (int l = 0; l < Layers; l++)
+                {
+                    int at = r * Layers + l;
+                    sources[at] = emits[at] ? GiWorld.Place(gi, layer[l], emitX[at], emitY[at], stamp[l], gains[at]) : default;
+                    excludes[l * Count + r] = sources[at];
+                }
+
+            GiWorld.Process(gi);
         }
 
         void SaveScalars()
