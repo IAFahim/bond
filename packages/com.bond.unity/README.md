@@ -40,6 +40,12 @@ A chosen preset's **Subtitle** (from the preset library) shows under the popup. 
 *Verbs > Invisible Max Frames* caps how long `Invisible` may be asked for (a longer ask is refused with
 `DurationOutOfRange`).
 
+## The Elements playground
+
+With URP, `com.sv.columns`, `com.gi.entities` and `com.iafahim.py` installed, choose **Bond > Elements > Build Elements Playground**. The builder creates or opens `Assets/BondElements/ElementsPlayground.unity` and preserves existing assets. Press Play to follow the fire from the torch to the pond and watch the strike light the fence.
+
+The [Elements guide](../../docs/ELEMENTS.md#unity-playground) lists the settings and a test for heat reach. The stage runs the shared simulation on fixed updates. The PlayMode test in `Tests/PlayModeElements` creates a temporary stage from the package data, checks fire spread and the soaked crate, then checks fixed updates and the overlay texture.
+
 ## The sv playground: Bond on the real Lego pack (for designers)
 
 The playground above runs Bond against its own small arena. This one runs Bond against **sv**, the real

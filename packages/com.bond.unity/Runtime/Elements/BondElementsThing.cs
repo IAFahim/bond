@@ -4,6 +4,8 @@ namespace Bond.Unity.Elements
 {
     public sealed class BondElementsThing : MonoBehaviour
     {
+        [Tooltip("Unique ID in the scene script. Renaming the GameObject leaves it unchanged.")]
+        public string SceneId;
         [Tooltip("A row name in the stage's materials asset.")]
         public string Material;
         [Tooltip("A label the stage counts by, such as grass or crate.")]
@@ -13,9 +15,7 @@ namespace Bond.Unity.Elements
         [Tooltip("Static things only: other bodies collide with it. Off for grass and water tiles.")]
         public bool Solid;
         [Tooltip("Mass in kg for a dynamic thing.")]
-        [Min(0.01f)] public float Mass = 1f;
-        [Tooltip("Half the box size in meters.")]
-        public Vector3 HalfSize = new Vector3(0.5f, 0.5f, 0.5f);
+        [Min(0.01f)] public float Mass;
         [Tooltip("The renderer the stage tints.")]
         public Renderer Body;
     }

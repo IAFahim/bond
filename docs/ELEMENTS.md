@@ -44,3 +44,19 @@ dotnet test tests/Bond.Elements.Tests -c Release
 bash eng/bond-verify.sh integration
 bash eng/bond-verify.sh bench
 ```
+
+## Unity playground
+
+In a URP project with `com.bond.unity`, `com.sv.columns`, `com.gi.entities` and `com.iafahim.py`, choose **Bond > Elements > Build Elements Playground**. The builder creates `Assets/BondElements/ElementsPlayground.unity`. Choosing it again opens the saved scene. Existing settings assets are preserved.
+
+| Edit in Assets/BondElements | Effect |
+|---|---|
+| **ElementsMaterials** | Material rows, original tint and the same burn, freeze and conduction settings as the pack |
+| **ElementsWorld** | Grid, ground, gravity, wind, water and script. Select **Elements Stage** to see the volume outlines and any setup warnings. |
+| **ElementsTuning** | Stamp reach, wind offset, updraft, friction, conduction range, history and verb limits |
+| **ElementsPresentation** | Body tints, wet shade, flicker period and overlay colours, height and intensity |
+| **Elements Stage** children in the scene | Move and scale the boxes. The Scene ID connects a thing to the script and survives a GameObject rename. Keep IDs unique. |
+
+Press Play for one simulation step per fixed update. Look for orange fire spreading east, darker wet bodies, blue ice, a flickering fence and the red and blue overlay. Stop before editing the setup. For a quick wiring check, set **ElementsTuning > Heat Stamp > Radius** to 0 and play again. Restore it to 4 for the stock scene.
+
+The package seeds new assets from its copy of the pack and `Runtime/Elements/appearance.json`. After a source pack change, run `bash eng/unity-sync.sh sync` in bond. The scene references the sv law directly. Changes to the other seed files apply when creating new assets.

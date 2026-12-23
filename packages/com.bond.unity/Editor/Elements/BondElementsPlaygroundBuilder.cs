@@ -17,28 +17,36 @@ namespace Bond.Unity.Elements.Editor
         public const string TuningPath = Folder + "/ElementsTuning.asset";
         public const string LookPath = Folder + "/ElementsLook.mat";
         public const string OverlayPath = Folder + "/ElementsOverlay.mat";
+        public const string PresentationPath = Folder + "/ElementsPresentation.asset";
+        public const string WorldPath = Folder + "/ElementsWorld.asset";
+        public const string AppearancePath = "Packages/com.bond.unity/Runtime/Elements/appearance.json";
 
-        static readonly Dictionary<string, Color> Looks = new Dictionary<string, Color>
+        [System.Serializable]
+        sealed class PaletteEntry
         {
-            { "grass", new Color(0.35f, 0.6f, 0.2f) },
-            { "wood", new Color(0.55f, 0.35f, 0.18f) },
-            { "cloth", new Color(0.85f, 0.8f, 0.7f) },
-            { "metal", new Color(0.62f, 0.64f, 0.68f) },
-            { "stone", new Color(0.5f, 0.5f, 0.5f) },
-            { "ice", new Color(0.82f, 0.93f, 1f) },
-            { "water", new Color(0.15f, 0.35f, 0.75f) },
-        };
+            public string Name = string.Empty;
+            public Color Color = default;
+        }
+
+        [System.Serializable]
+        sealed class Defaults
+        {
+            public Vector3 CameraPosition = default;
+            public Vector3 CameraAim = default;
+            public PaletteEntry[] Palette = System.Array.Empty<PaletteEntry>();
+        }
 
         [MenuItem("Bond/Elements/Build Elements Playground")]
         public static void BuildFromMenu()
         {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             Scene scene = Build();
-            if (scene.IsValid()) Debug.Log("Elements playground ready at " + ScenePath + ". Press Play: the torch lights at frame 10, the strike hits the fence at frame 400.");
+            if (scene.IsValid()) Debug.Log("Elements playground ready at " + ScenePath + ". Press Play to run the script in ElementsWorld.");
         }
 
         public static void BuildForBatch()
         {
-            Build();
+            if (!Build().IsValid()) throw new System.InvalidOperationException("Failed to build the Elements playground");
             AssetDatabase.SaveAssets();
         }
 
@@ -47,21 +55,45 @@ namespace Bond.Unity.Elements.Editor
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets", "BondElements");
             if (File.Exists(ScenePath))
             {
-                Debug.Log(ScenePath + " already exists, so it is opened, not rebuilt. Delete it to rebuild it from scene.json.");
+                Debug.Log(ScenePath + " already exists. Opening the saved scene.");
                 return EditorSceneManager.OpenScene(ScenePath);
             }
 
-            TextAsset law = Data("elements.sv.json");
             TextAsset materialsJson = Data("materials.json");
             TextAsset glueJson = Data("glue.json");
             TextAsset sceneJson = Data("scene.json");
-            if (law == null || materialsJson == null || glueJson == null || sceneJson == null) return default;
+            TextAsset appearance = AssetDatabase.LoadAssetAtPath<TextAsset>(AppearancePath);
+            if (appearance == null) throw new FileNotFoundException("Missing Elements appearance", AppearancePath);
+            if (materialsJson == null || glueJson == null || sceneJson == null) return default;
+
+            ElementsScene layout = ElementsJson.Scene(sceneJson.text);
+            Defaults defaults = JsonUtility.FromJson<Defaults>(appearance.text);
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            TextAsset law = Data("elements.sv.json");
+            if (law == null) return default;
+            BondElementsWorld world = AssetDatabase.LoadAssetAtPath<BondElementsWorld>(WorldPath);
+            if (world == null)
+            {
+                world = ScriptableObject.CreateInstance<BondElementsWorld>();
+                world.Fill(layout);
+                AssetDatabase.CreateAsset(world, WorldPath);
+            }
+
+            BondElementsPresentation presentation = AssetDatabase.LoadAssetAtPath<BondElementsPresentation>(PresentationPath);
+            if (presentation == null)
+            {
+                presentation = ScriptableObject.CreateInstance<BondElementsPresentation>();
+                JsonUtility.FromJsonOverwrite(appearance.text, presentation);
+                AssetDatabase.CreateAsset(presentation, PresentationPath);
+            }
 
             BondElementsMaterials materials = AssetDatabase.LoadAssetAtPath<BondElementsMaterials>(MaterialsPath);
             if (materials == null)
             {
                 materials = ScriptableObject.CreateInstance<BondElementsMaterials>();
-                materials.Fill(ElementsJson.Materials(materialsJson.text), Looks);
+                var looks = new Dictionary<string, Color>();
+                foreach (PaletteEntry entry in defaults.Palette) looks.Add(entry.Name, entry.Color);
+                materials.Fill(ElementsJson.Materials(materialsJson.text), looks);
                 AssetDatabase.CreateAsset(materials, MaterialsPath);
             }
 
@@ -76,19 +108,16 @@ namespace Bond.Unity.Elements.Editor
             Material look = LoadOrCreate(LookPath, false);
             Material overlay = LoadOrCreate(OverlayPath, true);
 
-            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-            ElementsScene layout = ElementsJson.Scene(sceneJson.text);
             Camera camera = Camera.main;
-            if (camera != null)
-            {
-                camera.transform.position = new Vector3(layout.GridX + layout.GridSize * 0.4f, layout.GridSize * 0.55f, layout.GridZ + layout.GridSize * 0.05f);
-                camera.transform.LookAt(new Vector3(layout.GridX + layout.GridSize * 0.4f, 0f, layout.GridZ + layout.GridSize * 0.45f));
-            }
+            if (camera == null) throw new System.InvalidOperationException("The new playground scene needs a main camera");
+            camera.transform.position = defaults.CameraPosition;
+            camera.transform.LookAt(defaults.CameraAim);
 
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
-            ground.transform.position = new Vector3(layout.GridX + layout.GridSize * 0.5f, 0f, layout.GridZ + layout.GridSize * 0.5f);
-            ground.transform.localScale = new Vector3(layout.GridSize * 0.1f, 1f, layout.GridSize * 0.1f);
+            ground.transform.position = new Vector3(world.GridX + world.GridSize * 0.5f, 0f, world.GridZ + world.GridSize * 0.5f);
+            ground.transform.localScale = new Vector3(world.GroundHalfSize / 5f, 1f, world.GroundHalfSize / 5f);
+            ground.GetComponent<Renderer>().sharedMaterial = look;
             Object.DestroyImmediate(ground.GetComponent<Collider>());
 
             var root = new GameObject("Elements Stage");
@@ -97,9 +126,11 @@ namespace Bond.Unity.Elements.Editor
             stage.Law = law;
             stage.Materials = materials;
             stage.Tuning = tuning;
+            stage.World = world;
+            stage.Presentation = presentation;
             stage.Load(layout, look, overlay);
             root.SetActive(true);
-            EditorSceneManager.SaveScene(scene, ScenePath);
+            if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException("Could not save " + ScenePath);
             Selection.activeObject = root;
             return scene;
         }
@@ -118,6 +149,7 @@ namespace Bond.Unity.Elements.Editor
             Shader shader = transparent
                 ? Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Transparent")
                 : Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (shader == null) throw new System.InvalidOperationException("Install URP to build the Elements playground materials");
             m = new Material(shader);
             if (transparent && m.HasProperty("_Surface"))
             {

@@ -1,0 +1,26 @@
+{
+  "Flame": { "r": 1, "g": 0.45, "b": 0.05, "a": 1 },
+  "Ice": { "r": 0.55, "g": 0.8, "b": 1, "a": 1 },
+  "Spark": { "r": 1, "g": 1, "b": 0.6, "a": 1 },
+  "Ash": { "r": 0.12, "g": 0.11, "b": 0.1, "a": 1 },
+  "WetShade": 0.55,
+  "IceMix": 0.8,
+  "FlameLow": 0.7,
+  "FlameHigh": 0.9,
+  "FlickerFrames": 4,
+  "Hot": { "r": 1, "g": 0.25, "b": 0, "a": 0.75 },
+  "Cold": { "r": 0, "g": 0, "b": 1, "a": 0.75 },
+  "OverlayFull": 1600,
+  "OverlayHeight": 0.25,
+  "CameraPosition": { "x": 12.5, "y": 16, "z": -9 },
+  "CameraAim": { "x": 12.5, "y": 0, "z": 4.5 },
+  "Palette": [
+    { "Name": "grass", "Color": { "r": 0.35, "g": 0.6, "b": 0.2, "a": 1 } },
+    { "Name": "wood", "Color": { "r": 0.55, "g": 0.35, "b": 0.18, "a": 1 } },
+    { "Name": "cloth", "Color": { "r": 0.85, "g": 0.8, "b": 0.7, "a": 1 } },
+    { "Name": "metal", "Color": { "r": 0.62, "g": 0.64, "b": 0.68, "a": 1 } },
+    { "Name": "stone", "Color": { "r": 0.5, "g": 0.5, "b": 0.5, "a": 1 } },
+    { "Name": "ice", "Color": { "r": 0.82, "g": 0.93, "b": 1, "a": 1 } },
+    { "Name": "water", "Color": { "r": 0.15, "g": 0.35, "b": 0.75, "a": 1 } }
+  ]
+}

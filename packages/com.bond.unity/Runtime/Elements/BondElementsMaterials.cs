@@ -27,6 +27,8 @@ namespace Bond.Unity.Elements
             [Range(0, 16)] public int HeatRate;
             [Tooltip("1 for metal: a strike on connected metal reaches all of it.")]
             [Range(0, 1)] public int Conducts;
+            [Tooltip("Relay charge only while wet, as water does. Conducts overrides this setting.")]
+            public bool ConductsWhenWet;
             [Tooltip("1 if it freezes when it is wet and cold enough.")]
             [Range(0, 1)] public int Freezes;
             [Tooltip("Heat at or below which a wet thing freezes.")]
@@ -55,7 +57,7 @@ namespace Bond.Unity.Elements
                 list.Add(new ElementsMaterial
                 {
                     Name = r.Name, Burns = r.Burns, IgniteAt = r.IgniteAt, Fuel = r.Fuel, FlameHeat = r.FlameHeat, HeatRate = r.HeatRate,
-                    Conducts = r.Conducts, Freezes = r.Freezes, FreezeAt = r.FreezeAt, ThawAt = r.ThawAt, ColdAura = r.ColdAura,
+                    Conducts = r.Conducts, ConductsWhenWet = r.ConductsWhenWet, Freezes = r.Freezes, FreezeAt = r.FreezeAt, ThawAt = r.ThawAt, ColdAura = r.ColdAura,
                     WetAura = r.WetAura, Wet = r.Wet, Heat = r.Heat, Health = r.Health,
                 });
             return list;
@@ -69,7 +71,7 @@ namespace Bond.Unity.Elements
                 {
                     Name = m.Name, Look = looks != null && looks.TryGetValue(m.Name, out Color c) ? c : Color.gray,
                     Burns = m.Burns, IgniteAt = m.IgniteAt, Fuel = m.Fuel, FlameHeat = m.FlameHeat, HeatRate = m.HeatRate,
-                    Conducts = m.Conducts, Freezes = m.Freezes, FreezeAt = m.FreezeAt, ThawAt = m.ThawAt, ColdAura = m.ColdAura,
+                    Conducts = m.Conducts, ConductsWhenWet = m.ConductsWhenWet, Freezes = m.Freezes, FreezeAt = m.FreezeAt, ThawAt = m.ThawAt, ColdAura = m.ColdAura,
                     WetAura = m.WetAura, Wet = m.Wet, Heat = m.Heat, Health = m.Health,
                 });
         }

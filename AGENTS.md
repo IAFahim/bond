@@ -87,7 +87,7 @@ Needle in Unity is opt-in: `bash eng/needle-unity.sh` adds needle-cs's local pac
 - `src/Bond.Core`, `src/Bond.Author`: the core and the authoring checks. Copied into the Unity package by `eng/unity-sync.sh`; never edit the copies.
 - `src/Bond.Gen`: the generator (verb table, rule rows, Needle tool schema, Unity Lego code).
 - `src/Sv.Bond`: .NET glue to the sibling libraries.
-- `src/Bond.Elements`: the elements loop over sv v4, Gi and py; its data in `packs/elements`, guide in `docs/ELEMENTS.md`, sample in `samples/Elements`, tests in `tests/Bond.Elements.Tests`.
+- `src/Bond.Elements`: the elements loop over sv v4, Gi and py; its data in `packs/elements`, guide in `docs/ELEMENTS.md`, sample in `samples/Elements`, tests in `tests/Bond.Elements.Tests`. Sync the shared loop and JSON into the package with `bash eng/unity-sync.sh sync`. Its stage and settings are in `Runtime/Elements`, builder and inspector in `Editor/Elements`, and PlayMode coverage in `Tests/PlayModeElements`.
 - `src/Bond.Bind`: the binding table (references nothing; see `docs/BOND-BIND.md`). Tests in `tests/Bond.Bind.Tests`, run by `eng/bond-verify.sh`; benchmark in `tools/Bond.Bind.Perf`.
 - `packs/lego`: the Lego pack's Bond config (`speak`, `words`, `rules`).
 - `packages/com.bond.unity`: the Unity package.

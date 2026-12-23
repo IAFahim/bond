@@ -11,8 +11,8 @@ namespace Bond.Unity.Elements
         [Serializable]
         public struct Stamp
         {
-            [Tooltip("Reach in Gi units (meters times Gi Units Per Meter).")]
-            [Range(1, 32)] public int Radius;
+            [Tooltip("Reach in Gi units (metres times Gi Units Per Meter). Zero disables the stamp.")]
+            [Range(0, 128)] public int Radius;
             [Tooltip("Stamp height; keep it large (100) so the falloff stays smooth.")]
             [Range(1, 127)] public int Value;
             [Tooltip("The field is divided by this before it becomes a sensed lane.")]
@@ -38,11 +38,11 @@ namespace Bond.Unity.Elements
         public Stamp ColdStamp;
         [Tooltip("How far water soaks others.")]
         public Stamp WetStamp;
-        [Tooltip("How far live metal shocks wet things.")]
+        [Tooltip("How far a live conductor shocks wet things.")]
         public Stamp ShockStamp;
         [Tooltip("Charge per point of Gi shock gain (gain caps at 16).")]
         [Min(1)] public int ChargePerShockGain;
-        [Tooltip("Meters between metal things that count as one connected piece.")]
+        [Tooltip("Meters between conductors that count as one connected piece.")]
         [Min(0f)] public float ConductReach;
         [Tooltip("Seconds of wind speed a flame's heat leans downwind.")]
         [Min(0f)] public float DownwindSeconds;
