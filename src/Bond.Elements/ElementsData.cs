@@ -37,10 +37,6 @@ namespace Bond.Elements
 
     public sealed class ElementsTuning
     {
-        public int GridPower;
-        public float GridX;
-        public float GridZ;
-        public float GridSize;
         public ElementsStamp HeatStamp;
         public ElementsStamp ColdStamp;
         public ElementsStamp WetStamp;
@@ -71,6 +67,7 @@ namespace Bond.Elements
         public V3 Position;
         public V3 HalfSize;
         public ElementsBody Body;
+        public bool Solid;
         public float Mass;
     }
 
@@ -84,6 +81,10 @@ namespace Bond.Elements
 
     public sealed class ElementsScene
     {
+        public int GridPower;
+        public float GridX;
+        public float GridZ;
+        public float GridSize;
         public float GroundHalfSize;
         public V3 Gravity;
         public List<ElementsThing> Things = new List<ElementsThing>();
