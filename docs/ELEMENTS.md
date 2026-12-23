@@ -32,7 +32,7 @@ Every number lives in `packs/elements/`. Code holds none.
 | how hot a strike is, how fast things cool to air, how fast fire dries | the `struck` card, the `matter` card ops | `elements.sv.json` |
 | when something counts as burning, frozen, charged | the `event` rules | `elements.sv.json` |
 | how far back you can rewind | `historyFrames` (bond keeps 96 frames, so 96 is the most that helps) | `glue.json` |
-| the demo layout and its script | `scene.json` |
+| the demo layout and its script | `things`, `fields`, `wind`, `water`, `script` | `scene.json` |
 
 ## Rules that are easy to get wrong
 
