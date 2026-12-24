@@ -1,0 +1,48 @@
+{
+  "name": "Bond.Unity.Elements.Tests.EditMode",
+  "rootNamespace": "Bond.Unity.Elements.Tests",
+  "references": [
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Bond.Unity.Elements",
+    "Bond.Unity.Elements.Editor",
+    "Bond.Core",
+    "Sv.Columns",
+    "Py"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Gi.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS",
+    "BOND_SV_COLUMNS",
+    "BOND_GI_ENTITIES",
+    "BOND_PY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.columns",
+      "expression": "",
+      "define": "BOND_SV_COLUMNS"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    },
+    {
+      "name": "com.iafahim.py",
+      "expression": "",
+      "define": "BOND_PY"
+    }
+  ],
+  "noEngineReferences": false
+}
