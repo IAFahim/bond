@@ -57,6 +57,8 @@ namespace Bond.Elements
 
         byte gi;
         byte grid;
+        byte heatField;
+        bool spread;
         readonly byte[] layer = new byte[Layers];
         readonly byte[] stamp = new byte[Layers];
         bool ownsGi;
@@ -324,7 +326,9 @@ namespace Bond.Elements
 
         public byte GiGridId => grid;
 
-        public byte GiLayerId(int which) => layer[which];
+        public byte GiLayerId(int which) => FieldLayer(which);
+
+        byte FieldLayer(int which) => which == HeatLayer ? heatField : layer[which];
 
         public int Lane(int row, int lane) => Sv.Get(slotOf[row], lane);
 
@@ -440,23 +444,32 @@ namespace Bond.Elements
                     if (field[c] != 0) h = Hash64.Mix(h ^ (ulong)(ushort)field[c] ^ ((ulong)c << 16) ^ ((ulong)l << 48));
             }
 
+            if (spread)
+            {
+                GiWorld.QueryRegion(gi, grid, heatField, 0, 0, side, side, field);
+                for (int c = 0; c < fieldCells; c++)
+                    if (field[c] != 0) h = Hash64.Mix(h ^ (ulong)(ushort)field[c] ^ ((ulong)c << 16) ^ ((ulong)Layers << 48));
+            }
+
             return h;
         }
 
         public int FieldSide => 1 << scene.GridPower;
 
-        public float FieldOriginX => scene.GridX;
+        public float FieldOriginX => scene.GridX - HalfCell;
 
-        public float FieldOriginZ => scene.GridZ;
+        public float FieldOriginZ => scene.GridZ - HalfCell;
+
+        float HalfCell => scene.GridSize / (1 << scene.GridPower) * 0.5f;
 
         public float FieldSize => scene.GridSize;
 
-        public void CopyField(int which, short* destination) => GiWorld.QueryRegion(gi, grid, layer[which], 0, 0, FieldSide, FieldSide, destination);
+        public void CopyField(int which, short* destination) => GiWorld.QueryRegion(gi, grid, FieldLayer(which), 0, 0, FieldSide, FieldSide, destination);
 
         public short FieldAt(int which, int cellX, int cellY)
         {
             short v;
-            GiWorld.QueryRegion(gi, grid, layer[which], cellX, cellY, 1, 1, &v);
+            GiWorld.QueryRegion(gi, grid, FieldLayer(which), cellX, cellY, 1, 1, &v);
             return v;
         }
 
@@ -504,7 +517,7 @@ namespace Bond.Elements
             for (int l = 0; l < Layers; l++)
             {
                 if (!sense[l]) continue;
-                GiWorld.SenseColumn(gi, layer[l], xs, ys, excludes + l * Count, Count, values, null);
+                GiWorld.SenseColumn(gi, FieldLayer(l), xs, ys, excludes + l * Count, Count, values, null);
                 int lane = l == HeatLayer ? Ids.HeatSensed : l == ColdLayer ? Ids.ColdSensed : l == WetLayer ? Ids.WetSensed : Ids.ShockSensed;
                 for (int r = 0; r < Count; r++)
                 {
@@ -513,7 +526,7 @@ namespace Bond.Elements
                     if (view.Get(slotOf[r], lane) != v) sets[n++] = new ColumnLaneSet(slotOf[r], lane, v);
                 }
 
-                sensedLast[l] = active[l] > 0;
+                sensedLast[l] = active[l] > 0 || (spread && l == HeatLayer && GiWorld.QueryMax(gi, grid, heatField, out _, out _) > 0);
             }
 
             if (conductors.Length > 0)
@@ -749,12 +762,36 @@ namespace Bond.Elements
         {
             gi = GiWorld.New();
             ownsGi = true;
-            grid = GiGrid.New(gi, scene.GridPower, scene.GridX * scale, scene.GridZ * scale, scene.GridSize * scale);
+            float half = HalfCell * scale;
+            grid = GiGrid.New(gi, scene.GridPower, scene.GridX * scale - half, scene.GridZ * scale - half, scene.GridSize * scale);
             for (int l = 0; l < Layers; l++) layer[l] = GiLayer.New(gi);
             ConfigureStamp(HeatLayer, tuning.HeatStamp, "heatStamp");
             ConfigureStamp(ColdLayer, tuning.ColdStamp, "coldStamp");
             ConfigureStamp(WetLayer, tuning.WetStamp, "wetStamp");
             ConfigureStamp(ShockLayer, tuning.ShockStamp, "shockStamp");
+            heatField = layer[HeatLayer];
+            spread = tuning.HeatSpread != null;
+            if (!spread) return;
+            ElementsHeatSpread h = tuning.HeatSpread;
+            V3 wind = WindAt(new V3(scene.GridX + scene.GridSize * 0.5f, 0f, scene.GridZ + scene.GridSize * 0.5f));
+            if (!GiLayer.Flow.TryCreate(h.Neighbours, Q16(h.Share), Q16(h.Decay), Q16(h.WindPerMps * wind.x), Q16(h.WindPerMps * wind.z), out GiLayer.Flow flow))
+                throw new ArgumentException("heatSpread needs 4 or 8 neighbours and share, decay and wind rates that add up to at most one");
+            heatField = h.WetBlocks > 0
+                ? GiLayer.Spread(gi, layer[HeatLayer], flow, layer[WetLayer], (short)Math.Min((int)short.MaxValue, h.WetBlocks))
+                : GiLayer.Spread(gi, layer[HeatLayer], flow);
+        }
+
+        static int Q16(float rate) => (int)Math.Round(rate * (double)GiLayer.Flow.One);
+
+        V3 WindAt(V3 p)
+        {
+            for (int i = 0; i < scene.Wind.Count; i++)
+            {
+                Aabb a = scene.Wind[i].Region;
+                if (p.x >= a.min.x && p.x <= a.max.x && p.y >= a.min.y && p.y <= a.max.y && p.z >= a.min.z && p.z <= a.max.z) return scene.Wind[i].Velocity;
+            }
+
+            return default;
         }
 
         void ConfigureStamp(int which, ElementsStamp spec, string name)
@@ -836,6 +873,7 @@ namespace Bond.Elements
 
         V3 Downwind(V3 p)
         {
+            if (spread) return default;
             for (int i = 0; i < scene.Wind.Count; i++)
             {
                 Aabb a = scene.Wind[i].Region;

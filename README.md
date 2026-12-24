@@ -66,7 +66,7 @@ bash eng/bond-verify.sh bench
 ```
 
 ```bash
-bash eng/bond-verify.sh integration   # also 164 sibling integration tests, 25 Elements tests and the replay sample
+bash eng/bond-verify.sh integration   # also 164 sibling integration tests, 27 Elements tests and the replay sample
 ```
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
@@ -81,7 +81,7 @@ dotnet run --project samples/Elements -c Release -- packs/elements 900 60
 
 Watch wind drive fire through grass, a wet crate resist ignition, ice thaw and a strike travel along the fence into the pond. The sample prints the state and digest every 60 frames, then rewinds 60 frames and checks every replayed digest.
 
-`Bond.Elements` is optional. It joins sv v4 state, Gi fields and py bodies on bond's frame counter. The [designer guide](docs/ELEMENTS.md) covers pack settings and rewind. The integration gate runs the laws, pinned digest, replay and warm allocation checks. The benchmark reports an empty session and costs per entity at 1,000 and 10,000 things.
+`Bond.Elements` is optional. It joins sv v4 state, Gi fields and py bodies on bond's frame counter. Heat is a Gi spreading layer that drifts with the wind and stops at wet cells. The [designer guide](docs/ELEMENTS.md) covers pack settings and rewind. The integration gate runs the laws, pinned digest, replay and warm allocation checks. The benchmark reports an empty session and costs per entity at 1,000 and 10,000 things.
 
 ## 2. One frame, and one rule
 

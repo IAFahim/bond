@@ -11,7 +11,7 @@ namespace Bond.Unity.Elements.Tests
     public sealed class BondElementsPlayModeTests
     {
         const string Folder = "Packages/com.bond.unity/Runtime/Elements/";
-        const string DotNetDigestAt600 = "ee94ed0b480d6548";
+        const string DotNetDigestAt600 = "8fc2ff71579cbd77";
 
         GameObject root;
         BondElementsMaterials materials;

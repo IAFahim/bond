@@ -44,7 +44,19 @@ namespace Bond.Unity.Elements
         [Min(1)] public int ChargePerShockGain;
         [Tooltip("Meters between conductors that count as one connected piece.")]
         [Min(0f)] public float ConductReach;
-        [Tooltip("Seconds of wind speed a flame's heat leans downwind.")]
+        [Tooltip("On: heat spreads cell to cell, drifts with the wind at the grid centre and stops at wet cells. Off: each flame heats a cone that leans downwind.")]
+        public bool SpreadHeat;
+        [Tooltip("Spread to the 4 or 8 neighbouring cells.")]
+        [Range(4, 8)] public int SpreadNeighbours;
+        [Tooltip("Fraction of a cell's heat each neighbour receives per frame.")]
+        [Range(0f, 0.25f)] public float SpreadShare;
+        [Tooltip("Fraction of a cell's heat lost per frame.")]
+        [Range(0f, 1f)] public float SpreadDecay;
+        [Tooltip("Fraction of a cell's heat the wind moves one cell per frame, per m/s of wind.")]
+        [Range(0f, 0.2f)] public float SpreadWindPerMps;
+        [Tooltip("Wet field value at which a cell blocks heat; 0 lets heat cross water.")]
+        [Min(0)] public int SpreadWetBlocks;
+        [Tooltip("Without Spread Heat: seconds of wind speed a flame's cone leans downwind.")]
         [Min(0f)] public float DownwindSeconds;
         [Tooltip("Upward speed of the updraft above a burning thing, m/s.")]
         [Min(0f)] public float UpdraftSpeed;
@@ -75,6 +87,9 @@ namespace Bond.Unity.Elements
                 ChargePerShockGain = ChargePerShockGain, ConductReach = ConductReach, DownwindSeconds = DownwindSeconds,
                 UpdraftSpeed = UpdraftSpeed, UpdraftHeight = UpdraftHeight, UpdraftHalfWidth = UpdraftHalfWidth, UpdraftDrag = UpdraftDrag,
                 FrozenFriction = FrozenFriction, CharredFriction = CharredFriction, HistoryFrames = HistoryFrames,
+                HeatSpread = SpreadHeat
+                    ? new ElementsHeatSpread { Neighbours = SpreadNeighbours, Share = SpreadShare, Decay = SpreadDecay, WindPerMps = SpreadWindPerMps, WetBlocks = SpreadWetBlocks }
+                    : null,
             };
             foreach (Verb v in Verbs) t.Verbs.Add(new ElementsVerb { Name = v.Name, Channel = v.Channel, MaxAmount = v.MaxAmount });
             return t;
@@ -86,6 +101,13 @@ namespace Bond.Unity.Elements
             ChargePerShockGain = t.ChargePerShockGain; ConductReach = t.ConductReach; DownwindSeconds = t.DownwindSeconds;
             UpdraftSpeed = t.UpdraftSpeed; UpdraftHeight = t.UpdraftHeight; UpdraftHalfWidth = t.UpdraftHalfWidth; UpdraftDrag = t.UpdraftDrag;
             FrozenFriction = t.FrozenFriction; CharredFriction = t.CharredFriction; HistoryFrames = t.HistoryFrames;
+            SpreadHeat = t.HeatSpread != null;
+            if (SpreadHeat)
+            {
+                SpreadNeighbours = t.HeatSpread.Neighbours; SpreadShare = t.HeatSpread.Share; SpreadDecay = t.HeatSpread.Decay;
+                SpreadWindPerMps = t.HeatSpread.WindPerMps; SpreadWetBlocks = t.HeatSpread.WetBlocks;
+            }
+
             Verbs.Clear();
             foreach (ElementsVerb v in t.Verbs) Verbs.Add(new Verb { Name = v.Name, Channel = v.Channel, MaxAmount = v.MaxAmount });
         }

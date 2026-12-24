@@ -9,7 +9,7 @@ namespace Bond.Elements
     public static class ElementsJson
     {
         static string[] MaterialKeys => new[] { "name", "burns", "igniteAt", "fuel", "flameHeat", "heatRate", "conducts", "conductsWhenWet", "freezes", "freezeAt", "thawAt", "coldAura", "wetAura", "wet", "heat", "health" };
-        static string[] TuningKeys => new[] { "giUnitsPerMeter", "heatStamp", "coldStamp", "wetStamp", "shockStamp", "chargePerShockGain", "conductReach", "downwindSeconds", "updraftSpeed", "updraftHeight", "updraftHalfWidth", "updraftDrag", "frozenFriction", "charredFriction", "historyFrames", "verbs" };
+        static string[] TuningKeys => new[] { "giUnitsPerMeter", "heatStamp", "coldStamp", "wetStamp", "shockStamp", "chargePerShockGain", "conductReach", "downwindSeconds", "updraftSpeed", "updraftHeight", "updraftHalfWidth", "updraftDrag", "frozenFriction", "charredFriction", "historyFrames", "heatSpread", "verbs" };
         static string[] SceneKeys => new[] { "grid", "groundHalfSize", "gravity", "things", "fields", "wind", "water", "script" };
 
         public static List<ElementsMaterial> Materials(string json)
@@ -68,6 +68,20 @@ namespace Bond.Elements
                 CharredFriction = Float(t, "charredFriction"),
                 HistoryFrames = Int(t, "historyFrames"),
             };
+            if (Field(t, "heatSpread") != null)
+            {
+                var h = Object(Field(t, "heatSpread"), "heatSpread");
+                Known(h, new[] { "neighbours", "share", "decay", "windPerMps", "wetBlocks" }, "heatSpread");
+                tuning.HeatSpread = new ElementsHeatSpread
+                {
+                    Neighbours = Int(h, "neighbours", 4),
+                    Share = Float(h, "share"),
+                    Decay = Float(h, "decay"),
+                    WindPerMps = Float(h, "windPerMps"),
+                    WetBlocks = Int(h, "wetBlocks"),
+                };
+            }
+
             foreach (object item in Array(t, "verbs", "glue.json"))
             {
                 var v = Object(item, "verb");
