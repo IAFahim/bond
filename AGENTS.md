@@ -58,7 +58,7 @@ Data shapes: a command is a 32-byte `BondCommand`, an op is a 48-byte `BondOp`, 
 | `BondLoop` | Admit, Confirm, Apply, Observe, Rewind | commands + edges → ops | P1, P3, P4, P6, P10 (README section 4) | `StateHash`, trace | `MiniSv` replay |
 | `Bond.Gen` | tables and schemas from a pack | pack JSON → C# and tool schema | rows, text and tool calls give one hash | generated files | `BondRuleRows.Write` |
 | `Sv.Bond` | glue to sv, tl, gi, sa, py (.NET; the Gi, SA and py bridges are also synced into the Unity package) | ops → sv records; sv events → edges | rewind and replay bit-exact across libraries | digests | n/a |
-| `Bond.Elements` | fire, water, wind, charge and cold across sv v4, Gi and py (netstandard2.1 and .NET 10) | materials + scene + bond verbs → sv lanes, Gi stamps, py modes and updrafts | rewind and replay exact; 0 B warm frames | `ElementsSession.Digest()` | `tests/Bond.Elements.Tests` |
+| `Bond.Elements` | fire, water, wind, charge and cold across sv v4, Gi and py (netstandard2.1 and .NET 10) | materials + scene + bond verbs → sv lanes, Gi stamps and a spreading heat layer, py modes and updrafts | rewind and replay exact; 0 B warm frames | `ElementsSession.Digest()` | `tests/Bond.Elements.Tests` |
 | `Bond.Bind` | move one library's columns into another's each frame (sv lanes, tl spans, Gi fields into physics) | lane, flag and add rows + member bits → target columns or struct fields, dirty and changed bits | every row equals its per-body loop bit for bit, vector or scalar, in table order | `BindTable.Describe()` | the per-body loops in `tests/Bond.Bind.Tests` |
 | `com.bond.unity` | the same in Unity (Entities, Burst, HUD) | as above, in ECS order around `SvStepSystem` | EditMode/PlayMode tests | HUD trace | the .NET run |
 
