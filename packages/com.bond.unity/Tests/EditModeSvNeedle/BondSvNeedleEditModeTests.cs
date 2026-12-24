@@ -94,13 +94,15 @@ namespace Bond.Unity.SvNeedle.Tests
         }
 
         [Test]
-        public void ThePlayerSchemaHasEveryPlayerVerbAndNoRuleTools()
+        public void ThePlayerSchemaHasEverySpokenVerbAndNoRuleTools()
         {
             string schema = System.Text.Encoding.UTF8.GetString(BondGeneratedCommands.Schema.ToArray());
-            Assert.That(BondGeneratedCommands.ToolCount, Is.EqualTo(16));
+            Assert.That(BondGeneratedCommands.ToolCount, Is.EqualTo(11));
             Assert.That(schema, Does.Not.Contain("rule_"));
-            foreach (string verb in new[] { "hit", "heal", "fire_hit", "boost_power", "stun", "undo", "play_tl", "stop_tl", "stop_motion", "remove_aura", "move_aura", "set_aura_gain" })
+            foreach (string verb in new[] { "hit", "heal", "fire_hit", "boost_power", "stun", "play_tl", "place_aura", "play_motion", "revoke_power", "undo", "revoke_all" })
                 Assert.That(schema, Does.Contain("\"" + verb + "\""), verb);
+            foreach (string verb in new[] { "stop_tl", "stop_motion", "remove_aura", "move_aura", "set_aura_gain", "launch", "shove", "phase", "slow_time", "teleport", "pause_tl", "resume_tl", "reverse_tl", "seek_tl" })
+                Assert.That(schema, Does.Not.Contain("\"" + verb + "\""), verb + " is a button, rule and clip verb, not a spoken one");
         }
     }
 }

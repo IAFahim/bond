@@ -1,0 +1,11 @@
+{
+  "materials": [
+    { "name": "grass", "burns": 1, "igniteAt": 400, "fuel": 200, "flameHeat": 12, "heatRate": 2, "freezes": 1, "freezeAt": -60, "thawAt": -10, "health": 40 },
+    { "name": "wood", "burns": 1, "igniteAt": 320, "fuel": 700, "flameHeat": 16, "heatRate": 1, "freezes": 1, "freezeAt": -80, "thawAt": -10, "health": 100 },
+    { "name": "cloth", "burns": 1, "igniteAt": 120, "fuel": 260, "flameHeat": 14, "heatRate": 3, "freezes": 1, "freezeAt": -50, "thawAt": -10, "health": 30 },
+    { "name": "metal", "heatRate": 3, "conducts": 1, "health": 200 },
+    { "name": "stone", "heatRate": 1, "health": 300 },
+    { "name": "ice", "heatRate": 1, "freezes": 1, "freezeAt": -50, "thawAt": 0, "coldAura": 16, "wet": 1000, "heat": -350, "health": 100 },
+    { "name": "water", "heatRate": 1, "conductsWhenWet": true, "freezes": 1, "freezeAt": -150, "thawAt": -40, "wetAura": 16, "wet": 1000, "health": 100 }
+  ]
+}

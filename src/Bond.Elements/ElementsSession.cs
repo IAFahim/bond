@@ -34,19 +34,21 @@ namespace Bond.Elements
         readonly int[] rowOfSlot;
         readonly int[] bodyOf;
         readonly int[] moving;
+        readonly V3[] movingOrigins;
         readonly int[] conductors;
         readonly int[] networkOf;
         readonly int[] networkLevel;
         readonly bool[] isConductor;
+        readonly bool[] needsWater;
+        readonly bool[] connected;
+        readonly V3[] conductorPosition;
+        bool networkReady;
         readonly sbyte[] flameGain;
         readonly sbyte[] coldGain;
-        readonly sbyte[] wetGain;
         readonly ushort[] baseMaterial;
         readonly ushort icyMaterial;
         readonly ushort charredMaterial;
         readonly int[] watched;
-        readonly int[] laneOrder;
-        readonly int[] layerOrder;
         readonly int[] scriptVerb;
         readonly uint[] scriptSlot;
         readonly int[] scriptFrame;
@@ -55,12 +57,12 @@ namespace Bond.Elements
 
         byte gi;
         byte grid;
+        byte heatField;
+        bool spread;
         readonly byte[] layer = new byte[Layers];
         readonly byte[] stamp = new byte[Layers];
-        readonly float[] emitX;
-        readonly float[] emitY;
-        readonly bool[] emits;
-        readonly int[] movingSource;
+        bool ownsGi;
+        bool disposed;
         readonly SourceId[] sources;
         readonly sbyte[] gains;
         readonly byte[] flags;
@@ -94,8 +96,10 @@ namespace Bond.Elements
             public bool Valid;
             public byte* Py;
             public int PyCapacity;
-            public float[] MoveX;
-            public float[] MoveY;
+            public byte* Gi;
+            public int GiCapacity;
+            public int GiLength;
+            public V3[] MovingOrigins;
             public sbyte[] Gains;
             public byte[] Flags;
             public int[] Scalars;
@@ -105,209 +109,203 @@ namespace Bond.Elements
         {
             this.tuning = tuning;
             this.scene = scene;
+            if (scene.GridPower < 5 || scene.GridPower > 14 || !(scene.GridSize > 0))
+                throw new ArgumentException("Gi needs grid.power between 5 and 14 and positive grid.size");
+            if (tuning.HistoryFrames < 0 || tuning.HistoryFrames > BondConfig.Default.KeepBack)
+                throw new ArgumentException("historyFrames must be between 0 and " + BondConfig.Default.KeepBack);
+            if (!(tuning.GiUnitsPerMeter > 0) || tuning.ConductReach < 0)
+                throw new ArgumentException("giUnitsPerMeter must be positive and conductReach nonnegative");
+            if (tuning.ChargePerShockGain < 1) throw new ArgumentException("chargePerShockGain must be positive");
             Pack = ElementsPack.Compose(lawJson, materials).Compile();
-            Ids = new ElementsLanes(Pack);
-            History = tuning.HistoryFrames;
-            scale = tuning.GiUnitsPerMeter > 0f ? tuning.GiUnitsPerMeter : 1f;
-            Count = scene.Things.Count;
-
-            var byName = new Dictionary<string, ElementsMaterial>();
-            for (int i = 0; i < materials.Count; i++) byName[materials[i].Name] = materials[i];
-            var perTemplate = new Dictionary<int, int>();
-            for (int i = 0; i < Count; i++)
+            try
             {
-                if (!byName.ContainsKey(scene.Things[i].Material))
-                    throw new ArgumentException("thing " + scene.Things[i].Name + " uses material " + scene.Things[i].Material + ", which materials.json does not define");
-                int t = Pack.Template(scene.Things[i].Material);
-                perTemplate.TryGetValue(t, out int n);
-                perTemplate[t] = n + 1;
-            }
+                Ids = new ElementsLanes(Pack);
+                History = tuning.HistoryFrames;
+                scale = tuning.GiUnitsPerMeter;
+                Count = scene.Things.Count;
 
-            int capacity = ColumnWorld.Rows;
-            foreach (var pair in perTemplate) capacity += (pair.Value + ColumnWorld.Rows - 1) / ColumnWorld.Rows * ColumnWorld.Rows;
-            Sv = new ColumnWorld(Pack, capacity, 1, 1, KernelChoice.Best, History);
-
-            var spawnSlot = new int[Count];
-            for (int i = 0; i < Count; i++) spawnSlot[i] = Sv.Spawn(Pack.Template(scene.Things[i].Material));
-            var order = new int[Count];
-            for (int i = 0; i < Count; i++) order[i] = i;
-            var keys = (int[])spawnSlot.Clone();
-            Array.Sort(keys, order);
-
-            names = new string[Count];
-            groups = new string[Count];
-            slotOf = new int[Count];
-            bodyOf = new int[Count];
-            flameGain = new sbyte[Count];
-            coldGain = new sbyte[Count];
-            wetGain = new sbyte[Count];
-            baseMaterial = new ushort[Count];
-            rowOfSlot = new int[capacity];
-            for (int i = 0; i < capacity; i++) rowOfSlot[i] = -1;
-            sources = new SourceId[Count * Layers];
-            gains = new sbyte[Count * Layers];
-            flags = new byte[Count];
-            scalars = new int[Layers * 2 + 2];
-
-            Py = World.Create(Count + 2);
-            Py.Gravity = scene.Gravity;
-            icyMaterial = AddFriction(tuning.FrozenFriction);
-            charredMaterial = AddFriction(tuning.CharredFriction);
-            if (scene.GroundHalfSize > 0f)
-            {
-                int ground = Py.Shapes.AddBox(default, new V3(scene.GroundHalfSize, 0.5f, scene.GroundHalfSize), Q.Identity);
-                Py.AddStatic(ground, new Pose(Q.Identity, new V3(scene.GridX + scene.GridSize * 0.5f, -0.5f, scene.GridZ + scene.GridSize * 0.5f)), Filter.Default);
-            }
-
-            Volumes = VolumeSet.Create(scene.Wind.Count + Count + 1);
-            for (int i = 0; i < scene.Water.Count; i++) Volumes.Water.Add(scene.Water[i]);
-
-            per[HeatLayer] = Math.Max(1, tuning.HeatStamp.Per);
-            per[ColdLayer] = Math.Max(1, tuning.ColdStamp.Per);
-            per[WetLayer] = Math.Max(1, tuning.WetStamp.Per);
-            per[ShockLayer] = Math.Max(1, tuning.ShockStamp.Per);
-            emitX = new float[Count * Layers];
-            emitY = new float[Count * Layers];
-            emits = new bool[Count * Layers];
-
-            xs = (float*)Mem.Alloc(Math.Max(1, Count) * 4L);
-            ys = (float*)Mem.Alloc(Math.Max(1, Count) * 4L);
-            values = (short*)Mem.Alloc(Math.Max(1, Count) * 2L);
-            excludes = (SourceId*)Mem.Alloc(Math.Max(1, Count) * (long)sizeof(SourceId) * Layers);
-
-            var movingRows = new List<int>();
-            var conductorRows = new List<int>();
-            for (int r = 0; r < Count; r++)
-            {
-                int i = order[r];
-                ElementsThing thing = scene.Things[i];
-                ElementsMaterial m = byName[thing.Material];
-                names[r] = thing.Name;
-                groups[r] = thing.Group;
-                rowByName[thing.Name] = r;
-                slotOf[r] = spawnSlot[i];
-                rowOfSlot[spawnSlot[i]] = r;
-                flameGain[r] = Clamp(m.Burns > 0 ? m.FlameHeat : 0);
-                coldGain[r] = Clamp(m.ColdAura);
-                wetGain[r] = Clamp(m.WetAura);
-                int shape = Py.Shapes.AddBox(default, thing.HalfSize, Q.Identity);
-                var pose = new Pose(Q.Identity, thing.Position);
-                bodyOf[r] = thing.Body == ElementsBody.Dynamic
-                    ? Py.AddDynamic(shape, pose, thing.Mass, Filter.Default, 0, (ulong)(r + 1))
-                    : Py.AddStatic(shape, pose, Filter.Default, 0, (ulong)(r + 1));
-                if (thing.Body != ElementsBody.Dynamic && !thing.Solid)
+                var byName = new Dictionary<string, ElementsMaterial>();
+                for (int i = 0; i < materials.Count; i++) byName[materials[i].Name] = materials[i];
+                var perTemplate = new Dictionary<int, int>();
+                for (int i = 0; i < Count; i++)
                 {
-                    ref Body b = ref Py.Bodies.Ptr[bodyOf[r]];
-                    b.BaseMode |= Modes.NoCollide;
-                    b.Mode |= Modes.NoCollide;
+                    if (!byName.ContainsKey(scene.Things[i].Material))
+                        throw new ArgumentException("thing " + scene.Things[i].Name + " uses material " + scene.Things[i].Material + ", which materials.json does not define");
+                    int t = Pack.Template(scene.Things[i].Material);
+                    perTemplate.TryGetValue(t, out int n);
+                    perTemplate[t] = n + 1;
                 }
 
-                baseMaterial[r] = 0;
-                if (thing.Body == ElementsBody.Dynamic) movingRows.Add(r);
-                if (m.Conducts > 0) conductorRows.Add(r);
-                xs[r] = thing.Position.x * scale;
-                ys[r] = thing.Position.z * scale;
-                V3 offset = Downwind(thing.Position);
-                Emit(r, HeatLayer, m.Burns > 0, xs[r] + offset.x, ys[r] + offset.z);
-                Emit(r, ColdLayer, m.ColdAura > 0, xs[r], ys[r]);
-                Emit(r, WetLayer, m.WetAura > 0, xs[r], ys[r]);
-                Emit(r, ShockLayer, m.Conducts > 0, xs[r], ys[r]);
-                gains[r * Layers + WetLayer] = m.WetAura > 0 ? wetGain[r] : (sbyte)0;
-                if (gains[r * Layers + WetLayer] != 0) active[WetLayer]++;
-                if (InWater(thing.Position)) Sv.Set(slotOf[r], Ids.InWater, 1);
-            }
+                int capacity = ColumnWorld.Rows;
+                foreach (var pair in perTemplate) capacity += (pair.Value + ColumnWorld.Rows - 1) / ColumnWorld.Rows * ColumnWorld.Rows;
+                Sv = new ColumnWorld(Pack, capacity, 1, 1, KernelChoice.Best, History);
 
-            Py.MarkSpansDirty();
-            moving = movingRows.ToArray();
-            conductors = conductorRows.ToArray();
-            isConductor = new bool[Count];
-            networkOf = new int[conductors.Length];
-            for (int k = 0; k < conductors.Length; k++) { isConductor[conductors[k]] = true; networkOf[k] = k; }
-            float reach = tuning.ConductReach * tuning.ConductReach;
-            for (int a = 0; a < conductors.Length; a++)
-                for (int b = a + 1; b < conductors.Length; b++)
+                var spawnSlot = new int[Count];
+                for (int i = 0; i < Count; i++) spawnSlot[i] = Sv.Spawn(Pack.Template(scene.Things[i].Material));
+                var order = new int[Count];
+                for (int i = 0; i < Count; i++) order[i] = i;
+                var keys = (int[])spawnSlot.Clone();
+                Array.Sort(keys, order);
+
+                names = new string[Count];
+                groups = new string[Count];
+                slotOf = new int[Count];
+                bodyOf = new int[Count];
+                flameGain = new sbyte[Count];
+                coldGain = new sbyte[Count];
+                baseMaterial = new ushort[Count];
+                rowOfSlot = new int[capacity];
+                for (int i = 0; i < capacity; i++) rowOfSlot[i] = -1;
+                sources = new SourceId[Count * Layers];
+                gains = new sbyte[Count * Layers];
+                flags = new byte[Count];
+                scalars = new int[Layers * 2 + 2];
+
+                Py = World.Create(Count + 2);
+                Py.Gravity = scene.Gravity;
+                icyMaterial = AddFriction(tuning.FrozenFriction);
+                charredMaterial = AddFriction(tuning.CharredFriction);
+                if (scene.GroundHalfSize > 0f)
                 {
-                    V3 pa = scene.Things[order[conductors[a]]].Position, pb = scene.Things[order[conductors[b]]].Position;
-                    float dx = pa.x - pb.x, dy = pa.y - pb.y, dz = pa.z - pb.z;
-                    if (dx * dx + dy * dy + dz * dz > reach) continue;
-                    int ra = Root(networkOf, a), rb = Root(networkOf, b);
-                    if (ra != rb) networkOf[ra > rb ? ra : rb] = ra < rb ? ra : rb;
+                    int ground = Py.Shapes.AddBox(default, new V3(scene.GroundHalfSize, 0.5f, scene.GroundHalfSize), Q.Identity);
+                    Py.AddStatic(ground, new Pose(Q.Identity, new V3(scene.GridX + scene.GridSize * 0.5f, -0.5f, scene.GridZ + scene.GridSize * 0.5f)), Filter.Default);
                 }
 
-            for (int k = 0; k < conductors.Length; k++) networkOf[k] = Root(networkOf, k);
-            networkLevel = new int[conductors.Length];
-            var movingSources = new List<int>();
-            for (int k = 0; k < moving.Length; k++)
-                for (int l = 0; l < Layers; l++)
-                    if (emits[moving[k] * Layers + l]) movingSources.Add(moving[k] * Layers + l);
-            movingSource = movingSources.ToArray();
-            BuildGi();
+                Volumes = VolumeSet.Create(scene.Wind.Count + Count + 1);
+                for (int i = 0; i < scene.Water.Count; i++) Volumes.Water.Add(scene.Water[i]);
 
-            watched = new[] { Ids.Ignite, Ids.OnFire, Ids.Extinguished, Ids.BurnedOut, Ids.Frozen, Ids.Thawed, Ids.Charged, Ids.Ash };
-            int[] glueLanes = { Ids.HeatSensed, Ids.ColdSensed, Ids.WetSensed, Ids.ShockSensed, Ids.InWater };
-            int[] glueLayers = { HeatLayer, ColdLayer, WetLayer, ShockLayer, Layers };
-            laneOrder = (int[])glueLanes.Clone();
-            layerOrder = (int[])glueLayers.Clone();
-            Array.Sort(laneOrder, layerOrder);
-            sets = new ColumnLaneSet[Math.Max(1, Count) * glueLanes.Length];
-            edgeCapacity = Math.Max(1, Count) * watched.Length + 64;
-            edges = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
-            edgeScratch = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
-            fieldCells = 1 << (scene.GridPower * 2);
-            field = (short*)Mem.Alloc(fieldCells * 2L);
+                BuildGi();
 
-            int verbCount = tuning.Verbs.Count;
-            verbs = (VerbRow*)Mem.Alloc(Math.Max(1, verbCount) * (long)sizeof(VerbRow));
-            for (int v = 0; v < verbCount; v++)
-            {
-                VerbRow* row = verbs + v;
-                *row = default;
-                row->Recipe = Recipe.Send;
-                row->Risk = RiskClass.Low;
-                row->IssuerClasses = 1;
-                row->WhoMask = (ushort)(1 << (int)Who.MyTarget);
-                row->Flags = VerbFlags.NeedsTarget | VerbFlags.ClampAmount;
-                row->Channel = (byte)Pack.Channel(tuning.Verbs[v].Channel);
-                row->Min = 1;
-                row->Max = tuning.Verbs[v].MaxAmount;
-                row->MaxTargets = 1;
+                xs = (float*)Mem.Alloc(Math.Max(1, Count) * 4L);
+                ys = (float*)Mem.Alloc(Math.Max(1, Count) * 4L);
+                values = (short*)Mem.Alloc(Math.Max(1, Count) * 2L);
+                excludes = (SourceId*)Mem.Alloc(Math.Max(1, Count) * (long)sizeof(SourceId) * Layers);
+
+                var movingRows = new List<int>();
+                var conductorRows = new List<int>();
+                needsWater = new bool[Count];
+                for (int r = 0; r < Count; r++)
+                {
+                    int i = order[r];
+                    ElementsThing thing = scene.Things[i];
+                    ElementsMaterial m = byName[thing.Material];
+                    names[r] = thing.Name;
+                    groups[r] = thing.Group;
+                    if (string.IsNullOrWhiteSpace(thing.Name) || !rowByName.TryAdd(thing.Name, r))
+                        throw new ArgumentException("Every thing needs a unique name. Check '" + thing.Name + "'.");
+                    slotOf[r] = spawnSlot[i];
+                    rowOfSlot[spawnSlot[i]] = r;
+                    flameGain[r] = Clamp(m.Burns > 0 ? m.FlameHeat : 0);
+                    coldGain[r] = Clamp(m.ColdAura);
+                    int shape = Py.Shapes.AddBox(default, thing.HalfSize, Q.Identity);
+                    var pose = new Pose(Q.Identity, thing.Position);
+                    bodyOf[r] = thing.Body == ElementsBody.Dynamic
+                        ? Py.AddDynamic(shape, pose, thing.Mass, Filter.Default, 0, (ulong)(r + 1))
+                        : Py.AddStatic(shape, pose, Filter.Default, 0, (ulong)(r + 1));
+                    if (thing.Body != ElementsBody.Dynamic && !thing.Solid)
+                    {
+                        ref Body b = ref Py.Bodies.Ptr[bodyOf[r]];
+                        b.BaseMode |= Modes.NoCollide;
+                        b.Mode |= Modes.NoCollide;
+                    }
+
+                    baseMaterial[r] = 0;
+                    if (thing.Body == ElementsBody.Dynamic) movingRows.Add(r);
+                    needsWater[r] = m.ConductsWhenWet && m.Conducts == 0;
+                    if (m.Conducts > 0 || needsWater[r]) conductorRows.Add(r);
+                    xs[r] = thing.Position.x * scale;
+                    ys[r] = thing.Position.z * scale;
+                    V3 offset = Downwind(thing.Position);
+                    gains[r * Layers + WetLayer] = stamp[WetLayer] == 0 ? (sbyte)0 : Clamp(m.WetAura);
+                    if (gains[r * Layers + WetLayer] != 0) active[WetLayer]++;
+                    Emit(r, HeatLayer, m.Burns > 0, xs[r] + offset.x, ys[r] + offset.z);
+                    Emit(r, ColdLayer, m.ColdAura > 0, xs[r], ys[r]);
+                    Emit(r, WetLayer, m.WetAura > 0, xs[r], ys[r]);
+                    Emit(r, ShockLayer, m.Conducts > 0 || needsWater[r], xs[r], ys[r]);
+                    if (InWater(r)) Sv.Set(slotOf[r], Ids.InWater, 1);
+                }
+
+                Py.MarkSpansDirty();
+                moving = movingRows.ToArray();
+                movingOrigins = new V3[moving.Length];
+                conductors = conductorRows.ToArray();
+                isConductor = new bool[Count];
+                networkOf = new int[conductors.Length];
+                foreach (int row in conductors) isConductor[row] = true;
+                connected = new bool[conductors.Length];
+                conductorPosition = new V3[conductors.Length];
+                networkLevel = new int[conductors.Length];
+                GiWorld.Process(gi);
+
+                watched = new[] { Ids.Ignite, Ids.OnFire, Ids.Extinguished, Ids.BurnedOut, Ids.Frozen, Ids.Thawed, Ids.Charged, Ids.Ash };
+                sets = new ColumnLaneSet[Count * (Layers + 1)];
+                edgeCapacity = Math.Max(1, Count) * watched.Length + 64;
+                edges = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
+                edgeScratch = (Edge*)Mem.Alloc((long)edgeCapacity * sizeof(Edge));
+                fieldCells = 1 << (scene.GridPower * 2);
+                field = (short*)Mem.Alloc(fieldCells * 2L);
+
+                int verbCount = tuning.Verbs.Count;
+                verbs = (VerbRow*)Mem.Alloc(Math.Max(1, verbCount) * (long)sizeof(VerbRow));
+                for (int v = 0; v < verbCount; v++)
+                {
+                    VerbRow* row = verbs + v;
+                    *row = default;
+                    row->Recipe = Recipe.Send;
+                    row->Risk = RiskClass.Low;
+                    row->IssuerClasses = 1;
+                    row->WhoMask = (ushort)(1 << (int)Who.MyTarget);
+                    row->Flags = VerbFlags.NeedsTarget | VerbFlags.ClampAmount;
+                    row->Channel = (byte)Pack.Channel(tuning.Verbs[v].Channel);
+                    row->Min = 1;
+                    row->Max = tuning.Verbs[v].MaxAmount;
+                    row->MaxTargets = 1;
+                }
+
+                issuerClass = (byte*)Mem.Alloc(BondIds.IssuerSlots);
+                for (int i = 0; i < BondIds.IssuerSlots; i++) issuerClass[i] = 15;
+                issuerClass[0] = 0x80;
+                BondTables tables = default;
+                tables.Verbs = verbs;
+                tables.VerbCount = verbCount;
+                tables.IssuerClass = issuerClass;
+                Loop = BondLoop.Create(BondConfig.Default, tables);
+
+                int scripted = scene.Script.Count;
+                var scriptOrder = new int[scripted];
+                var scriptKeys = new long[scripted];
+                for (int i = 0; i < scripted; i++)
+                {
+                    if (scene.Script[i].Frame < 0) throw new ArgumentException("Script frames must be nonnegative");
+                    scriptOrder[i] = i;
+                    scriptKeys[i] = ((long)scene.Script[i].Frame << 32) | (uint)i;
+                }
+                Array.Sort(scriptKeys, scriptOrder);
+                scriptVerb = new int[scripted];
+                scriptSlot = new uint[scripted];
+                scriptFrame = new int[scripted];
+                scriptAmount = new int[scripted];
+                for (int k = 0; k < scripted; k++)
+                {
+                    ElementsCommand c = scene.Script[scriptOrder[k]];
+                    int verb = tuning.Verbs.FindIndex(x => x.Name == c.Verb);
+                    if (verb < 0) throw new ArgumentException("script verb " + c.Verb + " is not in glue.json verbs");
+                    if (!rowByName.TryGetValue(c.Target, out int row)) throw new ArgumentException("script target " + c.Target + " is not in the scene");
+                    scriptVerb[k] = verb;
+                    scriptSlot[k] = (uint)slotOf[row];
+                    scriptFrame[k] = c.Frame;
+                    scriptAmount[k] = c.Amount;
+                }
+
+                ring = new Snapshot[Count == 0 ? 0 : History];
+                for (int i = 0; i < ring.Length; i++)
+                    ring[i] = new Snapshot { MovingOrigins = new V3[moving.Length], Gains = new sbyte[gains.Length], Flags = new byte[flags.Length], Scalars = new int[scalars.Length] };
             }
-
-            issuerClass = (byte*)Mem.Alloc(BondIds.IssuerSlots);
-            for (int i = 0; i < BondIds.IssuerSlots; i++) issuerClass[i] = 15;
-            issuerClass[0] = 0x80;
-            BondTables tables = default;
-            tables.Verbs = verbs;
-            tables.VerbCount = verbCount;
-            tables.IssuerClass = issuerClass;
-            tables.AcceptAt[0] = 0; tables.AcceptAt[1] = 3000; tables.AcceptAt[2] = 6000; tables.AcceptAt[3] = 9000;
-            tables.AskAt[0] = 0; tables.AskAt[1] = 1000; tables.AskAt[2] = 3000; tables.AskAt[3] = 5000;
-            Loop = BondLoop.Create(BondConfig.Default, tables);
-
-            int scripted = scene.Script.Count;
-            var scriptOrder = new int[scripted];
-            var scriptKeys = new int[scripted];
-            for (int i = 0; i < scripted; i++) { scriptOrder[i] = i; scriptKeys[i] = scene.Script[i].Frame * 4096 + i; }
-            Array.Sort(scriptKeys, scriptOrder);
-            scriptVerb = new int[scripted];
-            scriptSlot = new uint[scripted];
-            scriptFrame = new int[scripted];
-            scriptAmount = new int[scripted];
-            for (int k = 0; k < scripted; k++)
+            catch
             {
-                ElementsCommand c = scene.Script[scriptOrder[k]];
-                int verb = tuning.Verbs.FindIndex(x => x.Name == c.Verb);
-                if (verb < 0) throw new ArgumentException("script verb " + c.Verb + " is not in glue.json verbs");
-                if (!rowByName.TryGetValue(c.Target, out int row)) throw new ArgumentException("script target " + c.Target + " is not in the scene");
-                scriptVerb[k] = verb;
-                scriptSlot[k] = (uint)slotOf[row];
-                scriptFrame[k] = c.Frame;
-                scriptAmount[k] = c.Amount;
+                Dispose();
+                throw;
             }
-
-            ring = new Snapshot[History];
-            for (int i = 0; i < History; i++)
-                ring[i] = new Snapshot { MoveX = new float[movingSource.Length], MoveY = new float[movingSource.Length], Gains = new sbyte[gains.Length], Flags = new byte[flags.Length], Scalars = new int[scalars.Length] };
         }
 
         public uint Frame => Loop.NextFrame;
@@ -328,7 +326,9 @@ namespace Bond.Elements
 
         public byte GiGridId => grid;
 
-        public byte GiLayerId(int which) => layer[which];
+        public byte GiLayerId(int which) => FieldLayer(which);
+
+        byte FieldLayer(int which) => which == HeatLayer ? heatField : layer[which];
 
         public int Lane(int row, int lane) => Sv.Get(slotOf[row], lane);
 
@@ -339,7 +339,7 @@ namespace Bond.Elements
         public void Tick()
         {
             uint frame = Loop.NextFrame;
-            if (Count == 0 && scriptFrame.Length == 0)
+            if (Count == 0)
             {
                 var idle = new SvReader { Sv = Sv };
                 var none = new SvSink { Writer = Sv.Writer(0) };
@@ -352,19 +352,11 @@ namespace Bond.Elements
             if (frame >= furthest) Admit(frame);
             var sink = new SvSink { Writer = Sv.Writer(0) };
             Loop.Apply(frame, ref sink);
-            if (Count > 0)
-            {
-                Sense();
-                Sv.Step();
-                React();
-                GiWorld.Process(gi);
-                Physics();
-            }
-            else
-            {
-                Sv.Step();
-                edgeCount = 0;
-            }
+            Sense();
+            Sv.Step();
+            React();
+            GiWorld.Process(gi);
+            Physics();
 
             var reader = new SvReader { Sv = Sv };
             if (edgeCount > 1) Edges.Sort(edges, edgeCount, edgeScratch);
@@ -380,6 +372,7 @@ namespace Bond.Elements
         public bool CanRewind(uint frame)
         {
             if (History == 0 || frame >= Loop.NextFrame) return false;
+            if (Count == 0) return Loop.NextFrame - frame <= History && Loop.CanRewind(frame);
             Snapshot s = ring[frame % (uint)History];
             return s.Valid && s.Frame == frame && frame >= (uint)Sv.OldestFrame && Loop.CanRewind(frame);
         }
@@ -387,21 +380,38 @@ namespace Bond.Elements
         public void Rewind(uint frame)
         {
             if (!CanRewind(frame)) throw new InvalidOperationException("frame " + frame + " is outside the elements history");
-            Snapshot s = ring[frame % (uint)History];
-            Sv.Rewind((int)frame);
-            Py.Restore(s.Py);
-            for (int k = 0; k < movingSource.Length; k++)
+            if (Count != 0)
             {
-                emitX[movingSource[k]] = s.MoveX[k];
-                emitY[movingSource[k]] = s.MoveY[k];
+                Snapshot s = ring[frame % (uint)History];
+                byte restored = GiWorld.New();
+                if (!GiWorld.TryRestore(restored, new ReadOnlySpan<byte>(s.Gi, s.GiLength)))
+                {
+                    GiWorld.Free(restored);
+                    throw new InvalidOperationException("Gi refused the snapshot for frame " + frame);
+                }
+
+                GiWorld.Free(gi);
+                gi = restored;
+                Py.Restore(s.Py);
+                Sv.Rewind((int)frame);
+                if (frame == 0)
+                {
+                    foreach (ElementsThing thing in scene.Things)
+                        Sv.Spawn(Pack.Template(thing.Material));
+                    for (int r = 0; r < Count; r++)
+                        if (InWater(r)) Sv.Set(slotOf[r], Ids.InWater, 1);
+                }
+
+                Array.Copy(s.Gains, gains, gains.Length);
+                Array.Copy(s.Flags, flags, flags.Length);
+                Array.Copy(s.Scalars, scalars, scalars.Length);
+                Array.Copy(s.MovingOrigins, movingOrigins, movingOrigins.Length);
+                LoadScalars();
+                networkReady = false;
+                if (frame == 0) Volumes.Wind.Clear();
+                else UpdateWind();
             }
 
-            Array.Copy(s.Gains, gains, gains.Length);
-            Array.Copy(s.Flags, flags, flags.Length);
-            Array.Copy(s.Scalars, scalars, scalars.Length);
-            LoadScalars();
-            GiWorld.Free(gi);
-            BuildGi();
             if (!Loop.Rewind(frame)) throw new InvalidOperationException("bond refused to rewind to frame " + frame);
         }
 
@@ -434,13 +444,32 @@ namespace Bond.Elements
                     if (field[c] != 0) h = Hash64.Mix(h ^ (ulong)(ushort)field[c] ^ ((ulong)c << 16) ^ ((ulong)l << 48));
             }
 
+            if (spread)
+            {
+                GiWorld.QueryRegion(gi, grid, heatField, 0, 0, side, side, field);
+                for (int c = 0; c < fieldCells; c++)
+                    if (field[c] != 0) h = Hash64.Mix(h ^ (ulong)(ushort)field[c] ^ ((ulong)c << 16) ^ ((ulong)Layers << 48));
+            }
+
             return h;
         }
+
+        public int FieldSide => 1 << scene.GridPower;
+
+        public float FieldOriginX => scene.GridX - HalfCell;
+
+        public float FieldOriginZ => scene.GridZ - HalfCell;
+
+        float HalfCell => scene.GridSize / (1 << scene.GridPower) * 0.5f;
+
+        public float FieldSize => scene.GridSize;
+
+        public void CopyField(int which, short* destination) => GiWorld.QueryRegion(gi, grid, FieldLayer(which), 0, 0, FieldSide, FieldSide, destination);
 
         public short FieldAt(int which, int cellX, int cellY)
         {
             short v;
-            GiWorld.QueryRegion(gi, grid, layer[which], cellX, cellY, 1, 1, &v);
+            GiWorld.QueryRegion(gi, grid, FieldLayer(which), cellX, cellY, 1, 1, &v);
             return v;
         }
 
@@ -468,7 +497,8 @@ namespace Bond.Elements
             for (int k = 0; k < moving.Length; k++)
             {
                 int r = moving[k];
-                V3 p = Py.Bodies.Ptr[bodyOf[r]].Pose.pos;
+                V3 p = PositionOf(r);
+                movingOrigins[k] = p;
                 xs[r] = p.x * scale;
                 ys[r] = p.z * scale;
             }
@@ -487,7 +517,7 @@ namespace Bond.Elements
             for (int l = 0; l < Layers; l++)
             {
                 if (!sense[l]) continue;
-                GiWorld.SenseColumn(gi, layer[l], xs, ys, excludes + l * Count, Count, values, null);
+                GiWorld.SenseColumn(gi, FieldLayer(l), xs, ys, excludes + l * Count, Count, values, null);
                 int lane = l == HeatLayer ? Ids.HeatSensed : l == ColdLayer ? Ids.ColdSensed : l == WetLayer ? Ids.WetSensed : Ids.ShockSensed;
                 for (int r = 0; r < Count; r++)
                 {
@@ -496,16 +526,17 @@ namespace Bond.Elements
                     if (view.Get(slotOf[r], lane) != v) sets[n++] = new ColumnLaneSet(slotOf[r], lane, v);
                 }
 
-                sensedLast[l] = active[l] > 0;
+                sensedLast[l] = active[l] > 0 || (spread && l == HeatLayer && GiWorld.QueryMax(gi, grid, heatField, out _, out _) > 0);
             }
 
             if (conductors.Length > 0)
             {
-                for (int k = 0; k < conductors.Length; k++) networkLevel[k] = 0;
+                UpdateConnections(view);
+                Array.Clear(networkLevel, 0, networkLevel.Length);
                 for (int k = 0; k < conductors.Length; k++)
                 {
                     int slot = slotOf[conductors[k]];
-                    if (view.Get(slot, Ids.Struck) <= 0) continue;
+                    if (!connected[k] || view.Get(slot, Ids.Struck) <= 0) continue;
                     int charge = view.Get(slot, Ids.Charge);
                     if (charge > networkLevel[networkOf[k]]) networkLevel[networkOf[k]] = charge;
                 }
@@ -521,13 +552,51 @@ namespace Bond.Elements
             for (int k = 0; k < moving.Length; k++)
             {
                 int r = moving[k];
-                int v = InWater(Py.Bodies.Ptr[bodyOf[r]].Pose.pos) ? 1 : 0;
+                int v = InWater(r) ? 1 : 0;
                 if (view.Get(slotOf[r], Ids.InWater) != v) sets[n++] = new ColumnLaneSet(slotOf[r], Ids.InWater, v);
             }
 
             if (n == 0) return;
             if (n > 1) Array.Sort(sets, 0, n);
             Sv.ApplySortedLaneSets(new ReadOnlySpan<ColumnLaneSet>(sets, 0, n));
+        }
+
+        void UpdateConnections(ColumnView view)
+        {
+            bool changed = !networkReady;
+            bool struck = false;
+            for (int k = 0; k < conductors.Length; k++)
+            {
+                int r = conductors[k];
+                int slot = slotOf[r];
+                bool live = !needsWater[r] || view.Get(slot, Ids.Wet) > 0;
+                struck |= live && view.Get(slot, Ids.Struck) > 0;
+                V3 position = PositionOf(r), old = conductorPosition[k];
+                changed |= live != connected[k] || position.x != old.x || position.y != old.y || position.z != old.z;
+                connected[k] = live;
+                conductorPosition[k] = position;
+            }
+
+            if (!changed) return;
+            networkReady = false;
+            if (!struck) return;
+            float reach = tuning.ConductReach * tuning.ConductReach;
+            for (int a = 0; a < conductors.Length; a++)
+            {
+                networkOf[a] = a;
+                if (!connected[a]) continue;
+                for (int b = 0; b < a; b++)
+                {
+                    if (!connected[b]) continue;
+                    V3 delta = conductorPosition[a] - conductorPosition[b];
+                    if (delta.x * delta.x + delta.y * delta.y + delta.z * delta.z > reach) continue;
+                    int ra = Root(networkOf, a), rb = Root(networkOf, b);
+                    if (ra != rb) networkOf[Math.Max(ra, rb)] = Math.Min(ra, rb);
+                }
+            }
+
+            for (int k = 0; k < conductors.Length; k++) networkOf[k] = Root(networkOf, k);
+            networkReady = true;
         }
 
         void React()
@@ -556,11 +625,12 @@ namespace Bond.Elements
             if (conductors.Length > 0)
             {
                 ColumnView view = Sv.View;
-                int per = tuning.ChargePerShockGain > 0 ? tuning.ChargePerShockGain : 1;
+                int per = tuning.ChargePerShockGain;
                 for (int k = 0; k < conductors.Length; k++)
                 {
                     int r = conductors[k];
-                    SetGain(r, ShockLayer, Clamp(view.Get(slotOf[r], Ids.Charge) / per));
+                    int charge = needsWater[r] && view.Get(slotOf[r], Ids.Wet) == 0 ? 0 : view.Get(slotOf[r], Ids.Charge);
+                    SetGain(r, ShockLayer, Clamp(charge / per));
                 }
             }
 
@@ -579,8 +649,6 @@ namespace Bond.Elements
                         y += o.z;
                     }
 
-                    emitX[r * Layers + l] = x;
-                    emitY[r * Layers + l] = y;
                     GiWorld.Move(gi, id, x, y);
                 }
             }
@@ -621,15 +689,24 @@ namespace Bond.Elements
 
         void Physics()
         {
+            UpdateWind();
+            Volumes.Apply(ref Py);
+            Py.Step();
+        }
+
+        void UpdateWind()
+        {
             Volumes.Wind.Clear();
             for (int i = 0; i < scene.Wind.Count; i++) Volumes.Wind.Add(scene.Wind[i]);
             if (burningCount > 0)
             {
                 float half = tuning.UpdraftHalfWidth;
+                int k = 0;
                 for (int r = 0; r < Count; r++)
                 {
                     if ((flags[r] & Burning) == 0) continue;
-                    V3 p = Py.Bodies.Ptr[bodyOf[r]].Pose.pos;
+                    while (k < moving.Length && moving[k] < r) k++;
+                    V3 p = k < moving.Length && moving[k] == r ? movingOrigins[k] : PositionOf(r);
                     Volumes.Wind.Add(new WindVolume
                     {
                         Region = new Aabb(new V3(p.x - half, p.y, p.z - half), new V3(p.x + half, p.y + tuning.UpdraftHeight, p.z + half)),
@@ -639,30 +716,28 @@ namespace Bond.Elements
                     });
                 }
             }
+        }
 
-            Volumes.Apply(ref Py);
-            Py.Step();
+        static void Reserve(ref byte* buffer, ref int capacity, int size)
+        {
+            if (capacity >= size) return;
+            int next = checked(size + (size >> 1));
+            byte* replacement = (byte*)Mem.Alloc(next);
+            Mem.Free(buffer);
+            buffer = replacement;
+            capacity = next;
         }
 
         void Capture(uint frame)
         {
             Snapshot s = ring[frame % (uint)History];
-            int size = Py.SnapshotSize;
-            if (s.PyCapacity < size)
-            {
-                if (s.Py != null) Mem.Free(s.Py);
-                int capacity = size + (size >> 1) + 4096;
-                s.Py = (byte*)Mem.Alloc(capacity);
-                s.PyCapacity = capacity;
-            }
-
+            s.Valid = false;
+            Reserve(ref s.Py, ref s.PyCapacity, Py.SnapshotSize);
             Py.Capture(s.Py);
-            for (int k = 0; k < movingSource.Length; k++)
-            {
-                s.MoveX[k] = emitX[movingSource[k]];
-                s.MoveY[k] = emitY[movingSource[k]];
-            }
-
+            Reserve(ref s.Gi, ref s.GiCapacity, GiWorld.SnapshotSize(gi));
+            if (!GiWorld.TrySnapshot(gi, new Span<byte>(s.Gi, s.GiCapacity), out s.GiLength))
+                throw new InvalidOperationException("Gi needs a processed field before capture at frame " + frame);
+            Array.Copy(movingOrigins, s.MovingOrigins, movingOrigins.Length);
             SaveScalars();
             Array.Copy(gains, s.Gains, gains.Length);
             Array.Copy(flags, s.Flags, flags.Length);
@@ -674,29 +749,58 @@ namespace Bond.Elements
         void Emit(int r, int l, bool on, float x, float y)
         {
             int at = r * Layers + l;
-            emits[at] = on;
-            emitX[at] = x;
-            emitY[at] = y;
+            if (on && stamp[l] != 0)
+            {
+                sources[at] = GiWorld.Place(gi, layer[l], x, y, stamp[l], gains[at], out var status);
+                if (status != GiWorld.WriteStatus.Applied)
+                    throw new ArgumentException("Cannot place " + names[r] + " on Gi layer " + l + " (" + status + ")");
+            }
+            excludes[l * Count + r] = sources[at];
         }
 
         void BuildGi()
         {
             gi = GiWorld.New();
-            grid = GiGrid.New(gi, scene.GridPower, scene.GridX * scale, scene.GridZ * scale, scene.GridSize * scale);
+            ownsGi = true;
+            float half = HalfCell * scale;
+            grid = GiGrid.New(gi, scene.GridPower, scene.GridX * scale - half, scene.GridZ * scale - half, scene.GridSize * scale);
             for (int l = 0; l < Layers; l++) layer[l] = GiLayer.New(gi);
-            stamp[HeatLayer] = GiStamp.Cone(gi, (ushort)tuning.HeatStamp.Radius, (sbyte)tuning.HeatStamp.Value);
-            stamp[ColdLayer] = GiStamp.Cone(gi, (ushort)tuning.ColdStamp.Radius, (sbyte)tuning.ColdStamp.Value);
-            stamp[WetLayer] = GiStamp.Cone(gi, (ushort)tuning.WetStamp.Radius, (sbyte)tuning.WetStamp.Value);
-            stamp[ShockLayer] = GiStamp.Cone(gi, (ushort)tuning.ShockStamp.Radius, (sbyte)tuning.ShockStamp.Value);
-            for (int r = 0; r < Count; r++)
-                for (int l = 0; l < Layers; l++)
-                {
-                    int at = r * Layers + l;
-                    sources[at] = emits[at] ? GiWorld.Place(gi, layer[l], emitX[at], emitY[at], stamp[l], gains[at]) : default;
-                    excludes[l * Count + r] = sources[at];
-                }
+            ConfigureStamp(HeatLayer, tuning.HeatStamp, "heatStamp");
+            ConfigureStamp(ColdLayer, tuning.ColdStamp, "coldStamp");
+            ConfigureStamp(WetLayer, tuning.WetStamp, "wetStamp");
+            ConfigureStamp(ShockLayer, tuning.ShockStamp, "shockStamp");
+            heatField = layer[HeatLayer];
+            spread = tuning.HeatSpread != null;
+            if (!spread) return;
+            ElementsHeatSpread h = tuning.HeatSpread;
+            V3 wind = WindAt(new V3(scene.GridX + scene.GridSize * 0.5f, 0f, scene.GridZ + scene.GridSize * 0.5f));
+            if (!GiLayer.Flow.TryCreate(h.Neighbours, Q16(h.Share), Q16(h.Decay), Q16(h.WindPerMps * wind.x), Q16(h.WindPerMps * wind.z), out GiLayer.Flow flow))
+                throw new ArgumentException("heatSpread needs 4 or 8 neighbours and share, decay and wind rates that add up to at most one");
+            heatField = h.WetBlocks > 0
+                ? GiLayer.Spread(gi, layer[HeatLayer], flow, layer[WetLayer], (short)Math.Min((int)short.MaxValue, h.WetBlocks))
+                : GiLayer.Spread(gi, layer[HeatLayer], flow);
+        }
 
-            GiWorld.Process(gi);
+        static int Q16(float rate) => (int)Math.Round(rate * (double)GiLayer.Flow.One);
+
+        V3 WindAt(V3 p)
+        {
+            for (int i = 0; i < scene.Wind.Count; i++)
+            {
+                Aabb a = scene.Wind[i].Region;
+                if (p.x >= a.min.x && p.x <= a.max.x && p.y >= a.min.y && p.y <= a.max.y && p.z >= a.min.z && p.z <= a.max.z) return scene.Wind[i].Velocity;
+            }
+
+            return default;
+        }
+
+        void ConfigureStamp(int which, ElementsStamp spec, string name)
+        {
+            if (spec.Radius == 0) return;
+            if (spec.Radius < 0 || spec.Radius > 128 || spec.Value < 1 || spec.Value > 127 || spec.Per < 1)
+                throw new ArgumentException(name + " needs radius 0..128, value 1..127 and positive per");
+            per[which] = spec.Per;
+            stamp[which] = GiStamp.Cone(gi, (ushort)spec.Radius, (sbyte)spec.Value);
         }
 
         void SaveScalars()
@@ -769,6 +873,7 @@ namespace Bond.Elements
 
         V3 Downwind(V3 p)
         {
+            if (spread) return default;
             for (int i = 0; i < scene.Wind.Count; i++)
             {
                 Aabb a = scene.Wind[i].Region;
@@ -779,14 +884,19 @@ namespace Bond.Elements
             return default;
         }
 
-        bool InWater(V3 p)
+        bool InWater(int row)
         {
-            for (int i = 0; i < scene.Water.Count; i++)
+            if (Volumes.Water.Length == 0) return false;
+            ref Body body = ref Py.Bodies[bodyOf[row]];
+            Aabb box = Aabb.Transform(body.Pose, Py.Shapes.Shapes[body.Shape].LocalBounds);
+            for (int i = 0; i < Volumes.Water.Length; i++)
             {
-                WaterVolume w = scene.Water[i];
-                Aabb a = w.Region;
-                if (p.x < a.min.x || p.x > a.max.x || p.y < a.min.y || p.y > a.max.y || p.z < a.min.z || p.z > a.max.z) continue;
-                if (w.Surface - (w.Up.x * p.x + w.Up.y * p.y + w.Up.z * p.z) > 0f) return true;
+                ref WaterVolume water = ref Volumes.Water[i];
+                V3 min = M.Max(box.min, water.Region.min), max = M.Min(box.max, water.Region.max);
+                if (min.x >= max.x || min.y >= max.y || min.z >= max.z) continue;
+                V3 up = water.Up;
+                V3 low = new V3(up.x >= 0f ? min.x : max.x, up.y >= 0f ? min.y : max.y, up.z >= 0f ? min.z : max.z);
+                if (M.Dot(low, up) < water.Surface) return true;
             }
 
             return false;
@@ -809,10 +919,13 @@ namespace Bond.Elements
 
         public void Dispose()
         {
-            Sv.Dispose();
-            Py.Dispose();
+            if (disposed) return;
+            disposed = true;
+            Sv?.Dispose();
+            Pack?.Dispose();
+            if (Py.Bodies.IsCreated) Py.Dispose();
             Volumes.Dispose();
-            GiWorld.Free(gi);
+            if (ownsGi) GiWorld.Free(gi);
             Loop.Dispose();
             Mem.Free(xs);
             Mem.Free(ys);
@@ -823,8 +936,13 @@ namespace Bond.Elements
             Mem.Free(field);
             Mem.Free(verbs);
             Mem.Free(issuerClass);
-            for (int i = 0; i < ring.Length; i++)
-                if (ring[i].Py != null) Mem.Free(ring[i].Py);
+            if (ring == null) return;
+            foreach (Snapshot s in ring)
+            {
+                if (s == null) continue;
+                Mem.Free(s.Py);
+                Mem.Free(s.Gi);
+            }
         }
 
         struct SvSink : IOpSink

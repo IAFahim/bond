@@ -242,6 +242,41 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void BothLegoSchemasLeaveRoomInNeedlesContextForTheLongestQueryAndFullBudgets()
+        {
+            string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));
+            if (!File.Exists(model)) { output.WriteLine("needle3.cact not found at " + model + "; not run"); return; }
+
+            string[] commands = { "hit the orc boss for 35 damage", "heal me for 40", "stun the goblin for 90 ticks", "burn the orc boss with fire for 40", "boost my power by 15 for 200 frames" };
+            var longestQuery = new StringBuilder(commands[0]);
+            for (int i = 1; longestQuery.Length < ChannelLimits.QueryCapacity; i++)
+                longestQuery.Append(", then ").Append(commands[i % commands.Length]);
+            byte[] query = Encoding.UTF8.GetBytes(longestQuery.ToString(0, ChannelLimits.QueryCapacity));
+            Assert.Equal(ChannelLimits.QueryCapacity, query.Length);
+            var calls = new byte[ChannelLimits.CallsCapacity];
+
+            var budgets = new NeedleOptions();
+            using var m = Model.Open(model);
+            foreach (var (schemaName, schema, toolCount) in new[]
+            {
+                ("player", Encoding.UTF8.GetString(Generated.BondGeneratedCommands.Schema), Generated.BondGeneratedCommands.ToolCount),
+                ("rule", Encoding.UTF8.GetString(Generated.BondGeneratedRuleCommands.Schema), Generated.BondGeneratedRuleCommands.ToolCount),
+            })
+            {
+                using var session = new NeedleSession(m, schema, new NeedleOptions { RetrievalTopK = toolCount });
+                int primedTokens = session.ContextUsed;
+                Reply turn = session.Complete(query, calls);
+                int lastTokenOfTheLongestTurn = primedTokens + turn.PromptTokens + budgets.ReasoningBudget + budgets.MaxCallTokens;
+                output.WriteLine($"{schemaName}: {toolCount} tools prime {primedTokens} tokens; a {query.Length}-byte query takes {turn.PromptTokens}; " +
+                    $"with {budgets.ReasoningBudget} reasoning and {budgets.MaxCallTokens} call tokens the turn ends by {lastTokenOfTheLongestTurn} of {budgets.Context} " +
+                    $"(this turn: {turn.Status}, {turn.Failure}, {turn.DecodeTokens} tokens decoded)");
+                Assert.True(turn.Failure != FailureReason.ContextExhausted && turn.Failure != FailureReason.InputTooLong, schemaName + " schema: " + turn.Failure);
+                Assert.True(turn.PromptTokens > 0, schemaName + " schema: the query was not encoded");
+                Assert.True(lastTokenOfTheLongestTurn < budgets.Context, schemaName + " schema: a full turn would end at token " + lastTokenOfTheLongestTurn + " of " + budgets.Context);
+            }
+        }
+
+        [Fact]
         public void LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb()
         {
             string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));

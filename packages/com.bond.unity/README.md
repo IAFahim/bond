@@ -40,6 +40,12 @@ A chosen preset's **Subtitle** (from the preset library) shows under the popup. 
 *Verbs > Invisible Max Frames* caps how long `Invisible` may be asked for (a longer ask is refused with
 `DurationOutOfRange`).
 
+## The Elements playground
+
+With URP, `com.sv.columns`, `com.gi.entities` and `com.iafahim.py` installed, choose **Bond > Elements > Build Elements Playground**. The builder creates or opens `Assets/BondElements/ElementsPlayground.unity` and preserves existing assets. Press Play to follow the fire from the torch to the pond and watch the strike light the fence.
+
+The [Elements guide](../../docs/ELEMENTS.md#unity-playground) lists the settings and a test for heat reach. The stage runs the shared simulation on fixed updates. The PlayMode test in `Tests/PlayModeElements` creates a temporary stage from the package data, checks fire spread and the soaked crate, then checks fixed updates and the overlay texture. A second PlayMode test runs 600 frames, expects the same digest as .NET and gets it again after a 60-frame rewind. The EditMode test in `Tests/EditModeElements` runs the builder in a project without `Assets/BondElements`, checks the saved scene and its assets, and checks that a designer's edit survives a rebuild.
+
 ## The sv playground: Bond on the real Lego pack (for designers)
 
 The playground above runs Bond against its own small arena. This one runs Bond against **sv**, the real
@@ -119,8 +125,9 @@ Build Sv Lego Playground*: besides the usual scene it builds `Assets/BondSvPlayg
 (not in git, so designers without Needle never see a missing script). Its HUD has a *Say it in words* box at the top
 right:
 
-- The sentence goes to Needle 3 with the Lego player schema (`BondGeneratedCommands`, 16 tools, every tool in the
-  shortlist, each sentence on its own).
+- The sentence goes to Needle 3 with the Lego player schema (`BondGeneratedCommands`, 11 tools, every tool in the
+  shortlist, each sentence on its own). Only the pack's spoken verbs are tools: a verb with `"spoken": false` in
+  `packs/lego/speak.bond.json` (the timeline, aura, motion-stop and py verbs) keeps its button, rules and clips.
 - Needle's call goes to Bond as the issuer chosen on the left, at Needle's confidence. A Designer is trusted; a
   Player's unsure call waits for *Confirm pending*, and under the ask threshold it is refused.
 - The box shows what was heard and Bond's read-back of each call: `Player said (Needle: Hit, 1085 bp): hit 30 on
@@ -561,7 +568,7 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 | `TheSettingsAssetsDriveTheSceneAndTheHudInTwoWorldsSideBySide` | Changed World and Look assets show in the scene and the HUD (cast, body width, ring radius, healthy colour, issuer, confidence, starter rule, speed range, rewind button). Two playgrounds in two ECS worlds: one paused, the other runs; disposing one world leaves the other running. |
 | `AMissingSettingsAssetSaysWhatToAssignAndStartsNothing` | A playground without its World Settings logs an error naming it and starts nothing. |
 | `RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv` | Needle installed: recorded calls (`hit beast 30` at 0.62 from a Player waits, then is confirmed and lands on the beast; `my_target` at 0.93 lands on the HUD's target; 0.1 is refused for low confidence; a name no unit has is refused). |
-| `ThePlayerSchemaHasEveryPlayerVerbAndNoRuleTools` | Needle installed: the schema Needle sees has the 11 player tools and no `rule_*` tool. |
+| `ThePlayerSchemaHasEverySpokenVerbAndNoRuleTools` | Needle installed: the schema Needle sees has the 11 spoken verbs, none of the 14 unspoken ones and no `rule_*` tool. |
 | `AClipHeldToTalkIsWrittenDownAndSentToNeedle` | Needle and Whistle installed: needle-cs's recorded clip goes through push-to-talk and Whistle (the words contain "speed of sound", as needle-cs's own test checks), lands in the words box and is answered by Needle. Skipped without the models or the clip. |
 | `ASpokenCommandHitsTheBeastInSv` | Needle and Whistle installed: `tests/audio/hit-the-beast-for-thirty.wav` (Kokoro 82M, Apache-2.0) goes through push-to-talk; Whistle writes "hit the beast for thirty.", it is sent as "hit the beast for 30.", Needle 3 answers hit, and the beast's health drops while the HUD's target is untouched. |
 | `ASentenceTypedInTheHudReachesSvThroughTheRealModel` | Needle and its model installed: "hit the beast for 30" typed into the words scene goes through Needle 3 and Bond and lowers the beast's health. Skipped without the words scene or the model. |

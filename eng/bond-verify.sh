@@ -84,13 +84,14 @@ if [ "$mode" = "integration" ]; then
     echo "bond-verify: INTEGRATION TESTS FAILED"; exit 1
   fi
   grep -E "Passed!|Total tests|Passed:" "$log" | tail -1
-  if ! dotnet build tests/Bond.Elements.Tests -c Release -v quiet --nologo > "$log" 2>&1 \
-     || ! dotnet build samples/Elements -c Release -v quiet --nologo >> "$log" 2>&1; then
+  if ! dotnet build src/Bond.Elements -c Release -v quiet --nologo -warnaserror > "$log" 2>&1 \
+     || ! dotnet build tests/Bond.Elements.Tests -c Release -v quiet --nologo -warnaserror >> "$log" 2>&1 \
+     || ! dotnet build samples/Elements -c Release -v quiet --nologo -warnaserror >> "$log" 2>&1; then
     grep -E "error" "$log" | sort -u | head -20; rm -f "$log"
     echo "bond-verify: ELEMENTS BUILD FAILED"; exit 1
   fi
   if ! dotnet test tests/Bond.Elements.Tests -c Release --no-build --nologo > "$log" 2>&1; then
-    grep -E "Failed |error|Assert" "$log" | head -30; rm -f "$log"
+    tail -n 60 "$log"; rm -f "$log"
     echo "bond-verify: ELEMENTS TESTS FAILED"; exit 1
   fi
   grep -E "Passed!|Total tests|Passed:" "$log" | tail -1

@@ -1,0 +1,40 @@
+{
+  "name": "Bond.Unity.Elements",
+  "rootNamespace": "Bond.Unity.Elements",
+  "references": [
+    "Bond.Core",
+    "Sv.Columns",
+    "Py"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Gi.dll"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_COLUMNS",
+    "BOND_GI_ENTITIES",
+    "BOND_PY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.columns",
+      "expression": "",
+      "define": "BOND_SV_COLUMNS"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "",
+      "define": "BOND_GI_ENTITIES"
+    },
+    {
+      "name": "com.iafahim.py",
+      "expression": "",
+      "define": "BOND_PY"
+    }
+  ],
+  "noEngineReferences": false
+}

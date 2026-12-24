@@ -995,9 +995,7 @@ namespace Bond.Gen
             for (int i = 0; i < verbs.Length; i++)
             {
                 VerbSpec v = verbs[i].Spec;
-                if ((v.IssuerClasses & ~(1 << 7)) == 0 && v.Recipe == Recipe.ArmReactor)
-                    continue;
-                if (v.Recipe == Recipe.ArmReactor)
+                if (!BondPackConfig.IsSpokenTool(v))
                     continue;
 
                 string mName = MakeUniqueIdent(string.IsNullOrEmpty(v.ToolName) ? v.Name : v.ToolName, usedMethodNames);
