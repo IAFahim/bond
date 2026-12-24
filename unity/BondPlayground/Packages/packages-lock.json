@@ -31,14 +31,14 @@
       "hash": "73c49afe397f98400b5ff7edd4e1320e473d271d"
     },
     "com.sv.engine": {
-      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#22c1fd0ca395e5c5d0a074dd271c0c8e8d8e3a69",
+      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#eb0db04508fb807a8b3d82f2970a031116442b1c",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "22c1fd0ca395e5c5d0a074dd271c0c8e8d8e3a69"
+      "hash": "eb0db04508fb807a8b3d82f2970a031116442b1c"
     },
     "com.sv.unity.v4": {
-      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#22c1fd0ca395e5c5d0a074dd271c0c8e8d8e3a69",
+      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#eb0db04508fb807a8b3d82f2970a031116442b1c",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -47,7 +47,7 @@
         "com.unity.burst": "2.0.0",
         "com.unity.collections": "7.0.0"
       },
-      "hash": "22c1fd0ca395e5c5d0a074dd271c0c8e8d8e3a69"
+      "hash": "eb0db04508fb807a8b3d82f2970a031116442b1c"
     },
     "com.tl.pack.influence": {
       "version": "https://github.com/IAFahim/tl.git?path=/packs/Influence#34d462dd18e4946aa2af2b676ef7a91738e3c1c9",
