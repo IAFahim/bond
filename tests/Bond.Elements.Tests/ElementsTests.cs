@@ -84,15 +84,14 @@ namespace Bond.Elements.Tests
             Assert.InRange(lit, 2, 400);
         }
 
-        [Fact]
-        public void FireSpreadsFasterDownwindThanUpwind()
+        static (int East, int West) Race(ElementsTuning tuning)
         {
             var scene = Packs.Empty(4f);
             scene.Things.Add(Packs.Post("torch", "wood", 0f, 0f));
             scene.Things.Add(Packs.Tile("east", "grass", 1f, 0f));
             scene.Things.Add(Packs.Tile("west", "grass", -1f, 0f));
             scene.Script.Add(Packs.Say(1, "light", "torch", 600));
-            using var s = Packs.Open(scene);
+            using var s = new ElementsSession(Packs.Law, Packs.Materials(), tuning, scene);
             int east = -1, west = -1;
             for (int f = 0; f < 900 && (east < 0 || west < 0); f++)
             {
@@ -101,8 +100,44 @@ namespace Bond.Elements.Tests
                 if (west < 0 && s.Level(s.RowOf("west"), s.Ids.OnFire)) west = f;
             }
 
+            return (east, west);
+        }
+
+        [Fact]
+        public void FireSpreadsFasterDownwindThanUpwind()
+        {
+            var (east, west) = Race(Packs.Tuning());
             Assert.True(east > 0);
             Assert.True(west < 0 || west > east * 2, "east lit at " + east + ", west at " + west);
+        }
+
+        [Fact]
+        public void WithoutHeatSpreadTheFlameLeansDownwind()
+        {
+            var tuning = Packs.Tuning();
+            tuning.HeatSpread = null;
+            tuning.HeatStamp = new ElementsStamp { Radius = 4, Value = 100, Per = 100 };
+            tuning.DownwindSeconds = 0.15f;
+            var (east, west) = Race(tuning);
+            Assert.True(east > 0);
+            Assert.True(west < 0 || west > east * 2, "east lit at " + east + ", west at " + west);
+        }
+
+        [Fact]
+        public void SpreadingHeatDoesNotEnterWetCells()
+        {
+            var tuning = Packs.Tuning();
+            tuning.WetStamp = new ElementsStamp { Radius = 2, Value = 100, Per = 50 };
+            var scene = Packs.Empty(0f);
+            scene.Things.Add(Packs.Post("torch", "wood", 0f, 0f));
+            scene.Things.Add(Packs.Tile("pond", "water", 1.5f, 0f));
+            scene.Script.Add(Packs.Say(1, "light", "torch", 600));
+            using var s = new ElementsSession(Packs.Law, Packs.Materials(), tuning, scene);
+            s.Run(60);
+            Assert.True(s.Level(s.RowOf("torch"), s.Ids.OnFire));
+            Assert.True(s.FieldAt(ElementsSession.WetLayer, 35, 32) >= tuning.HeatSpread.WetBlocks);
+            Assert.Equal(0, s.FieldAt(ElementsSession.HeatLayer, 35, 32));
+            Assert.True(s.FieldAt(ElementsSession.HeatLayer, 29, 32) > 0);
         }
 
         [Fact]
@@ -305,7 +340,7 @@ namespace Bond.Elements.Tests
     [Collection("Gi worlds")]
     public class SceneTests
     {
-        const string PinnedDigest = "ee94ed0b480d6548";
+        const string PinnedDigest = "8fc2ff71579cbd77";
 
         [Fact]
         public void TheSceneShowsEveryLaw()
