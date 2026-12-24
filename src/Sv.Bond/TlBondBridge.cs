@@ -97,7 +97,7 @@ namespace Sv.Bond
             int tracked = TrackedEntities;
             for (int e = 0; e < tracked; e++)
             {
-                int count = view.CountOf(e);
+                int count = view.SlotCountOf(e);
                 if (count == 0)
                 {
                     playingBeforeCount[e] = 0;
@@ -135,7 +135,7 @@ namespace Sv.Bond
             for (int e = 0; e < tracked; e++)
             {
                 int was = playingBeforeCount[e];
-                int count = view.CountOf(e);
+                int count = view.SlotCountOf(e);
                 if (was <= 1 && count <= 1)
                 {
                     ushort afterTl = 0;
@@ -188,7 +188,7 @@ namespace Sv.Bond
 
         static int PlayingOf(PlaybackView view, int entity, ushort[] into, int at)
         {
-            int count = view.CountOf(entity);
+            int count = view.SlotCountOf(entity);
             Playback* run = view.RunOf(entity);
             int n = 0;
             for (int s = 0; s < count; s++)
