@@ -54,7 +54,17 @@ namespace Bond.Elements
         public float FrozenFriction;
         public float CharredFriction;
         public int HistoryFrames;
+        public ElementsHeatSpread HeatSpread;
         public List<ElementsVerb> Verbs = new List<ElementsVerb>();
+    }
+
+    public sealed class ElementsHeatSpread
+    {
+        public int Neighbours;
+        public float Share;
+        public float Decay;
+        public float WindPerMps;
+        public int WetBlocks;
     }
 
     public enum ElementsBody : byte

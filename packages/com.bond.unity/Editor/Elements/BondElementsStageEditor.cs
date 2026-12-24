@@ -19,6 +19,8 @@ namespace Bond.Unity.Elements.Editor
         {
             if (!stage.Law || !stage.Materials || !stage.World || !stage.Tuning || !stage.Presentation)
                 return "Assign Law, Materials, World, Tuning and Presentation before playing.";
+            if (stage.Tuning.SpreadHeat && stage.Tuning.SpreadNeighbours != 4 && stage.Tuning.SpreadNeighbours != 8)
+                return "Spread Neighbours must be 4 or 8.";
             var materials = new HashSet<string>();
             foreach (var row in stage.Materials.Rows)
             {

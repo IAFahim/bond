@@ -200,7 +200,8 @@ namespace Bond.Unity.Elements
 
         void PlaceOverlay(Transform surface)
         {
-            surface.position = new Vector3(World.GridX + World.GridSize * 0.5f, Presentation.OverlayHeight, World.GridZ + World.GridSize * 0.5f);
+            float half = World.GridSize / (1 << World.GridPower) * 0.5f;
+            surface.position = new Vector3(World.GridX - half + World.GridSize * 0.5f, Presentation.OverlayHeight, World.GridZ - half + World.GridSize * 0.5f);
             surface.rotation = Quaternion.Euler(90f, 0f, 0f);
             surface.localScale = new Vector3(World.GridSize, World.GridSize, 1f);
         }
