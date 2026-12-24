@@ -71,6 +71,10 @@ bash eng/bond-verify.sh integration   # also the 157 tests against real sv, tl, 
 
 It ends with `bond-verify: all green`. A failed build stops it; it never runs tests from an old binary.
 
+### Elements
+
+`src/Bond.Elements` makes things burn, soak, freeze, thaw and carry a strike, across sv v4 (state), Gi (heat, cold, wet and shock layers), py (bodies, water, wind, updrafts) and bond (frame, verbs, rewind). All numbers are in `packs/elements/`, and `docs/ELEMENTS.md` says what to change where. `samples/Elements` runs a field with crates, a torch, a pond, wind from the west, a metal fence with a strike and an ice cold zone. It prints a line every 60 frames, then rewinds 60 frames and replays to the same digest. `tests/Bond.Elements.Tests` (run by `integration`) checks each law alone, the whole scene, rewind and 0 B warm frames. `bench` adds the elements cost per thing at 1k and 10k things and for an empty session.
+
 ## 2. One frame, and one rule
 
 ```csharp
