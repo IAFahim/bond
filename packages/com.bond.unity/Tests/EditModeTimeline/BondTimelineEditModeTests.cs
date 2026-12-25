@@ -170,7 +170,9 @@ namespace Bond.Unity.Timeline.Tests.EditMode
             var stored = manager.GetBuffer<global::Tl.Unity.Playback>(row);
             TimelineTicks.Encode((global::Tl.Playback*)stored.GetUnsafePtr(), stored.Length, rowClock);
 
+#pragma warning disable CS0618
             Assert.That(stored[0].Tick, Is.Not.EqualTo(5), "the row stores its tick against its clock");
+#pragma warning restore CS0618
             Assert.That(tlWorld.TickOf(1, 2), Is.EqualTo(5));
             Assert.That(tlWorld.PlayingSummary(1), Is.EqualTo(summary));
         }
