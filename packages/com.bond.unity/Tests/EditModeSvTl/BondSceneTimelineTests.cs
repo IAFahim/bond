@@ -156,7 +156,12 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             stage.Entities.CompleteAllTrackedJobs();
             LocalTransform t = stage.Entities.GetComponentData<LocalTransform>(entity);
             string place = BitConverter.SingleToInt32Bits(t.Position.x) + ":" + BitConverter.SingleToInt32Bits(t.Position.y) + ":" + BitConverter.SingleToInt32Bits(t.Position.z);
-            string playing = string.Join("|", stage.Entities.GetBuffer<Playback>(entity, true).AsNativeArray().Select(p => p.Timeline + "@" + p.Tick + "/" + (int)p.Flags));
+            int room = stage.Entities.GetBuffer<Playback>(entity, true).Length;
+            var playbacks = stackalloc global::Tl.Playback[room];
+            int count = TimelineTicks.Read(stage.Entities, entity, playbacks, room);
+            var playing = new StringBuilder();
+            for (int i = 0; i < count; i++)
+                playing.Append(i == 0 ? "" : "|").Append(playbacks[i].Timeline).Append('@').Append(playbacks[i].Tick).Append('/').Append((int)playbacks[i].Flags);
             return s.Frame + " " + place + " " + playing + " " + string.Join(",", ClipEdges(s)) + " " + s.World.Digest();
         }
 
