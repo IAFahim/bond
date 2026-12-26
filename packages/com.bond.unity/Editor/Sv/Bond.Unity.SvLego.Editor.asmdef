@@ -3,6 +3,7 @@
   "rootNamespace": "Bond.Unity.SvLego.Editor",
   "references": [
     "Bond.Core",
+    "Bond.Author",
     "Bond.Unity.Editor",
     "Bond.Unity.SvLego",
     "Bond.Unity.Sv",

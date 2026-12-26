@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "pack": "lego",
+  "cast": [
+    {
+      "name": "Scout",
+      "template": "rifleman"
+    },
+    {
+      "name": "",
+      "template": "dummy"
+    }
+  ],
+  "stepsPerSecond": 30,
+  "fastestStepsPerSecond": 120,
+  "startPaused": true,
+  "historyFrames": 96,
+  "rewindButtonFrames": 12,
+  "issuer": 0,
+  "confidenceBp": 9700,
+  "starterRule": "WHEN input HitButton THEN boost_power 35 for 180 frames",
+  "physicsStage": null
+}

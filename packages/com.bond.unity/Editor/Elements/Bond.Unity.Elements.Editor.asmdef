@@ -3,6 +3,7 @@
   "rootNamespace": "Bond.Unity.Elements.Editor",
   "references": [
     "Bond.Unity.Elements",
+    "Bond.Unity.Editor",
     "Bond.Core",
     "Sv.Columns",
     "Py",

@@ -23,6 +23,23 @@ From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbe
 
 For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Use one `tl.git` commit for the timeline packages and packs. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
 
+## Export Bond JSON
+
+Open the asset or component's Inspector menu, choose **Export Bond JSON...** and pick a new `.json` file. Cancel to leave the destination alone. The writer checks the selection and saves UTF-8 to a new file. With `com.iafahim.studio.editor` 0.1.0 or later installed, select one asset or GameObject and use **Studio > Export JSON...** for the same data.
+
+| Select | Studio file | What a host reads |
+|---|---|---|
+| Bond Playground Config | `playground.json` | Version 1 contains the Inspector's `settings` and `verbs` fields in camel case. Use the unit count, seed, frame time in seconds, HP, history, capacities and verb limits to set up your arena. |
+| Bond Sv Lego World Settings | [`lego-world.json`](Documentation~/Exports/lego-world.json) | Version 1 names the Lego pack. Spawn `cast` in array order by template name. An empty name displays the template name. The clock, history, rewind, issuer and confidence in basis points set the starting controls. Parse `starterRule` with `RuleText` or `RuleWords` against the pack. |
+| Running Bond Sv Lego Playground | `rules.bond.json` | Choose **Export armed rules JSON...** after arming custom rules and stepping. This uses the existing pack row format and hash names. Revoke duplicates, built-in rules and rules tied to scene clips before exporting. The writer rejects a mixed set as a whole. |
+| Bond Elements Stage in Edit mode | `stage.json` | Version 1 holds the active materials, tuning, initial scene and appearance. A thing's Scene ID is its script target. Bind your renderer by that ID and its palette by material name. |
+
+The Lego world needs a matching Lego pack. Its optional `physicsStage` embeds the Bond stage settings in metres with ordered teleport anchors and pack names for ground contact and the pad trigger. A null name disables that contact or trigger. Install the optional physics bridge for assigned stages. A null stage means physics is off. The HUD's local rule file path stays in Unity.
+
+For Elements, pass the raw JSON for `materials`, `glue` and `scene` to `ElementsJson.Materials`, `ElementsJson.Tuning` and `ElementsJson.Scene`. Supply the assigned law separately to `ElementsSession`. Check `lawSha256` against the uppercase SHA-256 of its UTF-8 text. The scene uses the simulation's axis-aligned boxes in metres, ordered commands, wind and water. Appearance holds RGBA colours, flicker and overlay settings. Supply the meshes, shaders and camera in your host.
+
+Run `dotnet test tests/Bond.Tests -c Release` from the Bond checkout. The [Lego example](../../tests/Bond.Tests/ExportTests.cs) resolves the cast, checks the rule's effect against the generated pack and reads the exported row back through the production loader.
+
 ## Try it
 
 1. **Add the package.** bond's own project `unity/BondPlayground` already has it (and sv, for the sv playground below). In your own project's `Packages/manifest.json`:

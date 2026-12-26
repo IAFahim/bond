@@ -1,0 +1,28 @@
+{
+  "name": "Bond.Unity.SvLego.Studio.Editor",
+  "rootNamespace": "Bond.Studio.Editor",
+  "references": [
+    "Studio.Authoring.Editor",
+    "Bond.Unity.SvLego.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false,
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.iafahim.studio.editor",
+      "expression": "0.1.0",
+      "define": "STUDIO_AUTHORING"
+    }
+  ],
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "STUDIO_AUTHORING"
+  ]
+}

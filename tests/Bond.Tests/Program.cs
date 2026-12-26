@@ -21,6 +21,7 @@ namespace Bond.Tests
         {
             if (args.Length > 0 && args[0] == "bench") { Bench.Run(); return T.Failures == 0 ? 0 : 1; }
             Console.WriteLine("layer alone, against its slow form");
+            Run("portable Lego rules", ExportTests.PlaygroundRule);
             Run("journal", AloneTests.Journal_matches_slow_form);
             Run("ledger", AloneTests.Ledger_matches_slow_form);
             Run("name table", AloneTests.NameTable_matches_slow_form);
