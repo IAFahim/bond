@@ -80,7 +80,7 @@ Unity: `unity/BondPlayground` is the project to open and to test from (see `pack
 
 After changing `packs/lego` or the sv Lego pack, run `bash eng/gen-unity-lego.sh` and commit the output (it also needs `../needle-cs` for Needle's generator).
 
-Needle in Unity is opt-in: `bash eng/needle-unity.sh` adds needle-cs's local package and model to `unity/BondPlayground` (never commit the manifest while it is in; `remove` takes it out). With it in, needle-cs's own `Needle.Bench.Tests` also runs and fails without `NEEDLE_MODEL`; judge bond's tests by the `Bond.*` test names.
+Needle in Unity is opt-in. `bash eng/needle-unity.sh bridge` installs the local source package without models. Run `python eng/unity-gate.py test --needle` for the recorded bridge or `test --words` with the staged models and clips (see the package README). BondPlayground lists only `com.bond.unity` in `testables`. Installing Needle enables Bond's Needle suites. Needle's own bench tests require separate test discovery. Keep the local manifest out of commits and use `bash eng/needle-unity.sh remove` to remove the dependency.
 
 ## Where things are
 

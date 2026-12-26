@@ -85,6 +85,8 @@ namespace Bond.Unity.SvNeedle.Tests
 
             AdmitResult armed = BondSvLegoSpeech.SpeakRule(s, ref sink, new[] { RuleCall("rule_confirm", "{}") }, 0.9f, BondSvLegoSession.Designer, readBack);
             Assert.That(armed.Verdict, Is.EqualTo(Verdict.Accepted), readBack[3]);
+            Assert.That(s.ArmedRules(), Is.Empty, "confirm queues the grant for the next frame");
+            s.Step();
             Assert.That(s.ArmedRules().Count, Is.EqualTo(1));
             Assert.That(s.ArmedRules()[0].Text, Does.StartWith("WHEN input JumpButton THEN heal 15"));
 
