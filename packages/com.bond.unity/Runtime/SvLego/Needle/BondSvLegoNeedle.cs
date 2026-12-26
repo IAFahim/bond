@@ -9,6 +9,7 @@ using Bond.Lego;
 using Needle;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Toggle = UnityEngine.UIElements.Toggle;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Bond.Unity.SvNeedle.Tests.PlayMode")]
 
