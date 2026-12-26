@@ -109,6 +109,7 @@ namespace Bond.Unity.Elements.Editor
             if (spread != null && (spread.Neighbours != 4 && spread.Neighbours != 8 || spread.Share < 0 || spread.Share > 0.25f ||
                 spread.Decay < 0 || spread.Decay > 1 || spread.WindPerMps < 0 || spread.WindPerMps > 0.2f || spread.WetBlocks < 0))
                 throw new ArgumentException("Check Heat Spread shares, decay, wind and wet blocks. Choose 4 or 8 neighbours.");
+            ElementsSession.ValidateHeatSpread(tuning, scene);
             if (tuning.DownwindSeconds < 0 || tuning.UpdraftSpeed < 0 || tuning.UpdraftHeight < 0 || tuning.UpdraftHalfWidth < 0 ||
                 tuning.UpdraftDrag < 0 || tuning.FrozenFriction < 0 || tuning.FrozenFriction > 1 ||
                 tuning.CharredFriction < 0 || tuning.CharredFriction > 1)

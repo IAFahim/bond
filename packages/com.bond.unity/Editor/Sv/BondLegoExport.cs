@@ -57,13 +57,11 @@ namespace Bond.Unity.SvLego.Editor
                 if (rule.Class == ClassKind.Unit)
                     throw new ArgumentException("Use a template instead of a session unit number in Starter Rule.");
                 using var pack = new BondGeneratedTables();
-                for (int i = 0; i < rule.EffectCount; i++)
-                {
-                    var effect = i == 0 ? rule.E0 : i == 1 ? rule.E1 : i == 2 ? rule.E2 : rule.E3;
-                    Reason problem = BondLoop.CheckEffect(ref pack.Tables, ref effect);
-                    if (problem != Reason.None)
-                        throw new ArgumentException($"Check Starter Rule effect {i + 1} against the Lego pack: {problem}.");
-                }
+                RuleReason problem = RuleForm.CheckRule(ref rule, ref pack.Tables, out int index, out Reason reason);
+                if (index >= 0)
+                    throw new ArgumentException($"Check Starter Rule effect {index + 1} against the Lego pack: {reason}.");
+                if (problem != RuleReason.None)
+                    throw new ArgumentException($"Check Starter Rule against the Lego pack: {problem}.");
             }
 
             return BondSettingsExport.Json(new

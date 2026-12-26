@@ -773,18 +773,30 @@ namespace Bond.Elements
             spread = tuning.HeatSpread != null;
             if (!spread) return;
             ElementsHeatSpread h = tuning.HeatSpread;
-            V3 wind = WindAt(new V3(scene.GridX + scene.GridSize * 0.5f, 0f, scene.GridZ + scene.GridSize * 0.5f));
-            if (!GiLayer.Flow.TryCreate(h.Neighbours, Q16(h.Share), Q16(h.Decay), Q16(h.WindPerMps * wind.x), Q16(h.WindPerMps * wind.z), out GiLayer.Flow flow))
-                throw new ArgumentException("heatSpread needs 4 or 8 neighbours and share, decay and wind rates that add up to at most one");
+            GiLayer.Flow flow = HeatFlow(h, scene);
             heatField = h.WetBlocks > 0
                 ? GiLayer.Spread(gi, layer[HeatLayer], flow, layer[WetLayer], (short)Math.Min((int)short.MaxValue, h.WetBlocks))
                 : GiLayer.Spread(gi, layer[HeatLayer], flow);
         }
 
+        public static void ValidateHeatSpread(ElementsTuning tuning, ElementsScene scene)
+        {
+            if (tuning.HeatSpread != null) HeatFlow(tuning.HeatSpread, scene);
+        }
+
+        static GiLayer.Flow HeatFlow(ElementsHeatSpread h, ElementsScene scene)
+        {
+            V3 wind = WindAtGridCentre(scene);
+            if (!GiLayer.Flow.TryCreate(h.Neighbours, Q16(h.Share), Q16(h.Decay), Q16(h.WindPerMps * wind.x), Q16(h.WindPerMps * wind.z), out GiLayer.Flow flow))
+                throw new ArgumentException("heatSpread needs 4 or 8 neighbours and share, decay and wind rates that add up to at most one");
+            return flow;
+        }
+
         static int Q16(float rate) => (int)Math.Round(rate * (double)GiLayer.Flow.One);
 
-        V3 WindAt(V3 p)
+        static V3 WindAtGridCentre(ElementsScene scene)
         {
+            V3 p = new V3(scene.GridX + scene.GridSize * 0.5f, 0f, scene.GridZ + scene.GridSize * 0.5f);
             for (int i = 0; i < scene.Wind.Count; i++)
             {
                 Aabb a = scene.Wind[i].Region;
