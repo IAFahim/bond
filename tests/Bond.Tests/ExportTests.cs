@@ -38,6 +38,24 @@ namespace Bond.Tests
             T.Check(!unknown[0].Ok, "unknown action refused");
             effect.Amount = int.MaxValue;
             T.Check(BondLoop.CheckEffect(ref pack.Tables, ref effect) != Reason.None, "invalid effect refused");
+
+            var bond = BondLoop.Create(BondConfig.Default, pack.Tables);
+            try
+            {
+                foreach (int frame in new[] { 65535, 65536, 70000 })
+                {
+                    string seek = "WHEN value Health drops THEN seek_tl IntroClip with " + frame;
+                    T.Check(RuleText.Parse(Encoding.UTF8.GetBytes(seek), ref names, out def).Ok, seek);
+                    bool valid = frame <= ushort.MaxValue;
+                    T.Equal(valid ? Reason.None : Reason.BadArgument, BondLoop.CheckEffect(ref pack.Tables, ref def.E0), seek);
+                    T.Equal(valid, bond.DefineReactor(ref def) >= 0, seek);
+                    T.Equal(valid, bond.DefineReactorAt(7 + frame - 65535, ref def), seek);
+                }
+            }
+            finally
+            {
+                bond.Dispose();
+            }
         }
     }
 }
