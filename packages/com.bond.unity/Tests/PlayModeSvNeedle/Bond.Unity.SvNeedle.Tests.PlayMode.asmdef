@@ -9,7 +9,8 @@
     "Bond.Unity.SvLego",
     "Bond.Unity.SvLego.Needle",
     "Needle.Inference",
-    "Needle.Unity"
+    "Needle.Unity",
+    "Unity.Entities"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

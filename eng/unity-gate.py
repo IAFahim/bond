@@ -1,3 +1,4 @@
+import argparse
 import json
 import os
 import re
@@ -14,6 +15,18 @@ URL = re.compile(r"https://github\.com/IAFahim/([\w.-]+)\.git\?path=/([\w./-]+)#
 COMPANIONS = {"com.gi.entities", "com.sa.motion.unity", "com.sv.engine", "com.sv.unity.v4",
               "com.tl.pack.influence", "com.tl.pack.motion", "com.tl.unity"}
 SCREENSHOT = "Bond.Unity.Sv.Tests.PlayMode.BondSvPlayModeTests.SvPlaygroundScreenshot"
+
+
+NEEDLE = "com.needle.inference"
+NEEDLE_SUITES = {
+    "EditMode": "Bond.Unity.SvNeedle.Tests.EditMode",
+    "PlayMode": "Bond.Unity.SvNeedle.Tests.PlayMode",
+}
+WORDS_CASES = {
+    "ASentenceTypedInTheHudReachesSvThroughTheRealModel",
+    "ASpokenCommandHitsTheBeastInSv",
+    "AClipHeldToTalkIsWrittenDownAndSentToNeedle",
+}
 
 
 def require(ok, why):
@@ -78,7 +91,28 @@ def editor():
     return fallback
 
 
-def evidence(phase, xml):
+def needle_mode(requested, deps):
+    if not requested and NEEDLE not in deps:
+        return None
+    require(deps.get(NEEDLE), "Needle requested but absent from the manifest. Run bash eng/needle-unity.sh bridge")
+    require("com.sv.unity.v4" in deps, "Needle integration requires com.sv.unity.v4")
+    return requested or "bridge"
+
+
+def check_needle_cases(phase, suite, mode):
+    if phase == "EditMode":
+        required = {"RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv"}
+    else:
+        required = {"RecordedNeedleReplySurvivesBufferReuseAndHitsTheNamedUnit"}
+        if mode == "words":
+            required.update(WORDS_CASES)
+    passed = {case.get("name") for case in suite.iter("test-case") if case.get("result") == "Passed"}
+    require(required <= passed, f"{phase}: missing passing Needle cases {sorted(required - passed)}")
+
+
+def evidence(phase, xml, requested=None):
+    deps = read(PACKAGES / "manifest.json")["dependencies"]
+    mode = needle_mode(requested, deps)
     root = ET.parse(xml).getroot()
     require(root.tag == "test-run", f"{phase}: missing NUnit test-run")
     total, passed, failed, skipped, inconclusive = (
@@ -86,20 +120,27 @@ def evidence(phase, xml):
     cases = list(root.iter("test-case"))
     passed_cases = [case for case in cases if case.get("result") == "Passed"]
     exceptional = [case for case in cases if case.get("result") != "Passed"]
-    screenshot_skipped = phase == "PlayMode" and len(exceptional) == 1 and (
-        exceptional[0].get("fullname"), exceptional[0].get("result"), exceptional[0].get("label")
-    ) == (SCREENSHOT, "Skipped", "Ignored")
+    allowed = set()
+    if phase == "PlayMode":
+        allowed.add(SCREENSHOT)
+        if mode == "bridge":
+            allowed.update("Bond.Unity.SvNeedle.Tests.PlayMode.BondSvNeedlePlayModeTests." + name for name in WORDS_CASES)
+    for case in exceptional:
+        name = case.get("fullname")
+        require(name in allowed and case.get("result") == "Skipped" and case.get("label") == "Ignored",
+                f"{phase}: unexpected {case.get('result')} case {name}")
+        allowed.remove(name)
     require(total == len(cases) == passed + skipped and passed == len(passed_cases) > 0 and
-            failed == inconclusive == 0 and skipped == len(exceptional) and
-            (not exceptional or screenshot_skipped), f"{phase}: unexpected failed, skipped or unreported tests")
-    require(root.get("result") == "Passed" or (screenshot_skipped and root.get("result") == "Skipped:Ignored"),
+            failed == inconclusive == 0 and skipped == len(exceptional), f"{phase}: unexpected failed, skipped or unreported tests")
+    require(root.get("result") == "Passed" or (exceptional and root.get("result") == "Skipped:Ignored"),
             f"{phase}: unexpected run result {root.get('result')}")
-    deps = read(PACKAGES / "manifest.json")["dependencies"]
     expected = set()
     for path in (OWN / "Tests").glob(f"{phase}*/*.asmdef"):
         asm = read(path)
         if all(d["name"] in deps for d in asm["versionDefines"]):
             expected.add(asm["name"])
+    if mode:
+        expected.add(NEEDLE_SUITES[phase])
     require(expected, f"{phase}: no expected Bond test assemblies")
     assemblies = {}
     for suite in root.iter("test-suite"):
@@ -111,6 +152,8 @@ def evidence(phase, xml):
         require(name in assemblies, f"{phase}: missing {name}")
         require(any(case.get("result") == "Passed" for case in assemblies[name].iter("test-case")),
                 f"{name}: no passing test cases")
+    if mode:
+        check_needle_cases(phase, assemblies[NEEDLE_SUITES[phase]], mode)
     print(f"{phase}: {passed}/{total} passed, {failed} failed, {skipped} skipped; {len(expected)} Bond assemblies",
           flush=True)
 
@@ -136,15 +179,25 @@ def explain(phase, log, xml, limit=40):
         print(f"{phase}: {len(lines) - limit} more in {log.name}", file=sys.stderr, flush=True)
 
 
-def test():
+def test(requested=None):
+    mode = needle_mode(requested, read(PACKAGES / "manifest.json")["dependencies"])
+    if mode == "words":
+        needle = Path(os.environ.get("NEEDLE_CS") or ROOT.parent / "needle-cs")
+        for path in (PROJECT / "Assets/StreamingAssets/needle3.cact", PROJECT / "Assets/StreamingAssets/whistle.cact",
+                     ROOT / "tests/audio/hit-the-beast-for-thirty.wav", needle / "ref/audio/record.wav"):
+            require(path.is_file() and path.stat().st_size > 0, f"Words run requires {path}")
     unity = editor()
-    reports = ROOT / os.environ["BOND_REPORTS"]
+    destination = os.environ.get("BOND_REPORTS")
+    require(destination, "Set BOND_REPORTS to a fresh directory under artifacts/bond-ci")
+    reports = ROOT / destination
     require(reports.resolve().is_relative_to(ROOT / "artifacts/bond-ci"), "Reports must stay inside the checkout")
     reports.mkdir(parents=True, exist_ok=False)
     errors = []
     for phase in ("compile", "EditMode", "PlayMode"):
         log, xml = reports / f"{phase}.log", reports / f"{phase}.xml"
         args = ["-quit"] if phase == "compile" else ["-runTests", "-testPlatform", phase, "-testResults", str(xml)]
+        if phase == "compile" and mode == "words":
+            args.extend(["-executeMethod", "Bond.Unity.SvLego.Editor.BondSvPlaygroundBuilder.BuildBatch"])
         result = subprocess.run([str(unity), "-batchmode", "-nographics", "-projectPath", str(PROJECT),
                                  "-logFile", str(log), *args], cwd=ROOT)
         if result.returncode != 0:
@@ -158,8 +211,11 @@ def test():
                 require(not re.search(r"\berror [A-Z][A-Z0-9-]*\d+\b", line), line)
                 if re.search(r"\bwarning [A-Z][A-Z0-9-]*\d+\b", line):
                     require(not re.search(r"(?:com\.bond\.unity\b|\bAssets/)", normalized), line)
+            if phase == "compile" and mode == "words":
+                scene = PROJECT / "Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity"
+                require(scene.is_file(), f"Words builder did not produce {scene}")
             if phase != "compile":
-                evidence(phase, xml)
+                evidence(phase, xml, mode)
         except (ValueError, OSError, KeyError, ET.ParseError) as e:
             errors.append(str(e))
             print(str(e), file=sys.stderr, flush=True)
@@ -167,4 +223,16 @@ def test():
 
 
 if __name__ == "__main__":
-    {"pins": pins, "test": test}[sys.argv[1]]()
+    parser = argparse.ArgumentParser()
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("pins")
+    modes = commands.add_parser("test").add_mutually_exclusive_group()
+    modes.add_argument("--needle", action="store_const", const="bridge", dest="mode",
+                       help="require the recorded Needle bridge in both suites")
+    modes.add_argument("--words", action="store_const", const="words", dest="mode",
+                       help="build the Words scene and require typed and speech model tests")
+    args = parser.parse_args()
+    if args.command == "pins":
+        pins()
+    else:
+        test(args.mode)
