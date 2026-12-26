@@ -2,6 +2,7 @@ import re
 
 SOURCE_MINIMUMS = {
     "com.gi.entities": "0.2.1",
+    "com.needle.inference": "0.2.1",
     "com.sa.motion.unity": "0.1.4",
 }
 

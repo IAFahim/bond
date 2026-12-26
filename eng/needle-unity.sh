@@ -4,19 +4,18 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 project=$root/unity/BondPlayground
 manifest=$project/Packages/manifest.json
 needle=${NEEDLE_CS:-$root/../needle-cs}
-package_path=file:../../../../needle-cs/unity/com.needle.inference
+package=$needle/unity/com.needle.inference
 model=needle3.cact
 speech_model=whistle.cact
-export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
 set_manifest() {
-  python3 - "$manifest" "$1" "$package_path" <<'PY'
-import json, sys, collections
+  python3 - "$manifest" "$1" "$package" <<'PY'
+import json, sys, collections, os
 path, mode, value = sys.argv[1], sys.argv[2], sys.argv[3]
 m = json.load(open(path), object_pairs_hook=collections.OrderedDict)
 deps = m['dependencies']
 if mode == 'add':
-    deps['com.needle.inference'] = value
+    deps['com.needle.inference'] = 'file:' + os.path.relpath(value, os.path.dirname(path)).replace(os.sep, '/')
 else:
     deps.pop('com.needle.inference', None)
 open(path, 'w').write(json.dumps(m, indent=2) + '\n')
@@ -41,13 +40,9 @@ if [ ! -e "$needle/.git" ]; then
   exit 1
 fi
 
-if [ -z "$(dotnet --list-sdks 2>/dev/null)" ] && [ -x "$HOME/.dotnet/dotnet" ]; then
-  export DOTNET_ROOT=$HOME/.dotnet PATH=$HOME/.dotnet:$PATH
-fi
-
 pin=$(awk '$1=="needle-cs"{print $3}' "$root/eng/siblings.lock")
 if [ -n "$(git -C "$needle" status --porcelain)" ]; then
-  echo "needle-unity: $needle has uncommitted changes; commit or stash them first (the plugin build rewrites files there)" >&2
+  echo "needle-unity: $needle has uncommitted changes; commit or stash them first" >&2
   exit 1
 fi
 if [ "$(git -C "$needle" rev-parse HEAD)" != "$pin" ] && [ "${BOND_SIBLINGS:-}" != "any" ]; then
@@ -55,9 +50,21 @@ if [ "$(git -C "$needle" rev-parse HEAD)" != "$pin" ] && [ "${BOND_SIBLINGS:-}" 
   exit 1
 fi
 
-echo "needle-unity: building needle-cs's Unity plugin"
-(cd "$needle" && bash tools/pack-unity.sh > /dev/null)
-git -C "$needle" checkout -- unity/com.needle.inference/Runtime/Plugins
+python3 -B - "$root/eng" "$package" <<'PYTHON'
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1])
+from unity_versions import check_source_version
+
+package = Path(sys.argv[2])
+manifest = json.loads((package / "package.json").read_text(encoding="utf-8-sig"))
+check_source_version("com.needle.inference", manifest["version"])
+assembly = package / "Runtime/Inference/Needle.Inference.asmdef"
+if manifest["name"] != "com.needle.inference" or not assembly.is_file() or json.loads(assembly.read_text())["name"] != "Needle.Inference":
+    sys.exit(f"needle-unity: missing Needle.Inference source assembly in {package}")
+PYTHON
 
 if [ ! -f "$needle/ref/hf/$model" ] || [ ! -f "$needle/ref/hf/whistle/$speech_model" ]; then
   echo "needle-unity: downloading the Needle and Whistle models (Hugging Face, Apache-2.0)"

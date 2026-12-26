@@ -51,7 +51,9 @@ for meta in package.rglob("*.meta"):
 for path in package.rglob("*.asmdef"):
     assembly = json.loads(path.read_text(encoding="utf-8-sig"))
     dependencies = {rule["name"] for rule in assembly.get("versionDefines", [])}
-    for name, prefix in (("com.gi.entities", "Gi"), ("com.sa.motion.unity", "SA")):
+    if "Needle.Unity" in assembly["references"] and "Needle.Inference" not in assembly["references"]:
+        sys.exit(f"{path}: reference Needle.Inference directly alongside Needle.Unity")
+    for name, prefix in (("com.gi.entities", "Gi"), ("com.sa.motion.unity", "SA"), ("com.needle.inference", "Needle")):
         if name not in dependencies and any(ref == prefix or ref.startswith(prefix + ".") for ref in assembly["references"]):
             sys.exit(f"{path}: missing package guard for {name}")
     for rule in assembly.get("versionDefines", []):
@@ -59,5 +61,5 @@ for path in package.rglob("*.asmdef"):
         if minimum and (rule.get("expression") != minimum or rule["define"] not in assembly["defineConstraints"]):
             sys.exit(f"{path}: require {rule['name']} {minimum} or later through a guarded define")
     for reference in assembly.get("precompiledReferences", []) + assembly["references"]:
-        if reference in {"Gi.dll", "SA.Animation.dll", "SA.Motion.dll", "Tl.Core.dll"}:
+        if reference.lower().endswith(".dll") and reference != "nunit.framework.dll":
             sys.exit(f"{path}: use a source assembly reference for {reference}")

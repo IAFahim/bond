@@ -8,6 +8,7 @@
     "Bond.Unity.Sv",
     "Bond.Unity.SvLego",
     "Bond.Unity.SvLego.Needle",
+    "Needle.Inference",
     "Needle.Unity"
   ],
   "includePlatforms": [
@@ -17,8 +18,7 @@
   "allowUnsafeCode": true,
   "overrideReferences": true,
   "precompiledReferences": [
-    "nunit.framework.dll",
-    "Needle.Inference.dll"
+    "nunit.framework.dll"
   ],
   "autoReferenced": false,
   "defineConstraints": [
@@ -34,7 +34,7 @@
     },
     {
       "name": "com.needle.inference",
-      "expression": "",
+      "expression": "0.2.1",
       "define": "BOND_NEEDLE"
     }
   ],

@@ -131,7 +131,7 @@ verbs as on the buttons.
 
 **Words (Needle).** With needle-cs's Unity package installed, the playground can also be told what to do in a
 sentence, the way a player would say it. In the bond repo run `bash eng/needle-unity.sh` once (needle-cs next to
-bond; it builds needle-cs's Unity plugin, fetches the model if needed, copies `needle3.cact` into
+bond; it checks the source package, fetches the models if needed and copies both models into
 `Assets/StreamingAssets` and adds the package to the manifest; `remove` takes it out again). From a Studio
 checkout, this script configures only `libs/bond/unity/BondPlayground`. Open that project to use *Say it in words*.
 In the standalone project, choose *Bond >
@@ -166,8 +166,7 @@ right:
 - Needle's model file and thread count are in `Assets/BondSvPlaygroundWords/BondSvLegoNeedle.asset`. Two threads by
   default: needle-cs#47 (a worker livelock seen at 4 threads) is still open.
 
-`com.needle.inference` cannot be installed from a Git URL today: the plugin dll its asmdef compiles against is made
-by needle-cs's `tools/pack-unity.sh` and is not in git. Do not commit the manifest while Needle is in it.
+The optional words bridge and its tests require `com.needle.inference` 0.2.1 or later. Their assembly definitions reference `Needle.Unity` and `Needle.Inference` by name. Do not commit the manifest while Needle is in it.
 
 **Changing the pack.** The Lego code the scene compiles (`Runtime/SvLego/Generated`) comes from
 `packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
