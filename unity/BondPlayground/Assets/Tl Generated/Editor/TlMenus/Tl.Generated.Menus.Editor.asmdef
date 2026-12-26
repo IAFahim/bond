@@ -1,0 +1,8 @@
+{
+    "name": "Tl.Generated.Menus.Editor",
+    "references": ["Tl.Unity", "Tl.Unity.Tracks", "Tl.Unity.Tracks.Editor", "Unity.Timeline"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": false,
+    "versionDefines": [{"name": "com.tl.unity", "expression": "", "define": "TL_MENU_HOST"}],
+    "defineConstraints": ["TL_MENU_HOST"]
+}
