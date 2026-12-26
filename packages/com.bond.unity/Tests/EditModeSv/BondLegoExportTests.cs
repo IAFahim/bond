@@ -15,6 +15,10 @@ namespace Bond.Unity.Sv.Tests
         [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 65535", true)]
         [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 65536", false)]
         [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 70000", false)]
+        [TestCase("WHEN event LowHealth starts THEN heal 20 HELD", false)]
+        [TestCase("WHEN event LowHealth starts THEN boost_power 20 for 30 frames HELD", false)]
+        [TestCase("WHEN event LowHealth starts THEN boost_power 20 AND heal 20 HELD", false)]
+        [TestCase("WHEN event LowHealth starts THEN boost_power 20 HELD", true)]
         public void StarterRuleMatchesTheSession(string rule, bool valid)
         {
             var world = ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();
