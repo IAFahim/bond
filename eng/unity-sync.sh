@@ -3,6 +3,8 @@ set -euo pipefail
 export LC_ALL=C
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+python=python
+if [ "${OS:-}" != Windows_NT ] && command -v python3 >/dev/null; then python=python3; fi
 mode=sync
 dest=""
 
@@ -35,8 +37,20 @@ py_glue="PyBondBridge.cs"
 el_glue="ElementsData.cs ElementsJson.cs ElementsPack.cs ElementsSession.cs"
 el_data="elements.sv.json materials.json glue.json scene.json"
 
+host_files() {
+  (cd "$root/src/Bond.Core/Host" && find . -type f -name '*.cs' | sed 's|^\./|Runtime/Core/Host/|' | sort)
+}
+
+hosts=$(host_files)
+while IFS= read -r file; do
+  if [ ! -f "$root/packages/com.bond.unity/$file" ]; then
+    echo "missing Unity host adapter: $file" >&2
+    exit 1
+  fi
+done <<< "$hosts"
+
 sources() {
-  (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
+  (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './Host/*' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
   (cd "$root/src/Bond.Author" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Author/|')
   for f in $sv_glue; do printf 'Runtime/Sv/Glue/%s\n' "$f"; done
   for f in $gi_glue; do printf 'Runtime/SvGi/Glue/%s\n' "$f"; done
@@ -84,12 +98,7 @@ rsp_content() {
   printf '%s\n%s\n' "-define:BOND_PORTABLE" "-nullable:disable"
 }
 
-meta_entries() {
-  printf 'Runtime/Core/Bond.Core.asmdef\n'
-  printf 'Runtime/Core/csc.rsp\n'
-  printf 'Runtime/Author/Bond.Author.asmdef\n'
-  printf 'Runtime/Author/csc.rsp\n'
-}
+areas=(Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue Runtime/Elements/Glue Runtime/Elements/Data)
 
 sums() {
   {
@@ -103,18 +112,24 @@ sums() {
   } | sort -k2
 }
 
-if [ "$mode" = sync ]; then
-  wanted=$(sources)
-  mkdir -p "$dest/Runtime/Core" "$dest/Runtime/Author" "$dest/Runtime/Sv/Glue" "$dest/Runtime/SvGi/Glue" "$dest/Runtime/SvSa/Glue" "$dest/Runtime/SvPy/Glue" "$dest/Runtime/Elements/Glue" "$dest/Runtime/Elements/Data"
-  for area in Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue Runtime/Elements/Glue Runtime/Elements/Data; do
-    [ -d "$dest/$area" ] || continue
-    (cd "$dest" && find "$area" -type f \( -name '*.cs' -o -name '*.json' \) | sort) | while read -r present; do
-      if ! printf '%s\n' "$wanted" | grep -qxF "$present"; then
-        rm -f "$dest/$present" "$dest/$present.meta"
-      fi
-    done
-  done
+wanted=$(sources)
+expected=$(printf '%s\n' "$wanted" | sums)
+printf '%s\n' "$hosts" "$(cut -c 67- <<< "$expected")" |
+  "$python" -B "$root/eng/unity-assets.py" inventory "$dest" "${areas[@]}"
 
+if [ "$mode" = sync ]; then
+  while IFS= read -r file; do
+    [ -f "$(src_of "$file")" ] || { echo "missing source for $file" >&2; exit 1; }
+  done <<< "$wanted"
+  for area in "${areas[@]}"; do
+    mkdir -p "$dest/$area"
+  done
+  if [ ! "$dest" -ef "$root/packages/com.bond.unity" ]; then
+    while IFS= read -r file; do
+      mkdir -p "$dest/$(dirname "$file")"
+      cp "$root/packages/com.bond.unity/$file" "$dest/$file"
+    done <<< "$hosts"
+  fi
   printf '%s\n' "$wanted" | while read -r file; do
     mkdir -p "$dest/$(dirname "$file")"
     tr -d '\r' < "$(src_of "$file")" > "$dest/$file"
@@ -125,7 +140,7 @@ if [ "$mode" = sync ]; then
   asmdef Bond.Author Bond.Author '"Bond.Core"' true > "$dest/Runtime/Author/Bond.Author.asmdef"
   rsp_content > "$dest/Runtime/Author/csc.rsp"
 
-  printf '%s\n' "$wanted" | sums > "$dest/SHA256SUMS"
+  printf '%s\n' "$expected" > "$dest/SHA256SUMS"
   (cd "$root" && {
     c=$(git log -1 --format=%H -- src/Bond.Core src/Bond.Author src/Sv.Bond src/Bond.Elements packs/elements 2>/dev/null) || c=""
     if [ -z "$c" ]; then printf 'uncommitted\n'
@@ -133,12 +148,10 @@ if [ "$mode" = sync ]; then
     else printf '%s\n' "$c"; fi
   }) > "$dest/SOURCE_COMMIT"
   echo "synced $(wc -l < "$dest/SHA256SUMS") files into $dest"
-  exit 0
 fi
 
 [ -f "$dest/SHA256SUMS" ] || { echo "missing $dest/SHA256SUMS; run eng/unity-sync.sh sync" >&2; exit 1; }
-wanted=$(sources | sums)
-if ! printf '%s\n' "$wanted" | cmp -s - "$dest/SHA256SUMS"; then
+if ! printf '%s\n' "$expected" | cmp -s - "$dest/SHA256SUMS"; then
   echo "package SHA256SUMS differs from Bond sources; run eng/unity-sync.sh sync" >&2
   exit 1
 fi
@@ -148,16 +161,5 @@ while read -r sum file; do
   [ "$(tr -d '\r' < "$dest/$file" | sha256sum | cut -d' ' -f1)" = "$sum" ] || { echo "drift in $file" >&2; exit 1; }
 done < "$dest/SHA256SUMS"
 
-extras=$(
-  {
-    (cd "$dest" && { find Runtime/Core Runtime/Author -type f -not -name '*.meta'; find Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue Runtime/Elements/Glue Runtime/Elements/Data -type f -not -name '*.meta'; } 2>/dev/null | sort)
-    cut -c 67- "$dest/SHA256SUMS" | sort
-  } | sort | uniq -u
-)
-if [ -n "$extras" ]; then
-  echo "untracked files in synced package directories:" >&2
-  printf '%s\n' "$extras" >&2
-  exit 1
-fi
-
+"$python" -B "$root/eng/unity-assets.py" "$mode" "$dest"
 echo "unity-sync check passed ($(wc -l < "$dest/SHA256SUMS") files matched)"

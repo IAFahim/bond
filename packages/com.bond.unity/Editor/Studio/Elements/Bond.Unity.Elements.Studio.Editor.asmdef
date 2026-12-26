@@ -1,0 +1,40 @@
+{
+  "name": "Bond.Unity.Elements.Studio.Editor",
+  "rootNamespace": "Bond.Studio.Editor",
+  "references": [
+    "Studio.Authoring.Editor",
+    "Bond.Unity.Elements.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false,
+  "versionDefines": [
+    {
+      "name": "com.sv.columns",
+      "expression": "",
+      "define": "BOND_SV_COLUMNS"
+    },
+    {
+      "name": "com.gi.entities",
+      "expression": "0.2.1",
+      "define": "BOND_GI_ENTITIES"
+    },
+    {
+      "name": "com.iafahim.py",
+      "expression": "",
+      "define": "BOND_PY"
+    },
+    {
+      "name": "com.iafahim.studio.editor",
+      "expression": "0.1.0",
+      "define": "STUDIO_AUTHORING"
+    }
+  ],
+  "defineConstraints": [
+    "BOND_SV_COLUMNS",
+    "BOND_GI_ENTITIES",
+    "BOND_PY",
+    "STUDIO_AUTHORING"
+  ]
+}

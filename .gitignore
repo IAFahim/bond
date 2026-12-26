@@ -1,3 +1,7 @@
 bin/
 obj/
 baseline-bin/
+/packages/com.bond.unity/Runtime/Core/Bond.Core.gen.csproj
+/packages/com.bond.unity/Runtime/Core/Bond.Core.Analyzers.gen.props
+/packages/com.bond.unity/Runtime/Author/Bond.Author.gen.csproj
+/packages/com.bond.unity/Runtime/Author/Bond.Author.Analyzers.gen.props

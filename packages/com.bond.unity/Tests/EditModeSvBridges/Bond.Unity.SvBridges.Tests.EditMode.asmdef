@@ -19,7 +19,9 @@
     "Tl.Unity",
     "Gi.Entities",
     "Unity.Entities",
-    "Unity.Collections"
+    "Unity.Collections",
+    "SA.Animation",
+    "SA.Motion"
   ],
   "includePlatforms": [
     "Editor"
@@ -28,9 +30,7 @@
   "allowUnsafeCode": true,
   "overrideReferences": true,
   "precompiledReferences": [
-    "nunit.framework.dll",
-    "SA.Animation.dll",
-    "SA.Motion.dll"
+    "nunit.framework.dll"
   ],
   "autoReferenced": false,
   "defineConstraints": [
@@ -53,12 +53,12 @@
     },
     {
       "name": "com.gi.entities",
-      "expression": "",
+      "expression": "0.2.1",
       "define": "BOND_GI_ENTITIES"
     },
     {
       "name": "com.sa.motion.unity",
-      "expression": "",
+      "expression": "0.1.4",
       "define": "BOND_SA_MOTION"
     }
   ],

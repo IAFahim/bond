@@ -10,15 +10,14 @@
     "Unity.Collections",
     "Unity.Burst",
     "Unity.Mathematics",
-    "Unity.Transforms"
+    "Unity.Transforms",
+    "Gi"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": true,
   "overrideReferences": true,
-  "precompiledReferences": [
-    "Gi.dll"
-  ],
+  "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [
     "BOND_SV_UNITY",
@@ -32,7 +31,7 @@
     },
     {
       "name": "com.gi.entities",
-      "expression": "",
+      "expression": "0.2.1",
       "define": "BOND_GI_ENTITIES"
     }
   ],

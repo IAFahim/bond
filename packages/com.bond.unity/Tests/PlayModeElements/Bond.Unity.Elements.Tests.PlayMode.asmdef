@@ -7,15 +7,15 @@
     "Bond.Unity.Elements",
     "Bond.Core",
     "Sv.Columns",
-    "Py"
+    "Py",
+    "Gi"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
   "overrideReferences": true,
   "precompiledReferences": [
-    "nunit.framework.dll",
-    "Gi.dll"
+    "nunit.framework.dll"
   ],
   "autoReferenced": false,
   "defineConstraints": [
@@ -32,7 +32,7 @@
     },
     {
       "name": "com.gi.entities",
-      "expression": "",
+      "expression": "0.2.1",
       "define": "BOND_GI_ENTITIES"
     },
     {

@@ -9,6 +9,7 @@
     <RootNamespace>Sv.Bond</RootNamespace>
     <AssemblyName>Sv.Bond</AssemblyName>
   </PropertyGroup>
+  <Import Project="../../eng/sa.props" />
   <ItemGroup>
     <ProjectReference Include="../Bond.Core/Bond.Core.csproj" />
     <ProjectReference Include="../Bond.Author/Bond.Author.csproj" />
@@ -17,7 +18,7 @@
     <ProjectReference Include="../../../sv/src/Sv.Rules/Sv.Rules.csproj" />
     <ProjectReference Include="../../../tl/src/Tl.Core/Tl.Core.csproj" />
     <ProjectReference Include="../../../grid-influence/src/Gi/Gi.csproj" />
-    <ProjectReference Include="../../../sa-motion/src/SA.Animation/SA.Animation.csproj" />
+    <ProjectReference Include="$(SaRoot)/src/SA.Animation/SA.Animation.csproj" />
     <ProjectReference Include="../../../needle-cs/src/Needle/Needle.csproj" />
     <ProjectReference Include="../../../py/src/Py/Py.csproj" />
   </ItemGroup>

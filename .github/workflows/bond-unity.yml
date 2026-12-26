@@ -46,7 +46,7 @@ jobs:
         run: |
           test "$RUNNER_OS" = "$EXPECTED_OS"
           python eng/unity-gate.py pins
-          bash eng/unity-sync.sh --check
+          bash tools/sync-unity.sh --check
       - name: Compile and run Bond EditMode and PlayMode suites
         run: python eng/unity-gate.py test
       - name: Verify Unity did not change the pinned project

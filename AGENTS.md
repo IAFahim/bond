@@ -67,7 +67,7 @@ Data shapes: a command is a 32-byte `BondCommand`, an op is a 48-byte `BondOp`, 
 ```bash
 bash eng/bond-verify.sh               # core: netstandard2.1 + net10.0, every test
 bash eng/bond-verify.sh integration   # also the tests against sv, tl, gi, sa, needle-cs pinned in eng/siblings.lock
-bash eng/unity-sync.sh --check        # the Unity package's copies of src/ match
+bash tools/sync-unity.sh --check      # the Unity package's copies of src/ match
 ```
 
 CI runs these on every pull request and on main: `.github/workflows/bond-dotnet.yml` runs the sync check and the core gate on Linux x64, Linux arm64, macOS and Windows, and the integration gate with each sibling checked out next to bond at its `eng/siblings.lock` commit, then checks that `eng/gen-unity-lego.sh` leaves the generated Unity Lego code unchanged. `.github/workflows/bond-unity.yml` runs the Unity suites on the self-hosted Linux and Windows runners on every push.
@@ -80,14 +80,14 @@ Unity: `unity/BondPlayground` is the project to open and to test from (see `pack
 
 After changing `packs/lego` or the sv Lego pack, run `bash eng/gen-unity-lego.sh` and commit the output (it also needs `../needle-cs` for Needle's generator).
 
-Needle in Unity is opt-in: `bash eng/needle-unity.sh` adds needle-cs's local package and model to `unity/BondPlayground` (never commit the manifest while it is in; `remove` takes it out). With it in, needle-cs's own `Needle.Bench.Tests` also runs and fails without `NEEDLE_MODEL`; judge bond's tests by the `Bond.*` test names.
+Needle in Unity is opt-in. `bash eng/needle-unity.sh bridge` installs the local source package without models. Run `python eng/unity-gate.py test --needle` for the recorded bridge or `test --words` with the staged models and clips (see the package README). BondPlayground lists only `com.bond.unity` in `testables`. Installing Needle enables Bond's Needle suites. Needle's own bench tests require separate test discovery. Keep the local manifest out of commits and use `bash eng/needle-unity.sh remove` to remove the dependency.
 
 ## Where things are
 
-- `src/Bond.Core`, `src/Bond.Author`: the core and the authoring checks. Copied into the Unity package by `eng/unity-sync.sh`; never edit the copies.
+- `src/Bond.Core`, `src/Bond.Author`: the core and the authoring checks. Shared files mirrored into the Unity package by `tools/sync-unity.sh`; never edit the copies.
 - `src/Bond.Gen`: the generator (verb table, rule rows, Needle tool schema, Unity Lego code).
 - `src/Sv.Bond`: .NET glue to the sibling libraries.
-- `src/Bond.Elements`: the elements loop over sv v4, Gi and py; its data in `packs/elements`, guide in `docs/ELEMENTS.md`, sample in `samples/Elements`, tests in `tests/Bond.Elements.Tests`. Sync the shared loop and JSON into the package with `bash eng/unity-sync.sh sync`. Its stage and settings are in `Runtime/Elements`, builder and inspector in `Editor/Elements`, and PlayMode coverage in `Tests/PlayModeElements`.
+- `src/Bond.Elements`: the elements loop over sv v4, Gi and py; its data in `packs/elements`, guide in `docs/ELEMENTS.md`, sample in `samples/Elements`, tests in `tests/Bond.Elements.Tests`. Sync the shared loop and JSON into the package with `bash tools/sync-unity.sh sync`. Its stage and settings are in `Runtime/Elements`, builder and inspector in `Editor/Elements`, and PlayMode coverage in `Tests/PlayModeElements`.
 - `src/Bond.Bind`: the binding table (references nothing; see `docs/BOND-BIND.md`). Tests in `tests/Bond.Bind.Tests`, run by `eng/bond-verify.sh`; benchmark in `tools/Bond.Bind.Perf`.
 - `packs/lego`: the Lego pack's Bond config (`speak`, `words`, `rules`).
 - `packages/com.bond.unity`: the Unity package.

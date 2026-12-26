@@ -2,12 +2,43 @@
 
 This package runs the Bond core in Unity on Entities and Burst: typed commands, rules written as sentences, the grant ledger, and deterministic rewind. It includes a playground scene with a HUD so you can try all of that by clicking.
 
-The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.Core` and `src/Bond.Author`. Don't edit them here. Edit `src/` and run `eng/unity-sync.sh` (see [Keeping the core copy in sync](#keeping-the-core-copy-in-sync)).
+The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.Core` and `src/Bond.Author`. Don't edit them here. Edit `src/` and run `tools/sync-unity.sh` (see [Keeping the core copy in sync](#keeping-the-core-copy-in-sync)).
 
 ## Requirements
 
 - Unity `7000.0`. Verified on **7000.0.0a22, Linux** (2026-12-02): EditMode and PlayMode tests in `unity/BondPlayground`. The CoreCLR and IL2CPP players for the arena playground were last run on 2026-11-25 (see "Player build" below and the open issues for the rest).
 - The package pulls in Entities `7.0.0`, Burst `2.0.0`, Collections `7.0.0` and Timeline `7.0.0`.
+
+### Combined sibling checkouts
+
+Install `com.gi.entities` 0.2.1 or later for the Gi bridges and `com.sa.motion.unity` 0.1.4 or later for the SA bridges. These versions supply the `Gi`, `SA.Motion` and `SA.Animation` source assemblies. When a package is absent or below its minimum, Unity skips its optional bridges and tests. Tl provides `Tl.Core`. Keep the Motion and Influence packs at the same revision as the Tl runtime. Bond's optional bridges still activate through package version defines.
+
+From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbetween` to validate the full local package layout and assembly names. Run it without `--check` to point BondPlayground at sibling sources. The base command selects Gi, Tl, both packs and SA motion. Add `--scene` for the character bridge and its EditMode tests, `--inbetween` for that bridge plus animation interpolation, and `--ui` for both UI packages. Keep local manifest and lock changes out of commits.
+
+| Checkout | Package paths |
+|---|---|
+| `../grid-influence` | `unity/com.gi.entities` |
+| `../tl` | `unity/com.tl.unity`, `unity/com.tl.ui`, `unity/com.tl.unity.ui`, `packs/Influence`, `packs/Motion` |
+| `../sa` | `packages/com.sa.motion.unity`, `packages/com.sa.unity`, `inbetween/unity/com.sa.inbetween`, `inbetween/unity/com.sa.inbetween.sa`, `inbetween/unity/com.sa.inbetween.sa.timeline` |
+
+For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Use one `tl.git` commit for the timeline packages and packs. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
+
+## Export Bond JSON
+
+Open the asset or component's Inspector menu, choose **Export Bond JSON...** and pick a new `.json` file. Cancel to leave the destination alone. The writer checks the selection and saves UTF-8 to a new file. With `com.iafahim.studio.editor` 0.1.0 or later installed, select one asset or GameObject and use **Studio > Export JSON...** for the same data.
+
+| Select | Studio file | What a host reads |
+|---|---|---|
+| Bond Playground Config | `playground.json` | Version 1 contains the Inspector's `settings` and `verbs` fields in camel case. Use the unit count, seed, frame time in seconds, HP, history, capacities and verb limits to set up your arena. |
+| Bond Sv Lego World Settings | [`lego-world.json`](Documentation~/Exports/lego-world.json) | Version 1 names the Lego pack. Spawn `cast` in array order by template name. An empty name displays the template name. The clock, history, rewind, issuer and confidence in basis points set the starting controls. Parse `starterRule` with `RuleText` or `RuleWords` against the pack. |
+| Running Bond Sv Lego Playground | `rules.bond.json` | Choose **Export armed rules JSON...** after arming custom rules and stepping. This uses the existing pack row format and hash names. Revoke duplicates, built-in rules and rules tied to scene clips before exporting. The writer rejects a mixed set as a whole. |
+| Bond Elements Stage in Edit mode | `stage.json` | Version 1 holds the active materials, tuning, initial scene and appearance. A thing's Scene ID is its script target. Bind your renderer by that ID and its palette by material name. |
+
+The Lego world needs a matching Lego pack. Its optional `physicsStage` embeds the Bond stage settings in metres with ordered teleport anchors and pack names for ground contact and the pad trigger. A null name disables that contact or trigger. Install the optional physics bridge for assigned stages. A null stage means physics is off. The HUD's local rule file path stays in Unity.
+
+For Elements, pass the raw JSON for `materials`, `glue` and `scene` to `ElementsJson.Materials`, `ElementsJson.Tuning` and `ElementsJson.Scene`. Supply the assigned law separately to `ElementsSession`. Check `lawSha256` against the uppercase SHA-256 of its UTF-8 text. The scene uses the simulation's axis-aligned boxes in metres, ordered commands, wind and water. Appearance holds RGBA colours, flicker and overlay settings. Supply the meshes, shaders and camera in your host.
+
+Run `dotnet test tests/Bond.Tests -c Release` from the Bond checkout. The [Lego example](../../tests/Bond.Tests/ExportTests.cs) resolves the cast, checks the rule's effect against the generated pack and reads the exported row back through the production loader.
 
 ## Try it
 
@@ -116,9 +147,7 @@ A rule armed on a frame is live from the next frame. The names you can use are t
 verbs as on the buttons.
 
 **Words (Needle).** With needle-cs's Unity package installed, the playground can also be told what to do in a
-sentence, the way a player would say it. In the bond repo run `bash eng/needle-unity.sh` once (needle-cs next to
-bond; it builds needle-cs's Unity plugin, fetches the model if needed, copies `needle3.cact` into
-`Assets/StreamingAssets` and adds the package to the manifest; `remove` takes it out again). From a Studio
+sentence, the way a player would say it. For interactive inference, run `bash eng/needle-unity.sh add` from Bond with a sibling needle-cs checkout. It checks the source package, fetches missing models, copies the two models to `Assets/StreamingAssets` and adds the local dependency. The `bridge` option installs just the source package. From a Studio
 checkout, this script configures only `libs/bond/unity/BondPlayground`. Open that project to use *Say it in words*.
 In the standalone project, choose *Bond >
 Build Sv Lego Playground*: besides the usual scene it builds `Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity`
@@ -152,8 +181,31 @@ right:
 - Needle's model file and thread count are in `Assets/BondSvPlaygroundWords/BondSvLegoNeedle.asset`. Two threads by
   default: needle-cs#47 (a worker livelock seen at 4 threads) is still open.
 
-`com.needle.inference` cannot be installed from a Git URL today: the plugin dll its asmdef compiles against is made
-by needle-cs's `tools/pack-unity.sh` and is not in git. Do not commit the manifest while Needle is in it.
+The optional words bridge and its tests require `com.needle.inference` 0.2.1 or later. Their assembly definitions reference `Needle.Unity` and `Needle.Inference` by name. Do not commit the manifest while Needle is in it.
+
+### Verify the optional Words bridge on Windows
+
+Use a clean BondPlayground checkout with the Editor closed. Run the following from the Bond root in PowerShell with Git Bash and Python 3 on PATH. Set `NEEDLE_CS` to the absolute path of the clean Needle repository if the checkout is outside `../needle-cs`. The helper checks the sibling pin and package version. For an approved source checkout awaiting a pin, set `$env:BOND_SIBLINGS = "any"` in this PowerShell session before installation. The helper still requires a clean checkout with the source assembly. Use a separate reports directory for every run.
+
+```powershell
+bash eng/needle-unity.sh bridge
+if ($LASTEXITCODE) { throw "Needle install failed" }
+$env:BOND_REPORTS = "artifacts/bond-ci/needle-" + [guid]::NewGuid().ToString("N")
+python eng/unity-gate.py test --needle
+if ($LASTEXITCODE) { throw "Needle bridge failed" }
+```
+
+The bridge command adds the local source dependency without fetching models or building a scene. The gate checks the named recorded call in EditMode and the buffer reuse, binding and sv health change in PlayMode. In a project with Needle enabled, the standard `test` command checks the same bridge. Both phases must report the Needle assembly with passing cases. Only the three named live Words checks may be ignored in the bridge run, in addition to the usual screenshot exception. With Needle absent, the standard gate checks the other installed packages. Both explicit Needle modes fail if the dependency is absent. Run `python -B eng/test_unity_gate.py` to exercise the report checks with synthetic XML without opening Unity.
+
+For live Words coverage use a disposable checkout with the two models already staged in `unity/BondPlayground/Assets/StreamingAssets` under the default filenames `needle3.cact` and `whistle.cact`. Confirm that `tests/audio/hit-the-beast-for-thirty.wav` and `../needle-cs/ref/audio/record.wav` (or the equivalent under `NEEDLE_CS`) are available. Keep the local dependency enabled and close the Editor before starting.
+
+```powershell
+$env:BOND_REPORTS = "artifacts/bond-ci/words-" + [guid]::NewGuid().ToString("N")
+python eng/unity-gate.py test --words
+if ($LASTEXITCODE) { throw "Words scene or inference tests failed" }
+```
+
+The Words gate validates the inputs, calls the Editor playground builder, then requires the typed command, recorded command and held-to-talk cases to pass in PlayMode. Inspect `PlayMode.xml` and the `BOND_NEEDLE_READBACK`, `BOND_VOICE_COMMAND` and `BOND_VOICE` lines in `PlayMode.log`. Keep local models, generated scenes and project dependency changes out of commits. After the trial, close Unity and run `bash eng/needle-unity.sh remove` in that disposable checkout. The next Editor import resolves the lock.
 
 **Changing the pack.** The Lego code the scene compiles (`Runtime/SvLego/Generated`) comes from
 `packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
@@ -299,7 +351,7 @@ nothing draws. Add these lines to `dependencies` in `Packages/manifest.json`, wi
 ```json
 "com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
 "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#<gi commit>",
-"com.tl.unity": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#<tl.unity commit>",
+"com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#<tl commit>",
 "com.tl.pack.influence": "https://github.com/IAFahim/tl.git?path=/packs/Influence#<tl commit>",
 "com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>"
 ```
@@ -571,6 +623,7 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 | `ThePlayerSchemaHasEverySpokenVerbAndNoRuleTools` | Needle installed: the schema Needle sees has the 11 spoken verbs, none of the 14 unspoken ones and no `rule_*` tool. |
 | `AClipHeldToTalkIsWrittenDownAndSentToNeedle` | Needle and Whistle installed: needle-cs's recorded clip goes through push-to-talk and Whistle (the words contain "speed of sound", as needle-cs's own test checks), lands in the words box and is answered by Needle. Skipped without the models or the clip. |
 | `ASpokenCommandHitsTheBeastInSv` | Needle and Whistle installed: `tests/audio/hit-the-beast-for-thirty.wav` (Kokoro 82M, Apache-2.0) goes through push-to-talk; Whistle writes "hit the beast for thirty.", it is sent as "hit the beast for 30.", Needle 3 answers hit, and the beast's health drops while the HUD's target is untouched. |
+| `RecordedNeedleReplySurvivesBufferReuseAndHitsTheNamedUnit` | Binds a recorded hit, copies it through a Needle reply buffer, clears the buffer and checks that sv applies the hit to the named unit. Runs without a scene, model or audio clip. |
 | `ASentenceTypedInTheHudReachesSvThroughTheRealModel` | Needle and its model installed: "hit the beast for 30" typed into the words scene goes through Needle 3 and Bond and lowers the beast's health. Skipped without the words scene or the model. |
 | `SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly` | The scripted sv run a player makes (`BondSvPlayerSmoke`) gives the same `BOND_SV_SMOKE` line twice, and its rewind and replay land on the same sv digest and Bond state. |
 | `SvPlaygroundScreenshot` | Not a check. With `BOND_SCREENSHOT=<file>.ppm` and an editor run without `-nographics`, writes a picture of the running playground. |
@@ -791,8 +844,10 @@ When borrowing a Gi world whose whole image bond should rewind, give `GiBridgeSt
 From the repo root:
 
 ```
-bash eng/unity-sync.sh          # copy src/Bond.Core and src/Bond.Author into Runtime/, write SHA256SUMS and SOURCE_COMMIT
-bash eng/unity-sync.sh --check  # fail if the copy drifted from src/
+bash tools/sync-unity.sh          # refresh shared sources, assembly settings and Elements data
+bash tools/sync-unity.sh --check  # verify the mirror and asset identities without writing
 ```
+
+Edit shared code under `src/`. The two `Host/Mem.cs` files implement the memory operations for .NET and Unity. The Unity adapter uses persistent allocations from Unity Collections. The sync script lists each shared bridge and Elements file explicitly. ECS systems, editor scripts, generated Lego tables and Unity tests live outside those mirrored directories. For each file in `src/Bond.Core/Host/`, maintain a matching path below `Runtime/Core/Host/`. Sync checks adapter names and keeps each host's implementation separate. Import new assets once in Unity, commit the generated metadata, and record their GUIDs in `eng/unity-guids.txt`. Review stale assets before removing them together with their metadata.
 
 `SOURCE_COMMIT` holds the last commit that touched the copied sources. It gets a `-dirty` suffix when the sources have uncommitted changes.
