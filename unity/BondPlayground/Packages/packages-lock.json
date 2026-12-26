@@ -24,7 +24,7 @@
       "hash": "03656de59b6d80179c19371e6e05098d80249625"
     },
     "com.sa.motion.unity": {
-      "version": "https://github.com/IAFahim/sa-motion.git?path=/packages/com.sa.motion.unity#73c49afe397f98400b5ff7edd4e1320e473d271d",
+      "version": "https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#73c49afe397f98400b5ff7edd4e1320e473d271d",
       "depth": 0,
       "source": "git",
       "dependencies": {},
@@ -64,7 +64,7 @@
       "hash": "34d462dd18e4946aa2af2b676ef7a91738e3c1c9"
     },
     "com.tl.unity": {
-      "version": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#7cfd2a2bb8de1cf59fb938db4d33bf094ff51b9b",
+      "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#7cfd2a2bb8de1cf59fb938db4d33bf094ff51b9b",
       "depth": 0,
       "source": "git",
       "dependencies": {

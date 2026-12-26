@@ -10,7 +10,9 @@
     "Bond.Unity.Sv.SaScene",
     "SA.Runtime",
     "Unity.Entities",
-    "Unity.Collections"
+    "Unity.Collections",
+    "SA.Animation",
+    "SA.Motion"
   ],
   "includePlatforms": [
     "Editor"
@@ -19,9 +21,7 @@
   "allowUnsafeCode": true,
   "overrideReferences": true,
   "precompiledReferences": [
-    "nunit.framework.dll",
-    "SA.Animation.dll",
-    "SA.Motion.dll"
+    "nunit.framework.dll"
   ],
   "autoReferenced": false,
   "defineConstraints": [

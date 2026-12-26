@@ -8,6 +8,7 @@ siblings() {
   local bad=0 name url pin head
   while read -r name url pin; do
     case "$name" in ''|'#'*) continue ;; esac
+    if [ "$name" = sa ] && [ ! -d ../sa ] && [ -d ../sa-motion ]; then name=sa-motion; fi
     if [ ! -e "../$name/.git" ]; then
       echo "sibling $name: MISSING - clone it next to this repo: git clone $url ../$name && git -C ../$name checkout $pin"
       bad=1; continue

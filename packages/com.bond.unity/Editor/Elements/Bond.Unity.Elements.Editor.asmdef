@@ -5,7 +5,8 @@
     "Bond.Unity.Elements",
     "Bond.Core",
     "Sv.Columns",
-    "Py"
+    "Py",
+    "Gi"
   ],
   "includePlatforms": [
     "Editor"
@@ -13,9 +14,7 @@
   "excludePlatforms": [],
   "allowUnsafeCode": true,
   "overrideReferences": true,
-  "precompiledReferences": [
-    "Gi.dll"
-  ],
+  "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [
     "BOND_SV_COLUMNS",

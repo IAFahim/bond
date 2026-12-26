@@ -11,9 +11,9 @@ Bond is structured as a zero-allocation, deterministic control & rule-authoring 
 | Range | Subsystem | Ops / Purpose | Observed Edge Kind |
 |---|---|---|---|
 | `0..63` | Bond Core & `sv` | `Send`, `StatAdd` (22-bit `SourceId = 0x200000 \| grant`), `StatRemoveSource`, `GrantOpen`, `GrantClose`, `HostFirst` | `EventEnter`, `EventLeave`, `Input` |
-| `64..71` | `tl` / `tl.unity` | `TlStart (64)`, `TlStop (65)`, `TlPause (66)`, `TlResume (67)`, `TlSeek (68)`, `TlReverse (69)`, `TlSetSpeed (70)`, `TlReset (71)` | `ClipStart`, `ClipEnd`, `EventEnter` |
-| `72..79` | `Gi` (`grid-influence` / `gi-unity`) | `GiPlace (72)`, `GiMove (73)`, `GiRemove (74)`, `GiStamp (75)`, `GiSetGain (76)` | `AreaEnter`, `AreaLeave` |
-| `80..87` | `SA` (`sa-motion` / `com.sa.unity`) | `SaPlayClip (80)`, `SaTransition (81)`, `SaStop (82)`, `SaSetSpeed (83)` | `ClipStart`, `ClipEnd`, `EventEnter` |
+| `64..71` | `tl` / `com.tl.unity` | `TlStart (64)`, `TlStop (65)`, `TlPause (66)`, `TlResume (67)`, `TlSeek (68)`, `TlReverse (69)`, `TlSetSpeed (70)`, `TlReset (71)` | `ClipStart`, `ClipEnd`, `EventEnter` |
+| `72..79` | `Gi` (`grid-influence` / `com.gi.entities`) | `GiPlace (72)`, `GiMove (73)`, `GiRemove (74)`, `GiStamp (75)`, `GiSetGain (76)` | `AreaEnter`, `AreaLeave` |
+| `80..87` | `SA` (`sa` / `com.sa.unity`) | `SaPlayClip (80)`, `SaTransition (81)`, `SaStop (82)`, `SaSetSpeed (83)` | `ClipStart`, `ClipEnd`, `EventEnter` |
 | `88..95` | `ecs-kernels` | `KernelSetParam (88)`, `KernelTrigger (89)` | `EventEnter` |
 | `96..103` | Transport (`BondWire` / `Pinhole.Net`) | Lockstep frame / snapshot / rewind sync control | — |
 | `104..119` | `py` physics | `PyImpulse (104)`, `PySetEnable (105)`, `PySetLayer (106)`, `PyJointOpen (107)`, `PyJointClose (108)`, `PySetTimeScale (109)`, `PyTeleport (110)` | `ContactEnter`, `ContactLeave`, `TriggerEnter`, `TriggerLeave` |

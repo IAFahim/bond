@@ -15,6 +15,7 @@
          Fully optimized code from the first call is also what the steady state measures. -->
     <TieredCompilation>false</TieredCompilation>
   </PropertyGroup>
+  <Import Project="../../eng/sa.props" />
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.10.1" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -35,7 +36,7 @@
     <ProjectReference Include="../Sv.Kernels.LegoBaked/Sv.Kernels.LegoBaked.csproj" />
     <ProjectReference Include="../../../tl/src/Tl.Core/Tl.Core.csproj" />
     <ProjectReference Include="../../../grid-influence/src/Gi/Gi.csproj" />
-    <ProjectReference Include="../../../sa-motion/src/SA.Animation/SA.Animation.csproj" />
+    <ProjectReference Include="$(SaRoot)/src/SA.Animation/SA.Animation.csproj" />
     <ProjectReference Include="../../../needle-cs/src/Needle/Needle.csproj" />
     <ProjectReference Include="../../../needle-cs/src/Needle.Generators/Needle.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

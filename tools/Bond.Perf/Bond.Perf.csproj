@@ -4,8 +4,8 @@
     <OutputType>Exe</OutputType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
-    <SaRoot Condition="'$(SaRoot)' == ''">$(MSBuildThisFileDirectory)../../../sa-motion</SaRoot>
   </PropertyGroup>
+  <Import Project="../../eng/sa.props" />
   <ItemGroup>
     <ProjectReference Include="../../src/Bond.Core/Bond.Core.csproj" />
     <ProjectReference Include="$(SaRoot)/src/SA.Animation/SA.Animation.csproj" />
