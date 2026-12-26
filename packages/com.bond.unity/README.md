@@ -211,6 +211,16 @@ The Words gate validates the inputs, calls the Editor playground builder, then r
 `packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
 bond repo; a rule row that does not build stops it with the row and the reason.
 
+## Trigger and touch rules on scene bodies
+
+Use the py package with the #166 Entities adapter (both `PyTriggerEvent` and `PyContactEvent`). In the Sv Lego playground turn **Use Ecs** on and clear **Physics Stage** on its World Settings. A stage asset selects the private stage instead.
+
+1. In the SubScene add one **py World** with a **py World Settings** asset. Give your moving object a **py Body** with a dynamic body asset and a **Bond Unit**. Pick the playground's World Settings and the cast member that receives the effect.
+2. On a second **py Body** add **Bond Py Surface**. For a pad set the body asset's Response to **Raise Trigger Events** and Rule Name to `Pad`. For solid ground use **Collide Raise Events** and `Ground`. The baker checks the name against the Lego rule table for that response.
+3. Press Play. Arm `WHEN trigger Pad entered THEN boost_power 50 for 120 frames` or `WHEN touch Ground starts THEN boost_power 30 for 120 frames` before the unit reaches the surface. Move the unit through the pad or onto the ground, then watch that unit's Power. Use `left` or `ends` for the opposite transition.
+
+The fixed-step reader consumes the surface's py buffers once per physics tick. Only a live py body with a Bond Unit on the same entity can receive an edge. Removing the binding or destroying the unit discards subsequent transitions for it. Fixed steps between Bond frames feed the next observation together. A paused driver ignores new transitions. Rewind replays recorded inputs in Bond and sv while the scene keeps its own clock and positions. Physics verbs and private stage snapshots still require a Physics Stage.
+
 ## Rules play your own timelines
 
 With `com.sv.unity.v4`, `com.tl.unity` and `com.tl.pack.motion` installed, a rule can start, stop and listen to a

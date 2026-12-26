@@ -50,7 +50,7 @@ namespace Bond.Unity.SvLego
         [Min(1)] public int RewindButtonFrames = 30;
 
         [Header("Physics (py)")]
-        [Tooltip("A BondPyStageSettings asset (Create > Bond > Py Stage Settings): the ground, the trigger pad, the teleport anchors and each unit's box. Used only when the py package (com.iafahim.py) is installed. Empty: no physics.")]
+        [Tooltip("A BondPyStageSettings asset (Create > Bond > Py Stage Settings): the ground, the trigger pad, the teleport anchors and each unit's box. Used only when the py package (com.iafahim.py) is installed. Empty: listen to Bond Py Surfaces in the ECS scene.")]
         public ScriptableObject PhysicsStage;
         [Header("Saving rules")]
         [Tooltip("Where the HUD's Export armed rules button adds the armed rules, relative to the Unity project folder. The default is the Lego pack's rules.bond.json in the bond repo; run bash eng/gen-unity-lego.sh there to make them pack rules.")]
