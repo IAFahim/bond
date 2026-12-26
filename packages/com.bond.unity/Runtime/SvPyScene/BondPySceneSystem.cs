@@ -1,5 +1,6 @@
 using global::Py;
 using global::Py.Unity;
+using Unity.Collections;
 using Unity.Entities;
 
 namespace Bond.Unity.Sv.PyScene
@@ -10,14 +11,30 @@ namespace Bond.Unity.Sv.PyScene
     {
         EntityQuery drivers;
         EntityQuery worlds;
+        EntityQuery surfaces;
+        EntityTypeHandle surfaceEntities;
+        ComponentTypeHandle<BondPySurface> surfaceRules;
+        ComponentLookup<BondUnit> units;
+        ComponentLookup<PyBody> bodies;
+        ComponentLookup<Disabled> disabled;
+        BufferLookup<PyTriggerEvent> triggers;
+        BufferLookup<PyContactEvent> contacts;
 
         public void OnCreate(ref SystemState state)
         {
             drivers = state.GetEntityQuery(ComponentType.ReadOnly<BondSvHandle>());
             worlds = state.GetEntityQuery(ComponentType.ReadOnly<PyWorld>());
+            surfaces = state.GetEntityQuery(ComponentType.ReadOnly<BondPySurface>(), ComponentType.ReadOnly<PyBody>());
+            surfaceEntities = state.GetEntityTypeHandle();
+            surfaceRules = state.GetComponentTypeHandle<BondPySurface>(true);
+            units = state.GetComponentLookup<BondUnit>(true);
+            bodies = state.GetComponentLookup<PyBody>(true);
+            disabled = state.GetComponentLookup<Disabled>(true);
+            triggers = state.GetBufferLookup<PyTriggerEvent>(true);
+            contacts = state.GetBufferLookup<PyContactEvent>(true);
             state.RequireForUpdate(drivers);
             state.RequireForUpdate(worlds);
-            state.RequireForUpdate<BondPySurface>();
+            state.RequireForUpdate(surfaces);
             state.RequireForUpdate<BondUnit>();
         }
 
@@ -28,30 +45,41 @@ namespace Bond.Unity.Sv.PyScene
             var handle = drivers.GetSingleton<BondSvHandle>();
             if (BondSvEntities.DriverOf(handle) is not IBondSceneReactions driver || !driver.Listening) return;
 
-            var units = SystemAPI.GetComponentLookup<BondUnit>(true);
-            var bodies = SystemAPI.GetComponentLookup<PyBody>(true);
-            var disabled = SystemAPI.GetComponentLookup<Disabled>(true);
-            var triggers = SystemAPI.GetBufferLookup<PyTriggerEvent>(true);
-            var contacts = SystemAPI.GetBufferLookup<PyContactEvent>(true);
             state.Dependency.Complete();
-            foreach (var (binding, surface) in SystemAPI.Query<RefRO<BondPySurface>>().WithAll<PyBody>().WithEntityAccess())
+            surfaceEntities.Update(ref state);
+            surfaceRules.Update(ref state);
+            units.Update(ref state);
+            bodies.Update(ref state);
+            disabled.Update(ref state);
+            triggers.Update(ref state);
+            contacts.Update(ref state);
+
+            using var chunks = surfaces.ToArchetypeChunkArray(Allocator.Temp);
+            for (int c = 0; c < chunks.Length; c++)
             {
-                var rule = binding.ValueRO;
-                int owner = units.TryGetComponent(surface, out var own) ? own.Index : -1;
-                if (rule.Enter == EdgeKind.TriggerEnter && triggers.TryGetBuffer(surface, out var events))
+                var chunk = chunks[c];
+                var entities = chunk.GetNativeArray(surfaceEntities);
+                var rules = chunk.GetComponentDataPtrRO(ref surfaceRules);
+                for (int s = 0; s < chunk.Count; s++)
                 {
-                    for (int i = 0; i < events.Length; i++)
+                    var surface = entities[s];
+                    var rule = rules[s];
+                    int owner = units.TryGetComponent(surface, out var own) ? own.Index : -1;
+                    if (rule.Enter == EdgeKind.TriggerEnter && triggers.TryGetBuffer(surface, out var events))
                     {
-                        var transition = events[i];
-                        Deliver(driver, units, bodies, disabled, rule, owner, transition.Other, transition.Kind);
+                        for (int i = 0; i < events.Length; i++)
+                        {
+                            var transition = events[i];
+                            Deliver(driver, units, bodies, disabled, rule, owner, transition.Other, transition.Kind);
+                        }
                     }
-                }
-                else if (rule.Enter == EdgeKind.ContactEnter && contacts.TryGetBuffer(surface, out var hits))
-                {
-                    for (int i = 0; i < hits.Length; i++)
+                    else if (rule.Enter == EdgeKind.ContactEnter && contacts.TryGetBuffer(surface, out var hits))
                     {
-                        var transition = hits[i];
-                        Deliver(driver, units, bodies, disabled, rule, owner, transition.Other, transition.Kind);
+                        for (int i = 0; i < hits.Length; i++)
+                        {
+                            var transition = hits[i];
+                            Deliver(driver, units, bodies, disabled, rule, owner, transition.Other, transition.Kind);
+                        }
                     }
                 }
             }

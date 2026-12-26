@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Bond.Unity.Sv;
 using Bond.Unity.Sv.PyScene;
 using Bond.Unity.SvLego;
 using PyBodyMode = global::Py.Unity.PyBodyMode;
