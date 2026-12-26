@@ -2,12 +2,26 @@
 
 This package runs the Bond core in Unity on Entities and Burst: typed commands, rules written as sentences, the grant ledger, and deterministic rewind. It includes a playground scene with a HUD so you can try all of that by clicking.
 
-The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.Core` and `src/Bond.Author`. Don't edit them here. Edit `src/` and run `eng/unity-sync.sh` (see [Keeping the core copy in sync](#keeping-the-core-copy-in-sync)).
+The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.Core` and `src/Bond.Author`. Don't edit them here. Edit `src/` and run `tools/sync-unity.sh` (see [Keeping the core copy in sync](#keeping-the-core-copy-in-sync)).
 
 ## Requirements
 
 - Unity `7000.0`. Verified on **7000.0.0a22, Linux** (2026-12-02): EditMode and PlayMode tests in `unity/BondPlayground`. The CoreCLR and IL2CPP players for the arena playground were last run on 2026-11-25 (see "Player build" below and the open issues for the rest).
 - The package pulls in Entities `7.0.0`, Burst `2.0.0`, Collections `7.0.0` and Timeline `7.0.0`.
+
+### Combined sibling checkouts
+
+Use the source packages that provide the `Gi`, `Tl.Core`, `SA.Motion` and `SA.Animation` assembly definitions. Keep the Motion and Influence packs at the same revision as the Tl runtime. Bond's optional bridges still activate through package version defines.
+
+From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbetween` to validate the full local package layout and assembly names. Run it without `--check` to point BondPlayground at sibling sources. The base command selects Gi, Tl, both packs and SA motion. Add `--scene` for the character bridge and its EditMode tests, `--inbetween` for that bridge plus animation interpolation, and `--ui` for both UI packages. Keep local manifest and lock changes out of commits.
+
+| Checkout | Package paths |
+|---|---|
+| `../grid-influence` | `unity/com.gi.entities` |
+| `../tl` | `unity/com.tl.unity`, `unity/com.tl.ui`, `unity/com.tl.unity.ui`, `packs/Influence`, `packs/Motion` |
+| `../sa` | `packages/com.sa.motion.unity`, `packages/com.sa.unity`, `inbetween/unity/com.sa.inbetween`, `inbetween/unity/com.sa.inbetween.sa`, `inbetween/unity/com.sa.inbetween.sa.timeline` |
+
+For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Use one `tl.git` commit for the timeline packages and packs. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
 
 ## Try it
 
@@ -299,7 +313,7 @@ nothing draws. Add these lines to `dependencies` in `Packages/manifest.json`, wi
 ```json
 "com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
 "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#<gi commit>",
-"com.tl.unity": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#<tl.unity commit>",
+"com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#<tl commit>",
 "com.tl.pack.influence": "https://github.com/IAFahim/tl.git?path=/packs/Influence#<tl commit>",
 "com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>"
 ```
@@ -791,8 +805,10 @@ When borrowing a Gi world whose whole image bond should rewind, give `GiBridgeSt
 From the repo root:
 
 ```
-bash eng/unity-sync.sh          # copy src/Bond.Core and src/Bond.Author into Runtime/, write SHA256SUMS and SOURCE_COMMIT
-bash eng/unity-sync.sh --check  # fail if the copy drifted from src/
+bash tools/sync-unity.sh          # refresh shared sources, assembly settings and Elements data
+bash tools/sync-unity.sh --check  # verify the mirror and asset identities without writing
 ```
+
+Edit shared code under `src/`. The two `Host/Mem.cs` files implement the memory operations for .NET and Unity. The Unity adapter uses persistent allocations from Unity Collections. The sync script lists each shared bridge and Elements file explicitly. ECS systems, editor scripts, generated Lego tables and Unity tests live outside those mirrored directories. The script preserves existing GUIDs using `eng/unity-guids.txt` and derives new GUIDs from package paths. Review stale assets before removing them together with their metadata.
 
 `SOURCE_COMMIT` holds the last commit that touched the copied sources. It gets a `-dirty` suffix when the sources have uncommitted changes.
