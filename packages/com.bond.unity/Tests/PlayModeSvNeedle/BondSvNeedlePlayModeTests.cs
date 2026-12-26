@@ -29,14 +29,15 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
             global::Needle.ChannelReply reply = default;
             int length = sizeof(BondGeneratedCommand);
             Assert.That(length, Is.LessThanOrEqualTo(global::Needle.ChannelLimits.CallsCapacity));
-            var buffer = global::Needle.Utf8.AsSpan(ref reply.Calls, length);
-            var commands = MemoryMarshal.Cast<byte, BondGeneratedCommand>(buffer);
-            Assert.That(commands.Length, Is.EqualTo(1));
-            commands[0] = parsed;
-            BondGeneratedCommand command = commands[0];
-            buffer.Clear();
-            Assert.That(command.Hit.Target.ToString(), Is.EqualTo("beast"));
-            Assert.That(command.Hit.Amount, Is.EqualTo(30));
+            var buffer = global::Needle.Utf8.AsSpan(ref reply.Calls, global::Needle.ChannelLimits.CallsCapacity);
+            MemoryMarshal.AsBytes(new System.ReadOnlySpan<BondGeneratedCommand>(new[] { parsed })).CopyTo(buffer);
+            reply.Reply = new global::Needle.Reply(global::Needle.ReplyStatus.Responded, global::Needle.FailureReason.None,
+                global::Needle.ReplyFlags.None, 1f, 1f, 1f, 0, length, 0, 0, 0, 0, 0, 0, 0);
+            Assert.That(BondSvLegoNeedle.TryReadCalls<BondGeneratedCommand>(ref reply, out _), Is.False);
+            reply.Reply = new global::Needle.Reply(global::Needle.ReplyStatus.Called, global::Needle.FailureReason.None,
+                global::Needle.ReplyFlags.None, 1f, 1f, 1f, 1, length, 0, 0, 0, 0, 0, 0, 0);
+            Assert.That(BondSvLegoNeedle.TryReadCalls(ref reply, out System.ReadOnlySpan<BondGeneratedCommand> calls), Is.True);
+            Assert.That(calls.Length, Is.EqualTo(1));
 
             var settings = ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();
             try
@@ -45,13 +46,14 @@ namespace Bond.Unity.SvNeedle.Tests.PlayMode
                 int beastHealth = session.Health(Beast);
                 int tankHealth = session.Health(Tank);
                 var readBack = new List<string>();
-                AdmitResult result = BondSvLegoSpeech.Speak(session, "hit the beast for 30", new[] { command },
-                    1f, BondSvLegoSession.Designer, Tank, Beast, readBack);
+                AdmitResult result = BondSvLegoSpeech.Speak(session, "hit the beast for 30", calls,
+                    reply.Reply.Confidence, BondSvLegoSession.Designer, Tank, Beast, readBack);
+                buffer.Clear();
                 Assert.That(result.Verdict, Is.EqualTo(Verdict.Accepted));
                 Assert.That(readBack[0], Does.Contain("hit 30 on beast"));
                 session.Step();
                 session.Step();
-                Assert.That(session.Health(Beast), Is.LessThan(beastHealth));
+                Assert.That(session.Health(Beast), Is.EqualTo(beastHealth - 30));
                 Assert.That(session.Health(Tank), Is.EqualTo(tankHealth));
             }
             finally
