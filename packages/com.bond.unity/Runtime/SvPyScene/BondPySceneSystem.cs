@@ -30,6 +30,7 @@ namespace Bond.Unity.Sv.PyScene
 
             var units = SystemAPI.GetComponentLookup<BondUnit>(true);
             var bodies = SystemAPI.GetComponentLookup<PyBody>(true);
+            var disabled = SystemAPI.GetComponentLookup<Disabled>(true);
             var triggers = SystemAPI.GetBufferLookup<PyTriggerEvent>(true);
             var contacts = SystemAPI.GetBufferLookup<PyContactEvent>(true);
             state.Dependency.Complete();
@@ -42,7 +43,7 @@ namespace Bond.Unity.Sv.PyScene
                     for (int i = 0; i < events.Length; i++)
                     {
                         var transition = events[i];
-                        Deliver(driver, units, bodies, rule, owner, transition.Other, transition.Kind);
+                        Deliver(driver, units, bodies, disabled, rule, owner, transition.Other, transition.Kind);
                     }
                 }
                 else if (rule.Enter == EdgeKind.ContactEnter && contacts.TryGetBuffer(surface, out var hits))
@@ -50,16 +51,17 @@ namespace Bond.Unity.Sv.PyScene
                     for (int i = 0; i < hits.Length; i++)
                     {
                         var transition = hits[i];
-                        Deliver(driver, units, bodies, rule, owner, transition.Other, transition.Kind);
+                        Deliver(driver, units, bodies, disabled, rule, owner, transition.Other, transition.Kind);
                     }
                 }
             }
         }
 
         static void Deliver(IBondSceneReactions driver, ComponentLookup<BondUnit> units, ComponentLookup<PyBody> bodies,
-            BondPySurface rule, int owner, Entity other, byte kind)
+            ComponentLookup<Disabled> disabled, BondPySurface rule, int owner, Entity other, byte kind)
         {
-            if (!bodies.HasComponent(other) || !units.TryGetComponent(other, out var unit) || unit.Index < 0) return;
+            if (!bodies.HasComponent(other) || disabled.HasComponent(other) ||
+                !units.TryGetComponent(other, out var unit) || unit.Index < 0) return;
             if (kind == ContactKind.Enter)
                 driver.React(unit.Index, rule.Enter, rule.Id, owner);
             else if (kind == ContactKind.Leave)

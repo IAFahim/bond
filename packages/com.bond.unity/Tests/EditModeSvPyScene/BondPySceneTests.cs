@@ -212,6 +212,10 @@ namespace Bond.Unity.SvPySceneTests
             session.Step();
             Assert.That(session.Driver.LastEdges.Exists(edge => edge.Kind == EdgeKind.TriggerEnter &&
                 edge.Slot == (uint)session.Units[2].Slot), Is.True);
+            manager.SetEnabled(replacement, false);
+            Physics();
+            Expect();
+            manager.SetEnabled(replacement, true);
             manager.RemoveComponent<BondUnit>(replacement);
             MoveSurface(0);
             Physics();
