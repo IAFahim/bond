@@ -38,6 +38,33 @@ namespace Bond.Tests
             T.Check(!unknown[0].Ok, "unknown action refused");
             effect.Amount = int.MaxValue;
             T.Check(BondLoop.CheckEffect(ref pack.Tables, ref effect) != Reason.None, "invalid effect refused");
+
+            var bond = BondLoop.Create(BondConfig.Default, pack.Tables);
+            try
+            {
+                foreach (string action in new[] { "heal 20", "boost_power 20 for 30 frames", "boost_power 20" })
+                {
+                    string held = "WHEN event LowHealth starts THEN " + action + " HELD";
+                    T.Check(RuleText.Parse(Encoding.UTF8.GetBytes(held), ref names, out def).Ok, held);
+                    T.Equal(Reason.None, BondLoop.CheckEffect(ref pack.Tables, ref def.E0), action);
+                    bool grant = action == "boost_power 20";
+                    T.Equal(grant ? RuleReason.None : RuleReason.HoldNeedsAGrant, RuleForm.CheckRule(ref def, ref pack.Tables, out _, out _), held);
+                    T.Equal(grant, bond.DefineReactor(ref def) >= 0, held);
+                }
+                foreach (int frame in new[] { 65535, 65536, 70000 })
+                {
+                    string seek = "WHEN value Health drops THEN seek_tl IntroClip with " + frame;
+                    T.Check(RuleText.Parse(Encoding.UTF8.GetBytes(seek), ref names, out def).Ok, seek);
+                    bool valid = frame <= ushort.MaxValue;
+                    T.Equal(valid ? Reason.None : Reason.BadArgument, BondLoop.CheckEffect(ref pack.Tables, ref def.E0), seek);
+                    T.Equal(valid, bond.DefineReactor(ref def) >= 0, seek);
+                    T.Equal(valid, bond.DefineReactorAt(7 + frame - 65535, ref def), seek);
+                }
+            }
+            finally
+            {
+                bond.Dispose();
+            }
         }
     }
 }

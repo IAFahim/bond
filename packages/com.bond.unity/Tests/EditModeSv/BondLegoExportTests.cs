@@ -12,6 +12,38 @@ namespace Bond.Unity.Sv.Tests
 {
     public sealed class BondLegoExportTests
     {
+        [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 65535", true)]
+        [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 65536", false)]
+        [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 70000", false)]
+        [TestCase("WHEN event LowHealth starts THEN heal 20 HELD", false)]
+        [TestCase("WHEN event LowHealth starts THEN boost_power 20 for 30 frames HELD", false)]
+        [TestCase("WHEN event LowHealth starts THEN boost_power 20 AND heal 20 HELD", false)]
+        [TestCase("WHEN event LowHealth starts THEN boost_power 20 HELD", true)]
+        public void StarterRuleMatchesTheSession(string rule, bool valid)
+        {
+            var world = ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();
+            try
+            {
+                using var session = new BondSvLegoSession(world);
+                world.StarterRule = rule;
+                Assert.AreEqual(valid, session.CheckRule(rule).Ok);
+                if (!valid)
+                {
+                    Assert.Throws<ArgumentException>(() => BondLegoExport.World(world));
+                    Assert.AreEqual(Verdict.Rejected, session.ArmRule(rule).Verdict);
+                    return;
+                }
+                using var json = JsonDocument.Parse(BondLegoExport.World(world));
+                string saved = json.RootElement.GetProperty("starterRule").GetString();
+                Assert.AreEqual(rule, saved);
+                Assert.AreEqual(Verdict.Accepted, session.ArmRule(saved).Verdict);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(world);
+            }
+        }
+
         [Test]
         public void WorldMatchesPortableInputInSpawnOrderAndRefusesBrokenReferences()
         {

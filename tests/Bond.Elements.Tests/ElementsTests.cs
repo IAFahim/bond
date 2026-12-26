@@ -64,6 +64,28 @@ namespace Bond.Elements.Tests
     public class LawTests
     {
         [Fact]
+        public void HeatSpreadUsesTheSameBudgetAsTheSession()
+        {
+            var scene = Packs.Scene();
+            var tuning = Packs.Tuning();
+            var spread = new ElementsHeatSpread { Neighbours = 4, Share = 0.25f, Decay = 1f };
+            tuning.HeatSpread = spread;
+            Assert.Throws<ArgumentException>(() => ElementsSession.ValidateHeatSpread(tuning, scene));
+            Assert.Throws<ArgumentException>(() => new ElementsSession(Packs.Law, Packs.Materials(), tuning, scene));
+            spread.Share = 0.125f;
+            spread.Decay = 0.25f;
+            spread.WindPerMps = 0.0625f;
+            ElementsSession.ValidateHeatSpread(tuning, scene);
+            using var session = new ElementsSession(Packs.Law, Packs.Materials(), tuning, scene);
+            session.Tick();
+            spread.Decay = 0.25f + 0.25f / 65536f;
+            ElementsSession.ValidateHeatSpread(tuning, scene);
+            spread.Decay = 0.25f + 1f / 65536f;
+            Assert.Throws<ArgumentException>(() => ElementsSession.ValidateHeatSpread(tuning, scene));
+            Assert.Throws<ArgumentException>(() => new ElementsSession(Packs.Law, Packs.Materials(), tuning, scene));
+        }
+
+        [Fact]
         public void EveryMaterialBecomesATemplate()
         {
             var materials = Packs.Materials();

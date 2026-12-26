@@ -52,11 +52,18 @@ namespace Bond.Unity.Sv
             res.Exact = w.Ok ? Encoding.UTF8.GetString(buffer, 0, w.Position) : trimmed;
             if (RuleWords.Write(ref def, ref names, out string words).Ok) res.Words = words;
 
-            for (int i = 0; i < def.EffectCount; i++)
+            RuleReason problem = RuleForm.CheckRule(ref def, ref tables, out int i, out Reason wrong);
+            if (problem != RuleReason.None)
             {
+                if (i < 0)
+                {
+                    res.Error = TextError.Malformed;
+                    res.Summary = problem == RuleReason.HoldNeedsAGrant
+                        ? "HELD needs a grant without a duration for every effect."
+                        : "Check the rule: " + problem;
+                    return res;
+                }
                 Effect effect = i == 0 ? def.E0 : i == 1 ? def.E1 : i == 2 ? def.E2 : def.E3;
-                Reason wrong = BondLoop.CheckEffect(ref tables, ref effect);
-                if (wrong == Reason.None) continue;
                 res.Error = TextError.BadNumber;
                 res.Summary = "This rule would do nothing: " + Explain(wrong, NameOf(ref names, effect.Verb), tables.Verbs + effect.Verb);
                 return res;

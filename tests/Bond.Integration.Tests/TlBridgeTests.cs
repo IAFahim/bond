@@ -229,6 +229,12 @@ namespace Bond.Integration.Tests
 
                 TextResult parsed = RuleText.Parse(Encoding.UTF8.GetBytes("WHEN value Health drops THEN seek_tl IntroClip with 300"), ref names, out ReactorDef def);
                 Assert.True(parsed.Ok, parsed.Error + " at " + parsed.Position);
+                ReactorDef boundary = def;
+                boundary.E0.Arg0 = ushort.MaxValue;
+                Assert.Equal(Reason.None, BondLoop.CheckEffect(ref tables.Tables, ref boundary.E0));
+                boundary.E0.Arg0++;
+                Assert.Equal(Reason.BadArgument, BondLoop.CheckEffect(ref tables.Tables, ref boundary.E0));
+                Assert.Equal(-1, bond.DefineReactor(ref boundary));
                 var text = new byte[256];
                 TextResult written = RuleText.Write(ref def, text, ref names);
                 Assert.True(written.Ok, written.Error.ToString());
