@@ -13,6 +13,7 @@
     "Py.Unity.Entities",
     "Py.Unity.Authoring",
     "Unity.Entities",
+    "Unity.Transforms",
     "Unity.Collections",
     "Sv.Engine.Core",
     "Sv.Engine.Host",
