@@ -58,7 +58,7 @@ for path in package.rglob("*.asmdef"):
             sys.exit(f"{path}: missing package guard for {name}")
     for rule in assembly.get("versionDefines", []):
         minimum = SOURCE_MINIMUMS.get(rule["name"])
-        if minimum and (rule.get("expression") != minimum or rule["define"] not in assembly["defineConstraints"]):
+        if minimum and (rule.get("expression") != minimum or rule["define"] not in assembly.get("defineConstraints", [])):
             sys.exit(f"{path}: require {rule['name']} {minimum} or later through a guarded define")
     for reference in assembly.get("precompiledReferences", []) + assembly["references"]:
         if reference.lower().endswith(".dll") and reference != "nunit.framework.dll":
