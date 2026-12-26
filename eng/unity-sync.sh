@@ -100,10 +100,6 @@ rsp_content() {
 
 areas=(Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue Runtime/Elements/Glue Runtime/Elements/Data)
 
-unity_files() {
-  (cd "$dest" && find "${areas[@]}" -type f -not -name '*.meta' | sort)
-}
-
 sums() {
   {
     while read -r file; do
@@ -116,8 +112,12 @@ sums() {
   } | sort -k2
 }
 
+wanted=$(sources)
+expected=$(printf '%s\n' "$wanted" | sums)
+printf '%s\n' "$hosts" "$(cut -c 67- <<< "$expected")" |
+  "$python" -B "$root/eng/unity-assets.py" inventory "$dest" "${areas[@]}"
+
 if [ "$mode" = sync ]; then
-  wanted=$(sources)
   while IFS= read -r file; do
     [ -f "$(src_of "$file")" ] || { echo "missing source for $file" >&2; exit 1; }
   done <<< "$wanted"
@@ -130,15 +130,6 @@ if [ "$mode" = sync ]; then
       cp "$root/packages/com.bond.unity/$file" "$dest/$file"
     done <<< "$hosts"
   fi
-  expected=$(printf '%s\n' "$wanted" | sums)
-  expected_files=$(printf '%s\n' "$hosts" "$(cut -c 67- <<< "$expected")")
-  unity_files | while IFS= read -r present; do
-    if ! grep -qxF "$present" <<< "$expected_files"; then
-      echo "stale file: $present; review and remove it and its meta before syncing" >&2
-      exit 1
-    fi
-  done
-
   printf '%s\n' "$wanted" | while read -r file; do
     mkdir -p "$dest/$(dirname "$file")"
     tr -d '\r' < "$(src_of "$file")" > "$dest/$file"
@@ -160,8 +151,7 @@ if [ "$mode" = sync ]; then
 fi
 
 [ -f "$dest/SHA256SUMS" ] || { echo "missing $dest/SHA256SUMS; run eng/unity-sync.sh sync" >&2; exit 1; }
-wanted=$(sources | sums)
-if ! printf '%s\n' "$wanted" | cmp -s - "$dest/SHA256SUMS"; then
+if ! printf '%s\n' "$expected" | cmp -s - "$dest/SHA256SUMS"; then
   echo "package SHA256SUMS differs from Bond sources; run eng/unity-sync.sh sync" >&2
   exit 1
 fi
@@ -170,19 +160,6 @@ while read -r sum file; do
   [ -f "$dest/$file" ] || { echo "missing $file in package" >&2; exit 1; }
   [ "$(tr -d '\r' < "$dest/$file" | sha256sum | cut -d' ' -f1)" = "$sum" ] || { echo "drift in $file" >&2; exit 1; }
 done < "$dest/SHA256SUMS"
-
-extras=$(
-  {
-    unity_files
-    printf '%s\n' "$hosts"
-    cut -c 67- "$dest/SHA256SUMS" | sort
-  } | sort | uniq -u
-)
-if [ -n "$extras" ]; then
-  echo "untracked files in synced package directories:" >&2
-  printf '%s\n' "$extras" >&2
-  exit 1
-fi
 
 "$python" -B "$root/eng/unity-assets.py" "$mode" "$dest"
 echo "unity-sync check passed ($(wc -l < "$dest/SHA256SUMS") files matched)"
