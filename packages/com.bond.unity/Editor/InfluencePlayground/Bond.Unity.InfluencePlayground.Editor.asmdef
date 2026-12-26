@@ -30,7 +30,7 @@
     },
     {
       "name": "com.gi.entities",
-      "expression": "",
+      "expression": "0.2.1",
       "define": "BOND_GI_ENTITIES"
     }
   ],

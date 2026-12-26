@@ -1,8 +1,9 @@
-import hashlib
 import json
 import re
 import sys
 from pathlib import Path
+
+from unity_versions import SOURCE_MINIMUMS
 
 mode, destination = sys.argv[1:]
 package = Path(destination)
@@ -24,24 +25,19 @@ for line in Path(__file__).with_name("unity-guids.txt").read_text().splitlines()
     legacy[path] = guid
 
 assets = {line[66:] for line in (package / "SHA256SUMS").read_text().splitlines()}
-assets.add(host)
+assets.update(file.relative_to(package).as_posix() for file in (package / "Runtime/Core/Host").rglob("*.cs"))
 folders = {parent.as_posix() for asset in assets for parent in Path(asset).parents if parent != Path(".")}
 for relative in sorted(assets | folders):
     meta = package / (relative + ".meta")
-    guid = legacy.get(relative) or hashlib.sha256(("com.bond.unity/" + relative).encode()).hexdigest()[:32]
+    guid = legacy.get(relative)
     if mode == "sync" and not meta.exists() and relative in legacy:
         original = canonical / (relative + ".meta")
         if original.is_file():
             meta.write_bytes(original.read_bytes())
-    if mode == "sync" and not meta.exists() and relative not in legacy:
-        importer = "folderAsset: yes\nDefaultImporter" if relative in folders else {
-            ".cs": "MonoImporter",
-            ".asmdef": "AssemblyDefinitionImporter",
-            ".json": "TextScriptImporter",
-        }.get(meta.with_suffix("").suffix, "DefaultImporter")
-        meta.write_text(f"fileFormatVersion: 2\nguid: {guid}\n{importer}:\n  externalObjects: {{}}\n")
-    if not meta.is_file() or f"guid: {guid}" not in meta.read_text(encoding="utf-8-sig").splitlines():
-        sys.exit(f"missing or changed GUID in {meta}")
+    if not meta.is_file():
+        sys.exit(f"missing {meta}: import the package once in Unity and commit the generated metadata")
+    if guid and f"guid: {guid}" not in meta.read_text(encoding="utf-8-sig").splitlines():
+        sys.exit(f"changed GUID in {meta}")
 
 seen = set()
 for meta in package.rglob("*.meta"):
@@ -54,6 +50,14 @@ for meta in package.rglob("*.meta"):
 
 for path in package.rglob("*.asmdef"):
     assembly = json.loads(path.read_text(encoding="utf-8-sig"))
+    dependencies = {rule["name"] for rule in assembly.get("versionDefines", [])}
+    for name, prefix in (("com.gi.entities", "Gi"), ("com.sa.motion.unity", "SA")):
+        if name not in dependencies and any(ref == prefix or ref.startswith(prefix + ".") for ref in assembly["references"]):
+            sys.exit(f"{path}: missing package guard for {name}")
+    for rule in assembly.get("versionDefines", []):
+        minimum = SOURCE_MINIMUMS.get(rule["name"])
+        if minimum and (rule.get("expression") != minimum or rule["define"] not in assembly["defineConstraints"]):
+            sys.exit(f"{path}: require {rule['name']} {minimum} or later through a guarded define")
     for reference in assembly.get("precompiledReferences", []) + assembly["references"]:
         if reference in {"Gi.dll", "SA.Animation.dll", "SA.Motion.dll", "Tl.Core.dll"}:
             sys.exit(f"{path}: use a source assembly reference for {reference}")

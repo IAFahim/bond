@@ -25,7 +25,7 @@
     },
     {
       "name": "com.sa.motion.unity",
-      "expression": "",
+      "expression": "0.1.4",
       "define": "BOND_SA_MOTION"
     }
   ],

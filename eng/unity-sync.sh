@@ -37,8 +37,20 @@ py_glue="PyBondBridge.cs"
 el_glue="ElementsData.cs ElementsJson.cs ElementsPack.cs ElementsSession.cs"
 el_data="elements.sv.json materials.json glue.json scene.json"
 
+host_files() {
+  (cd "$root/src/Bond.Core/Host" && find . -type f -name '*.cs' | sed 's|^\./|Runtime/Core/Host/|' | sort)
+}
+
+hosts=$(host_files)
+while IFS= read -r file; do
+  if [ ! -f "$root/packages/com.bond.unity/$file" ]; then
+    echo "missing Unity host adapter: $file" >&2
+    exit 1
+  fi
+done <<< "$hosts"
+
 sources() {
-  (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './Host/Mem.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
+  (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './Host/*' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
   (cd "$root/src/Bond.Author" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Author/|')
   for f in $sv_glue; do printf 'Runtime/Sv/Glue/%s\n' "$f"; done
   for f in $gi_glue; do printf 'Runtime/SvGi/Glue/%s\n' "$f"; done
@@ -113,13 +125,14 @@ if [ "$mode" = sync ]; then
     mkdir -p "$dest/$area"
   done
   if [ ! "$dest" -ef "$root/packages/com.bond.unity" ]; then
-    mkdir -p "$dest/Runtime/Core/Host"
-    cp "$root/packages/com.bond.unity/Runtime/Core/Host/Mem.cs" "$dest/Runtime/Core/Host/Mem.cs"
+    while IFS= read -r file; do
+      mkdir -p "$dest/$(dirname "$file")"
+      cp "$root/packages/com.bond.unity/$file" "$dest/$file"
+    done <<< "$hosts"
   fi
   expected=$(printf '%s\n' "$wanted" | sums)
-  expected_files=$(cut -c 67- <<< "$expected")
-  unity_files | while read -r present; do
-    case "$present" in Runtime/Core/Host/Mem.cs) continue ;; esac
+  expected_files=$(printf '%s\n' "$hosts" "$(cut -c 67- <<< "$expected")")
+  unity_files | while IFS= read -r present; do
     if ! grep -qxF "$present" <<< "$expected_files"; then
       echo "stale file: $present; review and remove it and its meta before syncing" >&2
       exit 1
@@ -161,7 +174,7 @@ done < "$dest/SHA256SUMS"
 extras=$(
   {
     unity_files
-    printf '%s\n' Runtime/Core/Host/Mem.cs
+    printf '%s\n' "$hosts"
     cut -c 67- "$dest/SHA256SUMS" | sort
   } | sort | uniq -u
 )
@@ -171,5 +184,5 @@ if [ -n "$extras" ]; then
   exit 1
 fi
 
-"$python" "$root/eng/unity-assets.py" "$mode" "$dest"
+"$python" -B "$root/eng/unity-assets.py" "$mode" "$dest"
 echo "unity-sync check passed ($(wc -l < "$dest/SHA256SUMS") files matched)"

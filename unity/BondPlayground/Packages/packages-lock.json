@@ -64,7 +64,7 @@
       "hash": "34d462dd18e4946aa2af2b676ef7a91738e3c1c9"
     },
     "com.tl.unity": {
-      "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#7cfd2a2bb8de1cf59fb938db4d33bf094ff51b9b",
+      "version": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#7cfd2a2bb8de1cf59fb938db4d33bf094ff51b9b",
       "depth": 0,
       "source": "git",
       "dependencies": {

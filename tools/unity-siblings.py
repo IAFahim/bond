@@ -1,7 +1,13 @@
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(root / "eng"))
+from unity_versions import check_source_version
 
 parser = argparse.ArgumentParser(description="Resolve BondPlayground packages from sibling source checkouts")
 parser.add_argument("--check", action="store_true", help="validate packages and source references without writing")
@@ -11,7 +17,6 @@ parser.add_argument("--scene", action="store_true", help="include SA scene anima
 parser.add_argument("--inbetween", action="store_true", help="include SA scene animation and inbetween packages")
 args = parser.parse_args()
 
-root = Path(__file__).resolve().parents[1]
 manifest = root / "unity/BondPlayground/Packages/manifest.json"
 project = json.loads(manifest.read_text())
 sa = args.sa_root or root.parent / "sa"
@@ -35,7 +40,9 @@ if args.inbetween:
 
 provided = set()
 for folder in packages:
-    name = json.loads((folder / "package.json").read_text())["name"]
+    package = json.loads((folder / "package.json").read_text())
+    name = package["name"]
+    check_source_version(name, package["version"])
     if folder.parent.name == "packs":
         expected = "com.tl.pack." + folder.name.lower()
     else:

@@ -11,7 +11,7 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 
 ### Combined sibling checkouts
 
-Use the source packages that provide the `Gi`, `Tl.Core`, `SA.Motion` and `SA.Animation` assembly definitions. Keep the Motion and Influence packs at the same revision as the Tl runtime. Bond's optional bridges still activate through package version defines.
+Install `com.gi.entities` 0.2.1 or later for the Gi bridges and `com.sa.motion.unity` 0.1.4 or later for the SA bridges. These versions supply the `Gi`, `SA.Motion` and `SA.Animation` source assemblies. When a package is absent or below its minimum, Unity skips its optional bridges and tests. Tl provides `Tl.Core`. Keep the Motion and Influence packs at the same revision as the Tl runtime. Bond's optional bridges still activate through package version defines.
 
 From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbetween` to validate the full local package layout and assembly names. Run it without `--check` to point BondPlayground at sibling sources. The base command selects Gi, Tl, both packs and SA motion. Add `--scene` for the character bridge and its EditMode tests, `--inbetween` for that bridge plus animation interpolation, and `--ui` for both UI packages. Keep local manifest and lock changes out of commits.
 
@@ -809,6 +809,6 @@ bash tools/sync-unity.sh          # refresh shared sources, assembly settings an
 bash tools/sync-unity.sh --check  # verify the mirror and asset identities without writing
 ```
 
-Edit shared code under `src/`. The two `Host/Mem.cs` files implement the memory operations for .NET and Unity. The Unity adapter uses persistent allocations from Unity Collections. The sync script lists each shared bridge and Elements file explicitly. ECS systems, editor scripts, generated Lego tables and Unity tests live outside those mirrored directories. The script preserves existing GUIDs using `eng/unity-guids.txt` and derives new GUIDs from package paths. Review stale assets before removing them together with their metadata.
+Edit shared code under `src/`. The two `Host/Mem.cs` files implement the memory operations for .NET and Unity. The Unity adapter uses persistent allocations from Unity Collections. The sync script lists each shared bridge and Elements file explicitly. ECS systems, editor scripts, generated Lego tables and Unity tests live outside those mirrored directories. For each file in `src/Bond.Core/Host/`, maintain a matching path below `Runtime/Core/Host/`. Sync checks adapter names and keeps each host's implementation separate. Import new assets once in Unity, commit the generated metadata, and record their GUIDs in `eng/unity-guids.txt`. Review stale assets before removing them together with their metadata.
 
 `SOURCE_COMMIT` holds the last commit that touched the copied sources. It gets a `-dirty` suffix when the sources have uncommitted changes.

@@ -11,6 +11,8 @@ a32f54a7686311a0eb027335304b9a0a Runtime/Core
 e065825fb2bee06748100dc9177b4317 Runtime/Core/Bond.Core.asmdef
 f770b16c42bfd47c8a81b8bd793b0df0 Runtime/Core/BondLoop.cs
 ded6ee11f2022d9b5a12f1a3a3169d0b Runtime/Core/ChunkMask.cs
+42bf7c54d7bdc5a57632b44bc1de31b9 Runtime/Core/Host
+ab1b0f8cf89136d161e49ca7ca8314bc Runtime/Core/Host/Mem.cs
 1c5181741716f36b7bb45ac15a4c1869 Runtime/Core/HostPorts.cs
 9ad70b11702a9cc5a90a50a6395e932f Runtime/Core/Journal.cs
 84396f06bccde317683a876372dc05b0 Runtime/Core/Ledger.cs
