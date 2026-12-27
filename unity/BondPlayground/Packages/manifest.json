@@ -5,7 +5,6 @@
     "com.sa.motion.unity": "https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#60a4e711723cb83513c0a67bc76d367e11c40229",
     "com.sv.engine": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#fd0a6621250456a6fefaf69c25bd94bead52e715",
     "com.sv.unity.v4": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#fd0a6621250456a6fefaf69c25bd94bead52e715",
-    "com.tl.pack.influence": "https://github.com/IAFahim/tl.git?path=/packs/Influence#4a941af2f6945199c00b9a1d1cd52fcecee83600",
     "com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#4a941af2f6945199c00b9a1d1cd52fcecee83600",
     "com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#4a941af2f6945199c00b9a1d1cd52fcecee83600",
     "com.unity.ide.rider": "3.1.1",
