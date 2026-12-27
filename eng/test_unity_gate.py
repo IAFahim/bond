@@ -69,7 +69,10 @@ class NeedleEvidenceTests(unittest.TestCase):
                 gate.evidence(phase, self.report(phase, []), "bridge")
             with self.assertRaisesRegex(ValueError, "missing passing Needle cases"):
                 gate.evidence(phase, self.report(phase, ["UnrelatedTest"]), "bridge")
-        gate.evidence("EditMode", self.report("EditMode", ["RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv"]), "bridge")
+        recorded = ["RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv"]
+        with self.assertRaisesRegex(ValueError, "ThePlayerSchemaHasEverySpokenVerbAndNoRuleTools"):
+            gate.evidence("EditMode", self.report("EditMode", recorded), "bridge")
+        gate.evidence("EditMode", self.report("EditMode", recorded + ["ThePlayerSchemaHasEverySpokenVerbAndNoRuleTools"]), "bridge")
 
     def test_bridge_refuses_unexpected_ignores_and_failed_words_cases(self):
         self.install(True)

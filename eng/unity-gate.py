@@ -101,7 +101,7 @@ def needle_mode(requested, deps):
 
 def check_needle_cases(phase, suite, mode):
     if phase == "EditMode":
-        required = {"RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv"}
+        required = {"RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv", "ThePlayerSchemaHasEverySpokenVerbAndNoRuleTools"}
     else:
         required = {"RecordedNeedleReplySurvivesBufferReuseAndHitsTheNamedUnit"}
         if mode == "words":
