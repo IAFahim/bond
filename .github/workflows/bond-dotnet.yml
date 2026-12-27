@@ -73,6 +73,9 @@ jobs:
       - name: bond-verify integration
         shell: bash
         run: bash bond/eng/bond-verify.sh integration
+      - name: Run all five real Needle model tests on the measured AVX2 tier
+        shell: bash
+        run: bash bond/eng/needle-model.sh
       - name: The generated Unity Lego code matches packs/lego and sv's Lego pack
         shell: bash
         run: |

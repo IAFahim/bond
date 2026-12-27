@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -45,13 +44,11 @@ namespace Bond.Integration.Tests
         static readonly string[] DesignCast = { "orc boss", "goblin" };
         static readonly string[] UnityCast = { "dummy", "rifleman", "beast", "shielded", "vampire", "thorny", "phoenix", "tank" };
 
-        [Fact]
+        [NeedleModelFact]
+        [Trait("Category", "NeedleModel")]
         public void NamesTheSentenceSaysCorrectMyTargetAndNeverFlipARightCall()
         {
-            string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));
-            if (!File.Exists(model)) { output.WriteLine("needle3.cact not found at " + model + "; not run"); return; }
-
-            using var m = Model.Open(model);
+            using var m = Model.Open(NeedleModelFactAttribute.ModelPath);
             var design = Measure(m, "design set (the sentences #11 and #12 were found with)", DesignSet, DesignCast);
             var heldOut = Measure(m, "held-out set (the Unity cast, with traps)", HeldOutSet, UnityCast);
 
