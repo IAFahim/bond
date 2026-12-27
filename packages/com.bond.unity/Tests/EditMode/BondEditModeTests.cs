@@ -8,7 +8,10 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
+using Builder = Bond.Unity.Editor.BondPlaygroundBuilder;
 
 namespace Bond.Unity.Tests.EditMode
 {
@@ -304,21 +307,47 @@ namespace Bond.Unity.Tests.EditMode
         [Test]
         public void BuildBatchAssetsExistAndAreValid()
         {
-            if (!File.Exists(Bond.Unity.Editor.BondPlaygroundBuilder.ScenePath))
+            string guid = AssetDatabase.CreateFolder("Assets", "BondBuild_" + Guid.NewGuid().ToString("N"));
+            Assert.That(guid, Is.Not.Empty);
+            string folder = AssetDatabase.GUIDToAssetPath(guid);
+            string InFolder(string path) => folder + "/" + Path.GetFileName(path);
+            string path = InFolder(Builder.ScenePath);
+            var previous = SceneManager.GetActiveScene();
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            try
             {
-                Bond.Unity.Editor.BondPlaygroundBuilder.BuildBatch();
-            }
+                Builder.BuildScene(path, scene);
+                Assert.That(EditorSceneManager.CloseScene(scene, true), Is.True);
+                scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+                var cfg = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(InFolder(Builder.ConfigPath));
+                var presets = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(InFolder(Builder.PresetsPath));
+                var timeline = AssetDatabase.LoadAssetAtPath<UnityEngine.Timeline.TimelineAsset>(InFolder(Builder.TimelinePath));
+                Assert.That(cfg, Is.Not.Null);
+                Assert.That(cfg.Settings.UnitCount, Is.EqualTo(ArenaSettings.Default().UnitCount));
+                Assert.That(presets, Is.Not.Null);
+                Assert.That(timeline, Is.Not.Null);
+                if (Type.GetType("Bond.Unity.Timeline.Editor.BondShowcaseTimelineBuilder, Bond.Unity.Timeline.Editor") != null)
+                    Assert.That(timeline.outputTrackCount, Is.GreaterThan(0));
+                Assert.That(presets.Presets.Count, Is.EqualTo(6));
+                Assert.That(presets.TryFindById("loop_trap_demo", out var loopPreset), Is.True);
+                Assert.That(loopPreset.ConfidenceBp, Is.LessThan(10000));
+                Assert.That(File.Exists(path), Is.True);
 
-            var cfg = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(Bond.Unity.Editor.BondPlaygroundBuilder.ConfigPath);
-            var presets = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(Bond.Unity.Editor.BondPlaygroundBuilder.PresetsPath);
-            var timeline = AssetDatabase.LoadAssetAtPath<UnityEngine.Timeline.TimelineAsset>(Bond.Unity.Editor.BondPlaygroundBuilder.TimelinePath);
-            Assert.That(cfg, Is.Not.Null);
-            Assert.That(presets, Is.Not.Null);
-            Assert.That(timeline, Is.Not.Null);
-            Assert.That(presets.Presets.Count, Is.EqualTo(6));
-            Assert.That(presets.TryFindById("loop_trap_demo", out var loopPreset), Is.True);
-            Assert.That(loopPreset.ConfidenceBp, Is.LessThan(10000));
-            Assert.That(File.Exists(Bond.Unity.Editor.BondPlaygroundBuilder.ScenePath), Is.True);
+                var rig = Array.Find(scene.GetRootGameObjects(), root => root.TryGetComponent<BondLockstepController>(out _));
+                Assert.That(rig, Is.Not.Null);
+                var controller = rig.GetComponent<BondLockstepController>();
+                Assert.That(controller.Config, Is.SameAs(cfg));
+                Assert.That(controller.Presets, Is.SameAs(presets));
+                Assert.That(controller.Director.playableAsset, Is.SameAs(timeline));
+            }
+            finally
+            {
+                SceneManager.SetActiveScene(previous);
+                if (scene.IsValid() && scene.isLoaded)
+                    EditorSceneManager.CloseScene(scene, true);
+                if (AssetDatabase.GUIDToAssetPath(guid) == folder)
+                    Assert.That(AssetDatabase.DeleteAsset(folder), Is.True, folder);
+            }
         }
     }
 }
