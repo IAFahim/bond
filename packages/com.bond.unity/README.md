@@ -249,6 +249,7 @@ What to know:
   to change.
 - While the playground runs, every tl timeline in that world follows its clock: pause, speed, *Rewind* and *Back*
   move them all. When it ends, tl runs on its own clock again and the objects are back where they were.
+- Scene rewind restores Motion's transform and resting spin only for the bound objects. It validates each surviving Bond Unit against the original unit and entity before restoring. A replacement cannot inherit that binding. Playback, the simulation clock, pending commands and generated track effects still belong to the whole world. For independent playback, keep the unrelated players in another host-owned ECS world.
 - The playground waits for SubScenes that are still loading. One that loads later joins after *Reset*.
 - A rewind cannot go back past a moment when an object with a timeline was loaded or removed. The trace says so, and
   nothing moves.

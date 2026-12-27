@@ -586,6 +586,87 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Check(false, 0f);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ChangingThePrincipalBeforeCancelLeavesTheNewOwnersPoseAndQueueUntouched(bool remove)
+        {
+            var settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            var manager = stage.Entities;
+            using var units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            var actor = units.GetSingletonEntity();
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            timelines.Capture(1);
+            timelines.Capture(2);
+            Assert.That(timelines.PrepareRestore(1), Is.True);
+            if (remove) manager.RemoveComponent<BondUnit>(actor);
+            else manager.SetComponentData(actor, new BondUnit { Index = Beast + 1 });
+            manager.SetComponentData(actor, LocalTransform.FromPosition(0f, 0f, 27f));
+            manager.AddComponent<Disabled>(actor);
+            var queue = manager.GetBuffer<TimelineRequest>(actor);
+            queue.Add(TimelineRequest.StopAll(-1));
+            int requested = queue.Length;
+
+            void Check()
+            {
+                Assert.That(Z(stage, actor), Is.EqualTo(27f));
+                Assert.That(manager.HasComponent<Disabled>(actor), Is.True);
+                Assert.That(manager.GetBuffer<TimelineRequest>(actor, true).Length, Is.EqualTo(requested));
+                Assert.That(manager.HasComponent<BondUnit>(actor), Is.EqualTo(!remove));
+                if (!remove) Assert.That(manager.GetComponentData<BondUnit>(actor).Index, Is.EqualTo(Beast + 1));
+            }
+
+            timelines.CancelRestore();
+            Check();
+            Assert.That(timelines.CanRestore(1), Is.False);
+            Assert.That(timelines.PrepareRestore(1), Is.False);
+            Assert.That(timelines.Restore(2), Is.False);
+            Check();
+            timelines.Dispose();
+            Check();
+        }
+
+        [Test]
+        public void ReplacingTheOnlyBoundPlayerProtectsTheReplacementAndAnExistingObserverEvenAtClose()
+        {
+            var settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            var manager = stage.Entities;
+            using var units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            var original = units.GetSingletonEntity();
+            var observer = manager.Instantiate(original);
+            manager.RemoveComponent<BondUnit>(observer);
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            timelines.Capture(1);
+            manager.DestroyEntity(original);
+            var replacement = manager.Instantiate(observer);
+            manager.AddComponentData(replacement, new BondUnit { Index = Beast });
+            Assert.That(replacement, Is.Not.EqualTo(original));
+            manager.SetComponentData(replacement, LocalTransform.FromPosition(0f, 0f, 57f));
+            manager.SetComponentData(observer, LocalTransform.FromPosition(0f, 0f, 19f));
+            manager.GetBuffer<TimelineRequest>(replacement).Add(TimelineRequest.StopAll(-1));
+            manager.GetBuffer<TimelineRequest>(observer).Add(TimelineRequest.StopAll(-1));
+            int pending = manager.GetBuffer<TimelineRequest>(replacement, true).Length;
+            ulong tick = timelines.Clock.Tick;
+
+            void Check()
+            {
+                Assert.That(Z(stage, replacement), Is.EqualTo(57f));
+                Assert.That(Z(stage, observer), Is.EqualTo(19f));
+                Assert.That(manager.GetBuffer<TimelineRequest>(replacement, true).Length, Is.EqualTo(pending));
+                Assert.That(manager.GetBuffer<TimelineRequest>(observer, true).Length, Is.EqualTo(pending));
+                Assert.That(timelines.Clock.Tick, Is.EqualTo(tick));
+            }
+
+            Assert.That(timelines.PrepareRestore(1), Is.False);
+            Assert.That(timelines.Restore(1), Is.False);
+            Check();
+            timelines.Dispose();
+            Check();
+        }
+
         [Test]
         public void ReplacingABoundPlayerWithoutChangingTheCountRefusesRewind()
         {

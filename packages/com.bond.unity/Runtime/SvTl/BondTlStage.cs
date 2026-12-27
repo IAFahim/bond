@@ -52,6 +52,7 @@ namespace Bond.Unity.Sv.Tl
         readonly EntityQuery visible;
         readonly EntityQuery library;
         readonly EntityQuery players;
+        readonly TimelineCompanionOwners companions;
         readonly BondTlHistory history;
         readonly BondTlHistory spare = new BondTlHistory(1);
         readonly BondTlHistory before = new BondTlHistory(1);
@@ -90,13 +91,16 @@ namespace Bond.Unity.Sv.Tl
             int window = Math.Max(8, historyFrames);
             history = new BondTlHistory(window);
             frames = new Frame[window];
+            var owned = new List<Entity>(bound.Count);
             foreach ((int unit, Entity entity) in bound)
             {
+                owned.Add(entity);
                 var actor = new Actor { Slot = (uint)unitSlots[unit], Entity = entity };
                 actorOfUnit.Add(unit, actor);
                 actorOfSlot.Add(actor.Slot, actor);
                 actors.Add(actor);
             }
+            companions = new TimelineCompanionOwners(manager, owned);
             uint rate = NameClips();
             foreach (Actor actor in actors) actor.PlayingCount = Collect(actor, ref actor.Playing);
             start.Generation = Generation;
@@ -223,11 +227,38 @@ namespace Bond.Unity.Sv.Tl
 
         bool SameObjects(in Frame then) =>
             then.Generation == Generation && then.Objects == players.CalculateEntityCountWithoutFiltering() &&
-            then.Visible.PlayersExist(manager);
+            then.Visible.PlayersExist(manager) && BindingsUnchanged();
+
+        bool BindingsUnchanged()
+        {
+            bool missing = false;
+            foreach (var pair in actorOfUnit)
+            {
+                Entity player = pair.Value.Entity;
+                if (!manager.Exists(player))
+                {
+                    missing = true;
+                    continue;
+                }
+                if (!manager.HasComponent<BondUnit>(player) || manager.GetComponentData<BondUnit>(player).Index != pair.Key)
+                    return false;
+            }
+            if (!missing) return true;
+            using var units = manager.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<BondUnit>() },
+                Options = EntityQueryOptions.IncludeDisabledEntities
+            });
+            using NativeArray<BondUnit> current = units.ToComponentDataArray<BondUnit>(Allocator.Temp);
+            foreach (var unit in current)
+                if (actorOfUnit.TryGetValue(unit.Index, out Actor original) && !manager.Exists(original.Entity))
+                    return false;
+            return true;
+        }
 
         public bool Restore(uint frame)
         {
-            if (!CanRestore(frame) || !history.Restore(manager, frame)) return false;
+            if (!CanRestore(frame) || !history.Restore(manager, frame, companions)) return false;
             Load(in frames[frame % (uint)frames.Length]);
             return true;
         }
@@ -244,7 +275,7 @@ namespace Bond.Unity.Sv.Tl
 
         public void CancelRestore()
         {
-            if (before.Restore(manager, 0)) Load(in undo);
+            if (SameObjects(in undo) && before.Restore(manager, 0, companions)) Load(in undo);
         }
 
         public void BeginReplay()
@@ -467,8 +498,11 @@ namespace Bond.Unity.Sv.Tl
             if (disposed) return;
             BondTlStageGuard.Leave(World, guard);
             manager.CompleteAllTrackedJobs();
-            if (start.Generation != Generation || !spare.Restore(manager, 0)) StopWhatWasAsked();
-            start.Visible.Restore(manager);
+            if (BindingsUnchanged())
+            {
+                if (start.Generation != Generation || !spare.Restore(manager, 0, companions)) StopWhatWasAsked();
+                start.Visible.Restore(manager);
+            }
             Clock.Release();
             Free();
         }
