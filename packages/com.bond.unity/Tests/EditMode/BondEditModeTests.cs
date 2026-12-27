@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Reflection;
 using System.Text;
 using Bond;
 using Bond.Author;
@@ -307,18 +308,36 @@ namespace Bond.Unity.Tests.EditMode
         [Test]
         public void BuildBatchAssetsExistAndAreValid()
         {
+            var previous = SceneManager.GetActiveScene();
+            var dirty = previous.isDirty;
+            var roots = previous.GetRootGameObjects();
+            int sceneCount = SceneManager.sceneCount;
             string guid = AssetDatabase.CreateFolder("Assets", "BondBuild_" + Guid.NewGuid().ToString("N"));
             Assert.That(guid, Is.Not.Empty);
             string folder = AssetDatabase.GUIDToAssetPath(guid);
             string InFolder(string path) => folder + "/" + Path.GetFileName(path);
             string path = InFolder(Builder.ScenePath);
-            var previous = SceneManager.GetActiveScene();
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            Scene OpenScratchScene()
+            {
+                var opened = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+                Assert.That(opened.IsValid() && opened.isLoaded, Is.True);
+                Assert.That(opened.path, Is.EqualTo(path));
+                return opened;
+            }
+
+            Scene scene = default;
             try
             {
+                var createSceneAsset = typeof(EditorSceneManager).GetMethod("CreateSceneAsset",
+                    BindingFlags.Static | BindingFlags.NonPublic, null, new[] { typeof(string), typeof(bool) }, null);
+                Assert.That(createSceneAsset, Is.Not.Null);
+                Assert.That(createSceneAsset.Invoke(null, new object[] { path, false }), Is.True, path);
+                AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+                scene = OpenScratchScene();
+                Assert.That(scene.rootCount, Is.Zero);
                 Builder.BuildScene(path, scene);
                 Assert.That(EditorSceneManager.CloseScene(scene, true), Is.True);
-                scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+                scene = OpenScratchScene();
                 var cfg = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(InFolder(Builder.ConfigPath));
                 var presets = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(InFolder(Builder.PresetsPath));
                 var timeline = AssetDatabase.LoadAssetAtPath<UnityEngine.Timeline.TimelineAsset>(InFolder(Builder.TimelinePath));
@@ -342,12 +361,19 @@ namespace Bond.Unity.Tests.EditMode
             }
             finally
             {
-                SceneManager.SetActiveScene(previous);
+                if (SceneManager.GetActiveScene() != previous)
+                    SceneManager.SetActiveScene(previous);
                 if (scene.IsValid() && scene.isLoaded)
                     EditorSceneManager.CloseScene(scene, true);
                 if (AssetDatabase.GUIDToAssetPath(guid) == folder)
                     Assert.That(AssetDatabase.DeleteAsset(folder), Is.True, folder);
             }
+
+            Assert.That(AssetDatabase.IsValidFolder(folder), Is.False);
+            Assert.That(SceneManager.sceneCount, Is.EqualTo(sceneCount));
+            Assert.That(SceneManager.GetActiveScene(), Is.EqualTo(previous));
+            Assert.That(previous.isDirty, Is.EqualTo(dirty));
+            Assert.That(previous.GetRootGameObjects(), Is.EqualTo(roots));
         }
     }
 }
