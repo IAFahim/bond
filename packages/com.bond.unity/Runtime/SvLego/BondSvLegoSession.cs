@@ -105,6 +105,8 @@ namespace Bond.Unity.SvLego
             if (Settings.PhysicsStage != null && !TryAttach(names, PyBridge, "Create", new object[] { unitSlots, unitX, unitY, history, Settings.PhysicsStage }))
                 Driver.Note("no py physics: the Physics Stage is set, but the py bridge did not start (is com.iafahim.py installed?)");
             bodies = Driver.FindBridge<IBondBodyPlaces>();
+            if (sceneWorld != null && Settings.PhysicsStage == null)
+                Driver.ListenToScene(unitSlots);
             if (sceneWorld != null)
                 TryAttach(names, "Bond.Unity.Sv.SaScene.BondSvSaSceneBridge, Bond.Unity.Sv.SaScene", "CreateForScene", new object[] { sceneWorld, unitSlots, history, Driver.Bridges, (Action<string>)Driver.Note });
             UseSceneMotions(Driver.FindBridge<IBondSceneMotions>());

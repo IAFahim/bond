@@ -9,6 +9,39 @@ namespace Bond.Tests
 {
     static class ExportTests
     {
+        public static void ScenePhysicsRules()
+        {
+            T.Begin(nameof(ScenePhysicsRules));
+            var names = new GeneratedRuleNames();
+            using var pack = new BondGeneratedTables();
+            var listeners = Reactors.Create(8, 8);
+            try
+            {
+                foreach (var (phrase, kind) in new[]
+                {
+                    ("trigger Pad entered", EdgeKind.TriggerEnter),
+                    ("touch Ground starts", EdgeKind.ContactEnter),
+                    ("trigger Pad left", EdgeKind.TriggerLeave),
+                    ("touch Ground ends", EdgeKind.ContactLeave)
+                })
+                {
+                    string sentence = "WHEN " + phrase + " THEN boost_power 30 for 120 frames";
+                    T.Check(RuleText.Parse(Encoding.UTF8.GetBytes(sentence), ref names, out ReactorDef rule).Ok, sentence);
+                    T.Equal(kind, rule.Edge, phrase);
+                    T.Equal(0u, rule.EdgeId, phrase);
+                    T.Equal(Reason.None, BondLoop.CheckEffect(ref pack.Tables, ref rule.E0), phrase);
+                    T.Check(!listeners.Listens(kind, 0), "the other transition with the same id cannot arm this one");
+                    int index = listeners.Define(ref rule);
+                    T.Check(index >= 0 && listeners.Arm(index, (uint)(index + 1)), "arm " + phrase);
+                    T.Check(listeners.Listens(kind, 0) && !listeners.Listens(kind, 1), "only the named surface");
+                }
+            }
+            finally
+            {
+                listeners.Dispose();
+            }
+        }
+
         public static void PlaygroundRule()
         {
             T.Begin(nameof(PlaygroundRule));

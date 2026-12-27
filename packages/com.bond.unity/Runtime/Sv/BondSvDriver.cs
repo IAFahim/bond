@@ -14,6 +14,12 @@ namespace Bond.Unity.Sv
         void AfterStep();
     }
 
+    public interface IBondSceneReactions
+    {
+        bool Listening { get; }
+        void React(int unit, EdgeKind kind, ushort id, int otherUnit);
+    }
+
     public interface IBondHostBridge : IHostBridge
     {
     }
@@ -35,7 +41,7 @@ namespace Bond.Unity.Sv
         public string Text;
     }
 
-    public sealed class BondSvDriver<TKernels, THost> : BondDriver<TKernels, THost>, IBondSvDriver
+    public sealed class BondSvDriver<TKernels, THost> : BondDriver<TKernels, THost>, IBondSvDriver, IBondSceneReactions
         where TKernels : struct, IPackKernels
         where THost : struct, IHostOpHandler
     {
@@ -43,6 +49,21 @@ namespace Bond.Unity.Sv
 
         public float StepsPerSecond = 30f;
         public bool Paused;
+
+        int[] sceneSlots;
+
+        public void ListenToScene(int[] unitSlots) => sceneSlots = unitSlots;
+
+        bool IBondSceneReactions.Listening => sceneSlots != null && !Paused && !IsDisposed;
+
+        void IBondSceneReactions.React(int unit, EdgeKind kind, ushort id, int otherUnit)
+        {
+            if (sceneSlots != null && (uint)unit < (uint)sceneSlots.Length && !Paused && !IsDisposed)
+            {
+                uint other = (uint)otherUnit < (uint)sceneSlots.Length ? (uint)sceneSlots[otherUnit] : BondIds.NoSlot;
+                InjectSceneEdge(new Edge(kind, id, (uint)sceneSlots[unit], other));
+            }
+        }
 
         public long FiresTotal => Bond.Stats.Fires;
 
