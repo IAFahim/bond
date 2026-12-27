@@ -84,4 +84,4 @@ is not rewound here.
 | Gi Profile | `World/Influence Profile`: Pull, Crowding, Steer = Pull - Crowding, and a Gradient binding on Steer | the space the others share |
 
 These need a programmer: what a follower does with the slope (`BondFollowSystem` in the bond Unity package), and
-the Influence clips themselves (tl's `packs/Influence`).
+the Influence clips themselves (`Runtime/InfluenceClips` in the bond Unity package).

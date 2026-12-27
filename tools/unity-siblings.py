@@ -26,7 +26,6 @@ tl = root.parent / "tl"
 packages = [
     root.parent / "grid-influence/unity/com.gi.entities",
     tl / "unity/com.tl.unity",
-    tl / "packs/Influence",
     tl / "packs/Motion",
     sa / "packages/com.sa.motion.unity",
 ]
@@ -56,7 +55,9 @@ for folder in packages:
     project["dependencies"][name] = location
     print(name, location)
 
-for asmdef in (root / "packages/com.bond.unity").rglob("*.asmdef"):
+own = list((root / "packages/com.bond.unity").rglob("*.asmdef"))
+provided.update(json.loads(asmdef.read_text())["name"] for asmdef in own)
+for asmdef in own:
     for reference in json.loads(asmdef.read_text())["references"]:
         if reference == "SA.Runtime" and not (args.scene or args.inbetween):
             continue

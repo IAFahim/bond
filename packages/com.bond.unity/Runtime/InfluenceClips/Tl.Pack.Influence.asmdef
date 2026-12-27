@@ -1,0 +1,16 @@
+{
+  "name": "Tl.Pack.Influence",
+  "rootNamespace": "Tl.Pack.Influence",
+  "references": ["Tl.Core", "Tl.Unity", "Unity.Burst", "Unity.Collections", "Unity.Entities"],
+  "allowUnsafeCode": true,
+  "autoReferenced": true,
+  "defineConstraints": ["TL_PACK_UNITY"],
+  "versionDefines": [
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "TL_PACK_UNITY"
+    }
+  ],
+  "noEngineReferences": false
+}
