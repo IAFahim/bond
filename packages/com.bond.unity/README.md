@@ -213,13 +213,13 @@ bond repo; a rule row that does not build stops it with the row and the reason.
 
 ## Trigger and touch rules on scene bodies
 
-Use the py package with the #166 Entities adapter (both `PyTriggerEvent` and `PyContactEvent`). In the Sv Lego playground turn **Use Ecs** on and clear **Physics Stage** on its World Settings. A stage asset selects the private stage instead.
+Use the py package with its Entities adapter. The scene bridge reads the physics world from the same SubScene as the bodies. In the Sv Lego playground turn **Use Ecs** on and clear **Physics Stage** on its World Settings. A stage asset selects the private stage instead.
 
 1. In the SubScene add one **py World** with a **py World Settings** asset. Give your moving object a **py Body** with a dynamic body asset and a **Bond Unit**. Pick the playground's World Settings and the cast member that receives the effect.
 2. On a second **py Body** add **Bond Py Surface**. For a pad set the body asset's Response to **Raise Trigger Events** and Rule Name to `Pad`. For solid ground use **Collide Raise Events** and `Ground`. The baker checks the name against the Lego rule table for that response.
 3. Press Play. Arm `WHEN trigger Pad entered THEN boost_power 50 for 120 frames` or `WHEN touch Ground starts THEN boost_power 30 for 120 frames` before the unit reaches the surface. Move the unit through the pad or onto the ground, then watch that unit's Power. Use `left` or `ends` for the opposite transition.
 
-The fixed-step reader consumes the surface's py buffers once per physics tick. Only a live py body with a Bond Unit on the same entity can receive an edge. Removing the binding or destroying the unit discards subsequent transitions for it. Fixed steps between Bond frames feed the next observation together. A paused driver ignores new transitions. Rewind replays recorded inputs in Bond and sv while the scene keeps its own clock and positions. Physics verbs and private stage snapshots still require a Physics Stage.
+After py finishes each fixed step, Bond reads that world's trigger and contact transitions once. Only a live py body with a Bond Unit on the same entity can receive an edge. A leave goes to the unit that received the enter only while the same bodies, unit and rule are still bound. Removing a binding, changing the unit or recycling a physics body discards the old leave. Fixed steps between Bond frames feed the next observation together. A paused driver ignores new transitions. Rewind replays recorded inputs in Bond and sv while the scene keeps its own clock and positions. Physics verbs and private stage snapshots still require a Physics Stage.
 
 ## Rules play your own timelines
 

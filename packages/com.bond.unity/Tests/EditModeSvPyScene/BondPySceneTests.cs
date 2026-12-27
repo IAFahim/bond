@@ -31,7 +31,6 @@ namespace Bond.Unity.SvPySceneTests
         SystemHandle bootstrap;
         SystemHandle spawn;
         SystemHandle step;
-        SystemHandle publish;
         SystemHandle react;
         double elapsed;
 
@@ -91,7 +90,6 @@ namespace Bond.Unity.SvPySceneTests
             bootstrap = world.GetOrCreateSystem<PyWorldBootstrapSystem>();
             spawn = world.GetOrCreateSystem<PyBodySpawnSystem>();
             step = world.GetOrCreateSystem<PyStepSystem>();
-            publish = world.GetOrCreateSystem<PyTriggerEventSystem>();
             react = world.GetOrCreateSystem<BondPySceneSystem>();
             session.Step();
         }
@@ -123,7 +121,6 @@ namespace Bond.Unity.SvPySceneTests
             bootstrap.Update(world.Unmanaged);
             spawn.Update(world.Unmanaged);
             step.Update(world.Unmanaged);
-            publish.Update(world.Unmanaged);
             react.Update(world.Unmanaged);
             world.EntityManager.CompleteAllTrackedJobs();
         }
@@ -229,6 +226,30 @@ namespace Bond.Unity.SvPySceneTests
             MoveSurface(0);
             Physics();
             Expect();
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void RebindingAUnitDuringContactCannotDeliverAnOldLeaveToTheNewUnit(bool trigger)
+        {
+            Bake(trigger);
+            Physics();
+            MoveSurface(3.99f);
+            Physics();
+            react.Update(world.Unmanaged);
+            Expect(trigger ? EdgeKind.TriggerEnter : EdgeKind.ContactEnter);
+            var manager = world.EntityManager;
+            manager.SetComponentData(unit, new BondUnit { Index = 2 });
+            MoveSurface(0);
+            Physics();
+            Expect();
+            manager.SetComponentData(unit, new BondUnit { Index = 1 });
+            MoveSurface(3.99f);
+            Physics();
+            Expect(trigger ? EdgeKind.TriggerEnter : EdgeKind.ContactEnter);
+            MoveSurface(0);
+            Physics();
+            Expect(trigger ? EdgeKind.TriggerLeave : EdgeKind.ContactLeave);
         }
 
         [Test]
