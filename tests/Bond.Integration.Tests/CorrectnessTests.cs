@@ -315,6 +315,50 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void ThrowingCommitKeepsWaitingInputsUntilReplayFinishes()
+        {
+            var (_, pack) = TestArenaHelper.LoadLegoPack();
+            using var tables = new BondGeneratedTables();
+            var bond = BondLoop.Create(BondConfig.Default, tables.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                var bridge = new CountingBridge { ThrowInCommit = true };
+                driver.AddBridge(bridge);
+                uint hero = (uint)loop.Spawn(0);
+                uint foe = (uint)loop.Spawn(0);
+                for (int i = 0; i < 5; i++) driver.Tick();
+                driver.InjectInput(42, hero, foe);
+                driver.InjectInput(42, hero, hero);
+                var failure = Assert.Throws<InvalidOperationException>(() => driver.RewindAndReplay(2, 5, out _));
+                Assert.Equal("broken on purpose", failure.InnerException.Message);
+                Assert.Equal((2u, 1, 0), (bond.NextFrame, bridge.Replays, bridge.Open));
+
+                bridge.ThrowInCommit = false;
+                Assert.True(driver.RewindAndReplay(1, 5, out _), driver.RefusedBy);
+                foreach (Edge edge in driver.ObservedEdges)
+                    Assert.NotEqual(EdgeKind.Input, edge.Kind);
+                for (int frame = 5; frame <= 6; frame++)
+                {
+                    driver.Tick();
+                    var targets = new List<uint>();
+                    foreach (Edge edge in driver.ObservedEdges)
+                    {
+                        if (edge.Kind != EdgeKind.Input) continue;
+                        Assert.Equal((hero, (ushort)42), (edge.Slot, edge.Id));
+                        targets.Add(edge.Other);
+                    }
+                    Assert.Equal(frame == 5 ? new[] { hero, foe } : Array.Empty<uint>(), targets);
+                }
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        [Fact]
         public void BorrowedGiPreparesTheOwnersWorldBeforeSvOrBondRewinds()
         {
             using var owner = new BorrowedGiHistory(Gi.World.New(), 16);
