@@ -100,7 +100,7 @@ namespace Bond.Unity.Sv.Tl
             uint rate = NameClips();
             foreach (Actor actor in actors) actor.PlayingCount = Collect(actor, ref actor.Playing);
             start.Generation = Generation;
-            start.Visible.Capture(manager, visible);
+            start.Visible.Capture(manager, visible, this);
             spare.Capture(manager, 0);
             Clock = new BondTlClock(world.GetOrCreateSystemManaged<TlSimulationGroup>(), rate, (uint)Math.Max(1, framesPerSecond), AfterTick);
             guard = BondTlStageGuard.Watch(world, this);
@@ -221,7 +221,9 @@ namespace Bond.Unity.Sv.Tl
 
         public bool HasOtherObjects(uint frame) => !disposed && history.Has(frame) && !SameObjects(in frames[frame % (uint)frames.Length]);
 
-        bool SameObjects(in Frame then) => then.Generation == Generation && then.Objects == players.CalculateEntityCountWithoutFiltering();
+        bool SameObjects(in Frame then) =>
+            then.Generation == Generation && then.Objects == players.CalculateEntityCountWithoutFiltering() &&
+            then.Visible.PlayersExist(manager);
 
         public bool Restore(uint frame)
         {
@@ -274,7 +276,7 @@ namespace Bond.Unity.Sv.Tl
                 Array.Copy(actor.Playing, 0, into.Playing, at, actor.PlayingCount);
                 at += actor.PlayingCount;
             }
-            into.Visible.Capture(manager, visible);
+            into.Visible.Capture(manager, visible, this);
         }
 
         void Load(in Frame from)
