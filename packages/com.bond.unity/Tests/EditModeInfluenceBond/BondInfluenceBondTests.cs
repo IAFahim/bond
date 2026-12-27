@@ -62,6 +62,8 @@ namespace Bond.Influence.Playground.Tests
                     .Invoke(null, new object[] { World, new[] { root }, settings });
                 DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(World, DefaultWorldInitialization.GetAllSystems(WorldSystemFilterFlags.Default)
                     .Where(t => t == typeof(FixedStepSimulationSystemGroup) ||
+                        t == typeof(BeginFixedStepSimulationEntityCommandBufferSystem) ||
+                        t == typeof(EndFixedStepSimulationEntityCommandBufferSystem) ||
                         t.Assembly.GetName().Name.StartsWith("Tl.", StringComparison.Ordinal)).ToList());
                 World.GetExistingSystemManaged<InitializationSystemGroup>().Update();
             }
