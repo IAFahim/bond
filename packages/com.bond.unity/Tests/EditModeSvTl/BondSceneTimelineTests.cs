@@ -545,6 +545,67 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
 
         [TestCase(false)]
         [TestCase(true)]
+        public void RewindRestoresBoundVisibilityAndLeavesTheObserverAlone(bool hidden)
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            EntityManager manager = stage.Entities;
+            using EntityQuery units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            Entity beast = units.GetSingletonEntity();
+            Entity observer = manager.Instantiate(beast);
+            manager.RemoveComponent<BondUnit>(observer);
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            if (hidden) manager.AddComponent<Disabled>(beast);
+            manager.SetComponentData(beast, LocalTransform.FromPosition(0f, 0f, 3f));
+            timelines.Capture(1);
+            if (hidden) manager.RemoveComponent<Disabled>(beast);
+            else manager.AddComponent<Disabled>(beast);
+            manager.SetComponentData(beast, LocalTransform.FromPosition(0f, 0f, 7f));
+            manager.AddComponent<Disabled>(observer);
+            manager.SetComponentData(observer, LocalTransform.FromPosition(0f, 0f, 9f));
+            timelines.Capture(2);
+
+            void Check(bool disabled, float position)
+            {
+                Assert.That(manager.HasComponent<Disabled>(beast), Is.EqualTo(disabled));
+                Assert.That(Z(stage, beast), Is.EqualTo(position));
+                Assert.That(manager.HasComponent<Disabled>(observer), Is.True);
+                Assert.That(Z(stage, observer), Is.EqualTo(9f));
+            }
+
+            Assert.That(timelines.PrepareRestore(1), Is.True);
+            Check(hidden, 3f);
+            timelines.CancelRestore();
+            Check(!hidden, 7f);
+            Assert.That(timelines.Restore(1), Is.True);
+            Check(hidden, 3f);
+            Assert.That(timelines.Restore(2), Is.True);
+            Check(!hidden, 7f);
+            timelines.Dispose();
+            Check(false, 0f);
+        }
+
+        [Test]
+        public void ReplacingABoundPlayerWithoutChangingTheCountRefusesRewind()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            for (int i = 0; i < 6; i++) s.Step();
+            stage.Entities.CompleteAllTrackedJobs();
+            Entity beast = EntityOf(s, Beast);
+            Entity replacement = stage.Entities.Instantiate(beast);
+            stage.Entities.DestroyEntity(beast);
+            stage.Entities.AddComponent<Disabled>(replacement);
+            Assert.That(s.GoBack(3), Is.False);
+            Assert.That(s.Driver.RefusedBy, Does.Contain("was loaded or removed after that frame"));
+            Assert.That(stage.Entities.HasComponent<Disabled>(replacement), Is.True);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
         public void ARewindPastTheLoadingOfAnotherObjectIsRefused(bool hideOne)
         {
             BondSvLegoWorldSettings settings = Settings();
