@@ -3,8 +3,11 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.Playables;
+using UnityEngine.SceneManagement;
 using UnityEngine.Timeline;
 using UnityEngine.UIElements;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Bond.Unity.Tests.EditMode")]
 
 namespace Bond.Unity.Editor
 {
@@ -58,22 +61,29 @@ namespace Bond.Unity.Editor
                 Path.GetDirectoryName(path).Replace('\\', '/') + "/" + Path.GetFileNameWithoutExtension(path) + " Copy.unity"));
         }
 
-        static void BuildScene(string scenePath)
+        internal static void BuildScene(string scenePath, Scene scene = default)
         {
-            EnsureFolder("Assets", "BondPlayground");
+            string folder = Path.GetDirectoryName(scenePath).Replace('\\', '/');
+            string InFolder(string path) => folder + "/" + Path.GetFileName(path);
+            bool createScene = !scene.IsValid();
+            if (createScene) EnsureFolder("Assets", "BondPlayground");
 
-            LoadOrCreateConfig();
-            LoadOrCreatePresets();
-            LoadOrCreatePanelSettings();
-            EnsureUrpIfInstalled();
-            CreateOrUpdateShowcaseTimeline();
-            AssetDatabase.SaveAssets();
-
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            var config = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(ConfigPath);
-            var presets = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(PresetsPath);
-            var panelSettings = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
-            var timeline = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
+            var config = LoadOrCreateConfig(InFolder(ConfigPath));
+            var presets = LoadOrCreatePresets(InFolder(PresetsPath));
+            var panelSettings = LoadOrCreatePanelSettings(InFolder(PanelSettingsPath));
+            if (createScene) EnsureUrpIfInstalled();
+            var timeline = CreateOrUpdateShowcaseTimeline(InFolder(TimelinePath));
+            if (createScene)
+            {
+                AssetDatabase.SaveAssets();
+                scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+            }
+            else
+            {
+                AssetDatabase.SaveAssetIfDirty(timeline);
+                if (!SceneManager.SetActiveScene(scene))
+                    throw new IOException("Could not make the playground scene active.");
+            }
 
             var camGo = new GameObject("Main Camera");
             camGo.tag = "MainCamera";
@@ -97,7 +107,7 @@ namespace Bond.Unity.Editor
             if (floorRenderer != null)
             {
                 Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                string matPath = OutputFolder + "/ArenaFloorMat.mat";
+                string matPath = folder + "/ArenaFloorMat.mat";
                 var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
                 if (mat == null && lit != null)
                 {
@@ -141,32 +151,32 @@ namespace Bond.Unity.Editor
             controller.UseEcsSimulation = true;
             panel.Controller = controller;
 
-            AssetDatabase.SaveAssets();
+            if (createScene) AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene, scenePath))
                 throw new IOException("Could not save " + scenePath);
             if (scenePath == ScenePath) UpdateBuildSettingsScene(ScenePath);
-            AssetDatabase.Refresh();
+            if (createScene) AssetDatabase.Refresh();
 
             Debug.Log("BondPlaygroundBuilder: Built scene and assets OK");
         }
 
-        private static BondPlaygroundConfig LoadOrCreateConfig()
+        private static BondPlaygroundConfig LoadOrCreateConfig(string path)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(ConfigPath);
+            var existing = AssetDatabase.LoadAssetAtPath<BondPlaygroundConfig>(path);
             if (existing != null) return existing;
-            RequireMissingAsset(ConfigPath);
+            RequireMissingAsset(path);
             var created = BondPlaygroundConfig.CreateRuntimeDefault();
-            AssetDatabase.CreateAsset(created, ConfigPath);
+            AssetDatabase.CreateAsset(created, path);
             return created;
         }
 
-        private static BondPresetLibrary LoadOrCreatePresets()
+        private static BondPresetLibrary LoadOrCreatePresets(string path)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(PresetsPath);
+            var existing = AssetDatabase.LoadAssetAtPath<BondPresetLibrary>(path);
             if (existing != null) return existing;
-            RequireMissingAsset(PresetsPath);
+            RequireMissingAsset(path);
             var created = BondPresetLibrary.CreateRuntimeDefault();
-            AssetDatabase.CreateAsset(created, PresetsPath);
+            AssetDatabase.CreateAsset(created, path);
             return created;
         }
 
@@ -186,36 +196,38 @@ namespace Bond.Unity.Editor
             setup?.GetMethod("EnsureUrp")?.Invoke(null, null);
         }
 
-        public static PanelSettings LoadOrCreatePanelSettings()
+        public static PanelSettings LoadOrCreatePanelSettings() => LoadOrCreatePanelSettings(PanelSettingsPath);
+
+        static PanelSettings LoadOrCreatePanelSettings(string path)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<PanelSettings>(PanelSettingsPath);
+            var existing = AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
             if (existing != null) return existing;
-            RequireMissingAsset(PanelSettingsPath);
+            RequireMissingAsset(path);
             var ps = ScriptableObject.CreateInstance<PanelSettings>();
             ps.scaleMode = PanelScaleMode.ScaleWithScreenSize;
             ps.referenceResolution = new Vector2Int(1920, 1080);
             ps.screenMatchMode = PanelScreenMatchMode.MatchWidthOrHeight;
             ps.match = 0.5f;
-            AssetDatabase.CreateAsset(ps, PanelSettingsPath);
+            AssetDatabase.CreateAsset(ps, path);
             return ps;
         }
 
-        private static TimelineAsset CreateOrUpdateShowcaseTimeline()
+        private static TimelineAsset CreateOrUpdateShowcaseTimeline(string path)
         {
-            var existing = AssetDatabase.LoadAssetAtPath<TimelineAsset>(TimelinePath);
+            var existing = AssetDatabase.LoadAssetAtPath<TimelineAsset>(path);
             if (existing != null) return existing;
-            if (File.Exists(TimelinePath))
-                throw new IOException("The showcase Timeline could not be loaded at " + TimelinePath + ".");
+            if (File.Exists(path))
+                throw new IOException("The showcase Timeline could not be loaded at " + path + ".");
 
             var builder = System.Type.GetType("Bond.Unity.Timeline.Editor.BondShowcaseTimelineBuilder, Bond.Unity.Timeline.Editor");
             if (builder != null)
             {
-                var built = builder.GetMethod("CreateOrUpdate")?.Invoke(null, new object[] { TimelinePath }) as TimelineAsset;
+                var built = builder.GetMethod("CreateOrUpdate")?.Invoke(null, new object[] { path }) as TimelineAsset;
                 if (built != null) return built;
             }
 
             var timeline = ScriptableObject.CreateInstance<TimelineAsset>();
-            AssetDatabase.CreateAsset(timeline, TimelinePath);
+            AssetDatabase.CreateAsset(timeline, path);
             EditorUtility.SetDirty(timeline);
             return timeline;
         }
