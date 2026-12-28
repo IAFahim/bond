@@ -1,6 +1,7 @@
 using System;
 using Tl;
 using Tl.Unity;
+using Unity.Collections.LowLevel.Unsafe;
 using UnityEngine;
 
 namespace Bond.Unity.Timeline
@@ -52,8 +53,14 @@ namespace Bond.Unity.Timeline
                 return false;
             }
             if (arena != null && !restart) return true;
+            var settings = Config.ToUnmanagedParams();
+            if (arena != null && UnsafeUtility.MemCmp(&arena->Params, &settings, sizeof(BondArenaParams)) != 0)
+            {
+                BondArenaRuntime.Destroy(arena);
+                arena = null;
+            }
             if (arena == null)
-                arena = BondArenaRuntime.Create(Config.ToUnmanagedParams());
+                arena = BondArenaRuntime.Create(settings);
             else
                 BondArenaRuntime.RestartSimulation(arena);
             restart = false;

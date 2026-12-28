@@ -5,7 +5,7 @@ using Tl.Unity;
 using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
-using Is = UnityEngine.TestTools.Constraints.Is;
+using GC = System.GC;
 using Object = UnityEngine.Object;
 
 namespace Bond.Unity.Timeline.Tests.PlayMode
@@ -207,14 +207,42 @@ namespace Bond.Unity.Timeline.Tests.PlayMode
         }
 
         [Test]
+        public void BackwardSeekReloadsEditedAndReplacedSettings()
+        {
+            var actor = Actor();
+            Command(actor, 0, BondArenaIds.VerbHit, 20);
+            At(6);
+            Assert.AreEqual(80, actor.Health);
+            var settings = config.Settings;
+            settings.InitialHp = 60;
+            config.Settings = settings;
+            At(1);
+            Assert.AreEqual(40, actor.Health);
+            At(5);
+            var replacement = BondPlaygroundConfig.CreateRuntimeDefault();
+            try
+            {
+                actor.Config = replacement;
+                At(0);
+                Assert.AreEqual(80, actor.Health);
+            }
+            finally
+            {
+                Object.DestroyImmediate(replacement);
+            }
+        }
+
+        [Test]
         public void WarmCommandCrossingAllocatesNothing()
         {
             var actor = Actor();
             Command(actor, 0, BondArenaIds.VerbHit, 12);
             Command(actor, 10, BondArenaIds.VerbHeal, 3);
             At(8);
-            TestDelegate sample = () => director.Seek(10 / 60.0);
-            Assert.That(sample, Is.Not.AllocatingGCMemory());
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            director.Seek(10 / 60.0);
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.AreEqual(0L, bytes);
             Assert.AreEqual(91, actor.Health);
         }
     }
