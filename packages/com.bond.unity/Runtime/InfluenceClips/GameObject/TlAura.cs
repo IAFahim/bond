@@ -11,10 +11,12 @@ namespace Bond.Influence
         int sampled = -1;
         Emission value;
 
+        public ulong SampleVersion { get; private set; }
         public int GainAt(int tick) => tick == sampled ? value.AuraGain : 0;
 
         protected override void Apply(in AuraClip clip, int tick, int within, int length)
         {
+            SampleVersion++;
             if (sampled != tick)
             {
                 InfluenceAura.Idle(ref value);

@@ -296,6 +296,8 @@ Install Tl Unity Playback alongside Bond. A GameObject can play the clips withou
 
 After evaluating the Timeline, call `field.Sample(point)` with a world-space Vector3. The result is the signed strength in that cell. Each field owns a 64 by 64 Gi grid with one-unit cells and a separate world. Outside the grid the answer is zero. Multiple queries at the same tick read the same publication. An aura moves with the actor. A mark stays at its original position and fades over its ticks. Same-tick marks use Bond's summed gain and mean duration. A seek across a moving track uses the actor position at each start pulse. Scrubbing does not record a separate history of positions moved by other scripts.
 
+Give each actor one Timeline director. When switching directors, release the previous tracks and assign the new director before evaluating its tracks. An automatically chosen director follows the actor when you reparent it. Changing directors drops the previous publication and pulses. If another system retires the private Gi world, the next sample starts a fresh field, even at the same tick. Previously published pulses require replay.
+
 Disabling the Mark binding clears outstanding pulses. Disabling or destroying the field releases its Gi world. If you re-enable the field while the Timeline is running, seek back to the start to replay earlier marks. The field advances on samples and mark starts, so idle actors need no Update loop. Use the Influence playground below when many emitters must share one crowd field.
 
 ## The Influence playground: a Tl timeline leads a Gi crowd

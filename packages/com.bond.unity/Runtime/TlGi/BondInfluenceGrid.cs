@@ -15,7 +15,11 @@ namespace Bond.Influence
         [Range(-16, 16)] public int OwnGain;
         [Range(1, 32)] public int Width = 1;
 
+        TlDirector clock;
+        TlDirector inherited;
         TlAura aura;
+        ulong publishedAura;
+        ulong previousAura;
         TlMark marks;
         World.Token token;
         byte grid, layer, stamp;
@@ -31,10 +35,13 @@ namespace Bond.Influence
         {
             aura = GetComponent<TlAura>();
             marks = GetComponent<TlMark>();
+            if (Director == null || ReferenceEquals(Director, inherited))
+                Director = inherited = GetComponentInParent<TlDirector>();
+            if (ReferenceEquals(clock, null))
+                clock = Director;
+            CheckClock();
             BondInfluenceRules.TryMarkToSend(marks.Current, ref sent, out _, out _);
             marks.MarksChanged += Changed;
-            if (Director == null)
-                Director = GetComponentInParent<TlDirector>();
         }
 
         void OnDisable()
@@ -44,9 +51,11 @@ namespace Bond.Influence
             Clear();
         }
 
+        bool OwnsWorld => token.IsValid && World.Revision(token.WorldId) == token.RevisionAtCapture;
+
         void Clear()
         {
-            if (token.IsValid && World.Revision(token.WorldId) == token.RevisionAtCapture)
+            if (OwnsWorld)
                 World.Free(token.WorldId);
             token = default;
             sent = default;
@@ -67,6 +76,26 @@ namespace Bond.Influence
             emitter = World.Place(world, layer, pos.x, pos.z, stamp, 0);
         }
 
+        void OnTransformParentChanged()
+        {
+            if (isActiveAndEnabled && ReferenceEquals(Director, inherited))
+            {
+                Director = inherited = GetComponentInParent<TlDirector>();
+                CheckClock();
+            }
+        }
+
+        void CheckClock()
+        {
+            if (ReferenceEquals(Director, clock))
+                return;
+            Clear();
+            previousAura = publishedAura;
+            if (!ReferenceEquals(Director, inherited))
+                inherited = null;
+            clock = Director;
+        }
+
         void Changed(int tick)
         {
             if (tick < 0)
@@ -74,6 +103,9 @@ namespace Bond.Influence
                 Clear();
                 return;
             }
+            CheckClock();
+            if (clock == null || !clock.isActiveAndEnabled)
+                return;
             if (pending >= 0 && pending < tick)
                 Publish(pending);
             pending = tick;
@@ -83,8 +115,12 @@ namespace Bond.Influence
 
         void Publish(int tick)
         {
-            if (!token.IsValid)
+            if (!OwnsWorld)
+            {
+                published = -1;
+                expire = 0;
                 Open();
+            }
             var world = token.WorldId;
             if (tick == published)
                 return;
@@ -106,17 +142,25 @@ namespace Bond.Influence
             }
             var pos = transform.position;
             World.Move(world, emitter, pos.x, pos.z);
+            publishedAura = aura.SampleVersion;
+            var gainAtTick = publishedAura == previousAura ? 0 : aura.GainAt(tick);
             World.SetGain(world, emitter, BondInfluenceRules.GiGainWithTimeline(
-                BondInfluenceRules.GiGainFromTimeline(OwnGain), aura.GainAt(tick)));
+                BondInfluenceRules.GiGainFromTimeline(OwnGain), gainAtTick));
             World.Process(world);
             published = tick;
         }
 
         public short Sample(Vector3 point)
         {
-            if (!isActiveAndEnabled || Director == null || Director.Tick < 0)
+            if (!isActiveAndEnabled)
                 return 0;
-            var tick = Director.Tick;
+            CheckClock();
+            if (clock == null || !clock.isActiveAndEnabled || clock.Tick < 0)
+            {
+                Clear();
+                return 0;
+            }
+            var tick = clock.Tick;
             if (pending >= 0 && pending < tick)
                 Publish(pending);
             Publish(tick);
