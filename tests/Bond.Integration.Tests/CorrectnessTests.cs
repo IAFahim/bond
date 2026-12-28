@@ -258,12 +258,19 @@ namespace Bond.Integration.Tests
         {
             public string Name => "counting test";
             public bool FailCommit, ThrowInCommit;
+            public string ThrowAt;
             public int At, Before, Committed, Cancelled, Open, Replays, SeenAtReplayEnd;
             public void Handle(ref BondOp op, uint target) { }
             public void CaptureSnapshot(uint frame) { }
             public void Step(uint frame, float deltaTime, List<Edge> edges) => At = (int)frame + 1;
             public bool CanRestore(uint frame) => true;
-            public bool PrepareRestore(uint frame) { Before = At; At = (int)frame; return true; }
+            public bool PrepareRestore(uint frame)
+            {
+                FailAt(nameof(PrepareRestore));
+                Before = At;
+                At = (int)frame;
+                return true;
+            }
             public bool CommitRestore(uint frame)
             {
                 Committed++;
@@ -271,8 +278,22 @@ namespace Bond.Integration.Tests
             }
             public bool RestoreSnapshot(uint frame) => true;
             public void CancelRestore() { At = Before; Cancelled++; }
-            public void BeginReplay() => Open++;
-            public void EndReplay() { Open--; Replays++; SeenAtReplayEnd = At; }
+            public void BeginReplay()
+            {
+                FailAt(nameof(BeginReplay));
+                Open++;
+            }
+            public void EndReplay()
+            {
+                Open--;
+                Replays++;
+                SeenAtReplayEnd = At;
+                FailAt(nameof(EndReplay));
+            }
+            void FailAt(string phase)
+            {
+                if (phase == ThrowAt) throw new InvalidOperationException(phase);
+            }
             public void Dispose() { }
         }
 
@@ -307,6 +328,93 @@ namespace Bond.Integration.Tests
                 Assert.Equal((1, 5, 0), (first.Replays, first.SeenAtReplayEnd, first.Open));
                 Assert.False(driver.RewindAndReplay(9, 9, out _));
                 Assert.Equal(0, first.Open);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        [Theory]
+        [InlineData(nameof(CountingBridge.BeginReplay))]
+        [InlineData(nameof(CountingBridge.PrepareRestore))]
+        [InlineData(nameof(CountingBridge.EndReplay))]
+        public void ABridgeExceptionLeavesWaitingInputsForExactlyOneLiveFrame(string phase)
+        {
+            var (_, pack) = TestArenaHelper.LoadLegoPack();
+            using var tables = new BondGeneratedTables();
+            var bond = BondLoop.Create(BondConfig.Default, tables.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                var bridge = new CountingBridge { ThrowAt = phase };
+                driver.AddBridge(bridge);
+                uint hero = (uint)loop.Spawn(0);
+                uint foe = (uint)loop.Spawn(0);
+                for (int i = 0; i < 5; i++) driver.Tick();
+                driver.InjectInput(42, hero, foe);
+                driver.InjectInput(43, foe, hero);
+                var fault = Assert.Throws<InvalidOperationException>(() => driver.RewindAndReplay(2, 5, out _));
+                Assert.Equal(phase, fault.Message);
+                Assert.Equal(0, bridge.Open);
+                Assert.Equal(5u, bond.NextFrame);
+                bridge.ThrowAt = null;
+                Assert.True(driver.RewindAndReplay(1, 5, out _), driver.RefusedBy);
+                foreach (Edge edge in driver.ObservedEdges)
+                    Assert.NotEqual(EdgeKind.Input, edge.Kind);
+                driver.Tick();
+                var inputs = new List<(ushort, uint, uint)>();
+                foreach (Edge edge in driver.ObservedEdges)
+                    if (edge.Kind == EdgeKind.Input) inputs.Add((edge.Id, edge.Slot, edge.Other));
+                Assert.Equal(new[] { ((ushort)42, hero, foe), ((ushort)43, foe, hero) }, inputs);
+                driver.Tick();
+                foreach (Edge edge in driver.ObservedEdges)
+                    Assert.NotEqual(EdgeKind.Input, edge.Kind);
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
+        [Fact]
+        public void ThrowingCommitKeepsWaitingInputsUntilReplayFinishes()
+        {
+            var (_, pack) = TestArenaHelper.LoadLegoPack();
+            using var tables = new BondGeneratedTables();
+            var bond = BondLoop.Create(BondConfig.Default, tables.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                var bridge = new CountingBridge { ThrowInCommit = true };
+                driver.AddBridge(bridge);
+                uint hero = (uint)loop.Spawn(0);
+                uint foe = (uint)loop.Spawn(0);
+                for (int i = 0; i < 5; i++) driver.Tick();
+                driver.InjectInput(42, hero, foe);
+                driver.InjectInput(42, hero, hero);
+                var failure = Assert.Throws<InvalidOperationException>(() => driver.RewindAndReplay(2, 5, out _));
+                Assert.Equal("broken on purpose", failure.InnerException.Message);
+                Assert.Equal((2u, 1, 0), (bond.NextFrame, bridge.Replays, bridge.Open));
+
+                bridge.ThrowInCommit = false;
+                Assert.True(driver.RewindAndReplay(1, 5, out _), driver.RefusedBy);
+                foreach (Edge edge in driver.ObservedEdges)
+                    Assert.NotEqual(EdgeKind.Input, edge.Kind);
+                for (int frame = 5; frame <= 6; frame++)
+                {
+                    driver.Tick();
+                    var targets = new List<uint>();
+                    foreach (Edge edge in driver.ObservedEdges)
+                    {
+                        if (edge.Kind != EdgeKind.Input) continue;
+                        Assert.Equal((hero, (ushort)42), (edge.Slot, edge.Id));
+                        targets.Add(edge.Other);
+                    }
+                    Assert.Equal(frame == 5 ? new[] { hero, foe } : Array.Empty<uint>(), targets);
+                }
             }
             finally
             {

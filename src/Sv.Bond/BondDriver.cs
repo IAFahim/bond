@@ -406,14 +406,15 @@ namespace Sv.Bond
                 if (back)
                     while (Bond.NextFrame < replayTo)
                         Tick();
-                if (waiting != null)
-                    AppendInputFrame(pendingInputs, waiting, count);
                 return back;
             }
             finally
             {
                 if (waiting != null)
+                {
+                    AppendInputFrame(pendingInputs, waiting, count);
                     RecycleInputFrame(waiting);
+                }
                 while (begun > 0)
                     bridges[--begun].EndReplay();
             }

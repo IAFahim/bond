@@ -27,6 +27,8 @@ namespace Bond.Unity.Sv.Tl
 
         public float Timestep { get; set; }
 
+        internal bool OwnsGroup => !released && ReferenceEquals(group.RateManager, this);
+
         public ulong Tick { get; private set; }
 
         public ulong Owed { get; private set; }
@@ -64,6 +66,11 @@ namespace Bond.Unity.Sv.Tl
 
         void RunOne()
         {
+            if (!OwnsGroup)
+            {
+                Owed = Tick;
+                return;
+            }
             ulong tick = Tick;
             group.Update();
             if (Tick == tick) Tick = tick + 1;

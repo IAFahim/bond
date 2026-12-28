@@ -265,6 +265,58 @@ namespace Bond.Unity.Sv.Tests.PlayMode
         }
 
         [UnityTest]
+        public IEnumerator ADeadBindingWaitsForALiveOwnerOrExplicitDefault()
+        {
+            var settings = ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();
+            var look = ScriptableObject.CreateInstance<BondSvLegoLook>();
+            var global = World.DefaultGameObjectInjectionWorld;
+            Assert.IsFalse(BondSvEntities.HasDriver(global.EntityManager));
+            var first = new World("Bond before start");
+            var next = new World("Bond after rebind");
+            BondSvLegoPlayground pg = null;
+            try
+            {
+                pg = MakePlayground("pg-bound-lifetime", settings, look, first);
+                first.Dispose();
+                yield return null;
+                Assert.IsNull(pg.Session);
+                Assert.IsFalse(pg.IsWaitingForTheScene);
+                Assert.IsFalse(BondSvEntities.HasDriver(global.EntityManager));
+                pg.Bind(next);
+                Assert.IsNotNull(pg.Session);
+                Assert.IsTrue(BondSvEntities.HasDriver(next.EntityManager));
+                var live = pg.Session;
+                pg.Bind(next);
+                Assert.AreSame(live, pg.Session);
+                next.Dispose();
+                yield return null;
+                Assert.IsNull(pg.Session);
+                Assert.IsFalse(pg.UsesEcsWorld);
+                pg.ResetWorld();
+                pg.gameObject.SetActive(false);
+                pg.gameObject.SetActive(true);
+                Assert.IsNull(pg.Session);
+                Assert.IsFalse(BondSvEntities.HasDriver(global.EntityManager));
+                pg.Bind(null);
+                Assert.IsTrue(pg.UsesEcsWorld);
+                Assert.IsTrue(BondSvEntities.HasDriver(global.EntityManager));
+                Assert.AreNotSame(live, pg.Session);
+                yield return WaitForFrame(pg.Session, 1);
+                Assert.That(pg.Session.Frame, Is.GreaterThan(1u));
+            }
+            finally
+            {
+                if (pg != null) Object.Destroy(pg.gameObject);
+                if (first.IsCreated) first.Dispose();
+                if (next.IsCreated) next.Dispose();
+                Object.Destroy(settings);
+                Object.Destroy(look);
+            }
+            yield return null;
+            Assert.IsFalse(BondSvEntities.HasDriver(global.EntityManager));
+        }
+
+        [UnityTest]
         public IEnumerator TheSettingsAssetsDriveTheSceneAndTheHudInTwoWorldsSideBySide()
         {
             var world = ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();

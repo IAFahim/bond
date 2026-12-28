@@ -28,6 +28,7 @@ namespace Bond.Unity.Sv.Tl
         public bool HasColour;
 #endif
         public bool HasMatrix;
+        public bool Hidden;
     }
 
     struct BondTlVisibleState : IDisposable
@@ -35,9 +36,13 @@ namespace Bond.Unity.Sv.Tl
         NativeList<BondTlVisible> saved;
 
         public static EntityQuery Query(EntityManager manager) =>
-            manager.CreateEntityQuery(ComponentType.ReadOnly<Playback>(), ComponentType.ReadWrite<LocalTransform>());
+            manager.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<BondUnit>(), ComponentType.ReadOnly<Playback>(), ComponentType.ReadWrite<LocalTransform>() },
+                Options = EntityQueryOptions.IncludeDisabledEntities
+            });
 
-        public void Capture(EntityManager manager, EntityQuery query)
+        public void Capture(EntityManager manager, EntityQuery query, BondTlStage stage)
         {
             if (!saved.IsCreated) saved = new NativeList<BondTlVisible>(16, Allocator.Persistent);
             saved.Clear();
@@ -54,12 +59,16 @@ namespace Bond.Unity.Sv.Tl
             var colours = manager.GetComponentTypeHandle<URPMaterialPropertyBaseColor>(true);
 #endif
             var entities = manager.GetEntityTypeHandle();
+            var units = manager.GetComponentTypeHandle<BondUnit>(true);
+            var disabled = manager.GetComponentTypeHandle<Disabled>(true);
             var transforms = manager.GetComponentTypeHandle<LocalTransform>(true);
             var matrices = manager.GetComponentTypeHandle<PostTransformMatrix>(true);
             using NativeArray<ArchetypeChunk> chunks = query.ToArchetypeChunkArray(Allocator.Temp);
             foreach (ArchetypeChunk chunk in chunks)
             {
                 NativeArray<Entity> ids = chunk.GetNativeArray(entities);
+                NativeArray<BondUnit> bindings = chunk.GetNativeArray(ref units);
+                bool hidden = chunk.Has(ref disabled);
                 NativeArray<LocalTransform> places = chunk.GetNativeArray(ref transforms);
                 bool hasMatrix = chunk.Has(ref matrices);
                 NativeArray<PostTransformMatrix> shapes = hasMatrix ? chunk.GetNativeArray(ref matrices) : default;
@@ -73,9 +82,13 @@ namespace Bond.Unity.Sv.Tl
                 NativeArray<URPMaterialPropertyBaseColor> paints = hasColour ? chunk.GetNativeArray(ref colours) : default;
 #endif
                 for (int i = 0; i < chunk.Count; i++)
+                {
+                    Entity bound = ids[i];
+                    if (!stage.IsBound(bindings[i].Index, bound)) continue;
                     saved.Add(new BondTlVisible
                     {
-                        Entity = ids[i],
+                        Entity = bound,
+                        Hidden = hidden,
                         Transform = places[i],
                         HasMatrix = hasMatrix,
                         Matrix = hasMatrix ? shapes[i] : default,
@@ -90,7 +103,16 @@ namespace Bond.Unity.Sv.Tl
                         Colour = hasColour ? paints[i] : default,
 #endif
                     });
+                }
             }
+        }
+
+        public readonly bool PlayersExist(EntityManager manager)
+        {
+            if (!saved.IsCreated) return true;
+            for (int i = 0; i < saved.Length; i++)
+                if (!manager.Exists(saved[i].Entity) || !manager.HasBuffer<Playback>(saved[i].Entity)) return false;
+            return true;
         }
 
         public readonly void Restore(EntityManager manager)
@@ -99,7 +121,13 @@ namespace Bond.Unity.Sv.Tl
             for (int i = 0; i < saved.Length; i++)
             {
                 BondTlVisible was = saved[i];
-                if (!manager.Exists(was.Entity) || !manager.HasComponent<LocalTransform>(was.Entity)) continue;
+                if (!manager.Exists(was.Entity)) continue;
+                if (manager.HasComponent<Disabled>(was.Entity) != was.Hidden)
+                {
+                    if (was.Hidden) manager.AddComponent<Disabled>(was.Entity);
+                    else manager.RemoveComponent<Disabled>(was.Entity);
+                }
+                if (!manager.HasComponent<LocalTransform>(was.Entity)) continue;
                 manager.SetComponentData(was.Entity, was.Transform);
                 if (was.HasMatrix && manager.HasComponent<PostTransformMatrix>(was.Entity)) manager.SetComponentData(was.Entity, was.Matrix);
 #if BOND_TL_MOTION
