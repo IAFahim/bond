@@ -437,6 +437,85 @@ namespace Bond.Tests
             public int TemplateOf(uint slot) { return 0; }
         }
 
+        static bool HasArm(Reactors reactors, uint key, int definition, uint grant)
+        {
+            for (int arm = reactors.FirstArm(key); arm >= 0; arm = reactors.NextArm(arm))
+                if (reactors.ArmKey(arm) == key && reactors.ArmDef(arm) == definition && reactors.ArmGrant(arm) == grant)
+                    return true;
+            return false;
+        }
+
+        public static void Reactor_disarm_requires_the_exact_definition_and_grant()
+        {
+            for (int collision = 0; collision < 2; collision++)
+            {
+                T.Begin(collision == 0 ? "same edge, different definition" : "different edges, same bucket");
+                Reactors reactors = Reactors.Create(3, 4);
+                try
+                {
+                    ReactorDef first = new ReactorDef { Edge = EdgeKind.Input, EdgeId = 1, EffectCount = 1, E0 = new Effect(1, 10) };
+                    ReactorDef neighbor = new ReactorDef { Edge = EdgeKind.Input, EdgeId = 1, EffectCount = 1, E0 = new Effect(1, 20) };
+                    uint firstKey = Reactors.KeyOf(first.Edge, first.EdgeId);
+                    if (collision != 0)
+                    {
+                        neighbor.Edge = EdgeKind.AreaEnter;
+                        neighbor.Flags = ReactorFlags.Held;
+                        for (ushort id = 0; id < Reactors.DirectEdgeIds; id++)
+                            if ((Hash64.Mix(Reactors.KeyOf(neighbor.Edge, id)) & 7) == (Hash64.Mix(firstKey) & 7))
+                            {
+                                neighbor.EdgeId = id;
+                                break;
+                            }
+                    }
+                    uint neighborKey = Reactors.KeyOf(neighbor.Edge, neighbor.EdgeId);
+                    T.Equal(collision == 0, firstKey == neighborKey, "edge relationship");
+                    T.Equal(Hash64.Mix(firstKey) & 7, Hash64.Mix(neighborKey) & 7, "same actual arm bucket");
+                    int a = reactors.Define(ref first), b = reactors.Define(ref neighbor);
+                    T.Check(a >= 0 && b >= 0 && a != b, "two definitions");
+                    T.Check(reactors.Arm(a, 101) && reactors.Arm(b, 102), "two live arms");
+                    reactors.EnsureHot();
+                    bool wrong = reactors.Disarm(b, 101);
+                    T.Check(!wrong, "wrong definition must not disarm the neighbor's grant");
+                    T.Equal(2, reactors.ArmedCount, "arms survive rejected disarm");
+                    T.Check(HasArm(reactors, firstKey, a, 101), "first arm survives");
+                    T.Check(HasArm(reactors, neighborKey, b, 102), "neighbor arm survives");
+                    T.Check(!reactors.Undefine(b), "armed neighbor definition cannot be reused");
+                    if (wrong) continue;
+
+                    T.Check(reactors.Disarm(a, 101), "correct first disarm");
+                    T.Check(reactors.Undefine(a), "released definition is reusable");
+                    first.E0.Amount = 30;
+                    int replacement = reactors.Define(ref first);
+                    T.Equal(a, replacement, "reuse released definition ID");
+                    T.Check(reactors.Arm(replacement, 103), "replacement arm");
+                    T.Check(!reactors.Disarm(replacement, 101), "old grant cannot retire replacement");
+                    T.Check(!reactors.Disarm(replacement, 102), "reused definition cannot retire neighbor");
+                    T.Check(!reactors.Disarm(b, 103), "neighbor definition cannot retire replacement");
+                    T.Equal(2, reactors.ArmedCount, "both arms remain live");
+                    T.Check(HasArm(reactors, firstKey, replacement, 103), "replacement identity intact");
+                    T.Check(HasArm(reactors, neighborKey, b, 102), "neighbor identity intact");
+                    T.Check(reactors.Listens(first.Edge, first.EdgeId) && reactors.Listens(neighbor.Edge, neighbor.EdgeId), "listener masks remain live");
+                    if (collision != 0)
+                        T.Check(reactors.Listens(EdgeKind.AreaLeave), "held neighbor end listener remains live");
+                    reactors.EnsureHot();
+                    int firstHot = ((int)first.Edge << 8) + first.EdgeId;
+                    int neighborHot = ((int)neighbor.Edge << 8) + neighbor.EdgeId;
+                    T.Equal((ushort)(collision == 0 ? 2 : 1), reactors.DirectCountPtr[firstHot], "rebuilt first hot count");
+                    T.Equal((ushort)(collision == 0 ? 2 : 1), reactors.DirectCountPtr[neighborHot], "rebuilt neighbor hot count");
+                    T.Check(reactors.Disarm(b, 102), "correct neighbor disarm");
+                    T.Check(reactors.Undefine(b), "neighbor definition released");
+                    T.Check(reactors.Listens(first.Edge, first.EdgeId), "replacement still listens");
+                    if (collision != 0)
+                        T.Check(!reactors.Listens(EdgeKind.AreaLeave), "held neighbor end listener removed only on its release");
+                    T.Check(reactors.Disarm(replacement, 103), "correct replacement disarm");
+                    T.Check(reactors.Undefine(replacement), "replacement definition released");
+                    T.Equal(0, reactors.ArmedCount, "all arms released");
+                    T.Equal((ushort)0, reactors.KindMask, "listener kind mask empty");
+                }
+                finally { reactors.Dispose(); }
+            }
+        }
+
         public static void Reactor_conditions_match_bigint()
         {
             T.Begin("reactor conditions vs BigInteger");
