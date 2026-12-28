@@ -6,7 +6,7 @@
     "com.sv.engine": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#59f6f7c507848fd5a339030d50cb535bc785ba98",
     "com.sv.unity.v4": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#59f6f7c507848fd5a339030d50cb535bc785ba98",
     "com.tl.pack.motion": "https://github.com/IAFahim/tl.motion.git#c940a096090f12b57b63ec829abbceb31d2420ad",
-    "com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#52f4c7ee8820c4b4d62399695e9f2ef667f95ec6",
+    "com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#d38a7bf170469fc9664d1b6f19fac93226e1b02c",
     "com.unity.entities.graphics": "7.0.0",
     "com.unity.ide.rider": "3.1.1",
     "com.unity.ide.visualstudio": "2.0.29",
