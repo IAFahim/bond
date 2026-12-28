@@ -430,15 +430,42 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
 
         sealed class RefusingBridge : IBondHostBridge
         {
-            public bool Refuse;
+            public bool Refuse, ThrowOnEnd;
             public string Name => "refusing test";
             public void Handle(ref BondOp op, uint target) { }
             public void CaptureSnapshot(uint frame) { }
             public void Step(uint frame, float deltaTime, List<Edge> edges) { }
             public bool CanRestore(uint frame) => true;
             public bool PrepareRestore(uint frame) => !Refuse;
+            public void EndReplay()
+            {
+                if (ThrowOnEnd) throw new InvalidOperationException(nameof(EndReplay));
+            }
             public bool RestoreSnapshot(uint frame) => true;
             public void Dispose() { }
+        }
+
+        [Test]
+        public void ALaterBridgeThrowingAtReplayEndStillLetsTheClockReachTheShownTick()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            var last = new RefusingBridge { ThrowOnEnd = true };
+            s.Driver.AddBridge(last);
+            Entity beast = EntityOf(s, Beast);
+            s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 12; i++) s.Step();
+            stage.Group.Update();
+            stage.Group.Update();
+            string shown = Bits(stage, s, beast);
+            var failure = Assert.Throws<InvalidOperationException>(() => s.RewindAndReplay(9));
+            Assert.That(failure.Message, Is.EqualTo(nameof(RefusingBridge.EndReplay)));
+            Assert.That(Bits(stage, s, beast), Is.EqualTo(shown));
+            last.ThrowOnEnd = false;
+            Assert.That(s.RewindAndReplay(9), Is.True);
+            Assert.That(Bits(stage, s, beast), Is.EqualTo(shown));
         }
 
         [Test]
