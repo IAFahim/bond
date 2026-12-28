@@ -11,6 +11,32 @@ gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
 
+class PackagePinTests(unittest.TestCase):
+    def test_playground_takes_motion_from_its_own_root(self):
+        dependencies = gate.read(gate.PROJECT / "Packages/manifest.json")["dependencies"]
+        motion = dependencies["com.tl.pack.motion"]
+        timeline = dependencies["com.tl.unity"]
+        self.assertEqual(("tl.motion", motion.split("#")[1]), gate.package_pin("com.tl.pack.motion", motion))
+        self.assertEqual(("tl", timeline.split("#")[1]), gate.package_pin("com.tl.unity", timeline))
+        self.assertIn("com.unity.entities.graphics", dependencies)
+
+    def test_old_gitlink_and_other_roots_are_rejected(self):
+        for package, location in (
+            ("com.tl.pack.motion", "tl.git?path=/packs/Motion"),
+            ("com.tl.pack.motion", "tl.motion.git?path=/packs/Motion"),
+            ("com.tl.pack.motion", "tl.git"),
+            ("com.tl.unity", "tl.git"),
+            ("com.tl.unity", "tl.motion.git"),
+        ):
+            with self.subTest(location=location, package=package), self.assertRaises(ValueError):
+                gate.package_pin(package, "https://github.com/IAFahim/" + location + "#" + "a" * 40)
+
+    def test_motion_rejects_floating_revisions_and_other_owners(self):
+        for owner, revision in (("IAFahim", "main"), ("IAFahim", "a" * 39), ("other", "a" * 40)):
+            with self.subTest(owner=owner, revision=revision), self.assertRaises(ValueError):
+                gate.package_pin("com.tl.pack.motion", f"https://github.com/{owner}/tl.motion.git#{revision}")
+
+
 class NeedleEvidenceTests(unittest.TestCase):
     def setUp(self):
         scratch = tempfile.TemporaryDirectory()

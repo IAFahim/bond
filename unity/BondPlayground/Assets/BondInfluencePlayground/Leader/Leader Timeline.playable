@@ -299,11 +299,16 @@ MonoBehaviour:
     m_DisplayName: Mark
   m_Markers:
     m_Objects: []
+  bakedRate: 60
   Template:
     rid: 664894532627988487
+  Pick:
+    rid: -2
   references:
     version: 2
     RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
     - rid: 664894532627988487
       type: {class: Tl_Pack_Influence_MarkClip_TlData, ns: Tl.Generated, asm: Tl.Pack.Influence}
       data:
@@ -325,6 +330,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988489
+  clock: 0
   references:
     version: 2
     RefIds:
@@ -365,6 +371,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988491
+  clock: 0
   references:
     version: 2
     RefIds:
@@ -389,6 +396,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988482
+  clock: 0
   references:
     version: 2
     RefIds:
@@ -443,6 +451,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988490
+  clock: 0
   references:
     version: 2
     RefIds:
@@ -568,11 +577,16 @@ MonoBehaviour:
     m_DisplayName: Pull
   m_Markers:
     m_Objects: []
+  bakedRate: 60
   Template:
     rid: 664894532627988485
+  Pick:
+    rid: -2
   references:
     version: 2
     RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
     - rid: 664894532627988485
       type: {class: Tl_Pack_Influence_AuraClip_TlData, ns: Tl.Generated, asm: Tl.Pack.Influence}
       data:
@@ -901,11 +915,16 @@ MonoBehaviour:
     m_DisplayName: Side 4
   m_Markers:
     m_Objects: []
+  bakedRate: 60
   Template:
     rid: 664894532627988480
+  Pick:
+    rid: -2
   references:
     version: 2
     RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
     - rid: 664894532627988480
       type: {class: Tl_Pack_Motion_MoveClip_TlData, ns: Tl.Generated, asm: Tl.Pack.Motion}
       data:
@@ -957,6 +976,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988481
+  clock: 0
   references:
     version: 2
     RefIds:
@@ -1011,6 +1031,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988483
+  clock: 0
   references:
     version: 2
     RefIds:
@@ -1065,6 +1086,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988488
+  clock: 0
   references:
     version: 2
     RefIds:
@@ -1113,6 +1135,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988486
+  clock: 0
   references:
     version: 2
     RefIds:
@@ -1177,6 +1200,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Tl.Unity.Tracks::Tl.Unity.TlClip
   Data:
     rid: 664894532627988484
+  clock: 0
   references:
     version: 2
     RefIds:

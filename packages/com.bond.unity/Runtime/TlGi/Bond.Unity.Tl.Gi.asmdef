@@ -3,6 +3,9 @@
   "rootNamespace": "Bond.Influence",
   "references": [
     "Tl.Pack.Influence",
+    "Tl.Pack.Influence.GameObject",
+    "Tl.Unity.Tracks",
+    "Gi",
     "Gi.Entities",
     "Unity.Entities",
     "Unity.Collections",

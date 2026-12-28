@@ -11,17 +11,19 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 
 ### Combined sibling checkouts
 
-Install `com.gi.entities` 0.2.1 or later for the Gi bridges and `com.sa.motion.unity` 0.1.4 or later for the SA bridges. These versions supply the `Gi`, `SA.Motion` and `SA.Animation` source assemblies. When a package is absent or below its minimum, Unity skips its optional bridges and tests. Tl provides `Tl.Core`. Keep the Motion and Influence packs at the same revision as the Tl runtime. Bond's optional bridges still activate through package version defines.
+Install `com.gi.entities` 0.2.1 or later for the Gi bridges and `com.sa.motion.unity` 0.1.4 or later for the SA bridges. These versions supply the `Gi`, `SA.Motion` and `SA.Animation` source assemblies. When a package is absent or below its minimum, Unity skips its optional bridges and tests. Tl provides `Tl.Core`. Install Motion from the root of `tl.motion`. The Influence clips ship in Bond. Bond's optional bridges still activate through package version defines.
 
 From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbetween` to validate the full local package layout and assembly names. Run it without `--check` to point BondPlayground at sibling sources. The base command selects Gi, Tl, the Motion pack and SA motion. Add `--scene` for the character bridge and its EditMode tests, `--inbetween` for that bridge plus animation interpolation, and `--ui` for both UI packages. Keep local manifest and lock changes out of commits.
 
 | Checkout | Package paths |
 |---|---|
 | `../grid-influence` | `unity/com.gi.entities` |
-| `../tl` | `unity/com.tl.unity`, `unity/com.tl.ui`, `unity/com.tl.unity.ui`, `packs/Motion` |
+| `../tl` | `unity/com.tl.unity` |
+| `../tl.motion` | repository root |
+| `../tl.unity.ui` | `com.tl.ui`, `com.tl.unity.ui` |
 | `../sa` | `packages/com.sa.motion.unity`, `packages/com.sa.unity`, `inbetween/unity/com.sa.inbetween`, `inbetween/unity/com.sa.inbetween.sa`, `inbetween/unity/com.sa.inbetween.sa.timeline` |
 
-For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Use one `tl.git` commit for the timeline packages and packs. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
+For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Pin the Timeline runtime and Motion separately. BondPlayground installs Entities Graphics for the Motion bridge and colour rewind. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
 
 ## Export Bond JSON
 
@@ -287,6 +289,21 @@ What to know:
 - `BondSaClipsShownSystem` copies Bond's clips into the rig's `ClipState` buffer after SA's `PlaybackSystem` and
   before `CpuPoseSystem`.
 
+## Influence on a GameObject
+
+Install Tl Unity Playback alongside Bond. A GameObject can play the clips without a SubScene, a baker, an entity or an ECS world. The Bond package still installs Entities. The optional grid uses the standalone `Gi.World` API from the Gi Entities package, which also installs Entities.
+
+1. Put a Playable Director and a Tl Director on a GameObject. Create a Timeline and turn off **Play On Awake** while you set up the clips.
+2. On the actor add **Tl > Influence > Aura** and **Tl > Influence > Mark**. Bind each Timeline track to the actor by dragging it onto the track header. Put simultaneous clips on separate tracks.
+3. Add **Influence/Aura**, set Gain to 5 and keep the envelope at 1. While the clip plays, `aura.GainAt(director.Tick)` reads 5. Overlapping tracks add. It reads zero in a gap. A **Mark** leaves a pulse once on the first tick. `mark.Current` holds the count, summed gain and summed duration of marks started since playback began. Seeking backward replays from the start. Stopping or disabling the director clears the contributions.
+4. With Gi 0.2.1 or later, add **Bond > Influence Grid** to the actor. Assign the Tl Director that plays its tracks. A director on the actor or a parent is picked automatically on enable. Set **Origin** to the lower left XZ corner of the field. **Width** is the side of the square stamp in cells. **Own Gain** is the emitter's strength between clips. Set it to zero to see only the clips.
+
+After evaluating the Timeline, call `field.Sample(point)` with a world-space Vector3. The result is the signed strength in that cell. Each field owns a 64 by 64 Gi grid with one-unit cells and a separate world. Outside the grid the answer is zero. Multiple queries at the same tick read the same publication. An aura moves with the actor. A mark stays at its original position and fades over its ticks. Same-tick marks use Bond's summed gain and mean duration. A seek across a moving track uses the actor position at each start pulse. Scrubbing does not record a separate history of positions moved by other scripts.
+
+Give each actor one Timeline director. When switching directors, release the previous tracks and assign the new director before evaluating its tracks. An automatically chosen director follows the actor when you reparent it. Changing directors drops the previous publication and pulses. If another system retires the private Gi world, the next sample starts a fresh field, even at the same tick. Previously published pulses require replay.
+
+Disabling the Mark binding clears outstanding pulses. Disabling or destroying the field releases its Gi world. If you re-enable the field while the Timeline is running, seek back to the start to replay earlier marks. The field advances on samples and mark starts, so idle actors need no Update loop. Use the Influence playground below when many emitters must share one crowd field.
+
 ## The Influence playground: a Tl timeline leads a Gi crowd
 
 A Leader walks a square. 600 followers crowd round it while it pulls, then go to the marks it left behind.
@@ -364,7 +381,8 @@ nothing draws. Add these lines to `dependencies` in `Packages/manifest.json`, wi
 "com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
 "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#<gi commit>",
 "com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#<tl commit>",
-"com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>"
+"com.tl.pack.motion": "https://github.com/IAFahim/tl.motion.git#<tl.motion commit>",
+"com.unity.entities.graphics": "7.0.0"
 ```
 
 The Influence clips (Aura and Mark) come with `com.bond.unity`. If the project still lists `com.tl.pack.influence`, remove that line, or the two assemblies clash. You need every line: a Git package cannot pull in another Git package. On the first load, Tl writes one

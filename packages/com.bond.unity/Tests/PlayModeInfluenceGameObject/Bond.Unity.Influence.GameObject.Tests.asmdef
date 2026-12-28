@@ -1,0 +1,15 @@
+{
+  "name": "Bond.Unity.Influence.GameObject.Tests",
+  "rootNamespace": "Bond.Influence.Tests",
+  "references": [
+    "Tl.Core", "Tl.Unity", "Tl.Unity.Tracks", "Tl.Pack.Influence", "Tl.Pack.Influence.GameObject",
+    "Unity.Timeline", "UnityEngine.TestRunner"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "BOND_TL_UNITY"],
+  "versionDefines": [
+    {"name": "com.tl.unity", "expression": "", "define": "BOND_TL_UNITY"}
+  ]
+}

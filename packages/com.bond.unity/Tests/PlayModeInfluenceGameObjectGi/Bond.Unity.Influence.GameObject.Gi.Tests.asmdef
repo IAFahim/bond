@@ -1,0 +1,17 @@
+{
+  "name": "Bond.Unity.Influence.GameObject.Gi.Tests",
+  "rootNamespace": "Bond.Influence.Tests",
+  "references": [
+    "Tl.Core", "Tl.Unity", "Tl.Unity.Tracks", "Tl.Pack.Influence", "Tl.Pack.Influence.GameObject",
+    "Unity.Timeline", "UnityEngine.TestRunner",
+    "Bond.Unity.Influence.GameObject.Tests", "Bond.Unity.Tl.Gi", "Gi"
+  ],
+  "overrideReferences": true,
+  "precompiledReferences": ["nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["UNITY_INCLUDE_TESTS", "BOND_TL_UNITY", "BOND_GI_ENTITIES"],
+  "versionDefines": [
+    {"name": "com.tl.unity", "expression": "", "define": "BOND_TL_UNITY"},
+    {"name": "com.gi.entities", "expression": "0.2.1", "define": "BOND_GI_ENTITIES"}
+  ]
+}
