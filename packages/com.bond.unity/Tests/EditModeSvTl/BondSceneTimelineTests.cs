@@ -859,6 +859,87 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(Playing(stage, EntityOf(s, 7)) + Playing(stage, EntityOf(s, Beast)), Is.Zero);
         }
 
+        sealed class OtherClock : IRateManager
+        {
+            public float Timestep { get; set; }
+            public int Updates;
+
+            public bool ShouldGroupUpdate(ComponentSystemGroup group)
+            {
+                Updates++;
+                return false;
+            }
+        }
+
+        [Test]
+        public void ASceneWithItsOwnRateManagerKeepsItsLivePlayersAndRequests()
+        {
+            var settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)));
+            stage.Register();
+            var manager = stage.Entities;
+            using var units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            var beast = units.GetSingletonEntity();
+            var playing = manager.GetBuffer<TimelineRequest>(beast);
+            playing.Start(manager.GetBuffer<TlTimelineSet>(beast, true)[0].Id);
+            for (int i = 0; i < 6; ++i) stage.Group.Update();
+            Assert.That(Playing(stage, beast), Is.EqualTo(1));
+            float shown = Z(stage, beast);
+            manager.GetBuffer<TimelineRequest>(beast).Add(TimelineRequest.StopAll(-1));
+            var owner = new OtherClock();
+            stage.Group.RateManager = owner;
+            LogAssert.Expect(LogType.Error, new Regex("already has a rate manager"));
+            using (var session = new BondSvLegoSession(settings, stage.World))
+            {
+                Assert.That(session.SceneClips, Is.Empty);
+                for (int i = 0; i < 4; i++) session.Step();
+            }
+            Assert.AreSame(owner, stage.Group.RateManager);
+            Assert.AreEqual(0, owner.Updates);
+            Assert.AreEqual(shown, Z(stage, beast));
+            Assert.AreEqual(1, Playing(stage, beast));
+            Assert.AreEqual(1, manager.GetBuffer<TimelineRequest>(beast, true).Length);
+        }
+
+        [Test]
+        public void AReplacementRateManagerKeepsTheRunningPlayerThroughCancelReplayAndClose()
+        {
+            var settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)));
+            stage.Register();
+            var manager = stage.Entities;
+            using var units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            var beast = units.GetSingletonEntity();
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            timelines.Capture(1);
+            Assert.IsTrue(timelines.PrepareRestore(1));
+            timelines.BeginReplay();
+            manager.GetBuffer<TimelineRequest>(beast).Start(manager.GetBuffer<TlTimelineSet>(beast, true)[0].Id);
+            timelines.Capture(4);
+            Assert.That(Playing(stage, beast), Is.EqualTo(1));
+            float shown = Z(stage, beast);
+            Assert.That(shown, Is.GreaterThan(0f));
+            manager.GetBuffer<TimelineRequest>(beast).Add(TimelineRequest.StopAll(-1));
+            ulong tick = timelines.Clock.Tick;
+            var owner = new OtherClock();
+            stage.Group.RateManager = owner;
+            timelines.CancelRestore();
+            Assert.IsFalse(timelines.CanRestore(1));
+            Assert.IsFalse(timelines.Restore(1));
+            timelines.Capture(5);
+            timelines.Step(5, null);
+            timelines.EndReplay();
+            timelines.Clock.RunOneMore();
+            timelines.Dispose();
+            timelines.Clock.RunOneMore();
+            Assert.AreSame(owner, stage.Group.RateManager);
+            Assert.AreEqual(0, owner.Updates);
+            Assert.AreEqual(tick, timelines.Clock.Tick);
+            Assert.AreEqual(shown, Z(stage, beast));
+            Assert.AreEqual(1, Playing(stage, beast));
+            Assert.AreEqual(1, manager.GetBuffer<TimelineRequest>(beast, true).Length);
+        }
+
         [Test]
         public void ClosingTheSessionPutsTheSceneAndTheClockBack()
         {
