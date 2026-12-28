@@ -50,14 +50,14 @@
       "hash": "f75278634698b20a5cdb6eb26ef7dd54ddb80df9"
     },
     "com.tl.pack.motion": {
-      "version": "https://github.com/IAFahim/tl.motion.git#1246ebfd62f393d09d7679b2fff70d902d95feb0",
+      "version": "https://github.com/IAFahim/tl.motion.git#08600971a3dc2974bc4c55f30459c1d702a30dfb",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "1246ebfd62f393d09d7679b2fff70d902d95feb0"
+      "hash": "08600971a3dc2974bc4c55f30459c1d702a30dfb"
     },
     "com.tl.unity": {
-      "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#4c2e169b5541b8bbad29bd93a48c52fe460009ad",
+      "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#ff26e6f89f879415d17ca84bdc33b991b2818621",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -65,7 +65,7 @@
         "com.unity.nuget.mono-cecil": "1.11.6",
         "com.unity.timeline": "6.7.0"
       },
-      "hash": "4c2e169b5541b8bbad29bd93a48c52fe460009ad"
+      "hash": "ff26e6f89f879415d17ca84bdc33b991b2818621"
     },
     "com.unity.burst": {
       "version": "2.0.0",
