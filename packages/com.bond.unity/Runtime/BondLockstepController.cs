@@ -191,51 +191,55 @@ namespace Bond.Unity
             var entries = library.Presets;
             for (int i = 0; i < entries.Count; i++)
             {
-                BondPresetEntry entry = entries[i];
-                var row = new BondPresetRow
+                rows.Add(BuildPresetRow(rt, entries[i]));
+            }
+        }
+
+        public static BondPresetRow BuildPresetRow(BondArenaRuntime* rt, BondPresetEntry entry)
+        {
+            var row = new BondPresetRow
+            {
+                PresetKey = BondPresetLibrary.PresetKey(entry.Id),
+                Kind = entry.Kind,
+                TargetWho = (Who)entry.TargetWho,
+                Verb = entry.VerbId,
+                Amount = entry.Amount,
+                Frames = entry.Frames,
+                ReactorId = -1,
+                SecondaryReactorId = -1,
+                RewindDeltaFrames = entry.RewindDeltaFrames
+            };
+
+            if (rt != null && rt->Initialized != 0 &&
+                (entry.Kind == PresetActionKind.Rule || entry.Kind == PresetActionKind.LoopTrap))
+            {
+                row.Verb = BondArenaIds.VerbArmReactor;
+                row.TargetWho = Who.Me;
+
+                if (!string.IsNullOrWhiteSpace(entry.SecondaryRuleText))
                 {
-                    PresetKey = BondPresetLibrary.PresetKey(entry.Id),
-                    Kind = entry.Kind,
-                    TargetWho = (Who)entry.TargetWho,
-                    Verb = entry.VerbId,
-                    Amount = entry.Amount,
-                    Frames = entry.Frames,
-                    ReactorId = -1,
-                    SecondaryReactorId = -1,
-                    RewindDeltaFrames = entry.RewindDeltaFrames
-                };
-
-                if (rt != null && rt->Initialized != 0 &&
-                    (entry.Kind == PresetActionKind.Rule || entry.Kind == PresetActionKind.LoopTrap))
-                {
-                    row.Verb = BondArenaIds.VerbArmReactor;
-                    row.TargetWho = Who.Me;
-
-                    if (!string.IsNullOrWhiteSpace(entry.SecondaryRuleText))
+                    var sec = BondAuthorHelper.AnalyzeRule(rt, entry.SecondaryRuleText);
+                    if (sec.Ok)
                     {
-                        var sec = BondAuthorHelper.AnalyzeRule(rt, entry.SecondaryRuleText);
-                        if (sec.Ok)
-                        {
-                            ReactorDef secDef = sec.Definition;
-                            row.SecondaryReactorId = rt->Loop.FindReactor(ref secDef);
-                            if (row.SecondaryReactorId < 0) row.SecondaryReactorId = rt->Loop.DefineReactor(ref secDef);
-                        }
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(entry.RuleText))
-                    {
-                        var main = BondAuthorHelper.AnalyzeRule(rt, entry.RuleText);
-                        if (main.Ok)
-                        {
-                            ReactorDef mainDef = main.Definition;
-                            row.ReactorId = rt->Loop.FindReactor(ref mainDef);
-                            if (row.ReactorId < 0) row.ReactorId = rt->Loop.DefineReactor(ref mainDef);
-                        }
+                        ReactorDef secDef = sec.Definition;
+                        row.SecondaryReactorId = rt->Loop.FindReactor(ref secDef);
+                        if (row.SecondaryReactorId < 0) row.SecondaryReactorId = rt->Loop.DefineReactor(ref secDef);
                     }
                 }
 
-                rows.Add(row);
+                if (!string.IsNullOrWhiteSpace(entry.RuleText))
+                {
+                    var main = BondAuthorHelper.AnalyzeRule(rt, entry.RuleText);
+                    if (main.Ok)
+                    {
+                        ReactorDef mainDef = main.Definition;
+                        row.ReactorId = rt->Loop.FindReactor(ref mainDef);
+                        if (row.ReactorId < 0) row.ReactorId = rt->Loop.DefineReactor(ref mainDef);
+                    }
+                }
             }
+
+            return row;
         }
 
         public uint SecondsToFrame(double seconds)

@@ -223,6 +223,14 @@ Use the py package with its Entities adapter. The scene bridge reads the physics
 
 After py finishes each fixed step, Bond reads that world's trigger and contact transitions once. Only a live py body with a Bond Unit on the same entity can receive an edge. A leave goes to the unit that received the enter only while the same bodies, unit and rule are still bound. Removing a binding, changing the unit or recycling a physics body discards the old leave. Fixed steps between Bond frames feed the next observation together. A paused driver ignores new transitions. Rewind replays recorded inputs in Bond and sv while the scene keeps its own clock and positions. Physics verbs and private stage snapshots still require a Physics Stage.
 
+## Preview Bond commands on a GameObject
+
+Install `com.tl.unity` and add **Tl Director** beside the Playable Director. Add **Tl > Bond > Command** to each actor and assign a **Bond > Playground Config** asset. Bind a **Bond/Command** track to each actor's GameObject. Each actor runs a private Bond arena. **Me** means unit zero. **My Target**, **Aimed** and **Selection** use **Target Slot** inside that arena. **Set** addresses team one.
+
+Select an actor and scrub the Timeline with **Command** clips. Try **Shield** on **Me** for 60 frames, then **Hit** for 25 while the shield is up. Watch HP and shield in the Inspector. Each clip start submits once and each Timeline tick advances one arena frame through gaps. Seeking backward replays from the start. Stopping or disabling restores the actor.
+
+For **Preset**, assign the same **Bond Preset Library** used by the clip. Arena commands and rules run locally. The local time scale affects arena units. Use the playhead for rewind demos and the Bond SV Timeline stage for **Pack Command**. The Inspector reports incompatible clips and rejected commands.
+
 ## Rules play your own timelines
 
 With `com.sv.unity.v4`, `com.tl.unity` and `com.tl.pack.motion` installed, a rule can start, stop and listen to a
