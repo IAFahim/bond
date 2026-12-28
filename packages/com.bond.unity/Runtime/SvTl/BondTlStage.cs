@@ -52,6 +52,7 @@ namespace Bond.Unity.Sv.Tl
         readonly EntityQuery visible;
         readonly EntityQuery library;
         readonly EntityQuery players;
+        readonly TimelineCompanionOwners companions;
         readonly BondTlHistory history;
         readonly BondTlHistory spare = new BondTlHistory(1);
         readonly BondTlHistory before = new BondTlHistory(1);
@@ -90,17 +91,20 @@ namespace Bond.Unity.Sv.Tl
             int window = Math.Max(8, historyFrames);
             history = new BondTlHistory(window);
             frames = new Frame[window];
+            var owned = new List<Entity>(bound.Count);
             foreach ((int unit, Entity entity) in bound)
             {
+                owned.Add(entity);
                 var actor = new Actor { Slot = (uint)unitSlots[unit], Entity = entity };
                 actorOfUnit.Add(unit, actor);
                 actorOfSlot.Add(actor.Slot, actor);
                 actors.Add(actor);
             }
+            companions = new TimelineCompanionOwners(manager, owned);
             uint rate = NameClips();
             foreach (Actor actor in actors) actor.PlayingCount = Collect(actor, ref actor.Playing);
             start.Generation = Generation;
-            start.Visible.Capture(manager, visible);
+            start.Visible.Capture(manager, visible, this);
             spare.Capture(manager, 0);
             Clock = new BondTlClock(world.GetOrCreateSystemManaged<TlSimulationGroup>(), rate, (uint)Math.Max(1, framesPerSecond), AfterTick);
             guard = BondTlStageGuard.Watch(world, this);
@@ -134,9 +138,15 @@ namespace Bond.Unity.Sv.Tl
                 bound.Add((unit, entity));
             }
             if (bound.Count == 0) return null;
-            if (world.GetOrCreateSystemManaged<TlSimulationGroup>().RateManager is BondTlClock)
+            var rateManager = world.GetOrCreateSystemManaged<TlSimulationGroup>().RateManager;
+            if (rateManager is BondTlClock)
             {
                 Error("another playground already runs the timelines of world '" + world.Name + "'. Keep one playground per world. This one starts without the scene's timelines.");
+                return null;
+            }
+            if (rateManager != null)
+            {
+                Error("the timeline group in world '" + world.Name + "' already has a rate manager. This playground starts without the scene's timelines.");
                 return null;
             }
             bound.Sort((a, b) => a.Unit.CompareTo(b.Unit));
@@ -156,17 +166,22 @@ namespace Bond.Unity.Sv.Tl
             return !unregistered.IsEmpty;
         }
 
+        bool DrivesTimelines => !disposed && Clock.OwnsGroup;
+
+        internal bool IsBound(int unit, Entity entity) =>
+            actorOfUnit.TryGetValue(unit, out Actor actor) && actor.Entity == entity;
+
         public bool TryGetEntity(int unit, out Entity entity)
         {
             entity = Entity.Null;
-            if (disposed || !actorOfUnit.TryGetValue(unit, out Actor actor) || !manager.Exists(actor.Entity)) return false;
+            if (!DrivesTimelines || !actorOfUnit.TryGetValue(unit, out Actor actor) || !manager.Exists(actor.Entity)) return false;
             entity = actor.Entity;
             return true;
         }
 
         public void Handle(ref BondOp op, uint target)
         {
-            if (disposed) return;
+            if (!DrivesTimelines) return;
             ushort clip = BondTlHost.TimelineOf(op);
             if (target == BondIds.NoSlot)
             {
@@ -192,7 +207,7 @@ namespace Bond.Unity.Sv.Tl
 
         public void Step(uint frame, List<Edge> outEdges)
         {
-            if (disposed) return;
+            if (!DrivesTimelines) return;
             Clock.Allow(frame);
             later.Clear();
             for (int i = 0; i < waiting.Count; i++)
@@ -211,21 +226,50 @@ namespace Bond.Unity.Sv.Tl
 
         public void Capture(uint frame)
         {
-            if (disposed) return;
+            if (!DrivesTimelines) return;
             Clock.CatchUpTo(frame);
             history.Capture(manager, frame);
             Save(ref frames[frame % (uint)frames.Length]);
         }
 
-        public bool CanRestore(uint frame) => !disposed && history.Has(frame) && SameObjects(in frames[frame % (uint)frames.Length]);
+        public bool CanRestore(uint frame) => DrivesTimelines && history.Has(frame) && SameObjects(in frames[frame % (uint)frames.Length]);
 
-        public bool HasOtherObjects(uint frame) => !disposed && history.Has(frame) && !SameObjects(in frames[frame % (uint)frames.Length]);
+        public bool HasOtherObjects(uint frame) => DrivesTimelines && history.Has(frame) && !SameObjects(in frames[frame % (uint)frames.Length]);
 
-        bool SameObjects(in Frame then) => then.Generation == Generation && then.Objects == players.CalculateEntityCountWithoutFiltering();
+        bool SameObjects(in Frame then) =>
+            then.Generation == Generation && then.Objects == players.CalculateEntityCountWithoutFiltering() &&
+            then.Visible.PlayersExist(manager) && BindingsUnchanged();
+
+        bool BindingsUnchanged()
+        {
+            bool missing = false;
+            foreach (var pair in actorOfUnit)
+            {
+                Entity player = pair.Value.Entity;
+                if (!manager.Exists(player))
+                {
+                    missing = true;
+                    continue;
+                }
+                if (!manager.HasComponent<BondUnit>(player) || manager.GetComponentData<BondUnit>(player).Index != pair.Key)
+                    return false;
+            }
+            if (!missing) return true;
+            using var units = manager.CreateEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<BondUnit>() },
+                Options = EntityQueryOptions.IncludeDisabledEntities
+            });
+            using NativeArray<BondUnit> current = units.ToComponentDataArray<BondUnit>(Allocator.Temp);
+            foreach (var unit in current)
+                if (actorOfUnit.TryGetValue(unit.Index, out Actor original) && !manager.Exists(original.Entity))
+                    return false;
+            return true;
+        }
 
         public bool Restore(uint frame)
         {
-            if (!CanRestore(frame) || !history.Restore(manager, frame)) return false;
+            if (!CanRestore(frame) || !history.Restore(manager, frame, companions)) return false;
             Load(in frames[frame % (uint)frames.Length]);
             return true;
         }
@@ -242,7 +286,7 @@ namespace Bond.Unity.Sv.Tl
 
         public void CancelRestore()
         {
-            if (before.Restore(manager, 0)) Load(in undo);
+            if (DrivesTimelines && SameObjects(in undo) && before.Restore(manager, 0, companions)) Load(in undo);
         }
 
         public void BeginReplay()
@@ -252,7 +296,7 @@ namespace Bond.Unity.Sv.Tl
 
         public void EndReplay()
         {
-            if (--replays == 0 && !disposed) Clock.RunTo(shown);
+            if (--replays == 0 && DrivesTimelines) Clock.RunTo(shown);
         }
 
         void Save(ref Frame into)
@@ -274,7 +318,7 @@ namespace Bond.Unity.Sv.Tl
                 Array.Copy(actor.Playing, 0, into.Playing, at, actor.PlayingCount);
                 at += actor.PlayingCount;
             }
-            into.Visible.Capture(manager, visible);
+            into.Visible.Capture(manager, visible, this);
         }
 
         void Load(in Frame from)
@@ -465,9 +509,11 @@ namespace Bond.Unity.Sv.Tl
             if (disposed) return;
             BondTlStageGuard.Leave(World, guard);
             manager.CompleteAllTrackedJobs();
-            if (start.Generation != Generation || !spare.Restore(manager, 0)) StopWhatWasAsked();
-            start.Visible.Restore(manager);
-            Clock.Release();
+            if (Clock.OwnsGroup && BindingsUnchanged())
+            {
+                if (start.Generation != Generation || !spare.Restore(manager, 0, companions)) StopWhatWasAsked();
+                start.Visible.Restore(manager);
+            }
             Free();
         }
 
@@ -495,6 +541,7 @@ namespace Bond.Unity.Sv.Tl
         void Free()
         {
             disposed = true;
+            Clock.Release();
             visible.Dispose();
             library.Dispose();
             players.Dispose();

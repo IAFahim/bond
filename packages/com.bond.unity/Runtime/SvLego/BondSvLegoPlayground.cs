@@ -53,16 +53,13 @@ namespace Bond.Unity.SvLego
 
         public void Bind(World world)
         {
-            if (Session != null && world != boundWorld)
-            {
-                boundWorld = world;
-                ResetWorld();
-                return;
-            }
+            if (ReferenceEquals(boundWorld, world)) return;
             boundWorld = world;
+            if (Session != null) ResetWorld();
+            else if (started && isActiveAndEnabled) Begin();
         }
 
-        World WorldToRunIn => boundWorld != null && boundWorld.IsCreated ? boundWorld : World.DefaultGameObjectInjectionWorld;
+        World WorldToRunIn => boundWorld ?? World.DefaultGameObjectInjectionWorld;
 
         [SerializeField, HideInInspector] bool started;
 
@@ -88,6 +85,11 @@ namespace Bond.Unity.SvLego
             if (!HasEverythingAssigned()) { enabled = false; return; }
             ecs = UseEcs ? WorldToRunIn : null;
             UsesEcsWorld = ecs != null && ecs.IsCreated;
+            if (UseEcs && boundWorld != null && !UsesEcsWorld)
+            {
+                waiting = false;
+                return;
+            }
             if (UsesEcsWorld && BondSvEntities.HasDriver(ecs.EntityManager))
             {
                 Debug.LogError("BondSvLegoPlayground on '" + name + "': another playground already runs in world '" + ecs.Name + "'. Keep one, or turn off Use Ecs on this one.", this);
@@ -166,6 +168,11 @@ namespace Bond.Unity.SvLego
 
         void Update()
         {
+            if (boundWorld != null && UsesEcsWorld && !ecs.IsCreated)
+            {
+                End();
+                return;
+            }
             if (Session == null && waiting) Begin();
             if (Session == null) return;
             if (!UsesEcsWorld && Session.Driver.BeforeStep(Time.deltaTime))
@@ -185,6 +192,7 @@ namespace Bond.Unity.SvLego
         void End()
         {
             waiting = false;
+            UsesEcsWorld = false;
             if (Session == null) return;
             if (ecs != null && ecs.IsCreated)
             {

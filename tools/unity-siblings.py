@@ -23,14 +23,16 @@ sa = args.sa_root or root.parent / "sa"
 if args.sa_root is None and not sa.exists() and (root.parent / "sa-motion").exists():
     sa = root.parent / "sa-motion"
 tl = root.parent / "tl"
+motion = root.parent / "tl.motion"
 packages = [
     root.parent / "grid-influence/unity/com.gi.entities",
     tl / "unity/com.tl.unity",
-    tl / "packs/Motion",
+    motion,
     sa / "packages/com.sa.motion.unity",
 ]
 if args.ui:
-    packages.extend([tl / "unity/com.tl.ui", tl / "unity/com.tl.unity.ui"])
+    ui = root.parent / "tl.unity.ui"
+    packages.extend([ui / "com.tl.ui", ui / "com.tl.unity.ui"])
 if args.scene or args.inbetween:
     packages.append(sa / "packages/com.sa.unity")
 if args.inbetween:
@@ -42,10 +44,7 @@ for folder in packages:
     package = json.loads((folder / "package.json").read_text())
     name = package["name"]
     check_source_version(name, package["version"])
-    if folder.parent.name == "packs":
-        expected = "com.tl.pack." + folder.name.lower()
-    else:
-        expected = folder.name
+    expected = "com.tl.pack.motion" if folder == motion else folder.name
     if name != expected:
         raise SystemExit(f"{folder}: expected {expected}, found {name}")
     for asmdef in folder.rglob("*.asmdef"):

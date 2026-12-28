@@ -28,6 +28,7 @@ namespace Bond.Tests
             Run("name table", AloneTests.NameTable_matches_slow_form);
             Run("chunk mask", AloneTests.ChunkMask_matches_slow_form);
             Run("reactor conditions", AloneTests.Reactor_conditions_match_bigint);
+            Run("reactor disarm identity and reuse", AloneTests.Reactor_disarm_requires_the_exact_definition_and_grant);
             Run("edge sort", AloneTests.Edges_sort_is_stable);
             Run("numbers and layouts", AloneTests.Numbers_cross_the_boundary_once);
 

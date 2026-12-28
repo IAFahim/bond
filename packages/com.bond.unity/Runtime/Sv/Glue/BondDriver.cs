@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using Bond;
 using Sv.Host;
 
@@ -331,6 +332,7 @@ namespace Sv.Bond
 
             frameOpen = true;
             int prepared = 0;
+            bool unwindingFault = false;
             try
             {
                 for (; prepared < bridges.Count; prepared++)
@@ -373,12 +375,16 @@ namespace Sv.Bond
                 RefusedBy = null;
                 return true;
             }
+            catch
+            {
+                unwindingFault = true;
+                throw;
+            }
             finally
             {
                 try
                 {
-                    while (prepared > 0)
-                        bridges[--prepared].CancelRestore();
+                    UnwindBridges(prepared, unwindingFault, cancelRestore: true);
                 }
                 finally
                 {
@@ -398,6 +404,7 @@ namespace Sv.Bond
                 pendingInputs.Clear();
             }
             int begun = 0;
+            bool unwindingFault = false;
             try
             {
                 for (; begun < bridges.Count; begun++)
@@ -406,17 +413,41 @@ namespace Sv.Bond
                 if (back)
                     while (Bond.NextFrame < replayTo)
                         Tick();
-                if (waiting != null)
-                    AppendInputFrame(pendingInputs, waiting, count);
                 return back;
+            }
+            catch
+            {
+                unwindingFault = true;
+                throw;
             }
             finally
             {
                 if (waiting != null)
+                {
+                    AppendInputFrame(pendingInputs, waiting, count);
                     RecycleInputFrame(waiting);
-                while (begun > 0)
-                    bridges[--begun].EndReplay();
+                }
+                UnwindBridges(begun, unwindingFault, cancelRestore: false);
             }
+        }
+
+        void UnwindBridges(int count, bool unwindingFault, bool cancelRestore)
+        {
+            Exception first = null;
+            while (count > 0)
+            {
+                try
+                {
+                    IHostBridge bridge = bridges[--count];
+                    if (cancelRestore) bridge.CancelRestore();
+                    else bridge.EndReplay();
+                }
+                catch (Exception fault)
+                {
+                    first ??= fault;
+                }
+            }
+            if (!unwindingFault && first != null) ExceptionDispatchInfo.Capture(first).Throw();
         }
 
         public int ExportFramePacket(uint frame, Span<byte> dst, out int opCount)

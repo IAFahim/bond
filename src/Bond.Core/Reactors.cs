@@ -226,7 +226,7 @@ namespace Bond
             int bucket = (int)(Hash64.Mix(key) & (ulong)h->HeadMask);
             int prev = -1, cur = h->Heads[bucket];
             while (cur >= 0 && h->Arms[cur].Grant != grant) { prev = cur; cur = h->Arms[cur].Next; }
-            if (cur < 0) return false;
+            if (cur < 0 || h->Arms[cur].Def != def) return false;
             if (prev < 0) h->Heads[bucket] = h->Arms[cur].Next; else h->Arms[prev].Next = h->Arms[cur].Next;
             h->Arms[cur].Next = h->ArmFree;
             h->ArmFree = cur;

@@ -97,6 +97,8 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
                     .Invoke(null, new object[] { World, roots, settings });
                 DefaultWorldInitialization.AddSystemsToRootLevelSystemGroups(World, DefaultWorldInitialization.GetAllSystems(WorldSystemFilterFlags.Default)
                     .Where(t => t == typeof(FixedStepSimulationSystemGroup) ||
+                        t == typeof(BeginFixedStepSimulationEntityCommandBufferSystem) ||
+                        t == typeof(EndFixedStepSimulationEntityCommandBufferSystem) ||
                         t.Assembly.GetName().Name.StartsWith("Tl.", StringComparison.Ordinal)).ToList());
             }
 
@@ -428,15 +430,42 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
 
         sealed class RefusingBridge : IBondHostBridge
         {
-            public bool Refuse;
+            public bool Refuse, ThrowOnEnd;
             public string Name => "refusing test";
             public void Handle(ref BondOp op, uint target) { }
             public void CaptureSnapshot(uint frame) { }
             public void Step(uint frame, float deltaTime, List<Edge> edges) { }
             public bool CanRestore(uint frame) => true;
             public bool PrepareRestore(uint frame) => !Refuse;
+            public void EndReplay()
+            {
+                if (ThrowOnEnd) throw new InvalidOperationException(nameof(EndReplay));
+            }
             public bool RestoreSnapshot(uint frame) => true;
             public void Dispose() { }
+        }
+
+        [Test]
+        public void ALaterBridgeThrowingAtReplayEndStillLetsTheClockReachTheShownTick()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            var last = new RefusingBridge { ThrowOnEnd = true };
+            s.Driver.AddBridge(last);
+            Entity beast = EntityOf(s, Beast);
+            s.Say("play_tl", Beast, BondSceneClips.FirstId, 0, BondSvLegoSession.Designer, 10000);
+            for (int i = 0; i < 12; i++) s.Step();
+            stage.Group.Update();
+            stage.Group.Update();
+            string shown = Bits(stage, s, beast);
+            var failure = Assert.Throws<InvalidOperationException>(() => s.RewindAndReplay(9));
+            Assert.That(failure.Message, Is.EqualTo(nameof(RefusingBridge.EndReplay)));
+            Assert.That(Bits(stage, s, beast), Is.EqualTo(shown));
+            last.ThrowOnEnd = false;
+            Assert.That(s.RewindAndReplay(9), Is.True);
+            Assert.That(Bits(stage, s, beast), Is.EqualTo(shown));
         }
 
         [Test]
@@ -539,6 +568,150 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(s.Bond.StateHash(), Is.EqualTo(bond));
             Assert.That(s.GoBack(5), Is.False);
             Assert.That(s.Driver.RefusedBy, Does.Contain("was loaded or removed after that frame"));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void RewindRestoresBoundVisibilityAndLeavesTheObserverAlone(bool hidden)
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            EntityManager manager = stage.Entities;
+            using EntityQuery units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            Entity beast = units.GetSingletonEntity();
+            Entity observer = manager.Instantiate(beast);
+            manager.RemoveComponent<BondUnit>(observer);
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            Assert.IsTrue(timelines.TryGetEntity(Beast, out Entity primary));
+            Assert.AreEqual(beast, primary);
+            if (hidden) manager.AddComponent<Disabled>(beast);
+            manager.SetComponentData(beast, LocalTransform.FromPosition(0f, 0f, 3f));
+            timelines.Capture(1);
+            if (hidden) manager.RemoveComponent<Disabled>(beast);
+            else manager.AddComponent<Disabled>(beast);
+            manager.SetComponentData(beast, LocalTransform.FromPosition(0f, 0f, 7f));
+            manager.AddComponent<Disabled>(observer);
+            manager.SetComponentData(observer, LocalTransform.FromPosition(0f, 0f, 9f));
+            timelines.Capture(2);
+
+            void Check(bool disabled, float position)
+            {
+                Assert.That(manager.HasComponent<Disabled>(beast), Is.EqualTo(disabled));
+                Assert.That(Z(stage, beast), Is.EqualTo(position));
+                Assert.That(manager.HasComponent<Disabled>(observer), Is.True);
+                Assert.That(Z(stage, observer), Is.EqualTo(9f));
+            }
+
+            Assert.That(timelines.PrepareRestore(1), Is.True);
+            Check(hidden, 3f);
+            timelines.CancelRestore();
+            Check(!hidden, 7f);
+            Assert.That(timelines.Restore(1), Is.True);
+            Check(hidden, 3f);
+            Assert.That(timelines.Restore(2), Is.True);
+            Check(!hidden, 7f);
+            timelines.Dispose();
+            Check(false, 0f);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ChangingThePrincipalBeforeCancelLeavesTheNewOwnersPoseAndQueueUntouched(bool remove)
+        {
+            var settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            var manager = stage.Entities;
+            using var units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            var actor = units.GetSingletonEntity();
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            timelines.Capture(1);
+            timelines.Capture(2);
+            Assert.That(timelines.PrepareRestore(1), Is.True);
+            if (remove) manager.RemoveComponent<BondUnit>(actor);
+            else manager.SetComponentData(actor, new BondUnit { Index = Beast + 1 });
+            manager.SetComponentData(actor, LocalTransform.FromPosition(0f, 0f, 27f));
+            manager.AddComponent<Disabled>(actor);
+            var queue = manager.GetBuffer<TimelineRequest>(actor);
+            queue.Add(TimelineRequest.StopAll(-1));
+            int requested = queue.Length;
+
+            void Check()
+            {
+                Assert.That(Z(stage, actor), Is.EqualTo(27f));
+                Assert.That(manager.HasComponent<Disabled>(actor), Is.True);
+                Assert.That(manager.GetBuffer<TimelineRequest>(actor, true).Length, Is.EqualTo(requested));
+                Assert.That(manager.HasComponent<BondUnit>(actor), Is.EqualTo(!remove));
+                if (!remove) Assert.That(manager.GetComponentData<BondUnit>(actor).Index, Is.EqualTo(Beast + 1));
+            }
+
+            timelines.CancelRestore();
+            Check();
+            Assert.That(timelines.CanRestore(1), Is.False);
+            Assert.That(timelines.PrepareRestore(1), Is.False);
+            Assert.That(timelines.Restore(2), Is.False);
+            Check();
+            timelines.Dispose();
+            Check();
+        }
+
+        [Test]
+        public void ReplacingTheOnlyBoundPlayerProtectsTheReplacementAndAnExistingObserverEvenAtClose()
+        {
+            var settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            var manager = stage.Entities;
+            using var units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            var original = units.GetSingletonEntity();
+            var observer = manager.Instantiate(original);
+            manager.RemoveComponent<BondUnit>(observer);
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            timelines.Capture(1);
+            manager.DestroyEntity(original);
+            var replacement = manager.Instantiate(observer);
+            manager.AddComponentData(replacement, new BondUnit { Index = Beast });
+            Assert.That(replacement, Is.Not.EqualTo(original));
+            manager.SetComponentData(replacement, LocalTransform.FromPosition(0f, 0f, 57f));
+            manager.SetComponentData(observer, LocalTransform.FromPosition(0f, 0f, 19f));
+            manager.GetBuffer<TimelineRequest>(replacement).Add(TimelineRequest.StopAll(-1));
+            manager.GetBuffer<TimelineRequest>(observer).Add(TimelineRequest.StopAll(-1));
+            int pending = manager.GetBuffer<TimelineRequest>(replacement, true).Length;
+            ulong tick = timelines.Clock.Tick;
+
+            void Check()
+            {
+                Assert.That(Z(stage, replacement), Is.EqualTo(57f));
+                Assert.That(Z(stage, observer), Is.EqualTo(19f));
+                Assert.That(manager.GetBuffer<TimelineRequest>(replacement, true).Length, Is.EqualTo(pending));
+                Assert.That(manager.GetBuffer<TimelineRequest>(observer, true).Length, Is.EqualTo(pending));
+                Assert.That(timelines.Clock.Tick, Is.EqualTo(tick));
+            }
+
+            Assert.That(timelines.PrepareRestore(1), Is.False);
+            Assert.That(timelines.Restore(1), Is.False);
+            Check();
+            timelines.Dispose();
+            Check();
+        }
+
+        [Test]
+        public void ReplacingABoundPlayerWithoutChangingTheCountRefusesRewind()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            for (int i = 0; i < 6; i++) s.Step();
+            stage.Entities.CompleteAllTrackedJobs();
+            Entity beast = EntityOf(s, Beast);
+            Entity replacement = stage.Entities.Instantiate(beast);
+            stage.Entities.DestroyEntity(beast);
+            stage.Entities.AddComponent<Disabled>(replacement);
+            Assert.That(s.GoBack(3), Is.False);
+            Assert.That(s.Driver.RefusedBy, Does.Contain("was loaded or removed after that frame"));
+            Assert.That(stage.Entities.HasComponent<Disabled>(replacement), Is.True);
         }
 
         [TestCase(false)]
@@ -713,6 +886,89 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(s.Driver.Trace.Count(t => t.Text.Contains("'Tank' has no timeline called 'Retreat'")), Is.EqualTo(1));
             Assert.That(s.Driver.Trace.Count(t => t.Text.Contains("has no object in the scene")), Is.EqualTo(1));
             Assert.That(Playing(stage, EntityOf(s, 7)) + Playing(stage, EntityOf(s, Beast)), Is.Zero);
+        }
+
+        sealed class OtherClock : IRateManager
+        {
+            public float Timestep { get; set; }
+            public int Updates;
+
+            public bool ShouldGroupUpdate(ComponentSystemGroup group)
+            {
+                Updates++;
+                return false;
+            }
+        }
+
+        [Test]
+        public void ASceneWithItsOwnRateManagerKeepsItsLivePlayersAndRequests()
+        {
+            var settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)));
+            stage.Register();
+            var manager = stage.Entities;
+            using var units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            var beast = units.GetSingletonEntity();
+            var playing = manager.GetBuffer<TimelineRequest>(beast);
+            playing.Start(manager.GetBuffer<TlTimelineSet>(beast, true)[0].Id);
+            for (int i = 0; i < 6; ++i) stage.Group.Update();
+            Assert.That(Playing(stage, beast), Is.EqualTo(1));
+            float shown = Z(stage, beast);
+            manager.GetBuffer<TimelineRequest>(beast).Add(TimelineRequest.StopAll(-1));
+            var owner = new OtherClock();
+            stage.Group.RateManager = owner;
+            LogAssert.Expect(LogType.Error, new Regex("already has a rate manager"));
+            using (var session = new BondSvLegoSession(settings, stage.World))
+            {
+                Assert.That(session.SceneClips, Is.Empty);
+                for (int i = 0; i < 4; i++) session.Step();
+            }
+            Assert.AreSame(owner, stage.Group.RateManager);
+            Assert.AreEqual(0, owner.Updates);
+            Assert.AreEqual(shown, Z(stage, beast));
+            Assert.AreEqual(1, Playing(stage, beast));
+            Assert.AreEqual(1, manager.GetBuffer<TimelineRequest>(beast, true).Length);
+        }
+
+        [Test]
+        public void AReplacementRateManagerKeepsTheRunningPlayerThroughCancelReplayAndClose()
+        {
+            var settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("Retreat", Far, 120)));
+            stage.Register();
+            var manager = stage.Entities;
+            using var units = manager.CreateEntityQuery(ComponentType.ReadOnly<BondUnit>());
+            var beast = units.GetSingletonEntity();
+            using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            timelines.Capture(1);
+            Assert.IsTrue(timelines.PrepareRestore(1));
+            timelines.BeginReplay();
+            manager.GetBuffer<TimelineRequest>(beast).Start(manager.GetBuffer<TlTimelineSet>(beast, true)[0].Id);
+            timelines.Capture(4);
+            Assert.That(Playing(stage, beast), Is.EqualTo(1));
+            float shown = Z(stage, beast);
+            Assert.That(shown, Is.GreaterThan(0f));
+            manager.GetBuffer<TimelineRequest>(beast).Add(TimelineRequest.StopAll(-1));
+            ulong tick = timelines.Clock.Tick;
+            var owner = new OtherClock();
+            stage.Group.RateManager = owner;
+            Assert.IsFalse(timelines.TryGetEntity(Beast, out Entity unbound));
+            Assert.AreEqual(Entity.Null, unbound);
+            timelines.CancelRestore();
+            Assert.IsFalse(timelines.CanRestore(1));
+            Assert.IsFalse(timelines.Restore(1));
+            timelines.Capture(5);
+            timelines.Step(5, null);
+            timelines.EndReplay();
+            timelines.Clock.RunOneMore();
+            timelines.Dispose();
+            timelines.Clock.RunOneMore();
+            Assert.AreSame(owner, stage.Group.RateManager);
+            Assert.AreEqual(0, owner.Updates);
+            Assert.AreEqual(tick, timelines.Clock.Tick);
+            Assert.AreEqual(shown, Z(stage, beast));
+            Assert.AreEqual(1, Playing(stage, beast));
+            Assert.AreEqual(1, manager.GetBuffer<TimelineRequest>(beast, true).Length);
         }
 
         [Test]

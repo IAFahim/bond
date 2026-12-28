@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "unity/BondPlayground"
 PACKAGES = PROJECT / "Packages"
 OWN = ROOT / "packages/com.bond.unity"
-URL = re.compile(r"https://github\.com/IAFahim/([\w.-]+)\.git\?path=/([\w./-]+)#([0-9a-f]{40})")
+URL = re.compile(r"https://github\.com/IAFahim/([\w.-]+)\.git(?:\?path=/([\w./-]+))?#([0-9a-f]{40})")
 COMPANIONS = {"com.gi.entities", "com.sa.motion.unity", "com.sv.engine", "com.sv.unity.v4",
               "com.tl.pack.motion", "com.tl.unity"}
 SCREENSHOT = "Bond.Unity.Sv.Tests.PlayMode.BondSvPlayModeTests.SvPlaygroundScreenshot"
@@ -38,6 +38,17 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
+def package_pin(name, url):
+    pin = URL.fullmatch(url)
+    require(pin, f"{name}: expected immutable GitHub package URL")
+    repo, path, revision = pin.groups()
+    if name == "com.tl.pack.motion":
+        require(repo == "tl.motion" and path is None, f"{name}: expected the tl.motion repository root")
+    else:
+        require(path, f"{name}: expected a package subdirectory")
+    return repo, revision
+
+
 def pins():
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     require(head == os.environ["GITHUB_SHA"], f"HEAD {head} differs from workflow SHA")
@@ -55,11 +66,11 @@ def pins():
     seen = {}
     for name in sorted(remote):
         value = deps[name]
-        pin = URL.fullmatch(value)
-        require(pin and lock[name]["version"] == value and lock[name]["hash"] == pin[3],
+        repo, revision = package_pin(name, value)
+        require(lock[name]["version"] == value and lock[name]["hash"] == revision,
                 f"{name}: expected identical, immutable manifest and lock pins")
-        require(seen.setdefault(pin[1], pin[3]) == pin[3], f"Contradictory pins for {pin[1]}")
-        print(name, pin[3])
+        require(seen.setdefault(repo, revision) == revision, f"Contradictory pins for {repo}")
+        print(name, revision)
     print("Bond HEAD", head, flush=True)
 
 

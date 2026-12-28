@@ -120,13 +120,17 @@ namespace Bond.Unity.Timeline
             return !_disposed && _valid[idx] && _frames[idx] == frame && _snaps[idx].IsCreated;
         }
 
-        public bool Restore(EntityManager manager, uint frame)
+        public bool Restore(EntityManager manager, uint frame) => Restore(manager, frame, null);
+
+        public bool Restore(EntityManager manager, uint frame, TimelineCompanionOwners companions)
         {
             if (_disposed) return false;
             int idx = (int)(frame % (uint)_window);
             if (!_valid[idx] || _frames[idx] != frame || !_snaps[idx].IsCreated)
                 return false;
-            return _snapshotter.Restore(manager, in _snaps[idx]);
+            return companions == null
+                ? _snapshotter.Restore(manager, in _snaps[idx])
+                : _snapshotter.Restore(manager, in _snaps[idx], companions);
         }
 
         public void Dispose()
