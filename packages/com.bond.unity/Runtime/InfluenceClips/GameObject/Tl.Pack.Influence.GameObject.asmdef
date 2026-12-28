@@ -1,0 +1,14 @@
+{
+  "name": "Tl.Pack.Influence.GameObject",
+  "rootNamespace": "Bond.Influence",
+  "references": ["Tl.Core", "Tl.Unity", "Tl.Unity.Tracks", "Tl.Pack.Influence"],
+  "autoReferenced": true,
+  "defineConstraints": ["TL_PACK_UNITY"],
+  "versionDefines": [
+    {
+      "name": "com.tl.unity",
+      "expression": "",
+      "define": "TL_PACK_UNITY"
+    }
+  ]
+}

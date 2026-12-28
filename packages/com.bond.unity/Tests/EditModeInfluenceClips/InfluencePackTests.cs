@@ -31,6 +31,43 @@ namespace Tl.Pack.Influence.Tests
         }
 
         [Test]
+        public void GlowEmitsTheSameOneHundredTwentyRowsAsTheGameObjectAndDotNet()
+        {
+            using var library = TlLibrary.FromBytes(InfluenceLibraryBytes.Bytes());
+            using var world = new World("Glow");
+            var entities = world.EntityManager;
+            library.Publish(entities);
+            var tick = world.CreateSystem<TimelineKindTickSystem>();
+            var apply = world.CreateSystem(typeof(TlKindSystem<>).MakeGenericType(
+                typeof(InfluenceAura).Assembly.GetType("Tl.Generated.TlAuto_Tl_Pack_Influence_Jobs", true)));
+            var types = new List<ComponentType>
+            {
+                typeof(global::Tl.Unity.Playback), typeof(global::Tl.Unity.TimelineRequest),
+                typeof(global::Tl.Unity.TimelinePlaying), typeof(Emission)
+            };
+            types.AddRange(InfluenceAuraKind.Types);
+            types.AddRange(InfluenceMarkKind.Types);
+            var actor = entities.CreateEntity(types.ToArray());
+            entities.SetComponentEnabled<global::Tl.Unity.TimelinePlaying>(actor, false);
+            InfluenceAuraKind.Init(entities, actor);
+            InfluenceMarkKind.Init(entities, actor);
+            entities.GetBuffer<global::Tl.Unity.TimelineRequest>(actor).Add(global::Tl.Unity.TimelineRequest.Start(0, 1, 0));
+            var hash = global::Tl.TlStateHash.Begin();
+            for (var i = 0; i < 120; i++)
+            {
+                tick.Update(world.Unmanaged);
+                apply.Update(world.Unmanaged);
+                entities.CompleteAllTrackedJobs();
+                var row = entities.GetComponentData<Emission>(actor);
+                hash.Int(row.AuraGain);
+                hash.Int(row.MarksLeft);
+                hash.Int(row.MarkGainSum);
+                hash.Int(row.MarkTicksSum);
+            }
+            Assert.AreEqual(4169231634847587705UL, hash.Value);
+        }
+
+        [Test]
         public void SixHundredMixedStepsGiveTheDotNetHashAndAllocateNothingWarm()
         {
             using var library = TlLibrary.FromBytes(InfluenceLibraryBytes.Bytes());
