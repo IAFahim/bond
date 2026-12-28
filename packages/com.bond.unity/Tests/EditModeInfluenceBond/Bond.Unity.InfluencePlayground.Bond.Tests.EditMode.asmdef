@@ -47,7 +47,7 @@
       "define": "BOND_SV_UNITY"
     },
     {
-      "name": "com.tl.pack.influence",
+      "name": "com.tl.unity",
       "expression": "",
       "define": "BOND_TL_INFLUENCE"
     },

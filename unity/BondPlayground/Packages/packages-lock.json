@@ -49,13 +49,6 @@
       },
       "hash": "fd0a6621250456a6fefaf69c25bd94bead52e715"
     },
-    "com.tl.pack.influence": {
-      "version": "https://github.com/IAFahim/tl.git?path=/packs/Influence#4a941af2f6945199c00b9a1d1cd52fcecee83600",
-      "depth": 0,
-      "source": "git",
-      "dependencies": {},
-      "hash": "4a941af2f6945199c00b9a1d1cd52fcecee83600"
-    },
     "com.tl.pack.motion": {
       "version": "https://github.com/IAFahim/tl.git?path=/packs/Motion#4a941af2f6945199c00b9a1d1cd52fcecee83600",
       "depth": 0,

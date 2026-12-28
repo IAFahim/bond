@@ -13,7 +13,7 @@ PACKAGES = PROJECT / "Packages"
 OWN = ROOT / "packages/com.bond.unity"
 URL = re.compile(r"https://github\.com/IAFahim/([\w.-]+)\.git\?path=/([\w./-]+)#([0-9a-f]{40})")
 COMPANIONS = {"com.gi.entities", "com.sa.motion.unity", "com.sv.engine", "com.sv.unity.v4",
-              "com.tl.pack.influence", "com.tl.pack.motion", "com.tl.unity"}
+              "com.tl.pack.motion", "com.tl.unity"}
 SCREENSHOT = "Bond.Unity.Sv.Tests.PlayMode.BondSvPlayModeTests.SvPlaygroundScreenshot"
 
 

@@ -13,12 +13,12 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 
 Install `com.gi.entities` 0.2.1 or later for the Gi bridges and `com.sa.motion.unity` 0.1.4 or later for the SA bridges. These versions supply the `Gi`, `SA.Motion` and `SA.Animation` source assemblies. When a package is absent or below its minimum, Unity skips its optional bridges and tests. Tl provides `Tl.Core`. Keep the Motion and Influence packs at the same revision as the Tl runtime. Bond's optional bridges still activate through package version defines.
 
-From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbetween` to validate the full local package layout and assembly names. Run it without `--check` to point BondPlayground at sibling sources. The base command selects Gi, Tl, both packs and SA motion. Add `--scene` for the character bridge and its EditMode tests, `--inbetween` for that bridge plus animation interpolation, and `--ui` for both UI packages. Keep local manifest and lock changes out of commits.
+From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbetween` to validate the full local package layout and assembly names. Run it without `--check` to point BondPlayground at sibling sources. The base command selects Gi, Tl, the Motion pack and SA motion. Add `--scene` for the character bridge and its EditMode tests, `--inbetween` for that bridge plus animation interpolation, and `--ui` for both UI packages. Keep local manifest and lock changes out of commits.
 
 | Checkout | Package paths |
 |---|---|
 | `../grid-influence` | `unity/com.gi.entities` |
-| `../tl` | `unity/com.tl.unity`, `unity/com.tl.ui`, `unity/com.tl.unity.ui`, `packs/Influence`, `packs/Motion` |
+| `../tl` | `unity/com.tl.unity`, `unity/com.tl.ui`, `unity/com.tl.unity.ui`, `packs/Motion` |
 | `../sa` | `packages/com.sa.motion.unity`, `packages/com.sa.unity`, `inbetween/unity/com.sa.inbetween`, `inbetween/unity/com.sa.inbetween.sa`, `inbetween/unity/com.sa.inbetween.sa.timeline` |
 
 For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Use one `tl.git` commit for the timeline packages and packs. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
@@ -363,11 +363,10 @@ nothing draws. Add these lines to `dependencies` in `Packages/manifest.json`, wi
 "com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
 "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#<gi commit>",
 "com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#<tl commit>",
-"com.tl.pack.influence": "https://github.com/IAFahim/tl.git?path=/packs/Influence#<tl commit>",
 "com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>"
 ```
 
-You need every line: a Git package cannot pull in another Git package. On the first load, Tl writes one
+The Influence clips (Aura and Mark) come with `com.bond.unity`. If the project still lists `com.tl.pack.influence`, remove that line, or the two assemblies clash. You need every line: a Git package cannot pull in another Git package. On the first load, Tl writes one
 menu file per clip into `Assets/Tl Generated/Editor` and recompiles once.
 
 **b. The Gi profile: the space everything shares.**
@@ -606,10 +605,11 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/SvSaScene/` | `Bond.Unity.Sv.SaScene` (with `com.sa.unity`): `play_motion` on a Bond Unit's own SA character, shown in its `ClipState` buffer. |
 | `Runtime/SvTl/BondTlStage.cs`, `BondTlClock.cs` | Rules on the scene's own timelines: the names, the requests, the clip edges and the snapshots; and the rate manager that lets tl run only the ticks Bond's frames allow. |
 | `Runtime/SvLego/BondUnitAuthoring.cs`, `Editor/Sv/BondUnit*.cs`, `Editor/SvTl/` | The *Bond Unit* component, its baker and Inspector, and *Bond > Build Timeline Unit Playground*. |
-| `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets its emitter's own authored gain plus `Emission.AuraGain` whenever the aura changes (clamped to Gi's ±16, with one Console warning per entity when it clamps; the authored gain is kept in `BondEmitterOwnGain`, so an idle clip leaves the emitter at its own gain). `BondInfluenceWarningSystem` warns once when objects play Influence clips without a `GiEmitter`, and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. The clip adds to the emitter's gain; it no longer replaces it. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
+| `Runtime/InfluenceClips/` | Optional (`com.tl.unity` installed): the Tl clips Influence/Aura and Influence/Mark and their `Emission` column, assembly `Tl.Pack.Influence`. Tests in `Tests/EditModeInfluenceClips`. |
+| `Runtime/TlGi/` | Optional (`com.tl.unity` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the clips' `Emission` column and a `GiEmitter` gets its emitter's own authored gain plus `Emission.AuraGain` whenever the aura changes (clamped to Gi's ±16, with one Console warning per entity when it clamps; the authored gain is kept in `BondEmitterOwnGain`, so an idle clip leaves the emitter at its own gain). `BondInfluenceWarningSystem` warns once when objects play Influence clips without a `GiEmitter`, and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. The clip adds to the emitter's gain; it no longer replaces it. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. |
 | `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
 | `Editor/Timeline/` | Optional `BOND_TL_UNITY`-gated showcase timeline asset builder (`BondShowcaseTimelineBuilder`). |
-| `Runtime/InfluencePlayground/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) crowd for the Influence playground: `BondCrowdSettings`, the follower and spawner authoring, `BondCrowdSpawnSystem`, `BondFollowSystem` (walks up the sensed Gi slope) and `BondInfluencePlayerSmoke` (`-bondInfluenceSmokeSeconds`). |
+| `Runtime/InfluencePlayground/` | Optional (`com.tl.unity` and `com.gi.entities` installed) crowd for the Influence playground: `BondCrowdSettings`, the follower and spawner authoring, `BondCrowdSpawnSystem`, `BondFollowSystem` (walks up the sensed Gi slope) and `BondInfluencePlayerSmoke` (`-bondInfluenceSmokeSeconds`). |
 | `Editor/InfluencePlayground/` | Their bakers and the *Crowd* Inspector; `Builder/` holds *Bond > Build Influence Playground*, *Bond > Play Influence Playground* and `BondInfluencePlayerBuild` (also needs `com.tl.unity` and `com.tl.pack.motion`). |
 | `Tests/` | EditMode and PlayMode tests (see below). |
 
@@ -658,7 +658,7 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `UndoStopsTheMotionAndRemoveAuraTakesTheAuraAway` | `undo` takes back a `play_motion` grant and stops its clip; `remove_aura` takes the target's aura out of the field. |
 | `MultiLibraryEcsRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` | Driven through `SvStepSystem`, `BondSvApplySystem`, and `BondSvObserveSystem`, `sv`, `tl.unity`, `Gi`, `SA.Animation`, and `Bond` rewind and replay bit-exactly. |
 
-With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlGi`):
+With `com.tl.unity` and `com.gi.entities` installed (`Tests/EditModeTlGi`):
 
 | Test | What it proves |
 |---|---|
