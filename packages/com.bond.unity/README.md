@@ -11,17 +11,19 @@ The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.
 
 ### Combined sibling checkouts
 
-Install `com.gi.entities` 0.2.1 or later for the Gi bridges and `com.sa.motion.unity` 0.1.4 or later for the SA bridges. These versions supply the `Gi`, `SA.Motion` and `SA.Animation` source assemblies. When a package is absent or below its minimum, Unity skips its optional bridges and tests. Tl provides `Tl.Core`. Keep the Motion and Influence packs at the same revision as the Tl runtime. Bond's optional bridges still activate through package version defines.
+Install `com.gi.entities` 0.2.1 or later for the Gi bridges and `com.sa.motion.unity` 0.1.4 or later for the SA bridges. These versions supply the `Gi`, `SA.Motion` and `SA.Animation` source assemblies. When a package is absent or below its minimum, Unity skips its optional bridges and tests. Tl provides `Tl.Core`. Install Motion from the root of `tl.motion`. The Influence clips ship in Bond. Bond's optional bridges still activate through package version defines.
 
 From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbetween` to validate the full local package layout and assembly names. Run it without `--check` to point BondPlayground at sibling sources. The base command selects Gi, Tl, the Motion pack and SA motion. Add `--scene` for the character bridge and its EditMode tests, `--inbetween` for that bridge plus animation interpolation, and `--ui` for both UI packages. Keep local manifest and lock changes out of commits.
 
 | Checkout | Package paths |
 |---|---|
 | `../grid-influence` | `unity/com.gi.entities` |
-| `../tl` | `unity/com.tl.unity`, `unity/com.tl.ui`, `unity/com.tl.unity.ui`, `packs/Motion` |
+| `../tl` | `unity/com.tl.unity` |
+| `../tl.motion` | repository root |
+| `../tl.unity.ui` | `com.tl.ui`, `com.tl.unity.ui` |
 | `../sa` | `packages/com.sa.motion.unity`, `packages/com.sa.unity`, `inbetween/unity/com.sa.inbetween`, `inbetween/unity/com.sa.inbetween.sa`, `inbetween/unity/com.sa.inbetween.sa.timeline` |
 
-For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Use one `tl.git` commit for the timeline packages and packs. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
+For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Pin the Timeline runtime and Motion separately. BondPlayground installs Entities Graphics for the Motion bridge and colour rewind. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
 
 ## Export Bond JSON
 
@@ -362,7 +364,8 @@ nothing draws. Add these lines to `dependencies` in `Packages/manifest.json`, wi
 "com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
 "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#<gi commit>",
 "com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#<tl commit>",
-"com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>"
+"com.tl.pack.motion": "https://github.com/IAFahim/tl.motion.git#<tl.motion commit>",
+"com.unity.entities.graphics": "7.0.0"
 ```
 
 The Influence clips (Aura and Mark) come with `com.bond.unity`. If the project still lists `com.tl.pack.influence`, remove that line, or the two assemblies clash. You need every line: a Git package cannot pull in another Git package. On the first load, Tl writes one
