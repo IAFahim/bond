@@ -649,7 +649,24 @@ namespace Bond.Unity
             InitNames(rt);
             rt->Tables = tables;
 
-            rt->Loop = BondLoop.Create(cfg, tables);
+            StartSimulation(rt);
+            return rt;
+        }
+
+        public static void RestartSimulation(BondArenaRuntime* rt)
+        {
+            rt->Loop.Dispose();
+            Mem.Clear(rt->SnapshotMetas, (long)rt->HistoryFrames * sizeof(BondSnapshotMeta));
+            rt->EdgeScratchCount = 0;
+            rt->HostOpCount = 0;
+            rt->LastHostOpArg = 0;
+            rt->LastHostOpKind = 0;
+            StartSimulation(rt);
+        }
+
+        private static void StartSimulation(BondArenaRuntime* rt)
+        {
+            rt->Loop = BondLoop.Create(rt->Config, rt->Tables);
             RegisterSpokenNames(rt);
 
             InitUnits(rt);
@@ -659,7 +676,6 @@ namespace Bond.Unity
             rt->LastStateHash = ComputeWorldHash(rt);
             SaveSnapshot(rt, 0);
             rt->Initialized = 1;
-            return rt;
         }
 
         public static void Destroy(BondArenaRuntime* rt)
