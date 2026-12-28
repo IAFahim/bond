@@ -556,6 +556,8 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Entity observer = manager.Instantiate(beast);
             manager.RemoveComponent<BondUnit>(observer);
             using var timelines = BondTlStage.Create(stage.World, new[] { 0, 1, 2 }, 8, 20, null);
+            Assert.IsTrue(timelines.TryGetEntity(Beast, out Entity primary));
+            Assert.AreEqual(beast, primary);
             if (hidden) manager.AddComponent<Disabled>(beast);
             manager.SetComponentData(beast, LocalTransform.FromPosition(0f, 0f, 3f));
             timelines.Capture(1);
@@ -923,6 +925,8 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             ulong tick = timelines.Clock.Tick;
             var owner = new OtherClock();
             stage.Group.RateManager = owner;
+            Assert.IsFalse(timelines.TryGetEntity(Beast, out Entity unbound));
+            Assert.AreEqual(Entity.Null, unbound);
             timelines.CancelRestore();
             Assert.IsFalse(timelines.CanRestore(1));
             Assert.IsFalse(timelines.Restore(1));

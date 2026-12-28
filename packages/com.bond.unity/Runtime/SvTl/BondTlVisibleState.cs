@@ -83,7 +83,8 @@ namespace Bond.Unity.Sv.Tl
 #endif
                 for (int i = 0; i < chunk.Count; i++)
                 {
-                    if (!stage.TryGetEntity(bindings[i].Index, out Entity bound) || bound != ids[i]) continue;
+                    Entity bound = ids[i];
+                    if (!stage.IsBound(bindings[i].Index, bound)) continue;
                     saved.Add(new BondTlVisible
                     {
                         Entity = bound,

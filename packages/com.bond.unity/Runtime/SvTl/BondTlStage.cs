@@ -168,6 +168,9 @@ namespace Bond.Unity.Sv.Tl
 
         bool DrivesTimelines => !disposed && Clock.OwnsGroup;
 
+        internal bool IsBound(int unit, Entity entity) =>
+            actorOfUnit.TryGetValue(unit, out Actor actor) && actor.Entity == entity;
+
         public bool TryGetEntity(int unit, out Entity entity)
         {
             entity = Entity.Null;
