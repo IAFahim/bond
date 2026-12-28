@@ -285,6 +285,19 @@ What to know:
 - `BondSaClipsShownSystem` copies Bond's clips into the rig's `ClipState` buffer after SA's `PlaybackSystem` and
   before `CpuPoseSystem`.
 
+## Influence on a GameObject
+
+Install Tl Unity Playback alongside Bond. A GameObject can play the clips without a SubScene, a baker, an entity or an ECS world. The Bond package still installs Entities. The optional grid uses the standalone `Gi.World` API from the Gi Entities package, which also installs Entities.
+
+1. Put a Playable Director and a Tl Director on a GameObject. Create a Timeline and turn off **Play On Awake** while you set up the clips.
+2. On the actor add **Tl > Influence > Aura** and **Tl > Influence > Mark**. Bind each Timeline track to the actor by dragging it onto the track header. Put simultaneous clips on separate tracks.
+3. Add **Influence/Aura**, set Gain to 5 and keep the envelope at 1. While the clip plays, `aura.GainAt(director.Tick)` reads 5. Overlapping tracks add. It reads zero in a gap. A **Mark** leaves a pulse once on the first tick. `mark.Current` holds the count, summed gain and summed duration of marks started since playback began. Seeking backward replays from the start. Stopping or disabling the director clears the contributions.
+4. With Gi 0.2.1 or later, add **Bond > Influence Grid** to the actor. Assign the Tl Director that plays its tracks. A director on the actor or a parent is picked automatically on enable. Set **Origin** to the lower left XZ corner of the field. **Width** is the side of the square stamp in cells. **Own Gain** is the emitter's strength between clips. Set it to zero to see only the clips.
+
+After evaluating the Timeline, call `field.Sample(point)` with a world-space Vector3. The result is the signed strength in that cell. Each field owns a 64 by 64 Gi grid with one-unit cells and a separate world. Outside the grid the answer is zero. Multiple queries at the same tick read the same publication. An aura moves with the actor. A mark stays at its original position and fades over its ticks. Same-tick marks use Bond's summed gain and mean duration. A seek across a moving track uses the actor position at each start pulse. Scrubbing does not record a separate history of positions moved by other scripts.
+
+Disabling the Mark binding clears outstanding pulses. Disabling or destroying the field releases its Gi world. If you re-enable the field while the Timeline is running, seek back to the start to replay earlier marks. The field advances on samples and mark starts, so idle actors need no Update loop. Use the Influence playground below when many emitters must share one crowd field.
+
 ## The Influence playground: a Tl timeline leads a Gi crowd
 
 A Leader walks a square. 600 followers crowd round it while it pulls, then go to the marks it left behind.
