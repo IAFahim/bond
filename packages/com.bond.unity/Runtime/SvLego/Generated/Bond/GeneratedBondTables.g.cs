@@ -6,7 +6,7 @@ namespace Bond.Lego
     public unsafe sealed class BondGeneratedTables : IDisposable
     {
         public const ulong GeneratedPackHash = 0x9A043301EA06000EUL;
-        public const ulong GeneratedBondHash = 0x0A4C3BB8B102CF41UL;
+        public const ulong GeneratedBondHash = 0x24B1EE5019C1891CUL;
         public const int GeneratedVerbCount = 26;
         public const int GeneratedCausedEdgeCount = 16;
 
@@ -19,7 +19,7 @@ namespace Bond.Lego
             Tables.VerbCount = 26;
             Tables.IssuerClass = (byte*)Mem.Alloc(256);
             Tables.PackHash = 0x9A043301EA06000EUL;
-            Tables.BondHash = 0x0A4C3BB8B102CF41UL;
+            Tables.BondHash = 0x24B1EE5019C1891CUL;
             Tables.CausedEdges = (uint*)Mem.Alloc(16L * sizeof(uint));
             Tables.CausedEdgeCount = 16;
 

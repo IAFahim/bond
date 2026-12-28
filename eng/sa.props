@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup Condition="'$(SaRoot)' == ''">
+    <SaRoot>$(MSBuildThisFileDirectory)../../sa</SaRoot>
+    <SaRoot Condition="!Exists('$(SaRoot)') and Exists('$(MSBuildThisFileDirectory)../../sa-motion')">$(MSBuildThisFileDirectory)../../sa-motion</SaRoot>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,31 @@
+{
+  "name": "Bond.Unity.Sv.Py.Editor",
+  "rootNamespace": "Bond.Unity.Sv.Py.Editor",
+  "references": [
+    "Bond.Unity.SvLego.Editor",
+    "Bond.Unity.Sv.Py",
+    "Bond.Core",
+    "Bond.Author",
+    "Bond.Unity.SvLego"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_PY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.iafahim.py",
+      "expression": "",
+      "define": "BOND_PY"
+    }
+  ]
+}

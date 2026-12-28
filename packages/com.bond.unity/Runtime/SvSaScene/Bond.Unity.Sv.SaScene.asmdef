@@ -8,16 +8,15 @@
     "SA.Runtime",
     "Unity.Burst",
     "Unity.Collections",
-    "Unity.Entities"
+    "Unity.Entities",
+    "SA.Animation",
+    "SA.Motion"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": true,
   "overrideReferences": true,
-  "precompiledReferences": [
-    "SA.Animation.dll",
-    "SA.Motion.dll"
-  ],
+  "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [
     "BOND_SV_UNITY",
@@ -32,7 +31,7 @@
     },
     {
       "name": "com.sa.motion.unity",
-      "expression": "",
+      "expression": "0.1.4",
       "define": "BOND_SA_MOTION"
     },
     {

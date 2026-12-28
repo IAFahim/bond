@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text;
 using System.Linq;
 using System.Text.Json;
@@ -145,13 +144,11 @@ namespace Bond.Integration.Tests
             Assert.Equal(afterConfirm - 15, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
         }
 
-        [Fact]
+        [NeedleModelFact]
+        [Trait("Category", "NeedleModel")]
         public void RealNeedleModelReplyFlowsThroughBondWhenTheModelIsPresent()
         {
-            string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));
-            if (!File.Exists(model)) { output.WriteLine("needle3.cact not found at " + model + "; real-model check not run"); return; }
-
-            using var m = Model.Open(model);
+            using var m = Model.Open(NeedleModelFactAttribute.ModelPath);
             using var session = new NeedleSession(m, Encoding.UTF8.GetString(BondArenaCommands.Schema));
             var mine = session.Complete("hit my target for 35 damage");
             output.WriteLine("needle3 (my target): " + string.Join("; ", mine.FunctionCalls.Select(c => c.Name + " " + c.ArgumentsJson)));
@@ -201,12 +198,10 @@ namespace Bond.Integration.Tests
             Assert.Equal(start - damage, a.Loop.Read(a.Boss, (int)Intrinsic.Health));
         }
 
-        [Fact]
+        [NeedleModelFact]
+        [Trait("Category", "NeedleModel")]
         public void Needle3CalibrationSetLandsOnTheMeasuredSideOfTheAskThreshold()
         {
-            string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));
-            if (!File.Exists(model)) { output.WriteLine("needle3.cact not found at " + model + "; calibration not run"); return; }
-
             (string Say, string Call, bool Asked)[] set =
             {
                 ("hit my target for 35 damage", "hit {\"target\":\"my_target\",\"damage\":35}", true),
@@ -225,7 +220,7 @@ namespace Bond.Integration.Tests
             };
 
             using var a = new Arena();
-            using var m = Model.Open(model);
+            using var m = Model.Open(NeedleModelFactAttribute.ModelPath);
             using var session = new NeedleSession(m, Encoding.UTF8.GetString(BondArenaCommands.Schema));
             foreach (var (say, expected, asked) in set)
             {
@@ -241,12 +236,43 @@ namespace Bond.Integration.Tests
             }
         }
 
-        [Fact]
+        [NeedleModelFact]
+        [Trait("Category", "NeedleModel")]
+        public void BothLegoSchemasLeaveRoomInNeedlesContextForTheLongestQueryAndFullBudgets()
+        {
+            string[] commands = { "hit the orc boss for 35 damage", "heal me for 40", "stun the goblin for 90 ticks", "burn the orc boss with fire for 40", "boost my power by 15 for 200 frames" };
+            var longestQuery = new StringBuilder(commands[0]);
+            for (int i = 1; longestQuery.Length < ChannelLimits.QueryCapacity; i++)
+                longestQuery.Append(", then ").Append(commands[i % commands.Length]);
+            byte[] query = Encoding.UTF8.GetBytes(longestQuery.ToString(0, ChannelLimits.QueryCapacity));
+            Assert.Equal(ChannelLimits.QueryCapacity, query.Length);
+            var calls = new byte[ChannelLimits.CallsCapacity];
+
+            var budgets = new NeedleOptions();
+            using var m = Model.Open(NeedleModelFactAttribute.ModelPath);
+            foreach (var (schemaName, schema, toolCount) in new[]
+            {
+                ("player", Encoding.UTF8.GetString(Generated.BondGeneratedCommands.Schema), Generated.BondGeneratedCommands.ToolCount),
+                ("rule", Encoding.UTF8.GetString(Generated.BondGeneratedRuleCommands.Schema), Generated.BondGeneratedRuleCommands.ToolCount),
+            })
+            {
+                using var session = new NeedleSession(m, schema, new NeedleOptions { RetrievalTopK = toolCount });
+                int primedTokens = session.ContextUsed;
+                Reply turn = session.Complete(query, calls);
+                int lastTokenOfTheLongestTurn = primedTokens + turn.PromptTokens + budgets.ReasoningBudget + budgets.MaxCallTokens;
+                output.WriteLine($"{schemaName}: {toolCount} tools prime {primedTokens} tokens; a {query.Length}-byte query takes {turn.PromptTokens}; " +
+                    $"with {budgets.ReasoningBudget} reasoning and {budgets.MaxCallTokens} call tokens the turn ends by {lastTokenOfTheLongestTurn} of {budgets.Context} " +
+                    $"(this turn: {turn.Status}, {turn.Failure}, {turn.DecodeTokens} tokens decoded)");
+                Assert.True(turn.Failure != FailureReason.ContextExhausted && turn.Failure != FailureReason.InputTooLong, schemaName + " schema: " + turn.Failure);
+                Assert.True(turn.PromptTokens > 0, schemaName + " schema: the query was not encoded");
+                Assert.True(lastTokenOfTheLongestTurn < budgets.Context, schemaName + " schema: a full turn would end at token " + lastTokenOfTheLongestTurn + " of " + budgets.Context);
+            }
+        }
+
+        [NeedleModelFact]
+        [Trait("Category", "NeedleModel")]
         public void LegoPlayerSchemaAtFullRetrievalPicksTheRightVerb()
         {
-            string model = Path.GetFullPath(Path.Combine(TestArenaHelper.BondRoot(), "..", "needle-cs", "ref", "hf", "needle3.cact"));
-            if (!File.Exists(model)) { output.WriteLine("needle3.cact not found at " + model + "; not run"); return; }
-
             (string Say, string Verb)[] set =
             {
                 ("hit my target for 35 damage", "hit"), ("hit the orc boss for 35 damage", "hit"), ("attack the goblin for 10", "hit"),
@@ -261,7 +287,7 @@ namespace Bond.Integration.Tests
             string schema = Encoding.UTF8.GetString(Generated.BondGeneratedCommands.Schema);
             Assert.DoesNotContain("rule_", schema);
             using var a = new Arena();
-            using var m = Model.Open(model);
+            using var m = Model.Open(NeedleModelFactAttribute.ModelPath);
             using var session = new NeedleSession(m, schema, new NeedleOptions { RetrievalTopK = Generated.BondGeneratedCommands.ToolCount });
             int right = 0;
             foreach (var (say, verb) in set)

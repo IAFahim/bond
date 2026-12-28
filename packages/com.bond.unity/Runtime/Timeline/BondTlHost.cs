@@ -168,6 +168,7 @@ namespace Bond.Unity.Timeline
         private readonly List<uint> _slots = new List<uint>(32);
         private readonly Dictionary<uint, ushort[]> _beforeIds = new Dictionary<uint, ushort[]>(32);
         private ushort[] _afterScratch = new ushort[16];
+        private global::Tl.Playback[] _playbacks = new global::Tl.Playback[16];
 
         private readonly SystemHandle _requestsSys;
         private readonly SystemHandle _advanceSys;
@@ -322,11 +323,11 @@ namespace Bond.Unity.Timeline
         public int TickOf(uint slot, ushort timeline)
         {
             if (_disposed || !SlotToEntity.TryGetValue(slot, out Entity entity)) return -1;
-            var buf = EcsWorld.EntityManager.GetBuffer<global::Tl.Unity.Playback>(entity, true);
-            for (int i = 0; i < buf.Length; i++)
+            int count = ReadPlaybacks(entity);
+            for (int i = 0; i < count; i++)
             {
-                if (buf[i].Timeline == timeline)
-                    return buf[i].Tick;
+                if (_playbacks[i].Timeline == timeline)
+                    return _playbacks[i].Tick;
             }
             return -1;
         }
@@ -345,14 +346,24 @@ namespace Bond.Unity.Timeline
         public string PlayingSummary(uint slot)
         {
             if (_disposed || !SlotToEntity.TryGetValue(slot, out Entity entity)) return "0x";
-            var buf = EcsWorld.EntityManager.GetBuffer<global::Tl.Unity.Playback>(entity, true);
-            string s = buf.Length + "x";
-            for (int i = 0; i < buf.Length; i++)
+            int count = ReadPlaybacks(entity);
+            string s = count + "x";
+            for (int i = 0; i < count; i++)
             {
-                var p = buf[i];
+                var p = _playbacks[i];
                 s += " " + p.Timeline + "@" + p.Tick + "/" + (int)p.Flags + "/" + p.Rate + "/" + p.Phase;
             }
             return s;
+        }
+
+        private int ReadPlaybacks(Entity entity)
+        {
+            EntityManager manager = EcsWorld.EntityManager;
+            int count = manager.GetBuffer<global::Tl.Unity.Playback>(entity, true).Length;
+            if (_playbacks.Length < count)
+                _playbacks = new global::Tl.Playback[Math.Max(count, _playbacks.Length * 2)];
+            fixed (global::Tl.Playback* playbacks = _playbacks)
+                return TimelineTicks.Read(manager, entity, playbacks, count);
         }
 
         public static byte[] BuildDefaultLibrary(int count = 8, uint duration = 60)

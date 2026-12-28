@@ -1,0 +1,39 @@
+{
+  "name": "Bond.Unity.Sv.PyScene",
+  "rootNamespace": "Bond.Unity.Sv.PyScene",
+  "references": [
+    "Bond.Core",
+    "Bond.Author",
+    "Bond.Unity.Sv",
+    "Bond.Unity.SvLego",
+    "Py",
+    "Py.Unity.Entities",
+    "Py.Unity.Authoring",
+    "Unity.Collections",
+    "Unity.Entities",
+    "Unity.Entities.Hybrid"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": true,
+  "overrideReferences": true,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [
+    "BOND_SV_UNITY",
+    "BOND_PY"
+  ],
+  "versionDefines": [
+    {
+      "name": "com.sv.unity.v4",
+      "expression": "",
+      "define": "BOND_SV_UNITY"
+    },
+    {
+      "name": "com.iafahim.py",
+      "expression": "",
+      "define": "BOND_PY"
+    }
+  ],
+  "noEngineReferences": false
+}

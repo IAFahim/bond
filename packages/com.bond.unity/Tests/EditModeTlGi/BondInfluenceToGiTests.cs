@@ -109,6 +109,23 @@ namespace Bond.Influence.Tests
             Assert.AreEqual(1, said.Stop(), "the clamp is said once per object");
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AnAuthoredEmitterIsNotMissingWhenEnabledOrPaused(bool enabled)
+        {
+            using var world = new World("BondInfluenceEmitterPresent");
+            var entities = world.EntityManager;
+            var walker = entities.CreateEntity(typeof(Emission), typeof(GiEmitter));
+            entities.SetName(walker, "Walker With Emitter");
+            entities.SetComponentEnabled<GiEmitter>(walker, enabled);
+            var warn = world.CreateSystem<BondInfluenceWarningSystem>();
+
+            var said = CountWarnings("'Walker With Emitter'");
+            warn.Update(world.Unmanaged);
+            warn.Update(world.Unmanaged);
+            Assert.AreEqual(0, said.Stop());
+        }
+
         [Test]
         public void InfluenceClipsWithoutAnEmitterAreSaidOnce()
         {

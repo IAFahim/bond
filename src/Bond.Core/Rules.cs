@@ -205,14 +205,8 @@ namespace Bond
                 if (timed == 0) return RuleReason.BadDuration;
             }
 
-            RuleReason held = RuleForm.CheckHeld(ref on, ref tables);
-            if (held != RuleReason.None) return held;
-
-            for (int i = 0; i < on.EffectCount; i++)
-            {
-                RuleReason why = RuleForm.FromReason(BondLoop.CheckEffect(ref tables, ref fx[i]));
-                if (why != RuleReason.None) return why;
-            }
+            RuleReason problem = RuleForm.CheckRule(ref on, ref tables, out _, out _);
+            if (problem != RuleReason.None) return problem;
             RuleReason form = RuleForm.Canonical(ref on);
             if (form != RuleReason.None) return form;
             rules.Count = 1;
@@ -253,6 +247,25 @@ namespace Bond
                 case EdgeKind.TriggerLeave: return EdgeKind.TriggerEnter;
                 default: return EdgeKind.None;
             }
+        }
+
+        public static RuleReason CheckRule(ref ReactorDef def, ref BondTables tables, out int effectIndex, out Reason effectReason)
+        {
+            effectIndex = -1;
+            effectReason = Reason.None;
+            if (def.EffectCount > 4) return RuleReason.Malformed;
+            RuleReason held = CheckHeld(ref def, ref tables);
+            if (held != RuleReason.None) return held;
+            if (!Reactors.IsWellFormed(ref def)) return RuleReason.Malformed;
+            fixed (Effect* effects = &def.E0)
+                for (int i = 0; i < def.EffectCount; i++)
+                {
+                    effectReason = BondLoop.CheckEffect(ref tables, ref effects[i]);
+                    if (effectReason == Reason.None) continue;
+                    effectIndex = i;
+                    return FromReason(effectReason);
+                }
+            return RuleReason.None;
         }
 
         internal static RuleReason CheckHeld(ref ReactorDef def, ref BondTables tables)

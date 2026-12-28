@@ -21,8 +21,8 @@ namespace Bond.Integration.Tests
         {
             PlaybackView view = players.View;
             Tl.Playback* run = view.RunOf(entity);
-            var text = view.CountOf(entity) + "x";
-            for (int s = 0; s < view.CountOf(entity); s++)
+            var text = view.SlotCountOf(entity) + "x";
+            for (int s = 0; s < view.SlotCountOf(entity); s++)
                 text += " " + run[s].Timeline + "@" + run[s].Tick + "/" + (int)run[s].Flags + "/" + run[s].Rate + "/" + run[s].Phase;
             return text;
         }
@@ -150,7 +150,7 @@ namespace Bond.Integration.Tests
                 short expectedGi = giVal;
                 ulong expectedGiLayer = Gi.World.LayerHash(giOwner.World, giGrid, giLayer);
                 float expectedSaTime = saState.NormalizedTime(slot0, 0);
-                int expectedTlCount = players.View.CountOf(slot0);
+                int expectedTlCount = players.View.SlotCountOf(slot0);
 
                 Assert.True(session.Rewind(2));
                 Assert.Equal(100, loop.Read(slot0, (int)Intrinsic.Health));
@@ -168,7 +168,7 @@ namespace Bond.Integration.Tests
                 Assert.Equal(expectedGi, Gi.World.QueryAt(giOwner.World, giGrid, giLayer, 16f, 16f));
                 Assert.Equal(expectedGiLayer, Gi.World.LayerHash(giOwner.World, giGrid, giLayer));
                 Assert.Equal(expectedSaTime, saState.NormalizedTime(slot0, 0));
-                Assert.Equal(expectedTlCount, players.View.CountOf(slot0));
+                Assert.Equal(expectedTlCount, players.View.SlotCountOf(slot0));
                 Assert.Equal(midTl, replayedMidTl);
             }
             finally

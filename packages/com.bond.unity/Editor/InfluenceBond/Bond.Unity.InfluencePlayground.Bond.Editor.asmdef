@@ -43,13 +43,13 @@
       "define": "BOND_SV_UNITY"
     },
     {
-      "name": "com.tl.pack.influence",
+      "name": "com.tl.unity",
       "expression": "",
       "define": "BOND_TL_INFLUENCE"
     },
     {
       "name": "com.gi.entities",
-      "expression": "",
+      "expression": "0.2.1",
       "define": "BOND_GI_ENTITIES"
     },
     {

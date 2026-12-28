@@ -39,7 +39,7 @@ namespace Bond.Integration.Tests
             for (int e = 0; e < tl.TrackedEntities; e++)
             {
                 Playback* run = view.RunOf(e);
-                for (int s = 0; s < view.CountOf(e); s++)
+                for (int s = 0; s < view.SlotCountOf(e); s++)
                     text.Add(e + "/" + run[s].Timeline + "@" + run[s].Tick + "f" + (int)run[s].Flags + "r" + run[s].Rate + "p" + run[s].Phase + "c" + run[s].Channel);
             }
             return string.Join(" ", text);
@@ -50,7 +50,7 @@ namespace Bond.Integration.Tests
             PlaybackView view = players.View;
             Playback* run = view.RunOf(entity);
             var playing = new List<(ushort Timeline, uint Key)>();
-            for (int slot = 0; slot < view.CountOf(entity); slot++)
+            for (int slot = 0; slot < view.SlotCountOf(entity); slot++)
             {
                 Playback playback = run[slot];
                 if (playback.Timeline != 0 && (playback.Flags & (PlaybackFlags.Stopping | PlaybackFlags.Ended)) == 0)
@@ -108,7 +108,7 @@ namespace Bond.Integration.Tests
         {
             PlaybackView view = players.View;
             Playback* run = view.RunOf(entity);
-            for (int slot = 0; slot < view.CountOf(entity); slot++)
+            for (int slot = 0; slot < view.SlotCountOf(entity); slot++)
                 if (run[slot].Timeline == timeline) return run[slot].Flags;
             throw new InvalidOperationException("timeline " + timeline + " is not playing on " + entity);
         }
@@ -179,7 +179,7 @@ namespace Bond.Integration.Tests
         {
             PlaybackView view = players.View;
             Playback* run = view.RunOf(entity);
-            for (int slot = 0; slot < view.CountOf(entity); slot++)
+            for (int slot = 0; slot < view.SlotCountOf(entity); slot++)
                 if (run[slot].Timeline == timeline) return run[slot].Tick;
             throw new InvalidOperationException("timeline " + timeline + " is not playing on " + entity);
         }
@@ -229,6 +229,12 @@ namespace Bond.Integration.Tests
 
                 TextResult parsed = RuleText.Parse(Encoding.UTF8.GetBytes("WHEN value Health drops THEN seek_tl IntroClip with 300"), ref names, out ReactorDef def);
                 Assert.True(parsed.Ok, parsed.Error + " at " + parsed.Position);
+                ReactorDef boundary = def;
+                boundary.E0.Arg0 = ushort.MaxValue;
+                Assert.Equal(Reason.None, BondLoop.CheckEffect(ref tables.Tables, ref boundary.E0));
+                boundary.E0.Arg0++;
+                Assert.Equal(Reason.BadArgument, BondLoop.CheckEffect(ref tables.Tables, ref boundary.E0));
+                Assert.Equal(-1, bond.DefineReactor(ref boundary));
                 var text = new byte[256];
                 TextResult written = RuleText.Write(ref def, text, ref names);
                 Assert.True(written.Ok, written.Error.ToString());

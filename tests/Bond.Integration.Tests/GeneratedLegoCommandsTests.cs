@@ -98,6 +98,54 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void NeedleOffersThePlayerOnlyTheSpokenVerbsAndEveryVerbKeepsItsIdAndItsRuleName()
+        {
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            BondPackConfig cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson(), TestArenaHelper.BuildLegoWordsJson());
+            using var live = global::Bond.Gen.LiveTables.Build(plan, cfg);
+            using var playerTools = System.Text.Json.JsonDocument.Parse(Encoding.UTF8.GetString(BondGeneratedCommands.Schema));
+            var offeredToThePlayer = new System.Collections.Generic.HashSet<string>();
+            foreach (var tool in playerTools.RootElement.EnumerateArray()) offeredToThePlayer.Add(tool.GetProperty("name").GetString());
+            string ruleTools = Encoding.UTF8.GetString(BondGeneratedRuleCommands.Schema);
+            int spokenVerbs = 0, unspokenVerbs = 0;
+            for (int id = 0; id < cfg.Verbs.Count; id++)
+            {
+                VerbSpec verb = cfg.Verbs[id];
+                bool spoken = BondPackConfig.IsSpokenTool(verb);
+                if (spoken) spokenVerbs++; else unspokenVerbs++;
+                Assert.True(spoken == offeredToThePlayer.Contains(verb.Name), verb.Name + (spoken ? " is spoken but Needle does not offer it" : " is not spoken but Needle offers it"));
+                Assert.Equal(id, live.VerbIndex(verb.Name));
+                Assert.Contains("\"" + verb.Name + "\"", ruleTools);
+            }
+            Assert.Equal(BondGeneratedCommands.ToolCount, spokenVerbs);
+            Assert.InRange(spokenVerbs, 1, cfg.MaxSpokenVerbs);
+            Assert.True(unspokenVerbs > 1, "the Lego pack keeps verbs that only rules, clips and buttons use");
+        }
+
+        [Fact]
+        public void MoreSpokenVerbsThanMaxSpokenVerbsAreRefusedBeforeNeedleSeesThem()
+        {
+            string speak = TestArenaHelper.BuildLegoSpeakJson();
+            const string unspoken = "      \"spoken\": false,\n";
+            const string cap = "  \"maxSpokenVerbs\": 11,\n";
+            Assert.Contains(unspoken, speak);
+            Assert.Contains(cap, speak);
+            string everyVerbSpoken = speak.Replace(unspoken, "");
+            BondPackConfig uncapped = BondPackConfig.Parse(everyVerbSpoken.Replace(cap, ""));
+            Assert.Equal(0, uncapped.MaxSpokenVerbs);
+            int wouldBeTools = 0;
+            foreach (VerbSpec verb in uncapped.Verbs) if (BondPackConfig.IsSpokenTool(verb)) wouldBeTools++;
+            Assert.True(wouldBeTools > 11, wouldBeTools + " tools");
+
+            var refused = Assert.Throws<InvalidOperationException>(() => BondPackConfig.Parse(everyVerbSpoken));
+            Assert.Contains(wouldBeTools + " spoken verbs", refused.Message);
+            Assert.Contains("more than maxSpokenVerbs 11", refused.Message);
+            Assert.Contains("\"spoken\": false", refused.Message);
+            Assert.Throws<InvalidOperationException>(() => BondPackConfig.Parse(speak.Replace(cap, "  \"maxSpokenVerbs\": 0,\n")));
+            Assert.Throws<InvalidOperationException>(() => BondPackConfig.Parse(speak.Replace(cap, "  \"maxSpokenVerbs\": \"11\",\n")));
+        }
+
+        [Fact]
         public void AWindowsCheckoutHasTheSameConfigHash()
         {
             string speak = TestArenaHelper.BuildLegoSpeakJson();

@@ -21,6 +21,8 @@ namespace Bond.Integration.Tests
             public Driver(BondLoop bond, FrameLoop<HostKernels> loop, ulong hash)
                 : base(bond, loop, maxEdges: 1024, maxRemoteOps: 64) => PackHash = hash;
 
+            public void Scene(Edge edge) => InjectSceneEdge(edge);
+
             protected override void Observed(uint frame) => AfterObserve?.Invoke(frame);
         }
 
@@ -49,6 +51,35 @@ namespace Bond.Integration.Tests
                 Loop.Dispose();
                 Bond.Dispose();
             }
+        }
+
+        [Fact]
+        public void SceneTransitionsKeepTheirFrameAndSlotsAcrossReplayWithPendingPhysics()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            using var live = LiveTables.Build(plan, BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson()));
+            using var peer = new Peer(pack, live);
+            var driver = peer.Driver;
+            for (int i = 0; i < 16; i++) driver.Tick();
+            uint first = peer.Bond.NextFrame;
+            var seen = new List<(uint Frame, EdgeKind Kind, ushort Id, uint Slot, uint Other)>();
+            driver.AfterObserve = frame =>
+            {
+                foreach (Edge edge in driver.ObservedEdges)
+                    if (edge.Kind == EdgeKind.TriggerEnter || edge.Kind == EdgeKind.ContactLeave)
+                        seen.Add((frame, edge.Kind, edge.Id, edge.Slot, edge.Other));
+            };
+            driver.Scene(new Edge(EdgeKind.TriggerEnter, 2, peer.Hero, peer.Foe));
+            driver.Tick();
+            driver.Tick();
+            driver.Scene(new Edge(EdgeKind.ContactLeave, 3, peer.Foe));
+            Assert.True(driver.RewindAndReplay(first, first + 2, out _));
+            driver.Tick();
+            driver.Tick();
+            Assert.Equal(3, seen.Count);
+            Assert.Equal((first, EdgeKind.TriggerEnter, (ushort)2, peer.Hero, peer.Foe), seen[0]);
+            Assert.Equal(seen[0], seen[1]);
+            Assert.Equal((first + 2, EdgeKind.ContactLeave, (ushort)3, peer.Foe, BondIds.NoSlot), seen[2]);
         }
 
         [Theory]

@@ -126,6 +126,11 @@ namespace Sv.Bond
             pendingInputs.Add(new Edge(EdgeKind.Input, inputId, slot, other));
         }
 
+        protected void InjectSceneEdge(Edge edge)
+        {
+            pendingInputs.Add(edge);
+        }
+
         public void Tick()
         {
             ApplyNext();

@@ -6,13 +6,13 @@ For synchronized grant expiry, the ledger selects the same entries in wheel orde
 
 ## Reproduction
 
-Use .NET 10, with the standard `sa-motion` checkout alongside `bond`:
+Use .NET 10, with the standard `sa` checkout alongside `bond`:
 
 ```sh
 dotnet run -c Release --project tools/Bond.Perf
 ```
 
-To compare revisions, copy the identical `tools/Bond.Perf` directory to a clean worktree at `c484901`. Pass `-p:SaRoot=/absolute/path/to/sa-motion` to select the same SA checkout for both builds. The standalone harness compiles the real bridge sources and references Bond.Core and SA.Animation. No Unity Editor or model weights are needed. For timing, build first, then execute the resulting Release DLL in each tree.
+To compare revisions, copy `eng/sa.props` and the identical `tools/Bond.Perf` directory to a clean worktree at `c484901`. Pass `-p:SaRoot=/absolute/path/to/sa` to select the same SA checkout for both builds. The standalone harness compiles the real bridge sources and references Bond.Core and SA.Animation. No Unity Editor or model weights are needed. For timing, build first, then execute the resulting Release DLL in each tree.
 
 ## Observed on Linux x64
 

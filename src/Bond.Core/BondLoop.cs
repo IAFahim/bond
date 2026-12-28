@@ -260,6 +260,11 @@ namespace Bond
             }
         }
 
+        static bool OpAmountOverflows(VerbRow* row, uint arg0)
+        {
+            return arg0 > ushort.MaxValue && (row->Flags & VerbFlags.WithIsOpAmount) != 0;
+        }
+
         bool ReactorVerbOk(ushort verb)
         {
             if (verb >= s->Tables.VerbCount) return false;
@@ -275,6 +280,7 @@ namespace Bond
             int cls = tables.IssuerClass[BondIds.ReactorIssuer] & 15;
             if (!ReactorMayUse(row->Recipe) || ((row->IssuerClasses >> cls) & 1) == 0) return Reason.IssuerNotAllowed;
             if (fx.To > EffectTo.Other) return Reason.BadShape;
+            if (OpAmountOverflows(row, fx.Arg0)) return Reason.BadArgument;
             if (row->Recipe == Recipe.StatGrant)
             {
                 uint shape = fx.Arg0 != 0 ? fx.Arg0 : row->DefaultShape;
@@ -295,7 +301,7 @@ namespace Bond
             fixed (Effect* e = &def.E0)
             {
                 for (int i = 0; i < def.EffectCount; i++)
-                    if (!ReactorVerbOk(e[i].Verb)) return -1;
+                    if (!ReactorVerbOk(e[i].Verb) || OpAmountOverflows(s->Tables.Verbs + e[i].Verb, e[i].Arg0)) return -1;
             }
             return s->Reactors.Define(ref def);
         }
@@ -311,7 +317,7 @@ namespace Bond
             fixed (Effect* e = &def.E0)
             {
                 for (int i = 0; i < def.EffectCount; i++)
-                    if (!ReactorVerbOk(e[i].Verb)) return false;
+                    if (!ReactorVerbOk(e[i].Verb) || OpAmountOverflows(s->Tables.Verbs + e[i].Verb, e[i].Arg0)) return false;
             }
             return s->Reactors.DefineAt(id, ref def);
         }
@@ -731,7 +737,7 @@ namespace Bond
                     bool amountAsHostId = (row->Flags & VerbFlags.AmountAsHostId) != 0;
                     if (amountAsHostId && (uint)amount > ushort.MaxValue) return Reason.AmountOutOfRange;
                     bool withIsOpAmount = !grant && (row->Flags & VerbFlags.WithIsOpAmount) != 0;
-                    if (withIsOpAmount && hasArg0 && arg0 > ushort.MaxValue) return Reason.BadArgument;
+                    if (!grant && hasArg0 && OpAmountOverflows(row, arg0)) return Reason.BadArgument;
                     int count = units == 0 ? 1 : units;
                     for (int u = 0; u < count; u++)
                     {

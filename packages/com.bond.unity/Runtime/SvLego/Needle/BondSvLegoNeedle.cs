@@ -9,6 +9,9 @@ using Bond.Lego;
 using Needle;
 using UnityEngine;
 using UnityEngine.UIElements;
+using Toggle = UnityEngine.UIElements.Toggle;
+
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("Bond.Unity.SvNeedle.Tests.PlayMode")]
 
 namespace Bond.Unity.SvLego
 {
@@ -290,6 +293,14 @@ namespace Bond.Unity.SvLego
             return result;
         }
 
+        internal static bool TryReadCalls<T>(ref ChannelReply reply, out ReadOnlySpan<T> calls) where T : unmanaged
+        {
+            calls = default;
+            if (!reply.Reply.HasCalls) return false;
+            calls = MemoryMarshal.Cast<byte, T>(Utf8.AsSpan(ref reply.Calls, reply.Reply.Utf8Length));
+            return true;
+        }
+
         void Update()
         {
             ShowOnTheHud();
@@ -302,9 +313,8 @@ namespace Bond.Unity.SvLego
                     if (!waitingForTicket || reply.Ticket != ticket) continue;
                     waitingForTicket = false;
                     Answers++;
-                    if (reply.Reply.HasCalls)
+                    if (TryReadCalls(ref reply, out ReadOnlySpan<BondGeneratedCommand> calls))
                     {
-                        ReadOnlySpan<BondGeneratedCommand> calls = MemoryMarshal.Cast<byte, BondGeneratedCommand>(Utf8.AsSpan(ref reply.Calls, reply.Reply.Utf8Length));
                         Hear(LastHeard, calls, reply.Reply.Confidence);
                     }
                     else
@@ -323,9 +333,8 @@ namespace Bond.Unity.SvLego
                     if (!waitingForRuleTicket || reply.Ticket != ruleTicket) continue;
                     waitingForRuleTicket = false;
                     Answers++;
-                    if (reply.Reply.HasCalls)
+                    if (TryReadCalls(ref reply, out ReadOnlySpan<BondGeneratedRuleCommand> calls))
                     {
-                        ReadOnlySpan<BondGeneratedRuleCommand> calls = MemoryMarshal.Cast<byte, BondGeneratedRuleCommand>(Utf8.AsSpan(ref reply.Calls, reply.Reply.Utf8Length));
                         HearRule(LastHeard, calls, reply.Reply.Confidence);
                     }
                     else

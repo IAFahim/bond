@@ -5,6 +5,7 @@
   "autoExtractSvCauses": true,
   "acceptAt": [ 0, 7500, 9000, 9500 ],
   "askAt": [ 0, 100, 7000, 8000 ],
+  "maxSpokenVerbs": 11,
   "inputs": [ { "name": "HitButton", "id": 0 }, { "name": "JumpButton", "id": 1 } ],
   "clips": [ { "name": "IntroClip", "id": 1 }, { "name": "LoopClip", "id": 2 } ],
   "areas": [ { "name": "FireZone", "id": 0 } ],
@@ -150,6 +151,7 @@
     {
       "name": "stop_tl",
       "description": "Stop a tl timeline",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "TlStop",
@@ -162,6 +164,7 @@
     {
       "name": "stop_motion",
       "description": "Stop an SA.Animation clip",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "SaStop",
@@ -174,6 +177,7 @@
     {
       "name": "remove_aura",
       "description": "Remove a placed Gi aura",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "GiRemove",
@@ -183,6 +187,7 @@
     {
       "name": "move_aura",
       "description": "Move a placed Gi aura",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "GiMove",
@@ -192,6 +197,7 @@
     {
       "name": "set_aura_gain",
       "description": "Change a placed Gi aura's strength",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "GiSetGain",
@@ -204,6 +210,7 @@
     {
       "name": "launch",
       "description": "Push a unit up with a py impulse, in thousandths of a newton-second",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "PyImpulse",
@@ -218,6 +225,7 @@
     {
       "name": "shove",
       "description": "Push a unit along x with a py impulse, in thousandths of a newton-second",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "PyImpulse",
@@ -232,6 +240,7 @@
     {
       "name": "phase",
       "description": "Let a unit pass through every py body for a while",
+      "spoken": false,
       "recipe": "HostGrant",
       "risk": "Low",
       "hostKind": "PySetEnable",
@@ -247,6 +256,7 @@
     {
       "name": "slow_time",
       "description": "Run py physics at this many thousandths of normal speed for a while",
+      "spoken": false,
       "recipe": "HostGrant",
       "risk": "Medium",
       "hostKind": "PySetTimeScale",
@@ -262,6 +272,7 @@
     {
       "name": "teleport",
       "description": "Move a unit to a py teleport anchor and stop it",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "PyTeleport",
@@ -275,6 +286,7 @@
     {
       "name": "pause_tl",
       "description": "Hold a tl timeline where it is, for a while or until resume_tl",
+      "spoken": false,
       "recipe": "HostGrant",
       "risk": "Low",
       "hostKind": "TlPause",
@@ -289,6 +301,7 @@
     {
       "name": "resume_tl",
       "description": "Let a held tl timeline play on",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "TlResume",
@@ -301,6 +314,7 @@
     {
       "name": "reverse_tl",
       "description": "Play a tl timeline backwards from where it is, for a while or for good",
+      "spoken": false,
       "recipe": "HostGrant",
       "risk": "Low",
       "hostKind": "TlReverse",
@@ -315,6 +329,7 @@
     {
       "name": "seek_tl",
       "description": "Jump a tl timeline to a frame and carry on from there",
+      "spoken": false,
       "recipe": "HostOp",
       "risk": "Low",
       "hostKind": "TlSeek",

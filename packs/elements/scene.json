@@ -1,0 +1,39 @@
+{
+  "grid": { "power": 6, "x": -2, "z": -10, "size": 32 },
+  "groundHalfSize": 16,
+  "gravity": [0, -9.81, 0],
+  "fields": [
+    { "name": "grass", "group": "grass", "material": "grass", "from": [0.5, 0.5], "count": [20, 8], "step": 1, "y": 0.05, "half": [0.5, 0.05, 0.5] },
+    { "name": "pond", "group": "pond", "material": "water", "from": [20.5, 0.5], "count": [5, 10], "step": 1, "y": 0.1, "half": [0.5, 0.1, 0.5] }
+  ],
+  "things": [
+    { "name": "torch", "group": "torch", "material": "wood", "at": [3, 0.6, 4], "half": [0.1, 0.5, 0.1], "solid": true },
+    { "name": "crate.upwind", "group": "crate", "material": "wood", "at": [1.2, 0.5, 6.5], "half": [0.4, 0.4, 0.4], "body": "dynamic", "mass": 20 },
+    { "name": "crate.east", "group": "crate", "material": "wood", "at": [8, 0.5, 2.5], "half": [0.4, 0.4, 0.4], "body": "dynamic", "mass": 20 },
+    { "name": "crate.soaked", "group": "crate", "material": "wood", "at": [10, 0.5, 5.5], "half": [0.4, 0.4, 0.4], "body": "dynamic", "mass": 20 },
+    { "name": "crate.far", "group": "crate", "material": "wood", "at": [13, 0.5, 4], "half": [0.4, 0.4, 0.4], "body": "dynamic", "mass": 20 },
+    { "name": "crate.frosty", "group": "crate", "material": "wood", "at": [15.8, 0.5, 1], "half": [0.4, 0.4, 0.4], "body": "dynamic", "mass": 20 },
+    { "name": "ice.a", "group": "ice", "material": "ice", "at": [17, 0.5, 1], "half": [0.45, 0.45, 0.45], "solid": true },
+    { "name": "ice.b", "group": "ice", "material": "ice", "at": [18, 0.5, 1], "half": [0.45, 0.45, 0.45], "solid": true },
+    { "name": "drift", "group": "crate", "material": "wood", "at": [22.5, 0.6, 4.5], "half": [0.35, 0.3, 0.35], "body": "dynamic", "mass": 6 },
+    { "name": "scrap", "group": "cloth", "material": "cloth", "at": [6, 0.2, 4.5], "half": [0.2, 0.02, 0.2], "body": "dynamic", "mass": 0.2 },
+    { "name": "fence.0", "group": "fence", "material": "metal", "at": [8.5, 0.6, 9.5], "half": [0.1, 0.6, 0.1], "solid": true },
+    { "name": "fence.1", "group": "fence", "material": "metal", "at": [10.5, 0.6, 9.5], "half": [0.1, 0.6, 0.1], "solid": true },
+    { "name": "fence.2", "group": "fence", "material": "metal", "at": [12.5, 0.6, 9.5], "half": [0.1, 0.6, 0.1], "solid": true },
+    { "name": "fence.3", "group": "fence", "material": "metal", "at": [14.5, 0.6, 9.5], "half": [0.1, 0.6, 0.1], "solid": true },
+    { "name": "fence.4", "group": "fence", "material": "metal", "at": [16.5, 0.6, 9.5], "half": [0.1, 0.6, 0.1], "solid": true },
+    { "name": "fence.5", "group": "fence", "material": "metal", "at": [18.5, 0.6, 9.5], "half": [0.1, 0.6, 0.1], "solid": true }
+  ],
+  "wind": [
+    { "min": [-2, -1, -10], "max": [30, 12, 22], "velocity": [4, 0, 0], "drag": 0.4 }
+  ],
+  "water": [
+    { "min": [20, -2, 0], "max": [25, 0.4, 10], "surface": 0.3, "density": 600, "linearDrag": 2, "angularDrag": 1, "current": [0, 0, 0] }
+  ],
+  "script": [
+    { "frame": 0, "verb": "splash", "target": "crate.frosty", "amount": 300 },
+    { "frame": 2, "verb": "splash", "target": "crate.soaked", "amount": 900 },
+    { "frame": 10, "verb": "light", "target": "torch", "amount": 600 },
+    { "frame": 400, "verb": "strike", "target": "fence.0", "amount": 90 }
+  ]
+}

@@ -8,6 +8,8 @@
     "Bond.Unity.Sv",
     "Bond.Unity.SvLego",
     "Bond.Unity.Sv.Py",
+    "Bond.Unity.SvLego.Editor",
+    "Bond.Unity.Sv.Py.Editor",
     "Sv.Engine.Core",
     "Sv.Engine.Host",
     "Sv.Unity.V4",

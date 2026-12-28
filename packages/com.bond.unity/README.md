@@ -2,12 +2,43 @@
 
 This package runs the Bond core in Unity on Entities and Burst: typed commands, rules written as sentences, the grant ledger, and deterministic rewind. It includes a playground scene with a HUD so you can try all of that by clicking.
 
-The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.Core` and `src/Bond.Author`. Don't edit them here. Edit `src/` and run `eng/unity-sync.sh` (see [Keeping the core copy in sync](#keeping-the-core-copy-in-sync)).
+The core sources in `Runtime/Core` and `Runtime/Author` are copies of `src/Bond.Core` and `src/Bond.Author`. Don't edit them here. Edit `src/` and run `tools/sync-unity.sh` (see [Keeping the core copy in sync](#keeping-the-core-copy-in-sync)).
 
 ## Requirements
 
 - Unity `7000.0`. Verified on **7000.0.0a22, Linux** (2026-12-02): EditMode and PlayMode tests in `unity/BondPlayground`. The CoreCLR and IL2CPP players for the arena playground were last run on 2026-11-25 (see "Player build" below and the open issues for the rest).
 - The package pulls in Entities `7.0.0`, Burst `2.0.0`, Collections `7.0.0` and Timeline `7.0.0`.
+
+### Combined sibling checkouts
+
+Install `com.gi.entities` 0.2.1 or later for the Gi bridges and `com.sa.motion.unity` 0.1.4 or later for the SA bridges. These versions supply the `Gi`, `SA.Motion` and `SA.Animation` source assemblies. When a package is absent or below its minimum, Unity skips its optional bridges and tests. Tl provides `Tl.Core`. Keep the Motion and Influence packs at the same revision as the Tl runtime. Bond's optional bridges still activate through package version defines.
+
+From the Bond checkout, run `python3 tools/unity-siblings.py --check --ui --inbetween` to validate the full local package layout and assembly names. Run it without `--check` to point BondPlayground at sibling sources. The base command selects Gi, Tl, the Motion pack and SA motion. Add `--scene` for the character bridge and its EditMode tests, `--inbetween` for that bridge plus animation interpolation, and `--ui` for both UI packages. Keep local manifest and lock changes out of commits.
+
+| Checkout | Package paths |
+|---|---|
+| `../grid-influence` | `unity/com.gi.entities` |
+| `../tl` | `unity/com.tl.unity`, `unity/com.tl.ui`, `unity/com.tl.unity.ui`, `packs/Motion` |
+| `../sa` | `packages/com.sa.motion.unity`, `packages/com.sa.unity`, `inbetween/unity/com.sa.inbetween`, `inbetween/unity/com.sa.inbetween.sa`, `inbetween/unity/com.sa.inbetween.sa.timeline` |
+
+For Git installs use `https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#<sa commit>` and the same repository and commit for the other SA paths. Use one `tl.git` commit for the timeline packages and packs. The local resolver accepts the legacy `../sa-motion` folder when `../sa` is absent. Select another source checkout with `--sa-root <path>`.
+
+## Export Bond JSON
+
+Open the asset or component's Inspector menu, choose **Export Bond JSON...** and pick a new `.json` file. Cancel to leave the destination alone. The writer checks the selection and saves UTF-8 to a new file. With `com.iafahim.studio.editor` 0.1.0 or later installed, select one asset or GameObject and use **Studio > Export JSON...** for the same data.
+
+| Select | Studio file | What a host reads |
+|---|---|---|
+| Bond Playground Config | `playground.json` | Version 1 contains the Inspector's `settings` and `verbs` fields in camel case. Use the unit count, seed, frame time in seconds, HP, history, capacities and verb limits to set up your arena. |
+| Bond Sv Lego World Settings | [`lego-world.json`](Documentation~/Exports/lego-world.json) | Version 1 names the Lego pack. Spawn `cast` in array order by template name. An empty name displays the template name. The clock, history, rewind, issuer and confidence in basis points set the starting controls. Parse `starterRule` with `RuleText` or `RuleWords` against the pack. |
+| Running Bond Sv Lego Playground | `rules.bond.json` | Choose **Export armed rules JSON...** after arming custom rules and stepping. This uses the existing pack row format and hash names. Revoke duplicates, built-in rules and rules tied to scene clips before exporting. The writer rejects a mixed set as a whole. |
+| Bond Elements Stage in Edit mode | `stage.json` | Version 1 holds the active materials, tuning, initial scene and appearance. A thing's Scene ID is its script target. Bind your renderer by that ID and its palette by material name. |
+
+The Lego world needs a matching Lego pack. Its optional `physicsStage` embeds the Bond stage settings in metres with ordered teleport anchors and pack names for ground contact and the pad trigger. A null name disables that contact or trigger. Install the optional physics bridge for assigned stages. A null stage means physics is off. The HUD's local rule file path stays in Unity.
+
+For Elements, pass the raw JSON for `materials`, `glue` and `scene` to `ElementsJson.Materials`, `ElementsJson.Tuning` and `ElementsJson.Scene`. Supply the assigned law separately to `ElementsSession`. Check `lawSha256` against the uppercase SHA-256 of its UTF-8 text. The scene uses the simulation's axis-aligned boxes in metres, ordered commands, wind and water. Appearance holds RGBA colours, flicker and overlay settings. Supply the meshes, shaders and camera in your host.
+
+Run `dotnet test tests/Bond.Tests -c Release` from the Bond checkout. The [Lego example](../../tests/Bond.Tests/ExportTests.cs) resolves the cast, checks the rule's effect against the generated pack and reads the exported row back through the production loader.
 
 ## Try it
 
@@ -39,6 +70,12 @@ the copy to the rig's Playable Director.
 A chosen preset's **Subtitle** (from the preset library) shows under the popup. In the playground config,
 *Verbs > Invisible Max Frames* caps how long `Invisible` may be asked for (a longer ask is refused with
 `DurationOutOfRange`).
+
+## The Elements playground
+
+With URP, `com.sv.columns`, `com.gi.entities` and `com.iafahim.py` installed, choose **Bond > Elements > Build Elements Playground**. The builder creates or opens `Assets/BondElements/ElementsPlayground.unity` and preserves existing assets. Press Play to follow the fire from the torch to the pond and watch the strike light the fence.
+
+The [Elements guide](../../docs/ELEMENTS.md#unity-playground) lists the settings and a test for heat reach. The stage runs the shared simulation on fixed updates. The PlayMode test in `Tests/PlayModeElements` creates a temporary stage from the package data, checks fire spread and the soaked crate, then checks fixed updates and the overlay texture. A second PlayMode test runs 600 frames, expects the same digest as .NET and gets it again after a 60-frame rewind. The EditMode test in `Tests/EditModeElements` runs the builder in a project without `Assets/BondElements`, checks the saved scene and its assets, and checks that a designer's edit survives a rebuild.
 
 ## The sv playground: Bond on the real Lego pack (for designers)
 
@@ -110,17 +147,16 @@ A rule armed on a frame is live from the next frame. The names you can use are t
 verbs as on the buttons.
 
 **Words (Needle).** With needle-cs's Unity package installed, the playground can also be told what to do in a
-sentence, the way a player would say it. In the bond repo run `bash eng/needle-unity.sh` once (needle-cs next to
-bond; it builds needle-cs's Unity plugin, fetches the model if needed, copies `needle3.cact` into
-`Assets/StreamingAssets` and adds the package to the manifest; `remove` takes it out again). From a Studio
+sentence, the way a player would say it. For interactive inference, run `bash eng/needle-unity.sh add` from Bond with a sibling needle-cs checkout. It checks the source package, fetches missing models, copies the two models to `Assets/StreamingAssets` and adds the local dependency. The `bridge` option installs just the source package. From a Studio
 checkout, this script configures only `libs/bond/unity/BondPlayground`. Open that project to use *Say it in words*.
 In the standalone project, choose *Bond >
 Build Sv Lego Playground*: besides the usual scene it builds `Assets/BondSvPlaygroundWords/BondSvPlaygroundWords.unity`
 (not in git, so designers without Needle never see a missing script). Its HUD has a *Say it in words* box at the top
 right:
 
-- The sentence goes to Needle 3 with the Lego player schema (`BondGeneratedCommands`, 16 tools, every tool in the
-  shortlist, each sentence on its own).
+- The sentence goes to Needle 3 with the Lego player schema (`BondGeneratedCommands`, 11 tools, every tool in the
+  shortlist, each sentence on its own). Only the pack's spoken verbs are tools: a verb with `"spoken": false` in
+  `packs/lego/speak.bond.json` (the timeline, aura, motion-stop and py verbs) keeps its button, rules and clips.
 - Needle's call goes to Bond as the issuer chosen on the left, at Needle's confidence. A Designer is trusted; a
   Player's unsure call waits for *Confirm pending*, and under the ask threshold it is refused.
 - The box shows what was heard and Bond's read-back of each call: `Player said (Needle: Hit, 1085 bp): hit 30 on
@@ -145,12 +181,45 @@ right:
 - Needle's model file and thread count are in `Assets/BondSvPlaygroundWords/BondSvLegoNeedle.asset`. Two threads by
   default: needle-cs#47 (a worker livelock seen at 4 threads) is still open.
 
-`com.needle.inference` cannot be installed from a Git URL today: the plugin dll its asmdef compiles against is made
-by needle-cs's `tools/pack-unity.sh` and is not in git. Do not commit the manifest while Needle is in it.
+The optional words bridge and its tests require `com.needle.inference` 0.2.1 or later. Their assembly definitions reference `Needle.Unity` and `Needle.Inference` by name. Do not commit the manifest while Needle is in it.
+
+### Verify the optional Words bridge on Windows
+
+Use a clean BondPlayground checkout with the Editor closed. Run the following from the Bond root in PowerShell with Git Bash and Python 3 on PATH. Set `NEEDLE_CS` to the absolute path of the clean Needle repository if the checkout is outside `../needle-cs`. The helper checks the sibling pin and package version. For an approved source checkout awaiting a pin, set `$env:BOND_SIBLINGS = "any"` in this PowerShell session before installation. The helper still requires a clean checkout with the source assembly. Use a separate reports directory for every run.
+
+```powershell
+bash eng/needle-unity.sh bridge
+if ($LASTEXITCODE) { throw "Needle install failed" }
+$env:BOND_REPORTS = "artifacts/bond-ci/needle-" + [guid]::NewGuid().ToString("N")
+python eng/unity-gate.py test --needle
+if ($LASTEXITCODE) { throw "Needle bridge failed" }
+```
+
+The bridge command adds the local source dependency without fetching models or building a scene. The gate checks the named recorded call in EditMode and the buffer reuse, binding and sv health change in PlayMode. In a project with Needle enabled, the standard `test` command checks the same bridge. Both phases must report the Needle assembly with passing cases. Only the three named live Words checks may be ignored in the bridge run, in addition to the usual screenshot exception. With Needle absent, the standard gate checks the other installed packages. Both explicit Needle modes fail if the dependency is absent. Run `python -B eng/test_unity_gate.py` to exercise the report checks with synthetic XML without opening Unity.
+
+For live Words coverage use a disposable checkout with the two models already staged in `unity/BondPlayground/Assets/StreamingAssets` under the default filenames `needle3.cact` and `whistle.cact`. Confirm that `tests/audio/hit-the-beast-for-thirty.wav` and `../needle-cs/ref/audio/record.wav` (or the equivalent under `NEEDLE_CS`) are available. Keep the local dependency enabled and close the Editor before starting.
+
+```powershell
+$env:BOND_REPORTS = "artifacts/bond-ci/words-" + [guid]::NewGuid().ToString("N")
+python eng/unity-gate.py test --words
+if ($LASTEXITCODE) { throw "Words scene or inference tests failed" }
+```
+
+The Words gate validates the inputs, calls the Editor playground builder, then requires the typed command, recorded command and held-to-talk cases to pass in PlayMode. Inspect `PlayMode.xml` and the `BOND_NEEDLE_READBACK`, `BOND_VOICE_COMMAND` and `BOND_VOICE` lines in `PlayMode.log`. Keep local models, generated scenes and project dependency changes out of commits. After the trial, close Unity and run `bash eng/needle-unity.sh remove` in that disposable checkout. The next Editor import resolves the lock.
 
 **Changing the pack.** The Lego code the scene compiles (`Runtime/SvLego/Generated`) comes from
 `packs/lego/*.bond.json` and sv's `packs/lego`. After changing either, run `bash eng/gen-unity-lego.sh` in the
 bond repo; a rule row that does not build stops it with the row and the reason.
+
+## Trigger and touch rules on scene bodies
+
+Use the py package with its Entities adapter. The scene bridge reads the physics world from the same SubScene as the bodies. In the Sv Lego playground turn **Use Ecs** on and clear **Physics Stage** on its World Settings. A stage asset selects the private stage instead.
+
+1. In the SubScene add one **py World** with a **py World Settings** asset. Give your moving object a **py Body** with a dynamic body asset and a **Bond Unit**. Pick the playground's World Settings and the cast member that receives the effect.
+2. On a second **py Body** add **Bond Py Surface**. For a pad set the body asset's Response to **Raise Trigger Events** and Rule Name to `Pad`. For solid ground use **Collide Raise Events** and `Ground`. The baker checks the name against the Lego rule table for that response.
+3. Press Play. Arm `WHEN trigger Pad entered THEN boost_power 50 for 120 frames` or `WHEN touch Ground starts THEN boost_power 30 for 120 frames` before the unit reaches the surface. Move the unit through the pad or onto the ground, then watch that unit's Power. Use `left` or `ends` for the opposite transition.
+
+After py finishes each fixed step, Bond reads that world's trigger and contact transitions once. Only a live py body with a Bond Unit on the same entity can receive an edge. A leave goes to the unit that received the enter only while the same bodies, unit and rule are still bound. Removing a binding, changing the unit or recycling a physics body discards the old leave. Fixed steps between Bond frames feed the next observation together. A paused driver ignores new transitions. Rewind replays recorded inputs in Bond and sv while the scene keeps its own clock and positions. Physics verbs and private stage snapshots still require a Physics Stage.
 
 ## Rules play your own timelines
 
@@ -292,12 +361,11 @@ nothing draws. Add these lines to `dependencies` in `Packages/manifest.json`, wi
 ```json
 "com.bond.unity": "file:<path to bond>/packages/com.bond.unity",
 "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#<gi commit>",
-"com.tl.unity": "https://github.com/IAFahim/tl.unity.git?path=/com.tl.unity#<tl.unity commit>",
-"com.tl.pack.influence": "https://github.com/IAFahim/tl.git?path=/packs/Influence#<tl commit>",
+"com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#<tl commit>",
 "com.tl.pack.motion": "https://github.com/IAFahim/tl.git?path=/packs/Motion#<tl commit>"
 ```
 
-You need every line: a Git package cannot pull in another Git package. On the first load, Tl writes one
+The Influence clips (Aura and Mark) come with `com.bond.unity`. If the project still lists `com.tl.pack.influence`, remove that line, or the two assemblies clash. You need every line: a Git package cannot pull in another Git package. On the first load, Tl writes one
 menu file per clip into `Assets/Tl Generated/Editor` and recompiles once.
 
 **b. The Gi profile: the space everything shares.**
@@ -536,10 +604,11 @@ A rule is refused before it arms if it is malformed, or if it uses a name the ar
 | `Runtime/SvSaScene/` | `Bond.Unity.Sv.SaScene` (with `com.sa.unity`): `play_motion` on a Bond Unit's own SA character, shown in its `ClipState` buffer. |
 | `Runtime/SvTl/BondTlStage.cs`, `BondTlClock.cs` | Rules on the scene's own timelines: the names, the requests, the clip edges and the snapshots; and the rate manager that lets tl run only the ticks Bond's frames allow. |
 | `Runtime/SvLego/BondUnitAuthoring.cs`, `Editor/Sv/BondUnit*.cs`, `Editor/SvTl/` | The *Bond Unit* component, its baker and Inspector, and *Bond > Build Timeline Unit Playground*. |
-| `Runtime/TlGi/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the pack's `Emission` column and a `GiEmitter` gets its emitter's own authored gain plus `Emission.AuraGain` whenever the aura changes (clamped to Gi's ±16, with one Console warning per entity when it clamps; the authored gain is kept in `BondEmitterOwnGain`, so an idle clip leaves the emitter at its own gain). `BondInfluenceWarningSystem` warns once when objects play Influence clips without a `GiEmitter`, and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. The clip adds to the emitter's gain; it no longer replaces it. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. Install the pack from `https://github.com/IAFahim/tl.git?path=/packs/Influence#main`. |
+| `Runtime/InfluenceClips/` | Optional (`com.tl.unity` installed): the Tl clips Influence/Aura and Influence/Mark and their `Emission` column, assembly `Tl.Pack.Influence`. Tests in `Tests/EditModeInfluenceClips`. |
+| `Runtime/TlGi/` | Optional (`com.tl.unity` and `com.gi.entities` installed) `BondInfluenceToGiSystem`: Tl drives Gi. An entity with the clips' `Emission` column and a `GiEmitter` gets its emitter's own authored gain plus `Emission.AuraGain` whenever the aura changes (clamped to Gi's ±16, with one Console warning per entity when it clamps; the authored gain is kept in `BondEmitterOwnGain`, so an idle clip leaves the emitter at its own gain). `BondInfluenceWarningSystem` warns once when objects play Influence clips without a `GiEmitter`, and each mark the timeline leaves becomes one Gi pulse at the entity's `LocalToWorld` position (x, z) that fades out over the mark's ticks. Two marks in one tick become one pulse with the summed gain. The clip adds to the emitter's gain; it no longer replaces it. A Tl rewind sends no pulse; rewind Gi alongside Tl (as `BondSvLegoSession` does) when marks must disappear too. |
 | `Editor/` | *Bond > Build Playground Scene* and *Bond > Bond Studio*. |
 | `Editor/Timeline/` | Optional `BOND_TL_UNITY`-gated showcase timeline asset builder (`BondShowcaseTimelineBuilder`). |
-| `Runtime/InfluencePlayground/` | Optional (`com.tl.pack.influence` and `com.gi.entities` installed) crowd for the Influence playground: `BondCrowdSettings`, the follower and spawner authoring, `BondCrowdSpawnSystem`, `BondFollowSystem` (walks up the sensed Gi slope) and `BondInfluencePlayerSmoke` (`-bondInfluenceSmokeSeconds`). |
+| `Runtime/InfluencePlayground/` | Optional (`com.tl.unity` and `com.gi.entities` installed) crowd for the Influence playground: `BondCrowdSettings`, the follower and spawner authoring, `BondCrowdSpawnSystem`, `BondFollowSystem` (walks up the sensed Gi slope) and `BondInfluencePlayerSmoke` (`-bondInfluenceSmokeSeconds`). |
 | `Editor/InfluencePlayground/` | Their bakers and the *Crowd* Inspector; `Builder/` holds *Bond > Build Influence Playground*, *Bond > Play Influence Playground* and `BondInfluencePlayerBuild` (also needs `com.tl.unity` and `com.tl.pack.motion`). |
 | `Tests/` | EditMode and PlayMode tests (see below). |
 
@@ -561,9 +630,10 @@ With `com.sv.unity.v4` installed, two more test assemblies run (`Tests/EditModeS
 | `TheSettingsAssetsDriveTheSceneAndTheHudInTwoWorldsSideBySide` | Changed World and Look assets show in the scene and the HUD (cast, body width, ring radius, healthy colour, issuer, confidence, starter rule, speed range, rewind button). Two playgrounds in two ECS worlds: one paused, the other runs; disposing one world leaves the other running. |
 | `AMissingSettingsAssetSaysWhatToAssignAndStartsNothing` | A playground without its World Settings logs an error naming it and starts nothing. |
 | `RecordedNeedleCallsGoThroughTheConfidenceGateIntoSv` | Needle installed: recorded calls (`hit beast 30` at 0.62 from a Player waits, then is confirmed and lands on the beast; `my_target` at 0.93 lands on the HUD's target; 0.1 is refused for low confidence; a name no unit has is refused). |
-| `ThePlayerSchemaHasEveryPlayerVerbAndNoRuleTools` | Needle installed: the schema Needle sees has the 11 player tools and no `rule_*` tool. |
+| `ThePlayerSchemaHasEverySpokenVerbAndNoRuleTools` | Needle installed: the schema Needle sees has the 11 spoken verbs, none of the 14 unspoken ones and no `rule_*` tool. |
 | `AClipHeldToTalkIsWrittenDownAndSentToNeedle` | Needle and Whistle installed: needle-cs's recorded clip goes through push-to-talk and Whistle (the words contain "speed of sound", as needle-cs's own test checks), lands in the words box and is answered by Needle. Skipped without the models or the clip. |
 | `ASpokenCommandHitsTheBeastInSv` | Needle and Whistle installed: `tests/audio/hit-the-beast-for-thirty.wav` (Kokoro 82M, Apache-2.0) goes through push-to-talk; Whistle writes "hit the beast for thirty.", it is sent as "hit the beast for 30.", Needle 3 answers hit, and the beast's health drops while the HUD's target is untouched. |
+| `RecordedNeedleReplySurvivesBufferReuseAndHitsTheNamedUnit` | Binds a recorded hit, copies it through a Needle reply buffer, clears the buffer and checks that sv applies the hit to the named unit. Runs without a scene, model or audio clip. |
 | `ASentenceTypedInTheHudReachesSvThroughTheRealModel` | Needle and its model installed: "hit the beast for 30" typed into the words scene goes through Needle 3 and Bond and lowers the beast's health. Skipped without the words scene or the model. |
 | `SvSmokeRunGivesTheSameLineTwiceAndReplaysExactly` | The scripted sv run a player makes (`BondSvPlayerSmoke`) gives the same `BOND_SV_SMOKE` line twice, and its rewind and replay land on the same sv digest and Bond state. |
 | `SvPlaygroundScreenshot` | Not a check. With `BOND_SCREENSHOT=<file>.ppm` and an editor run without `-nographics`, writes a picture of the running playground. |
@@ -573,6 +643,7 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | Test | What it proves |
 |---|---|
 | `BondTlHostHandlesEveryVerbAndEmitsClipEdgesAndRewindsExactly` | `BondTlHost` drives `tl.unity` entities across every `BondPorts.Tl*` verb, emits `ClipStart`/`ClipEnd` edges, and snapshot-rewinds bit-exactly. |
+| `BondTlWorldReadsTheRealTickOfARowThatStoresItAgainstAClock` | `BondTlWorld.TickOf` and `PlayingSummary` give a timeline's real tick when tl stores it against a clock, as its lazy and packed rows do. |
 | `ShowcaseClipBakedInCodeAdmitsAsIssuerTimelineAndRewindsWithoutDoubleSubmit` | Baked `[TlClip("Bond/Command")]` tracks admit via Burst `BondCueSystem` as `IssuerTimeline`, rewind on backward scrub, and replay without double-submitting. |
 | `BondCommandClipRegistersMenuStub` | `BondCommandClip` registers its Timeline `+` menu stub through `TlMenuStubFiles.Wanted()`. |
 | `SessionAutoAttachesTlGiAndSaBridges` | `BondSvLegoSession` attaches `BondSvTlBridge`, `BondSvGiBridge`, and `BondSvSaBridge` via reflection without cross-library references. |
@@ -586,13 +657,14 @@ With `com.tl.unity` installed (`Tests/EditModeTimeline`), and with `com.sv.unity
 | `UndoStopsTheMotionAndRemoveAuraTakesTheAuraAway` | `undo` takes back a `play_motion` grant and stops its clip; `remove_aura` takes the target's aura out of the field. |
 | `MultiLibraryEcsRewindAndReplayIsBitExactAcrossSvTlGiSaAndBond` | Driven through `SvStepSystem`, `BondSvApplySystem`, and `BondSvObserveSystem`, `sv`, `tl.unity`, `Gi`, `SA.Animation`, and `Bond` rewind and replay bit-exactly. |
 
-With `com.tl.pack.influence` and `com.gi.entities` installed (`Tests/EditModeTlGi`):
+With `com.tl.unity` and `com.gi.entities` installed (`Tests/EditModeTlGi`):
 
 | Test | What it proves |
 |---|---|
 | `TheAuraAddsToTheEmittersOwnGainAndMarksReachGisPulseQueueAtTheEntity` | In an ECS world: an aura gain is added to the emitter's own gain in `GiEmitter.Gain` (an idle clip leaves the own gain) and leaves an entity without `Emission` alone; a mark becomes one fading Gi pulse at the entity's x and z with its layer, stamp, gain and ticks; an unchanged column sends nothing. |
 | `AMarkLeftOnTheTimelineIsSentToGiOnceAndARewindSendsNothing` | A mark is sent once, a rewind to fewer marks sends nothing, and two marks in one tick become one pulse with the summed gain and the mean ticks. |
 | `AnAuraPastGisLimitIsWrittenAsTheLimitAndSaidOnce` | The clip's gain plus the emitter's own past 16 is written as 16 and warned about once. |
+| `AnAuthoredEmitterIsNotMissingWhenEnabledOrPaused` | A present `GiEmitter` can be active or paused without triggering the missing authoring warning. |
 | `InfluenceClipsWithoutAnEmitterAreSaidOnce` | An object with Influence clips and no `GiEmitter` gets one Console warning naming it. |
 | `ATimelineGainPastGisSixteenIsClampedToItNotWrapped` | A timeline gain past Gi's ±16 is clamped to it, never wrapped, so the emitter's gain is the one Gi applies. |
 
@@ -782,8 +854,10 @@ When borrowing a Gi world whose whole image bond should rewind, give `GiBridgeSt
 From the repo root:
 
 ```
-bash eng/unity-sync.sh          # copy src/Bond.Core and src/Bond.Author into Runtime/, write SHA256SUMS and SOURCE_COMMIT
-bash eng/unity-sync.sh --check  # fail if the copy drifted from src/
+bash tools/sync-unity.sh          # refresh shared sources, assembly settings and Elements data
+bash tools/sync-unity.sh --check  # verify the mirror and asset identities without writing
 ```
+
+Edit shared code under `src/`. The two `Host/Mem.cs` files implement the memory operations for .NET and Unity. The Unity adapter uses persistent allocations from Unity Collections. The sync script lists each shared bridge and Elements file explicitly. ECS systems, editor scripts, generated Lego tables and Unity tests live outside those mirrored directories. For each file in `src/Bond.Core/Host/`, maintain a matching path below `Runtime/Core/Host/`. Sync checks adapter names and keeps each host's implementation separate. Import new assets once in Unity, commit the generated metadata, and record their GUIDs in `eng/unity-guids.txt`. Review stale assets before removing them together with their metadata.
 
 `SOURCE_COMMIT` holds the last commit that touched the copied sources. It gets a `-dirty` suffix when the sources have uncommitted changes.

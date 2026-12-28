@@ -3,6 +3,7 @@ name: Bond Unity
 on:
   push:
     branches: ['**']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -45,7 +46,7 @@ jobs:
         run: |
           test "$RUNNER_OS" = "$EXPECTED_OS"
           python eng/unity-gate.py pins
-          bash eng/unity-sync.sh --check
+          bash tools/sync-unity.sh --check
       - name: Compile and run Bond EditMode and PlayMode suites
         run: python eng/unity-gate.py test
       - name: Verify Unity did not change the pinned project
@@ -59,6 +60,29 @@ jobs:
             echo "$made"
             exit 1
           fi
+      - name: Compile and require the pinned Needle bridge in EditMode and PlayMode
+        if: matrix.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          scratch=$(mktemp -d)
+          reports="$PWD/$BOND_REPORTS/needle"
+          collect() {
+            if [[ -d "$scratch/bond/artifacts/bond-ci/needle" ]]; then
+              mv "$scratch/bond/artifacts/bond-ci/needle" "$reports"
+            fi
+            rm -rf "$scratch"
+          }
+          trap collect EXIT
+          mkdir "$scratch/bond"
+          git archive HEAD | tar -x -C "$scratch/bond"
+          cd "$scratch/bond"
+          read -r url pin < <(awk '$1=="needle-cs" {print $2, $3}' eng/siblings.lock)
+          git init -q ../needle-cs
+          git -C ../needle-cs fetch --depth=1 "$url" "$pin"
+          git -C ../needle-cs checkout -q --detach FETCH_HEAD
+          bash eng/needle-unity.sh bridge
+          BOND_REPORTS=artifacts/bond-ci/needle python eng/unity-gate.py test --needle
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

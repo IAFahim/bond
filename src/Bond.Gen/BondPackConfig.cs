@@ -42,6 +42,7 @@ namespace Bond.Gen
         public int DefaultFrames;
         public int MaxTargets;
         public int MaxAgeFrames;
+        public bool Spoken = true;
         public readonly List<CauseSpec> Causes = new List<CauseSpec>();
     }
 
@@ -91,6 +92,7 @@ namespace Bond.Gen
         public string CommandInterface = "ISayCommands";
         public bool IncludeRuleVerbs = true;
         public bool AutoExtractSvCauses = true;
+        public int MaxSpokenVerbs;
         public ulong ConfigHash;
         public readonly ushort[] AcceptAt = new ushort[] { 0, 7500, 9000, 9500 };
         public readonly ushort[] AskAt = new ushort[] { 0, 5000, 7000, 8000 };
@@ -164,6 +166,12 @@ namespace Bond.Gen
                     cfg.IncludeRuleVerbs = irv;
                 if (TryGetBool(root, "autoExtractSvCauses", out bool aesc))
                     cfg.AutoExtractSvCauses = aesc;
+                if (root.TryGetProperty("maxSpokenVerbs", out JsonElement maxSpokenEl))
+                {
+                    if (maxSpokenEl.ValueKind != JsonValueKind.Number || !maxSpokenEl.TryGetInt32(out int maxSpoken) || maxSpoken < 1)
+                        throw new InvalidOperationException("maxSpokenVerbs must be a whole number of at least 1, not " + maxSpokenEl.GetRawText());
+                    cfg.MaxSpokenVerbs = maxSpoken;
+                }
 
                 ReadThresholds(root, "acceptAt", cfg.AcceptAt);
                 ReadThresholds(root, "askAt", cfg.AskAt);
@@ -192,6 +200,7 @@ namespace Bond.Gen
                     foreach (JsonElement vEl in verbsEl.EnumerateArray())
                         cfg.Verbs.Add(ParseVerb(vEl));
                 }
+                RefuseMoreSpokenVerbsThanNeedleIsMeasuredOn(cfg);
 
                 if (root.TryGetProperty("causes", out JsonElement causesEl) && causesEl.ValueKind == JsonValueKind.Array)
                 {
@@ -263,6 +272,7 @@ namespace Bond.Gen
                 DefaultFrames = TryGetInt(el, "defaultFrames", out int df) ? df : 0,
                 MaxTargets = TryGetInt(el, "maxTargets", out int mt) ? mt : BondIds.MaxTargets,
                 MaxAgeFrames = TryGetInt(el, "maxAgeFrames", out int ma) ? ma : 60,
+                Spoken = !TryGetBool(el, "spoken", out bool spoken) || spoken,
             };
 
             if (el.TryGetProperty("causes", out JsonElement cEl) && cEl.ValueKind == JsonValueKind.Array)
@@ -272,6 +282,20 @@ namespace Bond.Gen
             }
 
             return v;
+        }
+
+        public static bool IsSpokenTool(VerbSpec verb) => verb.Spoken && verb.Recipe != Recipe.ArmReactor;
+
+        static void RefuseMoreSpokenVerbsThanNeedleIsMeasuredOn(BondPackConfig cfg)
+        {
+            if (cfg.MaxSpokenVerbs == 0) return;
+            var spokenVerbs = new List<string>();
+            foreach (VerbSpec verb in cfg.Verbs)
+                if (IsSpokenTool(verb)) spokenVerbs.Add(verb.Name);
+            if (spokenVerbs.Count > cfg.MaxSpokenVerbs)
+                throw new InvalidOperationException("Needle's player tools would hold " + spokenVerbs.Count + " spoken verbs (" + string.Join(", ", spokenVerbs) +
+                    "), more than maxSpokenVerbs " + cfg.MaxSpokenVerbs + ". Give the verbs a sentence should not reach \"spoken\": false; they stay in the verb table, " +
+                    "rules and clips. Raise maxSpokenVerbs only after the Needle tests pass on the larger set.");
         }
 
         static CauseSpec ParseCause(JsonElement el)

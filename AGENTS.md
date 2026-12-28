@@ -58,6 +58,7 @@ Data shapes: a command is a 32-byte `BondCommand`, an op is a 48-byte `BondOp`, 
 | `BondLoop` | Admit, Confirm, Apply, Observe, Rewind | commands + edges → ops | P1, P3, P4, P6, P10 (README section 4) | `StateHash`, trace | `MiniSv` replay |
 | `Bond.Gen` | tables and schemas from a pack | pack JSON → C# and tool schema | rows, text and tool calls give one hash | generated files | `BondRuleRows.Write` |
 | `Sv.Bond` | glue to sv, tl, gi, sa, py (.NET; the Gi, SA and py bridges are also synced into the Unity package) | ops → sv records; sv events → edges | rewind and replay bit-exact across libraries | digests | n/a |
+| `Bond.Elements` | fire, water, wind, charge and cold across sv v4, Gi and py (netstandard2.1 and .NET 10) | materials + scene + bond verbs → sv lanes, Gi stamps and a spreading heat layer, py modes and updrafts | rewind and replay exact; 0 B warm frames | `ElementsSession.Digest()` | `tests/Bond.Elements.Tests` |
 | `Bond.Bind` | move one library's columns into another's each frame (sv lanes, tl spans, Gi fields into physics) | lane, flag and add rows + member bits → target columns or struct fields, dirty and changed bits | every row equals its per-body loop bit for bit, vector or scalar, in table order | `BindTable.Describe()` | the per-body loops in `tests/Bond.Bind.Tests` |
 | `com.bond.unity` | the same in Unity (Entities, Burst, HUD) | as above, in ECS order around `SvStepSystem` | EditMode/PlayMode tests | HUD trace | the .NET run |
 
@@ -66,7 +67,7 @@ Data shapes: a command is a 32-byte `BondCommand`, an op is a 48-byte `BondOp`, 
 ```bash
 bash eng/bond-verify.sh               # core: netstandard2.1 + net10.0, every test
 bash eng/bond-verify.sh integration   # also the tests against sv, tl, gi, sa, needle-cs pinned in eng/siblings.lock
-bash eng/unity-sync.sh --check        # the Unity package's copies of src/ match
+bash tools/sync-unity.sh --check      # the Unity package's copies of src/ match
 ```
 
 CI runs these on every pull request and on main: `.github/workflows/bond-dotnet.yml` runs the sync check and the core gate on Linux x64, Linux arm64, macOS and Windows, and the integration gate with each sibling checked out next to bond at its `eng/siblings.lock` commit, then checks that `eng/gen-unity-lego.sh` leaves the generated Unity Lego code unchanged. `.github/workflows/bond-unity.yml` runs the Unity suites on the self-hosted Linux and Windows runners on every push.
@@ -79,13 +80,14 @@ Unity: `unity/BondPlayground` is the project to open and to test from (see `pack
 
 After changing `packs/lego` or the sv Lego pack, run `bash eng/gen-unity-lego.sh` and commit the output (it also needs `../needle-cs` for Needle's generator).
 
-Needle in Unity is opt-in: `bash eng/needle-unity.sh` adds needle-cs's local package and model to `unity/BondPlayground` (never commit the manifest while it is in; `remove` takes it out). With it in, needle-cs's own `Needle.Bench.Tests` also runs and fails without `NEEDLE_MODEL`; judge bond's tests by the `Bond.*` test names.
+Needle in Unity is opt-in. `bash eng/needle-unity.sh bridge` installs the local source package without models. Run `python eng/unity-gate.py test --needle` for the recorded bridge or `test --words` with the staged models and clips (see the package README). BondPlayground lists only `com.bond.unity` in `testables`. Installing Needle enables Bond's Needle suites. Needle's own bench tests require separate test discovery. Keep the local manifest out of commits and use `bash eng/needle-unity.sh remove` to remove the dependency.
 
 ## Where things are
 
-- `src/Bond.Core`, `src/Bond.Author`: the core and the authoring checks. Copied into the Unity package by `eng/unity-sync.sh`; never edit the copies.
+- `src/Bond.Core`, `src/Bond.Author`: the core and the authoring checks. Shared files mirrored into the Unity package by `tools/sync-unity.sh`; never edit the copies.
 - `src/Bond.Gen`: the generator (verb table, rule rows, Needle tool schema, Unity Lego code).
 - `src/Sv.Bond`: .NET glue to the sibling libraries.
+- `src/Bond.Elements`: the elements loop over sv v4, Gi and py; its data in `packs/elements`, guide in `docs/ELEMENTS.md`, sample in `samples/Elements`, tests in `tests/Bond.Elements.Tests`. Sync the shared loop and JSON into the package with `bash tools/sync-unity.sh sync`. Its stage and settings are in `Runtime/Elements`, builder and inspector in `Editor/Elements`, and PlayMode coverage in `Tests/PlayModeElements`.
 - `src/Bond.Bind`: the binding table (references nothing; see `docs/BOND-BIND.md`). Tests in `tests/Bond.Bind.Tests`, run by `eng/bond-verify.sh`; benchmark in `tools/Bond.Bind.Perf`.
 - `packs/lego`: the Lego pack's Bond config (`speak`, `words`, `rules`).
 - `packages/com.bond.unity`: the Unity package.

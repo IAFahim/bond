@@ -229,7 +229,7 @@ namespace Bond.Integration.Tests
             for (int e = 0; e < Units; e++)
             {
                 Tl.Playback* run = view.RunOf(e);
-                for (int s = 0; s < view.CountOf(e); s++)
+                for (int s = 0; s < view.SlotCountOf(e); s++)
                     sum = sum * 31 + run[s].Tick + ((ulong)run[s].Timeline << 32);
             }
             return sum;
