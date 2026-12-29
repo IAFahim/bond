@@ -149,6 +149,61 @@ namespace Bond.Tests
             }
         }
 
+        public static void Shadowing_a_direct_close_never_journals_it()
+        {
+            T.Begin(nameof(Shadowing_a_direct_close_never_journals_it));
+            foreach (Mode allowed in new[] { Mode.Auto, Mode.Suggest })
+            {
+                using (Rig rig = new Rig(128, BondConfig.Default))
+                {
+                    rig.Frame();
+                    AdmitResult active = rig.SayTo(Rig.Script, Rig.VInvisible, 1);
+                    AdmitResult queued = rig.SayTo(Rig.Script, Rig.VInvisible, 2);
+                    AdmitResult timed = rig.SayTo(Rig.Script, Rig.VInvisible, 3, frames: 2);
+                    T.Equal(Verdict.Accepted, active.Verdict, "active grant accepted");
+                    T.Equal(Verdict.Accepted, queued.Verdict, "second grant accepted");
+                    T.Equal(Verdict.Accepted, timed.Verdict, "timed grant accepted");
+                    rig.Frame();
+                    T.Equal(1, rig.Lane(1, MiniSv.Invisible), "active grant applied");
+                    T.Equal(1, rig.Lane(2, MiniSv.Invisible), "second grant applied");
+                    T.Equal(1, rig.Lane(3, MiniSv.Invisible), "timed grant applied");
+                    T.Equal(Verdict.Accepted, rig.Bond.Close(queued.FirstGrant, Rig.Script, rig.World.Frame).Verdict, "close already admitted");
+
+                    rig.Bond.Mode = Mode.Shadow;
+                    int used = rig.Bond.Input.Used;
+                    BondStats stats = rig.Bond.Stats;
+                    AdmitResult shadow = rig.Bond.Close(active.FirstGrant, Rig.Script, rig.World.Frame);
+                    T.Equal(Verdict.Shadowed, shadow.Verdict, "a direct close reports but does not apply in shadow");
+                    T.Equal(Reason.None, shadow.Reason, "shadow is not a rejection");
+                    T.Equal(active.FirstGrant, shadow.FirstGrant, "reports the same grant");
+                    T.Equal(1, shadow.Ops, "reports one close");
+                    T.Equal(1u, shadow.Target0, "reports the same target");
+                    T.Equal(used, rig.Bond.Input.Used, "shadow adds no journal entry");
+                    T.Equal(stats.Shadowed + 1, rig.Bond.Stats.Shadowed, "shadow is counted");
+                    T.Equal(stats.Admitted, rig.Bond.Stats.Admitted, "shadow is not an admission");
+                    T.Equal(Reason.IssuerNotAllowed, rig.Bond.Close(active.FirstGrant, Rig.Player, rig.World.Frame).Reason, "shadow still validates trusted issuer");
+                    T.Equal(Reason.NothingToRevoke, rig.Bond.Close(0, Rig.Script, rig.World.Frame).Reason, "shadow still validates live grant");
+                    rig.Frame();
+                    T.Equal(1, rig.Lane(1, MiniSv.Invisible), "shadow did not close the grant");
+                    T.Check(rig.Bond.Ledger.IsLive(active.FirstGrant), "grant remains live");
+                    T.Equal(0, rig.Lane(2, MiniSv.Invisible), "previously journaled close still applies");
+                    rig.Frame();
+                    T.Equal(0, rig.Lane(3, MiniSv.Invisible), "automatic expiry still runs in shadow");
+                    T.Equal(stats.GrantsExpired + 1, rig.Bond.Stats.GrantsExpired, "timed expiry counted");
+
+                    rig.Bond.Mode = Mode.Off;
+                    T.Equal(Reason.Disabled, rig.Bond.Close(active.FirstGrant, Rig.Script, rig.World.Frame).Reason, "off remains disabled");
+                    rig.Bond.Mode = allowed;
+                    AdmitResult close = rig.Bond.Close(active.FirstGrant, Rig.Script, rig.World.Frame);
+                    T.Equal(Verdict.Accepted, close.Verdict, "trusted close works after leaving shadow");
+                    T.Equal(shadow.Seq, close.Seq, "shadow did not consume the sequence");
+                    rig.Frame();
+                    T.Equal(0, rig.Lane(1, MiniSv.Invisible), "only the real close applies");
+                    T.Equal(Reason.NothingToRevoke, rig.Bond.Close(active.FirstGrant, Rig.Script, rig.World.Frame).Reason, "closed once");
+                }
+            }
+        }
+
         public static void Revoke_all_goes_oldest_first()
         {
             T.Begin("revoke all in chunks");
@@ -872,6 +927,54 @@ namespace Bond.Tests
                 T.Equal(5, rig.Lane(7, MiniSv.Aura), "host op applied");
                 rig.Frames(3);
                 T.Equal(0, rig.Lane(7, MiniSv.Aura), "host undo op applied at the end");
+            }
+        }
+
+        public static void Omitted_host_arg1_does_not_reuse_a_previous_value()
+        {
+            T.Begin("optional host Arg1");
+            using (Rig rig = new Rig(128, BondConfig.Default))
+            {
+                rig.Frame();
+                int neighborX = rig.Lane(9, MiniSv.PosX);
+                int neighborY = rig.Lane(9, MiniSv.PosY);
+                BondCommand cmd = Rig.Cmd(Rig.VMoveTo, Who.MyTarget, amount: 12);
+                cmd.Arg1 = unchecked((uint)-17);
+                cmd.Presence |= Has.Arg1;
+                BondContext ctx = rig.Ctx(target: 5);
+                ctx.NoPlace = 1;
+                T.Equal(Verdict.Accepted, rig.Say(Rig.Player, cmd, ctx).Verdict, "explicit Arg1");
+                rig.Frame();
+                T.Equal(12, rig.Lane(5, MiniSv.PosX), "explicit X");
+                T.Equal(-17, rig.Lane(5, MiniSv.PosY), "explicit signed Y");
+
+                cmd.Presence &= ~Has.Arg1;
+                ctx = rig.Ctx(target: 6);
+                ctx.NoPlace = 1;
+                T.Equal(Verdict.Accepted, rig.Say(Rig.Player, cmd, ctx).Verdict, "omitted Arg1 with stale storage");
+                rig.Frame();
+                T.Equal(12, rig.Lane(6, MiniSv.PosX), "omission preserves X");
+                T.Equal(0, rig.Lane(6, MiniSv.PosY), "omission does not carry stale Y");
+
+                cmd.Arg1 = 8;
+                cmd.Presence |= Has.Arg1;
+                ctx = rig.Ctx(target: 7);
+                ctx.NoPlace = 1;
+                T.Equal(Verdict.Accepted, rig.Say(Rig.Player, cmd, ctx).Verdict, "Arg1 explicitly restored");
+                rig.Frame();
+                T.Equal(12, rig.Lane(7, MiniSv.PosX), "restored X");
+                T.Equal(8, rig.Lane(7, MiniSv.PosY), "restored Y");
+
+                ctx = rig.Ctx(target: 8);
+                ctx.PlaceX = 23;
+                ctx.PlaceY = 31;
+                T.Equal(Verdict.Accepted, rig.Say(Rig.Player, cmd, ctx).Verdict, "placed context overrides arguments");
+                rig.Frame();
+                T.Equal(23, rig.Lane(8, MiniSv.PosX), "placed X");
+                T.Equal(31, rig.Lane(8, MiniSv.PosY), "placed Y");
+                T.Equal(-17, rig.Lane(5, MiniSv.PosY), "previous target unchanged");
+                T.Equal(neighborX, rig.Lane(9, MiniSv.PosX), "unaddressed neighbor X");
+                T.Equal(neighborY, rig.Lane(9, MiniSv.PosY), "unaddressed neighbor Y");
             }
         }
 
