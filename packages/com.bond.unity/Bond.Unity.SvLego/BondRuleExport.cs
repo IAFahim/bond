@@ -75,33 +75,222 @@ namespace Bond.Unity.SvLego
 
         public static string AppendRows(string rulesFile, IReadOnlyList<string> rows, out int added)
         {
-            var fresh = new List<string>(rows.Count);
+            added = 0;
+            if (rows.Count == 0) return rulesFile;
+            var existing = new HashSet<string>(StringComparer.Ordinal);
+            var original = new RuleFileCursor(rulesFile);
+            original.ReadRules(existing, out int afterValue, out int close, out bool empty, out bool trailingComma);
+            var fresh = new List<(string Row, int End)>(rows.Count);
             foreach (string row in rows)
             {
-                string name = NameIn(row);
-                if (name == null || rulesFile.IndexOf(Quoted(name), StringComparison.Ordinal) < 0) fresh.Add(row);
+                var incoming = new RuleFileCursor(row);
+                string name = incoming.ReadRow();
+                int rowEnd = incoming.Position;
+                incoming.Finish();
+                if (name == null || existing.Add(name)) fresh.Add((row, rowEnd));
             }
             added = fresh.Count;
-            if (fresh.Count == 0) return rulesFile;
-            int close = rulesFile.LastIndexOf(']');
-            if (close < 0) throw new FormatException("rules.bond.json has no rules array");
+            if (added == 0) return rulesFile;
+
             int end = close;
-            while (end > 0 && char.IsWhiteSpace(rulesFile[end - 1])) end--;
-            bool empty = end > 0 && rulesFile[end - 1] == '[';
+            while (end > afterValue && char.IsWhiteSpace(rulesFile[end - 1])) end--;
             var text = new StringBuilder(rulesFile.Length + fresh.Count * 200);
-            text.Append(rulesFile, 0, end);
+            text.Append(rulesFile, 0, afterValue);
+            if (!empty && !trailingComma) text.Append(',');
+            text.Append(rulesFile, afterValue, end - afterValue);
             for (int i = 0; i < fresh.Count; i++)
-                text.Append(i == 0 && empty ? "\n    " : ",\n    ").Append(fresh[i]);
-            text.Append("\n  ").Append(rulesFile, close, rulesFile.Length - close);
+            {
+                var row = fresh[i];
+                text.Append("\n    ").Append(row.Row, 0, row.End);
+                if (i + 1 < fresh.Count) text.Append(',');
+                text.Append(row.Row, row.End, row.Row.Length - row.End);
+            }
+            if (rulesFile.IndexOf('\n', end, close - end) < 0 && rulesFile.IndexOf('\r', end, close - end) < 0)
+                text.Append("\n  ");
+            text.Append(rulesFile, end, rulesFile.Length - end);
             return text.ToString();
         }
 
-        static string NameIn(string row)
+        sealed class RuleFileCursor
         {
-            const string start = "{\"name\":\"";
-            if (!row.StartsWith(start, StringComparison.Ordinal)) return null;
-            int end = row.IndexOf('"', start.Length);
-            return end < 0 ? null : row.Substring(start.Length, end - start.Length);
+            readonly string text;
+            int at;
+
+            public RuleFileCursor(string text) => this.text = text;
+
+            public int Position => at;
+
+            static FormatException BadRules() => new FormatException("rules.bond.json has no readable rules array");
+
+            void Trivia()
+            {
+                for (;;)
+                {
+                    while (at < text.Length && char.IsWhiteSpace(text[at])) at++;
+                    if (at + 1 >= text.Length || text[at] != '/') return;
+                    if (text[at + 1] == '/')
+                    {
+                        at += 2;
+                        while (at < text.Length && text[at] != '\n' && text[at] != '\r') at++;
+                    }
+                    else if (text[at + 1] == '*')
+                    {
+                        int end = text.IndexOf("*/", at + 2, StringComparison.Ordinal);
+                        if (end < 0) throw BadRules();
+                        at = end + 2;
+                    }
+                    else return;
+                }
+            }
+
+            char Peek()
+            {
+                Trivia();
+                return at < text.Length ? text[at] : '\0';
+            }
+
+            bool Take(char value)
+            {
+                if (Peek() != value) return false;
+                at++;
+                return true;
+            }
+
+            void Need(char value)
+            {
+                if (!Take(value)) throw BadRules();
+            }
+
+            bool More(char close)
+            {
+                if (Take(close)) return false;
+                Need(',');
+                return !Take(close);
+            }
+
+            string ReadString(bool decode = true)
+            {
+                Need('"');
+                var value = decode ? new StringBuilder() : null;
+                while (at < text.Length)
+                {
+                    char c = text[at++];
+                    if (c == '"') return value?.ToString();
+                    if (c < ' ') throw BadRules();
+                    if (c == '\\')
+                    {
+                        if (at >= text.Length) throw BadRules();
+                        c = text[at++];
+                        switch (c)
+                        {
+                            case '"': case '\\': case '/': break;
+                            case 'b': c = '\b'; break;
+                            case 'f': c = '\f'; break;
+                            case 'n': c = '\n'; break;
+                            case 'r': c = '\r'; break;
+                            case 't': c = '\t'; break;
+                            case 'u':
+                                if (text.Length - at < 4 || !ushort.TryParse(text.Substring(at, 4),
+                                    NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out ushort hex)) throw BadRules();
+                                c = (char)hex;
+                                at += 4;
+                                break;
+                            default: throw BadRules();
+                        }
+                    }
+                    value?.Append(c);
+                }
+                throw BadRules();
+            }
+
+            static bool ScalarEnd(char c) => char.IsWhiteSpace(c) || c == ',' || c == ']' || c == '}' || c == '/';
+
+            void SkipValue(int depth)
+            {
+                if (depth >= 128) throw BadRules();
+                if (Take('{'))
+                {
+                    if (Take('}')) return;
+                    do { ReadString(false); Need(':'); SkipValue(depth + 1); } while (More('}'));
+                }
+                else if (Take('['))
+                {
+                    if (Take(']')) return;
+                    do { SkipValue(depth + 1); } while (More(']'));
+                }
+                else if (Peek() == '"') ReadString(false);
+                else
+                {
+                    int start = at;
+                    while (at < text.Length && !ScalarEnd(text[at])) at++;
+                    if (at == start) throw BadRules();
+                }
+            }
+
+            public string ReadRow()
+            {
+                Need('{');
+                string name = null;
+                if (Take('}')) return name;
+                do
+                {
+                    string property = ReadString();
+                    Need(':');
+                    if (property == "name" && Peek() == '"') name = ReadString();
+                    else
+                    {
+                        if (property == "name") name = null;
+                        SkipValue(0);
+                    }
+                } while (More('}'));
+                return name;
+            }
+
+            public void Finish()
+            {
+                Trivia();
+                if (at != text.Length) throw BadRules();
+            }
+
+            public void ReadRules(HashSet<string> names, out int afterValue, out int close, out bool empty, out bool trailingComma)
+            {
+                int selected = -1;
+                Need('{');
+                if (!Take('}'))
+                    do
+                    {
+                        string property = ReadString();
+                        Need(':');
+                        if (property == "rules")
+                        {
+                            Trivia();
+                            selected = at;
+                        }
+                        SkipValue(0);
+                    } while (More('}'));
+                Finish();
+                if (selected < 0) throw BadRules();
+
+                at = selected;
+                Need('[');
+                afterValue = at;
+                empty = true;
+                trailingComma = false;
+                if (!Take(']'))
+                {
+                    for (;;)
+                    {
+                        string name = ReadRow();
+                        if (name != null) names.Add(name);
+                        afterValue = at;
+                        empty = false;
+                        trailingComma = Take(',');
+                        if (Take(']')) break;
+                        if (!trailingComma) throw BadRules();
+                    }
+                }
+                close = at - 1;
+            }
         }
 
         static bool When<TNames>(StringBuilder json, ref ReactorDef rule, ref TNames names, ref string problem)
