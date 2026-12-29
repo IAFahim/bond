@@ -427,7 +427,7 @@ namespace Bond
                 int grants;
                 bool more;
                 uint counterBefore = s->GrantCounter[issuer];
-                why = Build(row, cmd.Verb, issuer, source, amount, frames, (cmd.Presence & Has.Arg0) != 0, cmd.Arg0, cmd.Arg1,
+                why = Build(row, cmd.Verb, issuer, source, amount, frames, (cmd.Presence & Has.Arg0) != 0, cmd.Arg0, (cmd.Presence & Has.Arg1) != 0 ? cmd.Arg1 : 0u,
                             targets, n, mask, maskCount, c, 0, false, ref buffer, out firstGrant, out grants, out more);
                 if (why != Reason.None)
                 {

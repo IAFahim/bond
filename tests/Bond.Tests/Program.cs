@@ -56,6 +56,7 @@ namespace Bond.Tests
             Run("a full frame moves the whole command", ScenarioTests.A_full_frame_moves_the_whole_command);
             Run("an untracked grant is not applied", ScenarioTests.A_grant_that_cannot_be_tracked_is_not_applied);
             Run("host ops and host grants", ScenarioTests.Host_ops_and_host_grants);
+            Run("omitted host Arg1", ScenarioTests.Omitted_host_arg1_does_not_reuse_a_previous_value);
             Run("a verb that ends itself leaves no grant", ScenarioTests.A_verb_that_ends_itself_leaves_no_grant);
             Run("reactors are grants", ScenarioTests.Reactors_are_grants);
             Run("a definition is taken exactly when its rules allow it", DefinitionTests.A_definition_is_taken_exactly_when_its_rules_allow_it);

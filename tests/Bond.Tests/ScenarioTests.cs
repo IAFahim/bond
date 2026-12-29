@@ -875,6 +875,54 @@ namespace Bond.Tests
             }
         }
 
+        public static void Omitted_host_arg1_does_not_reuse_a_previous_value()
+        {
+            T.Begin("optional host Arg1");
+            using (Rig rig = new Rig(128, BondConfig.Default))
+            {
+                rig.Frame();
+                int neighborX = rig.Lane(9, MiniSv.PosX);
+                int neighborY = rig.Lane(9, MiniSv.PosY);
+                BondCommand cmd = Rig.Cmd(Rig.VMoveTo, Who.MyTarget, amount: 12);
+                cmd.Arg1 = unchecked((uint)-17);
+                cmd.Presence |= Has.Arg1;
+                BondContext ctx = rig.Ctx(target: 5);
+                ctx.NoPlace = 1;
+                T.Equal(Verdict.Accepted, rig.Say(Rig.Player, cmd, ctx).Verdict, "explicit Arg1");
+                rig.Frame();
+                T.Equal(12, rig.Lane(5, MiniSv.PosX), "explicit X");
+                T.Equal(-17, rig.Lane(5, MiniSv.PosY), "explicit signed Y");
+
+                cmd.Presence &= ~Has.Arg1;
+                ctx = rig.Ctx(target: 6);
+                ctx.NoPlace = 1;
+                T.Equal(Verdict.Accepted, rig.Say(Rig.Player, cmd, ctx).Verdict, "omitted Arg1 with stale storage");
+                rig.Frame();
+                T.Equal(12, rig.Lane(6, MiniSv.PosX), "omission preserves X");
+                T.Equal(0, rig.Lane(6, MiniSv.PosY), "omission does not carry stale Y");
+
+                cmd.Arg1 = 8;
+                cmd.Presence |= Has.Arg1;
+                ctx = rig.Ctx(target: 7);
+                ctx.NoPlace = 1;
+                T.Equal(Verdict.Accepted, rig.Say(Rig.Player, cmd, ctx).Verdict, "Arg1 explicitly restored");
+                rig.Frame();
+                T.Equal(12, rig.Lane(7, MiniSv.PosX), "restored X");
+                T.Equal(8, rig.Lane(7, MiniSv.PosY), "restored Y");
+
+                ctx = rig.Ctx(target: 8);
+                ctx.PlaceX = 23;
+                ctx.PlaceY = 31;
+                T.Equal(Verdict.Accepted, rig.Say(Rig.Player, cmd, ctx).Verdict, "placed context overrides arguments");
+                rig.Frame();
+                T.Equal(23, rig.Lane(8, MiniSv.PosX), "placed X");
+                T.Equal(31, rig.Lane(8, MiniSv.PosY), "placed Y");
+                T.Equal(-17, rig.Lane(5, MiniSv.PosY), "previous target unchanged");
+                T.Equal(neighborX, rig.Lane(9, MiniSv.PosX), "unaddressed neighbor X");
+                T.Equal(neighborY, rig.Lane(9, MiniSv.PosY), "unaddressed neighbor Y");
+            }
+        }
+
         public static void A_verb_that_ends_itself_leaves_no_grant()
         {
             T.Begin("a verb that ends itself");
