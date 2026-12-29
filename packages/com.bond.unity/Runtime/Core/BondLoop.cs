@@ -1707,6 +1707,13 @@ namespace Bond
                 x = Hash64.Mix(x ^ g->Source);
                 x = Hash64.Mix(x ^ (uint)g->Amount);
                 x = Hash64.Mix(x ^ ((ulong)g->Issuer << 32 | (ulong)g->Verb << 16 | (ulong)g->Kind << 8 | g->Depth));
+                if (g->Mask != BondIds.NoMask)
+                {
+                    x = Hash64.Mix(x ^ (ulong)s->Masks.ChunkCount ^ 0x4D41534BUL);
+                    ulong* words = s->Masks.Words(g->Mask);
+                    for (int i = 0; i < s->Masks.ChunkCount; i++)
+                        x = Hash64.Mix(x ^ words[i]);
+                }
                 if (g->OwnerArmGrant != BondIds.NoGrant)
                     x = Hash64.Mix(x ^ ((ulong)g->OwnerArmGrant << 32 | g->TriggerSlot));
                 if (g->HeldOnceAt != 0)
