@@ -31,14 +31,14 @@
       "hash": "f91e7eccdf7a1baab00c16817937b5c1f5d15b9a"
     },
     "com.sv.engine": {
-      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#59f6f7c507848fd5a339030d50cb535bc785ba98",
+      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#d6f1148f27103179105da16efdba68dfffec4454",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "59f6f7c507848fd5a339030d50cb535bc785ba98"
+      "hash": "d6f1148f27103179105da16efdba68dfffec4454"
     },
     "com.sv.unity.v4": {
-      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#59f6f7c507848fd5a339030d50cb535bc785ba98",
+      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#d6f1148f27103179105da16efdba68dfffec4454",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -47,7 +47,7 @@
         "com.unity.burst": "2.0.0",
         "com.unity.collections": "7.0.0"
       },
-      "hash": "59f6f7c507848fd5a339030d50cb535bc785ba98"
+      "hash": "d6f1148f27103179105da16efdba68dfffec4454"
     },
     "com.tl.pack.motion": {
       "version": "https://github.com/IAFahim/tl.motion.git#c940a096090f12b57b63ec829abbceb31d2420ad",
