@@ -427,7 +427,7 @@ namespace Bond
                 int grants;
                 bool more;
                 uint counterBefore = s->GrantCounter[issuer];
-                why = Build(row, cmd.Verb, issuer, source, amount, frames, (cmd.Presence & Has.Arg0) != 0, cmd.Arg0, cmd.Arg1,
+                why = Build(row, cmd.Verb, issuer, source, amount, frames, (cmd.Presence & Has.Arg0) != 0, cmd.Arg0, (cmd.Presence & Has.Arg1) != 0 ? cmd.Arg1 : 0u,
                             targets, n, mask, maskCount, c, 0, false, ref buffer, out firstGrant, out grants, out more);
                 if (why != Reason.None)
                 {
@@ -992,6 +992,12 @@ namespace Bond
                 return Reject(ref r, Reason.NothingToConfirm);
             }
             if (!HasGrantCapacity(p->Grants)) return Reject(ref r, Reason.LedgerFull);
+            if (s->Mode == Mode.Shadow)
+            {
+                s->Stats.Shadowed++;
+                r.Verdict = Verdict.Shadowed;
+                return r;
+            }
             long at = (long)i * BondIds.MaxOpsPerCommand;
             Insert(s->PendingOps + at, s->PendingWeights + at, s->PendingRel + at, p->Count, now, ref r);
             if (r.Verdict == Verdict.Accepted)
