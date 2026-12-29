@@ -36,6 +36,7 @@ namespace Bond.Tests
             Run("stat grant with a duration", ScenarioTests.Stat_grant_lasts_exactly_its_frames);
             Run("flag grant and its edges", ScenarioTests.Flag_grant_and_its_edges);
             Run("revoke, undo, stop switch", ScenarioTests.Revoke_undo_and_stop_switch);
+            Run(nameof(ScenarioTests.Shadowing_a_direct_close_never_journals_it), ScenarioTests.Shadowing_a_direct_close_never_journals_it);
             Run("revoke all goes oldest first, in chunks", ScenarioTests.Revoke_all_goes_oldest_first);
             Run("the low-health rule as a reactor", ScenarioTests.The_low_health_rule_as_a_reactor);
             Run("jump while sliding", ScenarioTests.Jump_while_sliding);
@@ -56,9 +57,12 @@ namespace Bond.Tests
             Run("a full frame moves the whole command", ScenarioTests.A_full_frame_moves_the_whole_command);
             Run("an untracked grant is not applied", ScenarioTests.A_grant_that_cannot_be_tracked_is_not_applied);
             Run("host ops and host grants", ScenarioTests.Host_ops_and_host_grants);
+            Run("omitted host Arg1", ScenarioTests.Omitted_host_arg1_does_not_reuse_a_previous_value);
             Run("a verb that ends itself leaves no grant", ScenarioTests.A_verb_that_ends_itself_leaves_no_grant);
             Run("reactors are grants", ScenarioTests.Reactors_are_grants);
             Run("a definition is taken exactly when its rules allow it", DefinitionTests.A_definition_is_taken_exactly_when_its_rules_allow_it);
+            Run(nameof(PendingConfirmTests.Shadowing_a_confirmation_never_journals_it), PendingConfirmTests.Shadowing_a_confirmation_never_journals_it);
+            Run(nameof(PendingConfirmTests.Shadow_keeps_confirmation_cancellation_and_expiry), PendingConfirmTests.Shadow_keeps_confirmation_cancellation_and_expiry);
             Run("a unit set is held only while its confirm waits", PendingConfirmTests.A_unit_set_is_held_only_while_its_confirm_waits);
 
             Console.WriteLine("the claims of the plan");

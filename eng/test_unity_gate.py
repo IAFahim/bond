@@ -57,8 +57,12 @@ class NeedleEvidenceTests(unittest.TestCase):
 
     def report(self, phase, needle_cases=None, ignored=()):
         root = ET.Element("test-run", result="Passed", failed="0", inconclusive="0")
-        for path in (gate.OWN / "Tests").glob(f"{phase}*/*.asmdef"):
+        for path in gate.OWN.glob("*/*.asmdef"):
             assembly = gate.read(path)
+            if "UNITY_INCLUDE_TESTS" not in assembly.get("defineConstraints", []):
+                continue
+            if ("Editor" in assembly.get("includePlatforms", [])) != (phase == "EditMode"):
+                continue
             if any(rule["name"] not in self.dependencies for rule in assembly["versionDefines"]):
                 continue
             if assembly["name"] == gate.NEEDLE_SUITES[phase]:

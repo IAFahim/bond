@@ -146,8 +146,13 @@ def evidence(phase, xml, requested=None):
     require(root.get("result") == "Passed" or (exceptional and root.get("result") == "Skipped:Ignored"),
             f"{phase}: unexpected run result {root.get('result')}")
     expected = set()
-    for path in (OWN / "Tests").glob(f"{phase}*/*.asmdef"):
+    for path in OWN.glob("*/*.asmdef"):
         asm = read(path)
+        if "UNITY_INCLUDE_TESTS" not in asm.get("defineConstraints", []):
+            continue
+        is_edit = "Editor" in asm.get("includePlatforms", [])
+        if is_edit != (phase == "EditMode"):
+            continue
         if all(d["name"] in deps for d in asm["versionDefines"]):
             expected.add(asm["name"])
     if mode:

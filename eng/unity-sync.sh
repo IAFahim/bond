@@ -38,7 +38,7 @@ el_glue="ElementsData.cs ElementsJson.cs ElementsPack.cs ElementsSession.cs"
 el_data="elements.sv.json materials.json glue.json scene.json"
 
 host_files() {
-  (cd "$root/src/Bond.Core/Host" && find . -type f -name '*.cs' | sed 's|^\./|Runtime/Core/Host/|' | sort)
+  (cd "$root/src/Bond.Core/Host" && find . -type f -name '*.cs' | sed 's|^\./|Bond.Core/Host/|' | sort)
 }
 
 hosts=$(host_files)
@@ -50,26 +50,26 @@ while IFS= read -r file; do
 done <<< "$hosts"
 
 sources() {
-  (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './Host/*' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Core/|')
-  (cd "$root/src/Bond.Author" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Runtime/Author/|')
-  for f in $sv_glue; do printf 'Runtime/Sv/Glue/%s\n' "$f"; done
-  for f in $gi_glue; do printf 'Runtime/SvGi/Glue/%s\n' "$f"; done
-  for f in $sa_glue; do printf 'Runtime/SvSa/Glue/%s\n' "$f"; done
-  for f in $py_glue; do printf 'Runtime/SvPy/Glue/%s\n' "$f"; done
-  for f in $el_glue; do printf 'Runtime/Elements/Glue/%s\n' "$f"; done
-  for f in $el_data; do printf 'Runtime/Elements/Data/%s\n' "$f"; done
+  (cd "$root/src/Bond.Core" && find . -name '*.cs' -not -path './Host/*' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Bond.Core/|')
+  (cd "$root/src/Bond.Author" && find . -name '*.cs' -not -path './bin/*' -not -path './obj/*' | sed 's|^\./||' | sort | sed 's|^|Bond.Author/|')
+  for f in $sv_glue; do printf 'Bond.Unity.Sv/Glue/%s\n' "$f"; done
+  for f in $gi_glue; do printf 'Bond.Unity.Sv.Gi/Glue/%s\n' "$f"; done
+  for f in $sa_glue; do printf 'Bond.Unity.Sv.Sa/Glue/%s\n' "$f"; done
+  for f in $py_glue; do printf 'Bond.Unity.Sv.Py/Glue/%s\n' "$f"; done
+  for f in $el_glue; do printf 'Bond.Unity.Elements/Glue/%s\n' "$f"; done
+  for f in $el_data; do printf 'Bond.Unity.Elements/Data/%s\n' "$f"; done
 }
 
 src_of() {
   case "$1" in
-    Runtime/Core/*)   printf '%s' "$root/src/Bond.Core/${1#Runtime/Core/}" ;;
-    Runtime/Author/*) printf '%s' "$root/src/Bond.Author/${1#Runtime/Author/}" ;;
-    Runtime/Sv/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/Sv/Glue/}" ;;
-    Runtime/SvGi/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvGi/Glue/}" ;;
-    Runtime/SvSa/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvSa/Glue/}" ;;
-    Runtime/SvPy/Glue/*) printf '%s' "$root/src/Sv.Bond/${1#Runtime/SvPy/Glue/}" ;;
-    Runtime/Elements/Glue/*) printf '%s' "$root/src/Bond.Elements/${1#Runtime/Elements/Glue/}" ;;
-    Runtime/Elements/Data/*) printf '%s' "$root/packs/elements/${1#Runtime/Elements/Data/}" ;;
+    Bond.Core/*)                printf '%s' "$root/src/Bond.Core/${1#Bond.Core/}" ;;
+    Bond.Author/*)              printf '%s' "$root/src/Bond.Author/${1#Bond.Author/}" ;;
+    Bond.Unity.Sv/Glue/*)       printf '%s' "$root/src/Sv.Bond/${1#Bond.Unity.Sv/Glue/}" ;;
+    Bond.Unity.Sv.Gi/Glue/*)    printf '%s' "$root/src/Sv.Bond/${1#Bond.Unity.Sv.Gi/Glue/}" ;;
+    Bond.Unity.Sv.Sa/Glue/*)    printf '%s' "$root/src/Sv.Bond/${1#Bond.Unity.Sv.Sa/Glue/}" ;;
+    Bond.Unity.Sv.Py/Glue/*)    printf '%s' "$root/src/Sv.Bond/${1#Bond.Unity.Sv.Py/Glue/}" ;;
+    Bond.Unity.Elements/Glue/*) printf '%s' "$root/src/Bond.Elements/${1#Bond.Unity.Elements/Glue/}" ;;
+    Bond.Unity.Elements/Data/*) printf '%s' "$root/packs/elements/${1#Bond.Unity.Elements/Data/}" ;;
     *) return 1 ;;
   esac
 }
@@ -98,17 +98,17 @@ rsp_content() {
   printf '%s\n%s\n' "-define:BOND_PORTABLE" "-nullable:disable"
 }
 
-areas=(Runtime/Core Runtime/Author Runtime/Sv/Glue Runtime/SvGi/Glue Runtime/SvSa/Glue Runtime/SvPy/Glue Runtime/Elements/Glue Runtime/Elements/Data)
+areas=(Bond.Core Bond.Author Bond.Unity.Sv/Glue Bond.Unity.Sv.Gi/Glue Bond.Unity.Sv.Sa/Glue Bond.Unity.Sv.Py/Glue Bond.Unity.Elements/Glue Bond.Unity.Elements/Data)
 
 sums() {
   {
     while read -r file; do
       printf '%s  %s\n' "$(tr -d '\r' < "$(src_of "$file")" | sha256sum | cut -d' ' -f1)" "$file"
     done
-    printf '%s  %s\n' "$(asmdef Bond.Core Bond '"Unity.Burst", "Unity.Collections"' false | tr -d '\r' | sha256sum | cut -d' ' -f1)" "Runtime/Core/Bond.Core.asmdef"
-    printf '%s  %s\n' "$(rsp_content | tr -d '\r' | sha256sum | cut -d' ' -f1)" "Runtime/Core/csc.rsp"
-    printf '%s  %s\n' "$(asmdef Bond.Author Bond.Author '"Bond.Core"' true | tr -d '\r' | sha256sum | cut -d' ' -f1)" "Runtime/Author/Bond.Author.asmdef"
-    printf '%s  %s\n' "$(rsp_content | tr -d '\r' | sha256sum | cut -d' ' -f1)" "Runtime/Author/csc.rsp"
+    printf '%s  %s\n' "$(asmdef Bond.Core Bond '"Unity.Burst", "Unity.Collections"' false | tr -d '\r' | sha256sum | cut -d' ' -f1)" "Bond.Core/Bond.Core.asmdef"
+    printf '%s  %s\n' "$(rsp_content | tr -d '\r' | sha256sum | cut -d' ' -f1)" "Bond.Core/csc.rsp"
+    printf '%s  %s\n' "$(asmdef Bond.Author Bond.Author '"Bond.Core"' true | tr -d '\r' | sha256sum | cut -d' ' -f1)" "Bond.Author/Bond.Author.asmdef"
+    printf '%s  %s\n' "$(rsp_content | tr -d '\r' | sha256sum | cut -d' ' -f1)" "Bond.Author/csc.rsp"
   } | sort -k2
 }
 
@@ -135,10 +135,10 @@ if [ "$mode" = sync ]; then
     tr -d '\r' < "$(src_of "$file")" > "$dest/$file"
   done
 
-  asmdef Bond.Core Bond '"Unity.Burst", "Unity.Collections"' false > "$dest/Runtime/Core/Bond.Core.asmdef"
-  rsp_content > "$dest/Runtime/Core/csc.rsp"
-  asmdef Bond.Author Bond.Author '"Bond.Core"' true > "$dest/Runtime/Author/Bond.Author.asmdef"
-  rsp_content > "$dest/Runtime/Author/csc.rsp"
+  asmdef Bond.Core Bond '"Unity.Burst", "Unity.Collections"' false > "$dest/Bond.Core/Bond.Core.asmdef"
+  rsp_content > "$dest/Bond.Core/csc.rsp"
+  asmdef Bond.Author Bond.Author '"Bond.Core"' true > "$dest/Bond.Author/Bond.Author.asmdef"
+  rsp_content > "$dest/Bond.Author/csc.rsp"
 
   printf '%s\n' "$expected" > "$dest/SHA256SUMS"
   (cd "$root" && {

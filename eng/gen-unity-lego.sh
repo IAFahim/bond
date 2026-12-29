@@ -2,7 +2,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 sv_pack=${SV_LEGO_PACK:-$root/../sv/packs/lego}
-out=$root/packages/com.bond.unity/Runtime/SvLego/Generated
+out=$root/packages/com.bond.unity/Bond.Unity.SvLego/Generated
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 mkdir -p "$out/Bond" "$out/Sv"
 dotnet run --project "$root/src/Bond.Gen" -c Release -- \
@@ -10,7 +10,7 @@ dotnet run --project "$root/src/Bond.Gen" -c Release -- \
   --speak "$root/packs/lego/speak.bond.json" --words "$root/packs/lego/words.bond.json" --rules "$root/packs/lego/rules.bond.json" \
   --out "$out/Bond" --namespace Bond.Lego \
   --unity-sv "$out/Sv" --sv-namespace LegoPackSv
-needle_out=$root/packages/com.bond.unity/Runtime/SvLego/Needle/Generated
+needle_out=$root/packages/com.bond.unity/Bond.Unity.SvLego.Needle/Generated
 mkdir -p "$needle_out"
 mv "$out/Bond/SayCommands.g.cs" "$needle_out/SayCommands.g.cs"
 rm -f "$out/Bond/SayCommands.g.cs.meta"
