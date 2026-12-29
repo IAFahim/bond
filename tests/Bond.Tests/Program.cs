@@ -60,6 +60,8 @@ namespace Bond.Tests
             Run("a verb that ends itself leaves no grant", ScenarioTests.A_verb_that_ends_itself_leaves_no_grant);
             Run("reactors are grants", ScenarioTests.Reactors_are_grants);
             Run("a definition is taken exactly when its rules allow it", DefinitionTests.A_definition_is_taken_exactly_when_its_rules_allow_it);
+            Run(nameof(PendingConfirmTests.Shadowing_a_confirmation_never_journals_it), PendingConfirmTests.Shadowing_a_confirmation_never_journals_it);
+            Run(nameof(PendingConfirmTests.Shadow_keeps_confirmation_cancellation_and_expiry), PendingConfirmTests.Shadow_keeps_confirmation_cancellation_and_expiry);
             Run("a unit set is held only while its confirm waits", PendingConfirmTests.A_unit_set_is_held_only_while_its_confirm_waits);
 
             Console.WriteLine("the claims of the plan");
