@@ -54,7 +54,11 @@ namespace Bond.Bind
             for (int c = 0; c < chunks; c++)
             {
                 ulong m = members[c];
-                if (m == 0) continue;
+                if (m == 0)
+                {
+                    if (seenWords != null) seenWords[c] = 0;
+                    continue;
+                }
                 touched += Bits.Count(m);
                 ulong seen = seenWords != null ? seenWords[c] : 0UL;
                 ulong dirty;
@@ -75,7 +79,8 @@ namespace Bond.Bind
 #endif
                         dirty = LaneChunkScalar(row, src, dst, stride, shadow, m, seen);
                 }
-                if (seenWords != null) seenWords[c] = seen | m;
+                // Remember only the members this row actually owned on this run.
+                if (seenWords != null) seenWords[c] = m;
                 if (row->Dirty != null && dirty != 0) row->Dirty[c] |= dirty;
             }
             return touched;
