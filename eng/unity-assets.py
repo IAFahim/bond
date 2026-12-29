@@ -47,7 +47,7 @@ if mode == "inventory":
     sys.exit(0)
 
 root = Path(__file__).resolve().parents[1]
-host = "Runtime/Core/Host/Mem.cs"
+host = "Bond.Core/Host/Mem.cs"
 canonical = root / "packages/com.bond.unity"
 if not (root / "src/Bond.Core/Host/Mem.cs").is_file() or not (package / host).is_file():
     sys.exit("Bond.Core requires a Mem.cs adapter in each host")
@@ -65,7 +65,7 @@ for line in Path(__file__).with_name("unity-guids.txt").read_text().splitlines()
 
 assets = {line[66:] for line in (package / "SHA256SUMS").read_text().splitlines()}
 for source in (root / "src/Bond.Core/Host").rglob("*.cs"):
-    relative = "Runtime/Core/Host/" + source.relative_to(root / "src/Bond.Core/Host").as_posix()
+    relative = "Bond.Core/Host/" + source.relative_to(root / "src/Bond.Core/Host").as_posix()
     if not (package / relative).is_file():
         sys.exit(f"missing Unity host adapter: {relative}")
     assets.add(relative)
