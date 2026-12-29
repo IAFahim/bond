@@ -149,6 +149,61 @@ namespace Bond.Tests
             }
         }
 
+        public static void Shadowing_a_direct_close_never_journals_it()
+        {
+            T.Begin(nameof(Shadowing_a_direct_close_never_journals_it));
+            foreach (Mode allowed in new[] { Mode.Auto, Mode.Suggest })
+            {
+                using (Rig rig = new Rig(128, BondConfig.Default))
+                {
+                    rig.Frame();
+                    AdmitResult active = rig.SayTo(Rig.Script, Rig.VInvisible, 1);
+                    AdmitResult queued = rig.SayTo(Rig.Script, Rig.VInvisible, 2);
+                    AdmitResult timed = rig.SayTo(Rig.Script, Rig.VInvisible, 3, frames: 2);
+                    T.Equal(Verdict.Accepted, active.Verdict, "active grant accepted");
+                    T.Equal(Verdict.Accepted, queued.Verdict, "second grant accepted");
+                    T.Equal(Verdict.Accepted, timed.Verdict, "timed grant accepted");
+                    rig.Frame();
+                    T.Equal(1, rig.Lane(1, MiniSv.Invisible), "active grant applied");
+                    T.Equal(1, rig.Lane(2, MiniSv.Invisible), "second grant applied");
+                    T.Equal(1, rig.Lane(3, MiniSv.Invisible), "timed grant applied");
+                    T.Equal(Verdict.Accepted, rig.Bond.Close(queued.FirstGrant, Rig.Script, rig.World.Frame).Verdict, "close already admitted");
+
+                    rig.Bond.Mode = Mode.Shadow;
+                    int used = rig.Bond.Input.Used;
+                    BondStats stats = rig.Bond.Stats;
+                    AdmitResult shadow = rig.Bond.Close(active.FirstGrant, Rig.Script, rig.World.Frame);
+                    T.Equal(Verdict.Shadowed, shadow.Verdict, "a direct close reports but does not apply in shadow");
+                    T.Equal(Reason.None, shadow.Reason, "shadow is not a rejection");
+                    T.Equal(active.FirstGrant, shadow.FirstGrant, "reports the same grant");
+                    T.Equal(1, shadow.Ops, "reports one close");
+                    T.Equal(1u, shadow.Target0, "reports the same target");
+                    T.Equal(used, rig.Bond.Input.Used, "shadow adds no journal entry");
+                    T.Equal(stats.Shadowed + 1, rig.Bond.Stats.Shadowed, "shadow is counted");
+                    T.Equal(stats.Admitted, rig.Bond.Stats.Admitted, "shadow is not an admission");
+                    T.Equal(Reason.IssuerNotAllowed, rig.Bond.Close(active.FirstGrant, Rig.Player, rig.World.Frame).Reason, "shadow still validates trusted issuer");
+                    T.Equal(Reason.NothingToRevoke, rig.Bond.Close(0, Rig.Script, rig.World.Frame).Reason, "shadow still validates live grant");
+                    rig.Frame();
+                    T.Equal(1, rig.Lane(1, MiniSv.Invisible), "shadow did not close the grant");
+                    T.Check(rig.Bond.Ledger.IsLive(active.FirstGrant), "grant remains live");
+                    T.Equal(0, rig.Lane(2, MiniSv.Invisible), "previously journaled close still applies");
+                    rig.Frame();
+                    T.Equal(0, rig.Lane(3, MiniSv.Invisible), "automatic expiry still runs in shadow");
+                    T.Equal(stats.GrantsExpired + 1, rig.Bond.Stats.GrantsExpired, "timed expiry counted");
+
+                    rig.Bond.Mode = Mode.Off;
+                    T.Equal(Reason.Disabled, rig.Bond.Close(active.FirstGrant, Rig.Script, rig.World.Frame).Reason, "off remains disabled");
+                    rig.Bond.Mode = allowed;
+                    AdmitResult close = rig.Bond.Close(active.FirstGrant, Rig.Script, rig.World.Frame);
+                    T.Equal(Verdict.Accepted, close.Verdict, "trusted close works after leaving shadow");
+                    T.Equal(shadow.Seq, close.Seq, "shadow did not consume the sequence");
+                    rig.Frame();
+                    T.Equal(0, rig.Lane(1, MiniSv.Invisible), "only the real close applies");
+                    T.Equal(Reason.NothingToRevoke, rig.Bond.Close(active.FirstGrant, Rig.Script, rig.World.Frame).Reason, "closed once");
+                }
+            }
+        }
+
         public static void Revoke_all_goes_oldest_first()
         {
             T.Begin("revoke all in chunks");
