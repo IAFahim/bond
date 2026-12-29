@@ -80,6 +80,7 @@ namespace Bond.Bind.Tests
             Run("lane rows match the slow form in every layout", Tests.Lane_rows_match_the_slow_form_in_every_layout);
             Run("a gated lane row writes only what changed", Tests.A_gated_lane_row_writes_only_what_changed);
             Run("a new member is written once even if its value looks unchanged", Tests.A_new_member_is_written_once_even_if_its_value_looks_unchanged);
+            Run("a returning member is republished only once", Tests.A_returning_member_is_republished_only_once);
             Run("mapped lane rows follow the map and skip unmapped bodies", Tests.Mapped_lane_rows_follow_the_map);
             Run("flag rows match the slow form for every source and target", Tests.Flag_rows_match_the_slow_form);
             Run("add rows match the slow form, dense, strided and mapped", Tests.Add_rows_match_the_slow_form);
@@ -322,6 +323,68 @@ namespace Bond.Bind.Tests
                 table.Reprime();
                 table.Run();
                 T.Check(target[3] == 0f, "Reprime writes every member again");
+            }
+        }
+
+        public static void A_returning_member_is_republished_only_once()
+        {
+            foreach (bool scalar in new[] { false, true })
+            foreach (int leave in new[] { 0, 1, 2 })
+            {
+                const int capacity = 128;
+                int* lane = Native.New<int>(capacity);
+                float* target = Native.New<float>(capacity);
+                ulong* members = Native.New<ulong>(2);
+                ulong* dirty = Native.New<ulong>(2);
+                int* map = leave == 2 ? Native.New<int>(capacity) : null;
+                for (int i = 0; i < capacity; i++)
+                {
+                    lane[i] = 17 + i;
+                    target[i] = -1f;
+                    if (map != null) map[i] = i;
+                }
+                members[0] = members[1] = ulong.MaxValue;
+                using var table = new BindTable(capacity);
+                table.Scalar = scalar;
+                var row = LaneToFloatRow.Linear(IntSource.Dense(lane), target, members, 1f);
+                row.Dirty = dirty;
+                row.Map = map;
+                table.AddLane(row);
+                table.Run();
+                string tag = "scalar " + scalar + " leave " + leave;
+                T.Check(dirty[0] == ulong.MaxValue && dirty[1] == ulong.MaxValue, tag + ": initial writes");
+                T.Check(target[17] == lane[17], tag + ": initial value");
+
+                // Remove one member, a whole chunk, or the map's destination link.
+                // Another system may now write the released target. Its same source
+                // value must be published again on rejoining this row.
+                ulong returning = leave == 1 ? ulong.MaxValue : 1UL << 17;
+                if (map != null) map[17] = -1;
+                else members[0] &= ~returning;
+                for (int i = 0; i < 64; i++)
+                    if ((returning & (1UL << i)) != 0) target[i] = -777f;
+                lane[64] = 987;
+                dirty[0] = dirty[1] = 0;
+                table.Run();
+                bool notWritten = true;
+                for (int i = 0; i < 64; i++)
+                    if ((returning & (1UL << i)) != 0) notWritten &= target[i] == -777f;
+                T.Check(notWritten && dirty[0] == 0, tag + ": nonmembers stay untouched");
+                T.Check(target[64] == 987f && dirty[1] == 1UL, tag + ": continuously bound changed lane still writes");
+
+                if (map != null) map[17] = 17;
+                else members[0] |= returning;
+                dirty[0] = dirty[1] = 0;
+                table.Run();
+                bool restored = true;
+                for (int i = 0; i < 64; i++)
+                    if ((returning & (1UL << i)) != 0) restored &= target[i] == lane[i];
+                T.Check(restored, tag + ": same-source returning members must be written");
+                T.Check(dirty[0] == returning && dirty[1] == 0, tag + ": precisely returning members reported dirty");
+
+                dirty[0] = dirty[1] = 0;
+                table.Run();
+                T.Check(dirty[0] == 0 && dirty[1] == 0, tag + ": unchanged continuing members stay clean");
             }
         }
 

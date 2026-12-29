@@ -64,6 +64,8 @@ namespace Bond.Tests
             Run(nameof(PendingConfirmTests.Shadowing_a_confirmation_never_journals_it), PendingConfirmTests.Shadowing_a_confirmation_never_journals_it);
             Run(nameof(PendingConfirmTests.Shadow_keeps_confirmation_cancellation_and_expiry), PendingConfirmTests.Shadow_keeps_confirmation_cancellation_and_expiry);
             Run("a unit set is held only while its confirm waits", PendingConfirmTests.A_unit_set_is_held_only_while_its_confirm_waits);
+            Run("expired pending masks release at deadline", PendingConfirmTests.Expired_unit_sets_release_at_the_first_invalid_frame);
+            Run("expired pending input does not resurrect", PendingConfirmTests.Expired_unconfirmed_input_does_not_resurrect_on_rewind);
 
             Console.WriteLine("the claims of the plan");
             Run("P1   replay needs only the journal", PropertyTests.Replay_needs_only_the_journal);
