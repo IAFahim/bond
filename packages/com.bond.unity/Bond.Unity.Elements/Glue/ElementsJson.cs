@@ -115,9 +115,11 @@ namespace Bond.Elements
                     Known(f, new[] { "name", "group", "material", "from", "count", "step", "y", "half", "body", "solid", "mass" }, "field");
                     var from = Numbers(f, "from", 2);
                     var count = Numbers(f, "count", 2);
+                    int columns = FieldCount(count[0]);
+                    int rows = FieldCount(count[1]);
                     float step = Float(f, "step");
-                    for (int z = 0; z < (int)count[1]; z++)
-                        for (int x = 0; x < (int)count[0]; x++)
+                    for (int z = 0; z < rows; z++)
+                        for (int x = 0; x < columns; x++)
                             scene.Things.Add(new ElementsThing
                             {
                                 Name = Text(f, "name") + "." + x.ToString(CultureInfo.InvariantCulture) + "." + z.ToString(CultureInfo.InvariantCulture),
@@ -248,6 +250,13 @@ namespace Bond.Elements
             var result = new double[count];
             for (int i = 0; i < count; i++) result[i] = list[i] is double d ? d : throw new FormatException(name + " must be numbers");
             return result;
+        }
+
+        static int FieldCount(double value)
+        {
+            if (value < 0 || value > int.MaxValue || value != Math.Floor(value))
+                throw new FormatException("field count must be nonnegative whole numbers within Int32 range");
+            return (int)value;
         }
 
         static V3 Vec(Dictionary<string, object> o, string name)
