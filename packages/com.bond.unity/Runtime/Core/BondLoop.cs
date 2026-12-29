@@ -950,6 +950,19 @@ namespace Bond
             for (int i = 0; i < s->Pending[slot].Count; i++) if (ops[i].IsMasked) s->Masks.Release(ops[i].Mask);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void ExpirePending(uint now)
+        {
+            for (int i = 0; i < s->Config.PendingConfirms; i++)
+            {
+                PendingSlot* p = s->Pending + i;
+                if (p->Used == 0 || now <= p->Expires) continue;
+                ReleasePendingMasks(i);
+                p->Used = 0;
+                s->PendingCount--;
+            }
+        }
+
         int FindPending(ushort issuer)
         {
             for (int i = 0; i < s->Config.PendingConfirms; i++)
@@ -1131,6 +1144,7 @@ namespace Bond
             if (derFirst >= 0) RunFrom(s->Derived, derFirst, frame, ref sink);
 
             s->Next = frame + 1;
+            if (s->PendingCount != 0) ExpirePending(s->Next);
             s->Input.SetCurrent(s->Next);
             return FrameResult.Ok;
         }

@@ -60,6 +60,8 @@ namespace Bond.Tests
             Run("reactors are grants", ScenarioTests.Reactors_are_grants);
             Run("a definition is taken exactly when its rules allow it", DefinitionTests.A_definition_is_taken_exactly_when_its_rules_allow_it);
             Run("a unit set is held only while its confirm waits", PendingConfirmTests.A_unit_set_is_held_only_while_its_confirm_waits);
+            Run("expired pending masks release at deadline", PendingConfirmTests.Expired_unit_sets_release_at_the_first_invalid_frame);
+            Run("expired pending input does not resurrect", PendingConfirmTests.Expired_unconfirmed_input_does_not_resurrect_on_rewind);
 
             Console.WriteLine("the claims of the plan");
             Run("P1   replay needs only the journal", PropertyTests.Replay_needs_only_the_journal);
