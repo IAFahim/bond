@@ -60,4 +60,4 @@ In a URP project with `com.bond.unity`, `com.sv.columns`, `com.gi.entities` and 
 
 Press Play for one simulation step per fixed update. Look for orange fire spreading east, darker wet bodies, blue ice, a flickering fence and the red and blue overlay. Stop before editing the setup. For a quick wiring check, set **ElementsTuning > Heat Stamp > Radius** to 0 and play again. Restore it to 2 for the stock scene.
 
-The package seeds new assets from its copy of the pack and `Runtime/Elements/appearance.json`. After a source pack change, run `bash eng/unity-sync.sh sync` in bond. The scene references the sv law directly. Changes to the other seed files apply when creating new assets.
+The package seeds new assets from its copy of the pack and `Bond.Unity.Elements/appearance.json`. After a source pack change, run `bash eng/unity-sync.sh sync` in bond. The scene references the sv law directly. Changes to the other seed files apply when creating new assets.

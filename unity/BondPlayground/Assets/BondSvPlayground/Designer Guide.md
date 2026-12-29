@@ -29,7 +29,7 @@ What each part of the screen does: the package README, section "The sv playgroun
 | unit colours (health, hurt, dead, stunned) | `Settings/BondSvLegoLook` | Colour shows Health | at once |
 | how tall power makes a unit | `Settings/BondSvLegoLook` | Height shows Power | at once |
 | ring size, body width, shield and target rings, floor | `Settings/BondSvLegoLook` | Where the units stand, Rings and floor | on Reset |
-| HUD panel sizes and colours | `Packages/Bond Runtime & Playground/Runtime/UI/BondPanel.uss` | the `bond-sv-*` classes | on Play |
+| HUD panel sizes and colours | `Packages/Bond Runtime & Playground/Bond.Unity/UI/BondPanel.uss` | the `bond-sv-*` classes | on Play |
 
 The World settings Inspector warns about values that cannot work together (an empty cast, buttons that go back
 further than the history).
