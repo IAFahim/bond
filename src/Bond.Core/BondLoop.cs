@@ -1035,6 +1035,12 @@ namespace Bond
             r.FirstGrant = grant;
             r.Targets = 1;
             r.Target0 = g->Target;
+            if (s->Mode == Mode.Shadow)
+            {
+                s->Stats.Shadowed++;
+                r.Verdict = Verdict.Shadowed;
+                return r;
+            }
             Insert(&op, &weight, &rel, 1, now, ref r);
             if (r.Verdict == Verdict.Accepted) s->IssuerSeq[issuer]++;
             return r;

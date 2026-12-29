@@ -36,6 +36,7 @@ namespace Bond.Tests
             Run("stat grant with a duration", ScenarioTests.Stat_grant_lasts_exactly_its_frames);
             Run("flag grant and its edges", ScenarioTests.Flag_grant_and_its_edges);
             Run("revoke, undo, stop switch", ScenarioTests.Revoke_undo_and_stop_switch);
+            Run(nameof(ScenarioTests.Shadowing_a_direct_close_never_journals_it), ScenarioTests.Shadowing_a_direct_close_never_journals_it);
             Run("revoke all goes oldest first, in chunks", ScenarioTests.Revoke_all_goes_oldest_first);
             Run("the low-health rule as a reactor", ScenarioTests.The_low_health_rule_as_a_reactor);
             Run("jump while sliding", ScenarioTests.Jump_while_sliding);
