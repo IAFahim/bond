@@ -116,6 +116,7 @@ namespace Bond.Tests
             Run(nameof(CorrectnessTests.OnceTargetsAreIndependentOfOtherArrivalOrder), CorrectnessTests.OnceTargetsAreIndependentOfOtherArrivalOrder);
             Run(nameof(CorrectnessTests.ObserveRejectsOtherOutOfOrder), CorrectnessTests.ObserveRejectsOtherOutOfOrder);
             Run(nameof(CorrectnessTests.HeldRuleClosesOnlyItsOwnGrant), CorrectnessTests.HeldRuleClosesOnlyItsOwnGrant);
+            Run(nameof(CorrectnessTests.StateHashIncludesMaskedGrantMembershipNotPoolId), CorrectnessTests.StateHashIncludesMaskedGrantMembershipNotPoolId);
             Run(nameof(CorrectnessTests.HeldOnceWaitsForItsOwnEnd), CorrectnessTests.HeldOnceWaitsForItsOwnEnd);
             Run(nameof(CorrectnessTests.HeldStartAndEndInTheSameFrame), CorrectnessTests.HeldStartAndEndInTheSameFrame);
             Run(nameof(CorrectnessTests.PhysicsEdgesFireAndCloseHeldGrants), CorrectnessTests.PhysicsEdgesFireAndCloseHeldGrants);
