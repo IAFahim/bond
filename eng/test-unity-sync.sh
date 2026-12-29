@@ -6,8 +6,8 @@ trap 'rm -rf "$scratch"' EXIT
 dest=$scratch/com.bond.unity
 cp -R "$root/packages/com.bond.unity" "$dest"
 sync="$root/tools/sync-unity.sh"
-core=$dest/Runtime/Core
-author=$dest/Runtime/Author
+core=$dest/Bond.Core
+author=$dest/Bond.Author
 
 reject() {
   local file=$1 mode=${2:---check}
@@ -20,7 +20,7 @@ reject() {
 
 for area in Core Author; do
   for suffix in gen.csproj Analyzers.gen.props; do
-    project="$dest/Runtime/$area/Bond.$area.$suffix"
+    project="$dest/Bond.$area/Bond.$area.$suffix"
     printf 'Unity IDE output\r\n' > "$project"
   done
 done
@@ -31,7 +31,7 @@ grep -qF 'Unity IDE output' "$core/Bond.Core.gen.csproj"
 
 for file in "$core/Extra.cs" "$author/Extra.gen.csproj" "$core/Bond.Author.gen.csproj" \
             "$core/Bond.Core.gen.props" "$core/Host/Bond.Core.gen.csproj" "$core/Bond.Core.gen.csproj.dll" \
-            "$dest/Runtime/Sv/Glue/Bond.Core.gen.csproj" "$dest/Runtime/Stale.DLL" "$author/.hidden"; do
+            "$dest/Bond.Unity.Sv/Glue/Bond.Core.gen.csproj" "$dest/Bond.Unity/Stale.DLL" "$author/.hidden"; do
   touch "$file"
   reject "$file"
   rm "$file"
@@ -52,7 +52,7 @@ reject "$source"
 rm "$source"
 ln "$scratch/original.cs" "$source"
 reject "$source" sync
-cmp "$scratch/original.cs" "$root/packages/com.bond.unity/Runtime/Core/Primitives.cs"
+cmp "$scratch/original.cs" "$root/packages/com.bond.unity/Bond.Core/Primitives.cs"
 rm "$source"
 if [ "${OS:-}" != Windows_NT ]; then
   ln -s "$scratch/original.cs" "$source"
