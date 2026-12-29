@@ -31,14 +31,14 @@
       "hash": "f91e7eccdf7a1baab00c16817937b5c1f5d15b9a"
     },
     "com.sv.engine": {
-      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#59f6f7c507848fd5a339030d50cb535bc785ba98",
+      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#c0c733b26d4707ca1a1616a5857c4d1443a5848d",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "59f6f7c507848fd5a339030d50cb535bc785ba98"
+      "hash": "c0c733b26d4707ca1a1616a5857c4d1443a5848d"
     },
     "com.sv.unity.v4": {
-      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#59f6f7c507848fd5a339030d50cb535bc785ba98",
+      "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#c0c733b26d4707ca1a1616a5857c4d1443a5848d",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -47,17 +47,17 @@
         "com.unity.burst": "2.0.0",
         "com.unity.collections": "7.0.0"
       },
-      "hash": "59f6f7c507848fd5a339030d50cb535bc785ba98"
+      "hash": "c0c733b26d4707ca1a1616a5857c4d1443a5848d"
     },
     "com.tl.pack.motion": {
-      "version": "https://github.com/IAFahim/tl.motion.git#c940a096090f12b57b63ec829abbceb31d2420ad",
+      "version": "https://github.com/IAFahim/tl.motion.git#db7688adcf8e4a4de97a5be8b5d878f03833afc0",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "c940a096090f12b57b63ec829abbceb31d2420ad"
+      "hash": "db7688adcf8e4a4de97a5be8b5d878f03833afc0"
     },
     "com.tl.unity": {
-      "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#d38a7bf170469fc9664d1b6f19fac93226e1b02c",
+      "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#fe0d4ab39226c10af20fc7c74e05b584195abafd",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -65,7 +65,7 @@
         "com.unity.nuget.mono-cecil": "1.11.6",
         "com.unity.timeline": "6.7.0"
       },
-      "hash": "d38a7bf170469fc9664d1b6f19fac93226e1b02c"
+      "hash": "fe0d4ab39226c10af20fc7c74e05b584195abafd"
     },
     "com.unity.burst": {
       "version": "2.0.0",

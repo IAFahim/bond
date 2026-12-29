@@ -385,6 +385,104 @@ namespace Bond.Tests
             T.Equal(2, rig.Lane(2, MiniSv.Invisible), "disarm releases only the first arm's remaining grant");
         }
 
+        public static void StateHashIncludesMaskedGrantMembershipNotPoolId()
+        {
+            T.Begin(nameof(StateHashIncludesMaskedGrantMembershipNotPoolId));
+            BondConfig config = BondConfig.Default;
+            config.Masks = 4;
+            config.ChunkCount = 2;
+            using var a = new Rig(128, config);
+            using var b = new Rig(128, config);
+            using var secondWord = new Rig(128, config);
+            using var equal = new Rig(128, config);
+            a.Frame();
+            b.Frame();
+            secondWord.Frame();
+            equal.Frame();
+            ulong empty = a.Bond.StateHash();
+            ushort pad = equal.Bond.Masks.Acquire();
+
+            uint Open(Rig rig, uint first, uint second, out ushort id)
+            {
+                var masks = rig.Bond.Masks;
+                id = masks.Acquire();
+                ChunkMask.Set(masks.Words(id), first);
+                ChunkMask.Set(masks.Words(id), second);
+                var ctx = rig.Ctx(speaker: 1);
+                ctx.SetMask = id;
+                var result = rig.Say(Rig.Script, Rig.Cmd(Rig.VInvisible, Who.Set, frames: 3), ctx);
+                T.Equal(Verdict.Accepted, result.Verdict, "masked grant accepted");
+                T.Equal(2L, masks.Count(id), "two valid members");
+                masks.Release(id);
+                while (rig.World.Frame <= result.Frame) rig.Frame();
+                T.Equal(1, rig.Bond.Ledger.LiveCount, "one live masked grant");
+                return result.Frame;
+            }
+
+            uint frame = Open(a, 1, 65, out ushort idA);
+            T.Equal(frame, Open(b, 2, 65, out ushort idB), "same command frame");
+            T.Equal(frame, Open(secondWord, 1, 66, out ushort idSecond), "same command frame");
+            T.Equal(frame, Open(equal, 1, 65, out ushort idEqual), "same command frame");
+            T.Equal(idA, idB, "same local pool index");
+            T.Equal(idA, idSecond, "same local pool index");
+            T.Check(idA != idEqual, "equal membership occupies a different local pool index");
+            equal.Bond.Masks.Release(pad);
+
+            T.Equal(1, a.Lane(1, MiniSv.Invisible), "first target applied");
+            T.Equal(0, b.Lane(1, MiniSv.Invisible), "different first-word member");
+            T.Equal(1, b.Lane(2, MiniSv.Invisible), "replacement first-word member applied");
+            T.Equal(1, a.Lane(65, MiniSv.Invisible), "second-word member applied");
+            T.Equal(0, secondWord.Lane(65, MiniSv.Invisible), "different second-word member");
+            T.Equal(1, secondWord.Lane(66, MiniSv.Invisible), "replacement second-word member applied");
+            T.Equal(1, equal.Lane(1, MiniSv.Invisible), "equal membership applied");
+            T.Equal(1, equal.Lane(65, MiniSv.Invisible), "equal second-word member applied");
+
+            ulong hash = a.Bond.StateHash();
+            T.Check(hash != b.Bond.StateHash(), "first-word membership changes StateHash");
+            T.Check(hash != secondWord.Bond.StateHash(), "second-word membership changes StateHash");
+            T.Equal(hash, equal.Bond.StateHash(), "pool id is not semantic state");
+
+            var packet = new byte[4096];
+            for (int i = 0; i < 256; i++)
+            {
+                a.Bond.StateHash();
+                BondWire.WriteFrame(a.Bond, frame, 7, packet, out _);
+            }
+
+            ulong sum = 0;
+            int size = 0;
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 4096; i++)
+            {
+                sum = unchecked(sum + a.Bond.StateHash());
+                size = BondWire.WriteFrame(a.Bond, frame, 7, packet, out _);
+            }
+            long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            T.Equal(0L, bytes, "warm masked hash and wire allocate no managed bytes");
+            T.Equal(unchecked(hash * 4096UL), sum, "warm masked hash remains stable");
+            Span<BondOp> decoded = stackalloc BondOp[16];
+            T.Check(BondWire.ReadFrame(packet.AsSpan(0, size), out uint readFrame, out ulong packHash, out ulong wireHash, decoded, out _), "wire still decodes");
+            T.Equal(frame, readFrame, "wire frame unchanged");
+            T.Equal(7UL, packHash, "wire pack hash unchanged");
+            T.Equal(hash, wireHash, "wire carries semantic masked state hash");
+            T.Check(a.Rewind(frame), "rewind grant open");
+            T.Equal(empty, a.Bond.StateHash(), "mask absent before the opening frame");
+            a.Frame();
+            T.Equal(hash, a.Bond.StateHash(), "mask hash is exact on replay");
+            a.Frames(3);
+            b.Frames(3);
+            secondWord.Frames(3);
+            equal.Frames(3);
+            T.Equal(0, a.Bond.Ledger.LiveCount, "grant expired");
+            T.Equal(0, b.Bond.Ledger.LiveCount, "grant expired");
+            T.Equal(0, secondWord.Bond.Ledger.LiveCount, "grant expired");
+            T.Equal(0, equal.Bond.Ledger.LiveCount, "grant expired");
+            T.Equal(empty, a.Bond.StateHash(), "expired set no longer part of state");
+            T.Equal(empty, b.Bond.StateHash(), "expired set no longer part of state");
+            T.Equal(empty, secondWord.Bond.StateHash(), "expired set no longer part of state");
+            T.Equal(empty, equal.Bond.StateHash(), "expired set no longer part of state");
+        }
+
         public static void HeldOnceWaitsForItsOwnEnd()
         {
             T.Begin(nameof(HeldOnceWaitsForItsOwnEnd));

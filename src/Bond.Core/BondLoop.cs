@@ -950,6 +950,19 @@ namespace Bond
             for (int i = 0; i < s->Pending[slot].Count; i++) if (ops[i].IsMasked) s->Masks.Release(ops[i].Mask);
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void ExpirePending(uint now)
+        {
+            for (int i = 0; i < s->Config.PendingConfirms; i++)
+            {
+                PendingSlot* p = s->Pending + i;
+                if (p->Used == 0 || now <= p->Expires) continue;
+                ReleasePendingMasks(i);
+                p->Used = 0;
+                s->PendingCount--;
+            }
+        }
+
         int FindPending(ushort issuer)
         {
             for (int i = 0; i < s->Config.PendingConfirms; i++)
@@ -1143,6 +1156,7 @@ namespace Bond
             if (derFirst >= 0) RunFrom(s->Derived, derFirst, frame, ref sink);
 
             s->Next = frame + 1;
+            if (s->PendingCount != 0) ExpirePending(s->Next);
             s->Input.SetCurrent(s->Next);
             return FrameResult.Ok;
         }
@@ -1719,6 +1733,13 @@ namespace Bond
                 x = Hash64.Mix(x ^ g->Source);
                 x = Hash64.Mix(x ^ (uint)g->Amount);
                 x = Hash64.Mix(x ^ ((ulong)g->Issuer << 32 | (ulong)g->Verb << 16 | (ulong)g->Kind << 8 | g->Depth));
+                if (g->Mask != BondIds.NoMask)
+                {
+                    x = Hash64.Mix(x ^ (ulong)s->Masks.ChunkCount ^ 0x4D41534BUL);
+                    ulong* words = s->Masks.Words(g->Mask);
+                    for (int i = 0; i < s->Masks.ChunkCount; i++)
+                        x = Hash64.Mix(x ^ words[i]);
+                }
                 if (g->OwnerArmGrant != BondIds.NoGrant)
                     x = Hash64.Mix(x ^ ((ulong)g->OwnerArmGrant << 32 | g->TriggerSlot));
                 if (g->HeldOnceAt != 0)
