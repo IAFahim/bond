@@ -295,6 +295,9 @@ What to know:
 - A rule hears a motion by its number: `WHEN clip motion_2 starts THEN boost_power 20 for 60 frames`. Motions and
   timelines are numbered apart (Bond hears motion N as clip 32768 + N), so `WHEN clip IntroClip starts` hears
   `play_tl IntroClip` only, never `play_motion 1`.
+  If a scene timeline has the same canonical `motion_N` name as an SA motion, rules refuse the ambiguous text
+  instead of guessing. Rename the timeline to use either clip name in a rule. Selecting the timeline directly or
+  specifying its numeric effect ID still works.
 - `BondSaClipsShownSystem` copies Bond's clips into the rig's `ClipState` buffer after SA's `PlaybackSystem` and
   before `CpuPoseSystem`.
 
