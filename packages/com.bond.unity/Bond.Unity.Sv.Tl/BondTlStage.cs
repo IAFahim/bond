@@ -25,12 +25,14 @@ namespace Bond.Unity.Sv.Tl
 
         sealed class Actor
         {
+            public int Unit;
             public uint Slot;
             public Entity Entity;
             public OwnClip[] Clips = Array.Empty<OwnClip>();
             public ushort[] Playing = new ushort[8];
             public int PlayingCount;
             public bool Asked;
+            public bool Retired;
         }
 
         struct Frame
@@ -95,7 +97,7 @@ namespace Bond.Unity.Sv.Tl
             foreach ((int unit, Entity entity) in bound)
             {
                 owned.Add(entity);
-                var actor = new Actor { Slot = (uint)unitSlots[unit], Entity = entity };
+                var actor = new Actor { Unit = unit, Slot = (uint)unitSlots[unit], Entity = entity };
                 actorOfUnit.Add(unit, actor);
                 actorOfSlot.Add(actor.Slot, actor);
                 actors.Add(actor);
@@ -169,12 +171,21 @@ namespace Bond.Unity.Sv.Tl
         bool DrivesTimelines => !disposed && Clock.OwnsGroup;
 
         internal bool IsBound(int unit, Entity entity) =>
-            actorOfUnit.TryGetValue(unit, out Actor actor) && actor.Entity == entity;
+            actorOfUnit.TryGetValue(unit, out Actor actor) && actor.Entity == entity && !actor.Retired;
+
+        bool OwnsActor(Actor actor)
+        {
+            if (actor.Retired || !manager.Exists(actor.Entity)) return false;
+            if (manager.HasComponent<BondUnit>(actor.Entity) && manager.GetComponentData<BondUnit>(actor.Entity).Index == actor.Unit)
+                return true;
+            actor.Retired = true;
+            return false;
+        }
 
         public bool TryGetEntity(int unit, out Entity entity)
         {
             entity = Entity.Null;
-            if (!DrivesTimelines || !actorOfUnit.TryGetValue(unit, out Actor actor) || !manager.Exists(actor.Entity)) return false;
+            if (!DrivesTimelines || !actorOfUnit.TryGetValue(unit, out Actor actor) || !OwnsActor(actor)) return false;
             entity = actor.Entity;
             return true;
         }
@@ -188,7 +199,7 @@ namespace Bond.Unity.Sv.Tl
                 if (IsNews(target, clip)) Tell("a rule asked for " + Shown(clip) + " but named no unit to play it on.");
                 return;
             }
-            if (!actorOfSlot.TryGetValue(target, out Actor actor) || !manager.Exists(actor.Entity) || !manager.HasBuffer<TimelineRequest>(actor.Entity))
+            if (!actorOfSlot.TryGetValue(target, out Actor actor) || !OwnsActor(actor) || !manager.HasBuffer<TimelineRequest>(actor.Entity))
             {
                 if (IsNews(target, clip)) Tell("slot " + target + " has no object in the scene that can play a timeline. Add a Bond Unit to an object with a Playable Director.");
                 return;
@@ -243,6 +254,7 @@ namespace Bond.Unity.Sv.Tl
         bool BindingsUnchanged()
         {
             bool missing = false;
+            bool unchanged = true;
             foreach (var pair in actorOfUnit)
             {
                 Entity player = pair.Value.Entity;
@@ -251,9 +263,9 @@ namespace Bond.Unity.Sv.Tl
                     missing = true;
                     continue;
                 }
-                if (!manager.HasComponent<BondUnit>(player) || manager.GetComponentData<BondUnit>(player).Index != pair.Key)
-                    return false;
+                if (!OwnsActor(pair.Value)) unchanged = false;
             }
+            if (!unchanged) return false;
             if (!missing) return true;
             using var units = manager.CreateEntityQuery(new EntityQueryDesc
             {
@@ -309,7 +321,11 @@ namespace Bond.Unity.Sv.Tl
             waiting.CopyTo(into.Waiting);
             into.WaitingCount = waiting.Count;
             int room = 0;
-            foreach (Actor actor in actors) room += 1 + actor.PlayingCount;
+            foreach (Actor actor in actors)
+            {
+                OwnsActor(actor);
+                room += 1 + actor.PlayingCount;
+            }
             if (into.Playing == null || into.Playing.Length < room) into.Playing = new ushort[room + actors.Count * 2];
             int at = 0;
             foreach (Actor actor in actors)
@@ -349,10 +365,10 @@ namespace Bond.Unity.Sv.Tl
             bool fresh = Clock.Tick > cuedThrough;
             if (fresh) cuedThrough = Clock.Tick;
             foreach (Actor actor in actors)
-                ReadCues(actor, fresh);
-            foreach (Actor actor in actors)
             {
-                int now = Collect(actor, ref nowPlaying);
+                bool owned = OwnsActor(actor);
+                if (owned) ReadCues(actor, fresh);
+                int now = owned ? Collect(actor, ref nowPlaying) : 0;
                 ushort[] was = actor.Playing;
                 int b = 0, a = 0;
                 while (b < actor.PlayingCount || a < now)
@@ -369,7 +385,7 @@ namespace Bond.Unity.Sv.Tl
 
         void ReadCues(Actor actor, bool fresh)
         {
-            if (!manager.Exists(actor.Entity) || !manager.HasComponent<BondCueInbox>(actor.Entity)) return;
+            if (!manager.HasComponent<BondCueInbox>(actor.Entity)) return;
             BondCueInbox inbox = manager.GetComponentData<BondCueInbox>(actor.Entity);
             if (inbox.Count == 0) return;
             for (int i = 0; fresh && i < inbox.Count; i++)

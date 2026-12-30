@@ -50,6 +50,90 @@ namespace Bond.Unity.Sv.Tests
             }
         }
 
+        [TestCase(false, 3u)]
+        [TestCase(false, 6u)]
+        [TestCase(true, 3u)]
+        [TestCase(true, 6u)]
+        public unsafe void AFramePacketWithConflictingHeaderAndOpFramesIsNotApplied(bool changeSecondOp, uint changedFrame)
+        {
+            var settings = UnityEngine.ScriptableObject.CreateInstance<BondSvLegoWorldSettings>();
+            try
+            {
+                settings.Cast.Clear();
+                settings.Cast.Add(new BondSvLegoCastMember { Template = LegoPackSv.Template.dummy, Name = "WireHero" });
+                settings.Cast.Add(new BondSvLegoCastMember { Template = LegoPackSv.Template.dummy, Name = "WireOther" });
+                byte[] packet = new byte[BondWire.ByteSize(2)];
+                int firstBefore, secondBefore, firstAfter, secondAfter;
+                ulong validDigest, validBond, validJournal;
+                using (var sender = new BondSvLegoSession(settings))
+                {
+                    while (sender.Frame < 2) sender.Step();
+                    firstBefore = sender.Health(0);
+                    secondBefore = sender.Health(1);
+                    var first = sender.Say("hit", 0, 5, 0, BondSvLegoSession.Designer, 10000);
+                    var second = sender.Say("hit", 1, 5, 0, BondSvLegoSession.Designer, 10000);
+                    Assert.That((first.Verdict, second.Verdict, first.Frame, second.Frame), Is.EqualTo((Verdict.Accepted, Verdict.Accepted, 2u, 2u)));
+                    Assert.That(sender.Driver.ExportFramePacket(2, packet, out int count), Is.EqualTo(packet.Length));
+                    Assert.That(count, Is.EqualTo(2));
+                    System.Span<BondOp> validOps = stackalloc BondOp[2];
+                    Assert.That(BondWire.DecodeFrame(packet, out uint packetFrame, out _, out _, validOps, out int opCount), Is.EqualTo(BondWireReadResult.Ok));
+                    Assert.That((packetFrame, opCount, validOps[0].Frame, validOps[1].Frame), Is.EqualTo((2u, 2, 2u, 2u)));
+                    Assert.That(validOps[0].Seq, Is.Not.EqualTo(validOps[1].Seq));
+
+                    while (sender.Frame < 4) sender.Step();
+                    firstAfter = sender.Health(0);
+                    secondAfter = sender.Health(1);
+                    Assert.That(firstAfter, Is.LessThan(firstBefore));
+                    Assert.That(secondAfter, Is.LessThan(secondBefore));
+                    validDigest = sender.World.Digest();
+                    validBond = sender.Bond.StateHash();
+                    validJournal = sender.Bond.Input.FrameHash(2);
+                }
+
+                using (var control = new BondSvLegoSession(settings))
+                {
+                    while (control.Frame < 4) control.Step();
+                    Assert.That((control.Health(0), control.Health(1)), Is.EqualTo((firstBefore, secondBefore)));
+                    Assert.That(control.Driver.ImportFramePacket(packet, out uint frame), Is.True, control.Driver.RefusedBy);
+                    Assert.That((frame, control.Frame, control.World.Frame, control.Bond.Input.Used, control.World.Digest(), control.Bond.StateHash(),
+                        control.Bond.Input.FrameHash(2), control.Health(0), control.Health(1)),
+                        Is.EqualTo((2u, 4u, 4L, 2, validDigest, validBond, validJournal, firstAfter, secondAfter)));
+                    Assert.That(control.Driver.ImportFramePacket(packet, out frame), Is.True);
+                    Assert.That((frame, control.Bond.Input.Used, control.World.Digest()), Is.EqualTo((2u, 2, validDigest)));
+                }
+
+                using var receiver = new BondSvLegoSession(settings);
+                while (receiver.Frame < 4) receiver.Step();
+                Assert.That((receiver.Health(0), receiver.Health(1)), Is.EqualTo((firstBefore, secondBefore)));
+                int used = receiver.Bond.Input.Used;
+                ulong digest = receiver.World.Digest(), bond = receiver.Bond.StateHash();
+                ulong journal2 = receiver.Bond.Input.FrameHash(2), journalChanged = receiver.Bond.Input.FrameHash(changedFrame);
+                byte[] bad = (byte[])packet.Clone();
+                int offset = changeSecondOp ? BondWire.HeaderBytes + sizeof(BondOp) : 4;
+                fixed (byte* bytes = bad) *(uint*)(bytes + offset) = changedFrame;
+                System.Span<BondOp> decoded = stackalloc BondOp[2];
+                var result = BondWire.DecodeFrame(bad, out uint badFrame, out _, out _, decoded, out int badCount);
+                bool took = receiver.Driver.ImportFramePacket(bad, out uint reported);
+
+                Assert.That((result, badFrame, badCount, took, reported, receiver.Frame, receiver.World.Frame, receiver.Bond.Input.Used,
+                    receiver.World.Digest(), receiver.Bond.StateHash(), receiver.Bond.Input.FrameHash(2), receiver.Bond.Input.FrameHash(changedFrame),
+                    receiver.Health(0), receiver.Health(1)),
+                    Is.EqualTo((BondWireReadResult.InvalidPacket, 0u, 0, false, 0u, 4u, 4L, used,
+                    digest, bond, journal2, journalChanged, firstBefore, secondBefore)));
+
+                Assert.That(receiver.Driver.ImportFramePacket(packet, out reported), Is.True, receiver.Driver.RefusedBy);
+                Assert.That((reported, receiver.Frame, receiver.World.Frame, receiver.Bond.Input.Used, receiver.World.Digest(), receiver.Bond.StateHash(),
+                    receiver.Bond.Input.FrameHash(2), receiver.Health(0), receiver.Health(1)),
+                    Is.EqualTo((2u, 4u, 4L, 2, validDigest, validBond, validJournal, firstAfter, secondAfter)));
+                Assert.That(receiver.Driver.ImportFramePacket(packet, out reported), Is.True);
+                Assert.That((reported, receiver.Bond.Input.Used, receiver.World.Digest()), Is.EqualTo((2u, 2, validDigest)));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(settings);
+            }
+        }
+
         [Test]
         public void GoingBackFurtherThanTheStartKeepsTheCast()
         {
@@ -66,6 +150,52 @@ namespace Bond.Unity.Sv.Tests
             Assert.That((s.Frame, s.MaxHealth(2)), Is.EqualTo((1u, most)));
             while (s.Frame < 10) s.Step();
             Assert.That((s.World.Digest(), s.Bond.StateHash(), s.Health(2)), Is.EqualTo((digest, bond, health)));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public unsafe void AHostChangeBetweenEcsUpdatesCannotBeLostByRewind(bool kill, bool replay)
+        {
+            using var rig = new EcsRig();
+            var s = rig.S;
+            rig.Run(6);
+            Assert.That((s.Frame, s.World.Frame, s.Driver.HostChangedAt), Is.EqualTo((6u, 6L, 0L)));
+            int neighbor = s.Units[0].Slot;
+            int changed = s.Units[1].Slot;
+            var core = s.World.Loop.World;
+            ulong previous = s.World.Digest();
+            if (kill)
+                Assert.That(s.World.Kill(changed), Is.True);
+            else
+                changed = s.World.Spawn((int)LegoPackSv.Template.rifleman);
+            var state = kill ? global::Sv.SlotState.Dying : global::Sv.SlotState.Live;
+            Assert.That(core.StateOf(changed), Is.EqualTo(state), "the real host mutation was admitted");
+            Assert.That(core.StateOf(neighbor), Is.EqualTo(global::Sv.SlotState.Live));
+            s.World.Loop.Log.Commands(6, out int pending);
+            Assert.That(pending, Is.EqualTo(1));
+            ulong digest = s.World.Digest(), bond = s.Bond.StateHash();
+            Assert.That(digest, Is.Not.EqualTo(previous));
+            int health = s.Health(0);
+            Assert.That(s.GoBack(0), Is.True);
+            Assert.That(s.World.Digest(), Is.EqualTo(digest));
+
+            bool accepted = replay ? s.RewindAndReplay(2) : s.GoBack(2);
+            s.World.Loop.Log.Commands(6, out int after);
+            Assert.That((accepted, s.Frame, s.World.Frame, s.World.Digest(), s.Bond.StateHash(),
+                core.StateOf(changed), after, s.Health(0)),
+                Is.EqualTo((false, 6u, 6L, digest, bond, state, 1, health)));
+            Assert.That(s.Driver.RefusedBy, Is.EqualTo("the host's own sv spawns and kills, which Bond cannot replay"));
+            Assert.That(s.Driver.HostChangedAt, Is.EqualTo(6L));
+            Assert.That(core.StateOf(neighbor), Is.EqualTo(global::Sv.SlotState.Live));
+
+            rig.Run(4);
+            Assert.That((s.Frame, s.World.Frame, core.StateOf(changed) == global::Sv.SlotState.Live), Is.EqualTo((10u, 10L, !kill)));
+            ulong resumed = s.World.Digest(), replayBond = s.Bond.StateHash();
+            Assert.That(s.RewindAndReplay(2), Is.True, s.Driver.RefusedBy);
+            Assert.That((s.Frame, s.World.Frame, s.World.Digest(), s.Bond.StateHash()),
+                Is.EqualTo((10u, 10L, resumed, replayBond)));
         }
 
         [Test]
