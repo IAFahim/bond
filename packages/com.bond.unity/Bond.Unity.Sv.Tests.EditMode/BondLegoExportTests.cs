@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Text;
 using System.Text.Json;
+using Bond.Author;
 using Bond.Lego;
 using Bond.Unity.SvLego;
 using Bond.Unity.SvLego.Editor;
@@ -12,6 +14,68 @@ namespace Bond.Unity.Sv.Tests
 {
     public sealed class BondLegoExportTests
     {
+        [TestCase((ushort)0)]
+        [TestCase((ushort)1)]
+        [TestCase((ushort)32766)]
+        public void AmbiguousMotionAndTimelineNamesNeverRoundTripAsTheOtherClip(ushort clip)
+        {
+            string name = BondSceneRuleNames.MotionName(clip);
+            uint motionId = BondPorts.SaClipEdge(clip);
+            uint timelineId = BondSceneClips.FirstId;
+            var control = new BondSceneRuleNames(new[] { "Retreat" });
+            var collision = new BondSceneRuleNames(new[] { name });
+            byte[] token = Encoding.UTF8.GetBytes(name);
+            string trigger = "WHEN clip " + name + " starts THEN boost_power 20 for 60 frames";
+            Assert.That(RuleText.Parse(Encoding.UTF8.GetBytes(trigger), ref control, out ReactorDef motion).Ok, Is.True);
+            Assert.That(motion.EdgeId, Is.EqualTo(motionId));
+            Assert.That(collision.Find(NameKind.Clip, token, out uint wrong), Is.False);
+            Assert.That(wrong, Is.Zero);
+            byte[] buffer = new byte[1024];
+            Assert.That(collision.NameOf(NameKind.Clip, motionId, buffer), Is.EqualTo(-1));
+            Assert.That(collision.NameOf(NameKind.Clip, timelineId, buffer), Is.EqualTo(-1));
+            Assert.That(RuleText.Write(ref motion, buffer, ref collision).Error, Is.EqualTo(TextError.UnknownName));
+            Assert.That(RuleText.Parse(Encoding.UTF8.GetBytes(trigger), ref collision, out _).Error, Is.EqualTo(TextError.UnknownName));
+            Assert.That(RuleText.Parse(Encoding.UTF8.GetBytes("WHEN clip \"" + name + "\" ends THEN boost_power 20 for 60 frames"), ref collision, out _).Error, Is.EqualTo(TextError.UnknownName));
+            Assert.That(RuleWords.Parse("When the " + name + " clip starts, then boost_power 20 for 60 frames.", ref collision, out _).Error, Is.EqualTo(TextError.UnknownName));
+            Assert.That(RuleText.Parse(Encoding.UTF8.GetBytes("WHEN input HitButton THEN play_tl " + name), ref collision, out _).Error, Is.EqualTo(TextError.UnknownName));
+
+            // Directly selected numeric effects have a lossless textual spelling even when their name is ambiguous.
+            string numeric = "WHEN input HitButton THEN play_tl " + timelineId;
+            Assert.That(RuleText.Parse(Encoding.UTF8.GetBytes(numeric), ref collision, out ReactorDef selected).Ok, Is.True);
+            Assert.That(selected.E0.Amount, Is.EqualTo((int)timelineId));
+            TextResult written = RuleText.Write(ref selected, buffer, ref collision);
+            Assert.That(written.Ok, Is.True);
+            Assert.That(Encoding.UTF8.GetString(buffer, 0, written.Position), Is.EqualTo(numeric));
+            Assert.That(RuleText.Parse(buffer.AsSpan(0, written.Position), ref collision, out ReactorDef read).Ok, Is.True);
+            Assert.That(RuleForm.Hash(ref read), Is.EqualTo(RuleForm.Hash(ref selected)));
+        }
+
+        [TestCase("motion_01")]
+        [TestCase("motion_+1")]
+        [TestCase("motion_32767")]
+        [TestCase("motion_32768")]
+        [TestCase("Motion_1")]
+        [TestCase("Retreat")]
+        [TestCase("IntroClip")]
+        public void UnambiguousSceneNamesStillResolveAndMotionSpellingsStayExact(string timeline)
+        {
+            var names = new BondSceneRuleNames(new[] { timeline });
+            byte[] buffer = new byte[256];
+            uint timelineId = BondSceneClips.FirstId;
+            uint motionId = BondPorts.SaClipEdge(1);
+            Assert.That(names.Find(NameKind.Clip, Encoding.UTF8.GetBytes(timeline), out uint found), Is.True);
+            Assert.That(found, Is.EqualTo(timelineId));
+            int length = names.NameOf(NameKind.Clip, timelineId, buffer);
+            Assert.That(length, Is.GreaterThan(0));
+            Assert.That(Encoding.UTF8.GetString(buffer, 0, length), Is.EqualTo(timeline));
+            Assert.That(names.Find(NameKind.Clip, Encoding.UTF8.GetBytes("motion_1"), out found), Is.True);
+            Assert.That(found, Is.EqualTo(motionId));
+            length = names.NameOf(NameKind.Clip, motionId, buffer);
+            Assert.That(Encoding.UTF8.GetString(buffer, 0, length), Is.EqualTo("motion_1"));
+            Assert.That(names.Find(NameKind.Input, Encoding.UTF8.GetBytes("HitButton"), out found), Is.True);
+            Assert.That(found, Is.Zero);
+        }
+
         [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 65535", true)]
         [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 65536", false)]
         [TestCase("WHEN value Health drops THEN seek_tl IntroClip with 70000", false)]
