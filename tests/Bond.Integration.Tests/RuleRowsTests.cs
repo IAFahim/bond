@@ -3,6 +3,8 @@ using System.Text;
 using Bond;
 using Bond.Author;
 using Bond.Gen;
+using Sv.Rules;
+using Sv.Rules.Emit;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -60,6 +62,36 @@ namespace Bond.Integration.Tests
             TextResult said = RuleWords.Parse("When HitButton is pressed, if Health is below 50% of MaxHealth, then boost_power 80 for 60 frames.", ref names, out ReactorDef typed);
             Assert.True(said.Ok, said.Error + " at " + said.Position);
             Assert.Equal(rows[4].Rule.Hash, RuleForm.Hash(ref typed));
+        }
+
+        [Theory]
+        [InlineData(65535)]
+        [InlineData(65536)]
+        [InlineData(int.MaxValue)]
+        public void NamedTemplateIdsRoundTripThroughAnimationRows(int id)
+        {
+            var (plan, _) = TestArenaHelper.LoadLegoPack();
+            var cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson());
+            using var live = LiveTables.Build(plan, cfg);
+            var source = PackEmitter.ReadFolder(TestArenaHelper.LegoPackFolder);
+            const string old = "\"id\":1,\"name\":\"dummy\"";
+            Assert.Contains(old, source.Templates);
+            var changed = new PackSource(source.Values, source.Rules, source.Cards, source.Templates.Replace(old, "\"id\":" + id.ToString(System.Globalization.CultureInfo.InvariantCulture) + ",\"name\":\"dummy\""));
+            var read = PackReader.Read(changed);
+            Assert.True(read.Ok);
+            var schema = read.Value!.Schema;
+            Assert.Contains(schema.Templates, t => t.Name == "dummy" && t.Id == id);
+            var names = new PackRuleNames(schema, cfg, live.Output.VerbIndexByName);
+            var tables = live.Tables;
+            Assert.True(RuleText.Parse(Encoding.UTF8.GetBytes("WHEN clip IntroClip ends ON template dummy THEN play_tl LoopClip"), ref names, out ReactorDef def).Ok);
+            Assert.Equal((uint)id, def.ClassArg);
+            Assert.Equal(RuleReason.None, RuleForm.CheckRule(ref def, ref tables, out _, out _));
+            string json = BondRuleRows.Write("gallery_animation", ref def, ref names);
+            var loaded = Assert.Single(BondRuleRows.Load("{\"rules\":[" + json + "]}", ref names, ref tables));
+            Assert.True(loaded.Ok, loaded.Reason + " " + loaded.Error);
+            var back = loaded.Rule.On;
+            Assert.True(RuleForm.Same(ref def, ref back));
+            Assert.Equal(json, BondRuleRows.Write("gallery_animation", ref back, ref names));
         }
 
         [Fact]
