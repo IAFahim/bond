@@ -54,6 +54,160 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
                    string.Join("\n", session.Driver.Trace.TakeLast(20).Select(line => line.Frame + " " + line.Text));
         }
 
+        const string SeedPath = "Assets/BondTimelineUnit/Bond Timeline Unit World.asset";
+        const string OldSeed = "When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.";
+        const string NewSeed = "WHEN event LowHealth starts THEN play_tl Retreat";
+
+        static string SeedSha256(byte[] bytes)
+        {
+            using var sha = System.Security.Cryptography.SHA256.Create();
+            return System.BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+        }
+
+        static void RequireGeneratedDefault()
+        {
+            var source = UnityEditor.AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(SeedPath);
+            Assert.That(source, Is.Not.Null, "The tracked sample settings must be present");
+            if (source.StarterRule == NewSeed) return;
+            Assert.That(source.StarterRule, Is.EqualTo(OldSeed), "Never change a customized sample; use the clean tracked fixture");
+            string project = System.IO.Directory.GetParent(Application.dataPath).FullName;
+            string repo = System.IO.Directory.GetParent(System.IO.Directory.GetParent(project).FullName).FullName;
+            string destination = System.Environment.GetEnvironmentVariable("BOND_REPORTS");
+            Assert.That(string.IsNullOrEmpty(destination), Is.False, "Generate the tracked seed in the licensed isolated report fixture only");
+            string reports = System.IO.Path.GetFullPath(System.IO.Path.Combine(repo, destination));
+            string reportRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(repo, "artifacts", "bond-ci")) + System.IO.Path.DirectorySeparatorChar;
+            var comparison = Application.platform == RuntimePlatform.WindowsEditor ? System.StringComparison.OrdinalIgnoreCase : System.StringComparison.Ordinal;
+            Assert.That(reports.StartsWith(reportRoot, comparison) && System.IO.Directory.Exists(reports), Is.True, "Reports must be the existing hosted run directory");
+            string artifact = System.IO.Path.Combine(reports, "timeline-unit-lowhealth-seed.generated.asset");
+            Assert.That(System.IO.File.Exists(artifact), Is.False, "Do not overwrite a previous generation receipt");
+            string sourceFile = System.IO.Path.Combine(project, SeedPath);
+            byte[] originalBytes = System.IO.File.ReadAllBytes(sourceFile);
+            Assert.That(SeedSha256(originalBytes), Is.EqualTo("a9b80ca3c2347a2073a0b74e9de17c1c4b7adfae0a80f24870f87c570997a34f"), "Generate from the exact tracked old seed only");
+            string originalState = JsonUtility.ToJson(source);
+            string folderName = "__BondLowHealthSeed_" + System.Guid.NewGuid().ToString("N");
+            string guid = UnityEditor.AssetDatabase.CreateFolder("Assets", folderName);
+            string folder = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+            Assert.That(folder, Is.EqualTo("Assets/" + folderName));
+            string copyPath = folder + "/Bond Timeline Unit World.asset";
+            byte[] generated = null;
+            try
+            {
+                Assert.That(UnityEditor.AssetDatabase.CopyAsset(SeedPath, copyPath), Is.True);
+                var copy = UnityEditor.AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(copyPath);
+                Assert.That(copy, Is.Not.Null);
+                Assert.That(copy.name, Is.EqualTo(source.name));
+                Assert.That(JsonUtility.ToJson(copy), Is.EqualTo(originalState), "The Editor copy retains all existing values");
+                copy.StarterRule = NewSeed;
+                string expected = JsonUtility.ToJson(copy);
+                UnityEditor.EditorUtility.SetDirty(copy);
+                UnityEditor.AssetDatabase.SaveAssetIfDirty(copy);
+                UnityEditor.AssetDatabase.ImportAsset(copyPath, UnityEditor.ImportAssetOptions.ForceUpdate | UnityEditor.ImportAssetOptions.ForceSynchronousImport);
+                var restored = UnityEditor.AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(copyPath);
+                Assert.That(restored, Is.Not.Null);
+                Assert.That(restored.StarterRule, Is.EqualTo(NewSeed));
+                Assert.That(JsonUtility.ToJson(restored), Is.EqualTo(expected), "The Editor serialized exactly the requested semantic change");
+                generated = System.IO.File.ReadAllBytes(System.IO.Path.Combine(project, copyPath));
+                Assert.That(generated, Is.Not.Empty);
+            }
+            finally
+            {
+                if (!UnityEditor.AssetDatabase.DeleteAsset(folder))
+                    throw new System.InvalidOperationException("Could not clean temporary seed copy: " + folder);
+            }
+            Assert.That(System.IO.File.ReadAllBytes(sourceFile), Is.EqualTo(originalBytes), "Do not change the tracked source during generation");
+            System.IO.File.WriteAllBytes(artifact, generated);
+            System.IO.File.WriteAllText(artifact + ".receipt.txt", "source-sha256=" + SeedSha256(originalBytes) + "\ngenerated-sha256=" + SeedSha256(generated) + "\n");
+            Assert.Fail("Tracked starter is old; Editor-generated candidate saved in hosted artifact. Commit only exact generated bytes and rerun the actual default regression.");
+        }
+
+        [UnityTest]
+        public IEnumerator DefaultLowHealthRuleStartsRetreatFromSvAndReentersOnce()
+        {
+            RequireGeneratedDefault();
+            Assert.That(System.IO.File.Exists(ScenePath), Is.True, "Build the tracked Timeline Unit sample in the disposable project");
+            var load = EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Additive));
+            while (!load.isDone) yield return null;
+            Scene scene = SceneManager.GetSceneByPath(ScenePath);
+            UnityEngine.AsyncOperation unloading = null;
+            try
+            {
+                var pg = scene.GetRootGameObjects().Select(g => g.GetComponent<BondSvLegoPlayground>()).Single(p => p != null);
+                yield return Until(() => pg.Session != null, 90f, "the session to start");
+                BondSvLegoSession s = pg.Session;
+                CollectionAssert.AreEqual(new[] { "Retreat", "Return" }, s.SceneClips);
+                Assert.That(s.TryGetSceneEntity(Beast, out _), Is.True);
+                yield return Until(() => s.Frame > 2, 10f, "first frames");
+                Assert.That(s.Settings.StarterRule, Is.EqualTo(NewSeed));
+                Assert.That(pg.Panel.Root.Q<TextField>("rule").value, Is.EqualTo(NewSeed));
+                Assert.That(s.Health(Beast), Is.EqualTo(100));
+                Assert.That(s.MaxHealth(Beast), Is.EqualTo(100));
+                Assert.That(s.Shield(Beast), Is.Zero);
+                Assert.That(Z(pg), Is.EqualTo(0f).Within(0.1f));
+                Assert.That(pg.Panel.ArmRule().Verdict, Is.EqualTo(Verdict.Accepted), pg.Panel.ResultText);
+                Assert.That(pg.Panel.ExactText, Is.EqualTo(NewSeed));
+                uint last = s.Frame, slot = (uint)s.Units[Beast].Slot;
+                int enters = 0, leaves = 0, retreatStarts = 0, retreatEnds = 0, returnEnds = 0;
+                void Listen()
+                {
+                    if (last == s.Frame) return;
+                    Assert.That(s.Frame, Is.EqualTo(last + 1), "no frame was missed");
+                    last = s.Frame;
+                    foreach (Edge e in s.Driver.LastEdges)
+                    {
+                        if (e.Slot == slot && e.Id == (ushort)global::LegoPackSv.Event.LowHealth)
+                        {
+                            if (e.Kind == EdgeKind.EventEnter) enters++;
+                            if (e.Kind == EdgeKind.EventLeave) leaves++;
+                        }
+                        if (e.Kind != EdgeKind.ClipStart && e.Kind != EdgeKind.ClipEnd) continue;
+                        string name = s.NameOf(NameKind.Clip, e.Id);
+                        if (name != "Retreat" && name != "Return") continue;
+                        Assert.That(e.Slot, Is.EqualTo(slot));
+                        if (name == "Retreat") { if (e.Kind == EdgeKind.ClipStart) retreatStarts++; else retreatEnds++; }
+                        else if (e.Kind == EdgeKind.ClipEnd) returnEnds++;
+                    }
+                }
+                IEnumerator Frames(uint n) { uint target = s.Frame + n; return Until(() => { Listen(); return s.Frame >= target; }, 10f, "frames to settle"); }
+                void Say(string verb, int amount) => Assert.That(s.Say(verb, Beast, amount, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+                bool Low() => s.Level(Beast, global::LegoPackSv.Event.LowHealth);
+                yield return Frames(3);
+                long initialFires = s.Bond.Stats.Fires;
+                Say("hit", 70); yield return Frames(3);
+                Assert.That(s.Health(Beast), Is.EqualTo(30)); Assert.That(Low(), Is.False);
+                Assert.That((enters, retreatStarts), Is.EqualTo((0, 0)));
+                Assert.That(Z(pg), Is.EqualTo(0f).Within(0.1f));
+                Say("hit", 1);
+                yield return Until(() => { Listen(); return retreatStarts == 1; }, 10f, "SV entry to start Retreat");
+                Assert.That(s.Health(Beast), Is.EqualTo(29)); Assert.That(Low(), Is.True); Assert.That(enters, Is.EqualTo(1));
+                Say("hit", 9);
+                yield return Until(() => { Listen(); return retreatEnds == 1; }, 10f, "Retreat to finish");
+                yield return Frames(3);
+                Assert.That(s.Health(Beast), Is.EqualTo(20)); Assert.That(Low(), Is.True);
+                Assert.That((enters, retreatStarts), Is.EqualTo((1, 1)));
+                Assert.That(s.Bond.Stats.Fires, Is.EqualTo(initialFires + 1)); Assert.That(Z(pg), Is.EqualTo(Away).Within(0.2f));
+                Say("heal", 19); yield return Frames(3);
+                Assert.That(s.Health(Beast), Is.EqualTo(39)); Assert.That(Low(), Is.True); Assert.That(leaves, Is.Zero);
+                Say("heal", 1); yield return Frames(3);
+                Assert.That(s.Health(Beast), Is.EqualTo(40)); Assert.That(Low(), Is.False); Assert.That(leaves, Is.EqualTo(1));
+                pg.Panel.Root.Q<DropdownField>("command-timeline").index = 1; pg.Target = Beast; pg.Panel.SayVerb("play_tl");
+                Assert.That(pg.Panel.ResultText, Does.StartWith("Accepted"));
+                yield return Until(() => { Listen(); return returnEnds == 1; }, 10f, "Return to finish");
+                Assert.That(Z(pg), Is.EqualTo(0f).Within(0.2f));
+                Say("hit", 11);
+                yield return Until(() => { Listen(); return retreatStarts == 2; }, 10f, "new entry to start Retreat again");
+                Assert.That(s.Health(Beast), Is.EqualTo(29)); Assert.That(Low(), Is.True); Assert.That(enters, Is.EqualTo(2));
+                yield return Until(() => { Listen(); return retreatEnds == 2; }, 10f, "second Retreat to finish");
+                Assert.That(Z(pg), Is.EqualTo(Away).Within(0.2f)); Assert.That(s.Bond.Stats.Fires, Is.EqualTo(initialFires + 2));
+                EntityManager em = World.DefaultGameObjectInjectionWorld.EntityManager;
+                using EntityQuery tick = em.CreateEntityQuery(new EntityQueryDesc { All = new[] { ComponentType.ReadOnly<TimelineKindTick>() }, Options = EntityQueryOptions.IncludeSystems });
+                Assert.That(tick.GetSingleton<TimelineKindTick>().DroppedStarts, Is.Zero);
+            }
+            finally { unloading = SceneManager.UnloadSceneAsync(scene); }
+            while (unloading != null && !unloading.isDone) yield return null;
+            yield return null; yield return null;
+            Assert.That(World.DefaultGameObjectInjectionWorld.GetExistingSystemManaged<global::Tl.TlSimulationGroup>().RateManager, Is.Null);
+        }
+
         [UnityTest]
         public IEnumerator ARulePlaysTheDesignersTimelineInTheRealSceneAndRewindPutsItBack()
         {
