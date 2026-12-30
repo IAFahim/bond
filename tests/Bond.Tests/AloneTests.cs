@@ -713,6 +713,71 @@ namespace Bond.Tests
             *(uint*)(pkt + 12) = BondWire.Version;
             *(int*)(pkt + 8) = -1;
             T.Check(!BondWire.ReadFrame(pktSpan, out rf, out rp, out rs, outSpan, out rc), "negative opCount rejected");
+
+            const int MaxRows = 64;
+            var storage = new byte[BondWire.ByteSize(MaxRows) + 3];
+            var decodedRows = new BondOp[MaxRows];
+            var sentinelRows = new BondOp[MaxRows];
+            Array.Fill(sentinelRows, new BondOp { Frame = 17, Seq = 23, Target = 31, Amount = -9, OwnerArmGrant = 41 });
+            var sentinelBytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(sentinelRows.AsSpan());
+            foreach (int offset in new[] { 0, 1, 2, 3 })
+            foreach (uint expectedFrame in new[] { 0u, 1u, 42u, uint.MaxValue })
+            foreach (int rows in new[] { 0, 1, 2, 4, 8, 16, 32, MaxRows })
+            {
+                Span<byte> framePacket = storage.AsSpan(offset, BondWire.ByteSize(rows));
+                framePacket.Clear();
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(framePacket, BondWire.Magic);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(framePacket.Slice(4), expectedFrame);
+                System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(framePacket.Slice(8), rows);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(framePacket.Slice(12), BondWire.Version);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(framePacket.Slice(16), 17);
+                System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(framePacket.Slice(24), 23);
+                for (int row = 0; row < rows; row++)
+                {
+                    var wanted = new BondOp { Frame = expectedFrame, Seq = (uint)row, Issuer = 1,
+                        Kind = OpKind.Send, Target = (uint)(100 + row), Amount = row + 1, Mask = BondIds.NoMask };
+                    System.Runtime.InteropServices.MemoryMarshal.Write(framePacket.Slice(BondWire.HeaderBytes + row * sizeof(BondOp)), in wanted);
+                }
+
+                sentinelRows.AsSpan().CopyTo(decodedRows);
+                var result = BondWire.DecodeFrame(framePacket, out rf, out rp, out rs, decodedRows, out rc);
+                var decodedBytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(decodedRows.AsSpan());
+                int bodyBytes = rows * sizeof(BondOp);
+                T.Check(result == BondWireReadResult.Ok && rf == expectedFrame && rp == 17 && rs == 23 && rc == rows
+                    && decodedBytes.Slice(0, bodyBytes).SequenceEqual(framePacket.Slice(BondWire.HeaderBytes))
+                    && decodedBytes.Slice(bodyBytes).SequenceEqual(sentinelBytes.Slice(bodyBytes)),
+                    "matching frame packet, offset " + offset + ", frame " + expectedFrame + ", rows " + rows);
+
+                sentinelRows.AsSpan().CopyTo(decodedRows);
+                result = BondWire.DecodeFrame(framePacket.Slice(0, framePacket.Length - 1), out rf, out rp, out rs, decodedRows, out rc);
+                T.Check(result == BondWireReadResult.InvalidPacket && rf == 0 && rp == 0 && rs == 0 && rc == 0
+                    && decodedBytes.SequenceEqual(sentinelBytes), "truncated frame leaves no output, rows " + rows);
+                if (rows != 0)
+                {
+                    result = BondWire.DecodeFrame(framePacket, out rf, out rp, out rs, decodedRows.AsSpan(0, rows - 1), out rc);
+                    T.Check(result == BondWireReadResult.InvalidPacket && rf == 0 && rp == 0 && rs == 0 && rc == 0
+                        && decodedBytes.SequenceEqual(sentinelBytes), "short destination leaves no output, rows " + rows);
+
+                    for (int mismatch = -1; mismatch < rows; mismatch++)
+                    {
+                        int at = mismatch < 0 ? 4 : BondWire.HeaderBytes + mismatch * sizeof(BondOp);
+                        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(framePacket.Slice(at), expectedFrame ^ 0x80000000u);
+                        sentinelRows.AsSpan().CopyTo(decodedRows);
+                        result = BondWire.DecodeFrame(framePacket, out rf, out rp, out rs, decodedRows, out rc);
+                        T.Check(result == BondWireReadResult.InvalidPacket && rf == 0 && rp == 0 && rs == 0 && rc == 0
+                            && decodedBytes.SequenceEqual(sentinelBytes),
+                            "mismatching frame packet leaves no output, offset " + offset + ", frame " + expectedFrame + ", rows " + rows + ", row " + mismatch);
+                        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(framePacket.Slice(at), expectedFrame);
+                    }
+                }
+
+                sentinelRows.AsSpan().CopyTo(decodedRows);
+                T.Check(BondWire.ReadFrame(framePacket, out rf, out rp, out rs, decodedRows, out rc)
+                    && rf == expectedFrame && rp == 17 && rs == 23 && rc == rows
+                    && decodedBytes.Slice(0, bodyBytes).SequenceEqual(framePacket.Slice(BondWire.HeaderBytes))
+                    && decodedBytes.Slice(bodyBytes).SequenceEqual(sentinelBytes.Slice(bodyBytes)),
+                    "unchanged frame packet reads again, rows " + rows);
+            }
         }
 
         public static void ChunkMask_words_and_foreach_differential()

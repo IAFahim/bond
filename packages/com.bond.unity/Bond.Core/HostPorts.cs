@@ -162,6 +162,10 @@ namespace Bond
                 if (hdr.Version != Version) return BondWireReadResult.UnsupportedVersion;
                 if (hdr.OpCount < 0 || hdr.OpCount > (packet.Length - HeaderBytes) / sizeof(BondOp) || opsOut.Length < hdr.OpCount)
                     return BondWireReadResult.InvalidPacket;
+                BondOp* source = (BondOp*)(src + HeaderBytes);
+                for (int i = 0; i < hdr.OpCount; i++)
+                    if (source[i].Frame != hdr.Frame)
+                        return BondWireReadResult.InvalidPacket;
                 frame = hdr.Frame;
                 packHash = hdr.PackHash;
                 stateHash = hdr.StateHash;
@@ -169,7 +173,7 @@ namespace Bond
                 if (hdr.OpCount > 0)
                 {
                     fixed (BondOp* dst = opsOut)
-                        Mem.Copy(dst, src + HeaderBytes, (long)hdr.OpCount * sizeof(BondOp));
+                        Mem.Copy(dst, source, (long)hdr.OpCount * sizeof(BondOp));
                 }
             }
             return BondWireReadResult.Ok;
