@@ -1,17 +1,15 @@
 # Timeline Unit: a rule plays your timeline
 
-The yellow capsule is the **Beast**. When it is hurt and you press a button, a rule makes it run away by playing a
-timeline called **Retreat**. You can change the timeline, the rule, and which object it is, without code.
+The yellow capsule is the **Beast**. When sv reports that its health has become low, a Bond rule asks tl to play the existing **Retreat** timeline. sv owns the health; tl only moves and tints the display capsule. You can change the reaction, the rule, and its object without code.
 
 ## See it
 
 1. Open `Assets/BondTimelineUnit/Bond Timeline Unit.unity` and press **Play**.
-2. On the right, press **Check**, then **Arm rule**. The box already holds
-   `When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.`
+2. On the right, enter `WHEN event LowHealth starts THEN play_tl Retreat`, press **Check**, then **Arm rule**. Fresh demo settings already hold this rule. Older or customized settings are preserved; replace the text in the rule box to try it. Press **Run** if paused and let the rule become active before the next hit.
 3. On the left, click **beast** in the list of units.
-4. Press **hit** until its health is under half, then **Press HitButton**. The Beast runs away.
-5. To bring it back, pick **Return** under *Timeline (play_tl, stop_tl)* and press **play_tl**.
-6. Press **Rewind 30 & replay** or **Back 30**. The Beast goes back in time with the rest.
+4. Press **hit** until sv shows **LowHealth** (health below 30% of MaxHealth). Watch the capsule retreat automatically; no second button is needed. Further hits while LowHealth stays do not start Retreat again. Keep the unit alive.
+5. Heal until health reaches at least 40% of MaxHealth and LowHealth clears. Once Retreat is finished, pick **Return** under *Timeline (play_tl, stop_tl)* and press **play_tl** to reset the capsule. Let Return finish, then try entering LowHealth again.
+6. Press **Rewind 30 & replay** or **Back 30** to compare the sv state and its timeline reaction over the same portion of this demo.
 
 ## Change it
 
