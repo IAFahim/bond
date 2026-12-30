@@ -27,7 +27,7 @@ namespace Bond.Unity.Sv.Tl.Editor
         public const string RetreatPath = Folder + "/Retreat.playable";
         public const string ReturnPath = Folder + "/Return.playable";
         public const string MaterialPath = Folder + "/Beast.mat";
-        public const string StarterRule = "When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.";
+        public const string StarterRule = "WHEN event LowHealth starts THEN play_tl Retreat";
         public const int BeastUnit = 2;
         static readonly float3 Home = new float3(0f, 1f, 0f);
         static readonly float3 Away = new float3(0f, 1f, 6f);
