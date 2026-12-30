@@ -212,6 +212,82 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(tick.GetSingleton<TimelineKindTick>().DroppedStarts, Is.Zero);
         }
 
+        [Test]
+        public void AmbiguousMotionNameIsRefusedButTheSelectedTimelineStillPlays()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("motion_1", Far), Move("Retreat", 1f)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Entity beast = EntityOf(s, Beast);
+            int timelineId = BondSceneClips.FirstId + s.SceneClips.ToList().IndexOf("motion_1");
+            Assert.That(s.SceneClips, Does.Contain("motion_1"));
+            string[] ambiguous =
+            {
+                "WHEN clip motion_1 starts THEN boost_power 20 for 60 frames",
+                "When the motion_1 clip ends, then boost_power 20 for 60 frames.",
+                "WHEN input HitButton THEN play_tl motion_1",
+            };
+            foreach (string rule in ambiguous)
+            {
+                var check = s.CheckRule(rule);
+                Assert.That(check.Ok, Is.False, rule);
+                Assert.That(check.Summary, Does.Contain("Ambiguous clip name 'motion_1'").And.Contain("Rename the timeline"), rule);
+                Assert.That(s.ArmRule(rule).Verdict, Is.EqualTo(Verdict.Rejected), rule);
+            }
+            var unknown = s.CheckRule("WHEN input HitButton THEN play_tl NoSuchTimeline");
+            Assert.That(unknown.Ok, Is.False);
+            Assert.That(unknown.Summary, Does.Not.Contain("Ambiguous"));
+            Assert.That(s.CheckRule("WHEN input HitButton THEN play_tl Retreat").Ok, Is.True);
+            Assert.That(s.CheckRule("WHEN\tinput HitButton THEN play_tl Retreat").Ok, Is.True);
+            Assert.That(s.CheckRule("WHEN\tHitButton is pressed, then boost_power 20 for 60 frames.").Ok, Is.True);
+            const string unknownExact = "WHEN\tclip NoSuchTimeline starts THEN boost_power 20 for 60 frames";
+            var names = s.Names;
+            var originalDiagnostic = BondSvRules.Check(s.Bond, ref s.Tables.Tables, ref names, unknownExact);
+            var unknownWithTab = s.CheckRule(unknownExact);
+            Assert.That(unknownWithTab.Error, Is.EqualTo(originalDiagnostic.Error));
+            Assert.That(unknownWithTab.ErrorPosition, Is.EqualTo(originalDiagnostic.ErrorPosition));
+            Assert.That(unknownWithTab.Summary, Is.EqualTo(originalDiagnostic.Summary));
+            string numeric = "WHEN input HitButton THEN play_tl " + timelineId;
+            var selected = s.CheckRule(numeric);
+            Assert.That(selected.Ok, Is.True, selected.Summary);
+            Assert.That(selected.Exact, Is.EqualTo(numeric));
+
+            s.Step();
+            Assert.That(s.Say("play_tl", Beast, timelineId, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            for (int i = 0; i < 20; i++) s.Step();
+            Assert.That(Z(stage, beast), Is.EqualTo(Far).Within(0.3f));
+        }
+
+        [TestCase("clip-start", "\t", "clip motion_1 starts THEN boost_power 20 for 60 frames")]
+        [TestCase("clip-end", "\r\n", "clip \"motion_1\" ends THEN boost_power 20 for 60 frames")]
+        [TestCase("input", "\t", "input HitButton THEN play_tl motion_1")]
+        [TestCase("event", "\n", "event Stunned starts THEN play_tl motion_1")]
+        [TestCase("area", "\r", "area FireZone entered THEN play_tl motion_1")]
+        [TestCase("value", "\f", "value Health drops THEN play_tl motion_1")]
+        [TestCase("touch", "\v", "touch Ground starts THEN play_tl motion_1")]
+        [TestCase("trigger", "\t", "trigger Pad entered THEN play_tl motion_1")]
+        public void ExactWhitespaceRetainsAmbiguousClipDiagnostic(string arm, string separator, string clause)
+        {
+            TestContext.WriteLine("BOND139_WHITESPACE " + arm);
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("motion_1", Far), Move("Retreat", 1f)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Assert.That(s.SceneClips, Does.Contain("motion_1"));
+            string rule = "WHEN" + separator + clause;
+            var names = s.Names;
+            TextResult exact = RuleText.Parse(Encoding.UTF8.GetBytes(rule), ref names, out _);
+            Assert.That(exact.Error, Is.EqualTo(TextError.UnknownName), "Exact parser reached the colliding lookup");
+
+            var check = s.CheckRule(rule);
+            Assert.That(check.Ok, Is.False);
+            Assert.That(check.Error, Is.EqualTo(TextError.UnknownName), "Ambiguous exact rule diagnostic");
+            Assert.That(check.ErrorPosition, Is.EqualTo(exact.Position));
+            Assert.That(check.Summary, Does.Contain("Ambiguous clip name 'motion_1'").And.Contain("Rename the timeline"));
+            Assert.That(s.ArmRule(rule).Verdict, Is.EqualTo(Verdict.Rejected));
+        }
+
         TimelineAsset Cheer(string verbName, int amount, int frames)
         {
             Assert.That(default(GeneratedRuleNames).Find(NameKind.Verb, Encoding.UTF8.GetBytes(verbName), out uint verb), Is.True, verbName);
