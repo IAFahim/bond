@@ -50,11 +50,11 @@
       "hash": "fcc98e274260de7642de20801fac7054089b8d22"
     },
     "com.tl.pack.motion": {
-      "version": "https://github.com/IAFahim/tl.motion.git#db7688adcf8e4a4de97a5be8b5d878f03833afc0",
+      "version": "https://github.com/IAFahim/tl.motion.git#6edbc1fb60aba06f270fcc272fac5a6cd4c21091",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "db7688adcf8e4a4de97a5be8b5d878f03833afc0"
+      "hash": "6edbc1fb60aba06f270fcc272fac5a6cd4c21091"
     },
     "com.tl.unity": {
       "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#92195bc3728a8f7664a9078c908bf83e711e3744",
