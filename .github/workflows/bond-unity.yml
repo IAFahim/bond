@@ -2,7 +2,7 @@ name: Bond Unity
 
 on:
   push:
-    branches: ['**']
+    branches: ['**', '!dot/bond155-source-stamp']
   workflow_dispatch:
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 jobs:
   unity:
     name: Bond Unity (${{ matrix.os }})
-    if: github.repository == 'IAFahim/bond' && !github.event.deleted
+    if: github.repository == 'IAFahim/bond' && !github.event.deleted && github.ref != 'refs/heads/dot/bond155-source-stamp'
     strategy:
       fail-fast: false
       matrix:

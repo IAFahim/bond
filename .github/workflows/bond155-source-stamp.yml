@@ -1,0 +1,139 @@
+name: Bond 155 full-history source provenance
+
+on:
+  push:
+    branches: [dot/bond155-source-stamp]
+
+permissions:
+  contents: read
+
+jobs:
+  provenance:
+    name: Bond 155 official full-history source stamp
+    if: >-
+      github.repository == 'IAFahim/bond' &&
+      github.repository_owner == 'IAFahim' &&
+      github.actor == 'IAFahim' &&
+      github.triggering_actor == 'IAFahim' &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/dot/bond155-source-stamp' &&
+      github.event.created == true &&
+      github.event.deleted == false &&
+      github.event.before == '0000000000000000000000000000000000000000' &&
+      github.event.after == github.sha &&
+      github.event.sender.login == 'IAFahim' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: 'false'
+      BOND_PROVENANCE_TARGET: aeb2916e716843b2885966511f46c6bac86ffd36
+      BOND_PROVENANCE_TREE: 701c8b2df2ff42b5c093b54cb9c26d2fef2eba25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Verify the isolated first push and exact candidate checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = IAFahim/bond
+          test "$GITHUB_REPOSITORY_OWNER" = IAFahim
+          test "$GITHUB_ACTOR" = IAFahim
+          test "$GITHUB_TRIGGERING_ACTOR" = IAFahim
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_REF" = refs/heads/dot/bond155-source-stamp
+          python3 - <<'PY'
+          import json
+          import os
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as stream:
+              event = json.load(stream)
+          if not (event.get("created") is True and event.get("deleted") is False
+                  and event.get("before") == "0" * 40
+                  and event.get("after") == os.environ["GITHUB_SHA"]
+                  and event.get("ref") == "refs/heads/dot/bond155-source-stamp"
+                  and event.get("repository", {}).get("full_name") == "IAFahim/bond"
+                  and event.get("sender", {}).get("login") == "IAFahim"):
+              raise SystemExit("not the exact first owner push")
+          PY
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          test -z "$(git status --porcelain --untracked-files=all)"
+          test "$(git show -s --format=%P HEAD)" = "$BOND_PROVENANCE_TARGET"
+          expected_paths=$(printf '%s\n'             .github/workflows/bond-unity.yml .github/workflows/bond155-source-stamp.yml | LC_ALL=C sort)
+          actual_paths=$(git diff --name-only "$BOND_PROVENANCE_TARGET" HEAD | LC_ALL=C sort)
+          test "$actual_paths" = "$expected_paths"
+          git cat-file -e "$BOND_PROVENANCE_TARGET^{commit}"
+          git checkout --detach "$BOND_PROVENANCE_TARGET"
+          test "$(git rev-parse HEAD)" = "$BOND_PROVENANCE_TARGET"
+          test "$(git rev-parse HEAD^{tree})" = "$BOND_PROVENANCE_TREE"
+          test "$(git rev-parse --is-shallow-repository)" = false
+          test -z "$(git status --porcelain --untracked-files=all)"
+      - name: Generate and check exact official source provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/bond155-source-stamp"
+          test ! -e "$out" && test ! -L "$out"
+          mkdir "$out"
+          canonical=src/Bond.Author/RuleWords.cs
+          package=packages/com.bond.unity
+          mirror="$package/Bond.Author/RuleWords.cs"
+          sums="$package/SHA256SUMS"
+          stamp="$package/SOURCE_COMMIT"
+          test "$(git hash-object "$canonical")" = e55e144be330d4a15cc2885aeb2c9edba1401cb0
+          test "$(git hash-object "$mirror")" = e55e144be330d4a15cc2885aeb2c9edba1401cb0
+          test "$(git hash-object "$sums")" = 368c0e0af95353b525a282cd9a53e5359f28c2a9
+          test "$(git hash-object "$stamp")" = 1168d1d25b2a92c1a94d7c4fbd4b232895600fb5
+          test "$(git hash-object tools/sync-unity.sh)" = 49e4252833596629caa5bc984f61ce2865bca4f9
+          test "$(git hash-object eng/unity-sync.sh)" = 1349d84d1564dca89cc985d727524cab57383856
+          test "$(git hash-object eng/unity-assets.py)" = ee1ba4e43aec5f8deeaf0a31d8084719a1e81562
+          {
+            printf 'validation_commit=%s\ncandidate=%s\ncandidate_tree=%s\n' "$GITHUB_SHA" "$(git rev-parse HEAD)" "$(git rev-parse HEAD^{tree})"
+            printf 'shallow=%s\n' "$(git rev-parse --is-shallow-repository)"
+            git --version
+            sha256sum tools/sync-unity.sh eng/unity-sync.sh eng/unity-assets.py
+          } | tee "$out/receipt.txt"
+          bash tools/sync-unity.sh --check 2>&1 | tee "$out/before-check.log"
+          bash tools/sync-unity.sh sync 2>&1 | tee "$out/sync.log"
+          bash tools/sync-unity.sh --check 2>&1 | tee "$out/check.log"
+          source_commit=$(git log -1 --format=%H -- src/Bond.Core src/Bond.Author src/Sv.Bond src/Bond.Elements packs/elements)
+          [[ "$source_commit" =~ ^[0-9a-f]{40}$ ]]
+          git cat-file -e "$source_commit^{commit}"
+          git merge-base --is-ancestor "$source_commit" "$BOND_PROVENANCE_TARGET"
+          test -z "$(git status --porcelain -- src/Bond.Core src/Bond.Author src/Sv.Bond src/Bond.Elements packs/elements)"
+          printf '%s\n' "$source_commit" | cmp -s - "$stamp"
+          test "$(git diff --name-only HEAD)" = "$stamp"
+          test "$(git status --porcelain --untracked-files=all)" = " M $stamp"
+          git diff --check
+          test "$(git hash-object "$canonical")" = e55e144be330d4a15cc2885aeb2c9edba1401cb0
+          test "$(git hash-object "$mirror")" = e55e144be330d4a15cc2885aeb2c9edba1401cb0
+          test "$(git hash-object "$sums")" = 368c0e0af95353b525a282cd9a53e5359f28c2a9
+          cmp "$canonical" "$mirror"
+          {
+            printf 'actual_source_path_log=%s\nsource_commit_blob=%s\n' "$source_commit" "$(git hash-object "$stamp")"
+            printf 'only_changed_path=%s\n' "$stamp"
+            sha256sum "$canonical" "$mirror" "$sums" "$stamp"
+          } | tee -a "$out/receipt.txt"
+          cp "$stamp" "$out/SOURCE_COMMIT"
+          cp "$sums" "$out/SHA256SUMS"
+          cp "$canonical" "$out/RuleWords.source.cs"
+          cp "$mirror" "$out/RuleWords.mirror.cs"
+          git diff HEAD -- "$stamp" > "$out/SOURCE_COMMIT.patch"
+          git status --porcelain --untracked-files=all > "$out/status.txt"
+          (cd "$out"; sha256sum SOURCE_COMMIT SHA256SUMS RuleWords.source.cs RuleWords.mirror.cs SOURCE_COMMIT.patch status.txt receipt.txt before-check.log sync.log check.log > ARTIFACT-SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: success()
+        with:
+          name: bond155-full-history-source-stamp-${{ github.run_id }}
+          path: ${{ runner.temp }}/bond155-source-stamp
+          if-no-files-found: error
+          retention-days: 7
