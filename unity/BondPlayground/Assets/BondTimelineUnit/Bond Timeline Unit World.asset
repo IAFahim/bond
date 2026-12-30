@@ -34,6 +34,8 @@ MonoBehaviour:
   StartPaused: 0
   HistoryFrames: 64
   RewindButtonFrames: 30
+  PhysicsStage: {fileID: 0}
+  ArmedRulesFile: ../../packs/lego/rules.bond.json
   Issuer: 0
   ConfidenceBp: 10000
-  StarterRule: When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.
+  StarterRule: WHEN event LowHealth starts THEN play_tl Retreat

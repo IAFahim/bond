@@ -54,76 +54,11 @@ namespace Bond.Unity.Sv.Tl.Tests.PlayMode
                    string.Join("\n", session.Driver.Trace.TakeLast(20).Select(line => line.Frame + " " + line.Text));
         }
 
-        const string SeedPath = "Assets/BondTimelineUnit/Bond Timeline Unit World.asset";
-        const string OldSeed = "When HitButton is pressed, if Health is below 50% of MaxHealth, then play_tl Retreat.";
         const string NewSeed = "WHEN event LowHealth starts THEN play_tl Retreat";
-
-        static string SeedSha256(byte[] bytes)
-        {
-            using var sha = System.Security.Cryptography.SHA256.Create();
-            return System.BitConverter.ToString(sha.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
-        }
-
-        static void RequireGeneratedDefault()
-        {
-            var source = UnityEditor.AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(SeedPath);
-            Assert.That(source, Is.Not.Null, "The tracked sample settings must be present");
-            if (source.StarterRule == NewSeed) return;
-            Assert.That(source.StarterRule, Is.EqualTo(OldSeed), "Never change a customized sample; use the clean tracked fixture");
-            string project = System.IO.Directory.GetParent(Application.dataPath).FullName;
-            string repo = System.IO.Directory.GetParent(System.IO.Directory.GetParent(project).FullName).FullName;
-            string destination = System.Environment.GetEnvironmentVariable("BOND_REPORTS");
-            Assert.That(string.IsNullOrEmpty(destination), Is.False, "Generate the tracked seed in the licensed isolated report fixture only");
-            string reports = System.IO.Path.GetFullPath(System.IO.Path.Combine(repo, destination));
-            string reportRoot = System.IO.Path.GetFullPath(System.IO.Path.Combine(repo, "artifacts", "bond-ci")) + System.IO.Path.DirectorySeparatorChar;
-            var comparison = Application.platform == RuntimePlatform.WindowsEditor ? System.StringComparison.OrdinalIgnoreCase : System.StringComparison.Ordinal;
-            Assert.That(reports.StartsWith(reportRoot, comparison) && System.IO.Directory.Exists(reports), Is.True, "Reports must be the existing hosted run directory");
-            string artifact = System.IO.Path.Combine(reports, "timeline-unit-lowhealth-seed.generated.asset");
-            Assert.That(System.IO.File.Exists(artifact), Is.False, "Do not overwrite a previous generation receipt");
-            string sourceFile = System.IO.Path.Combine(project, SeedPath);
-            byte[] originalBytes = System.IO.File.ReadAllBytes(sourceFile);
-            Assert.That(SeedSha256(originalBytes), Is.EqualTo("a9b80ca3c2347a2073a0b74e9de17c1c4b7adfae0a80f24870f87c570997a34f"), "Generate from the exact tracked old seed only");
-            string originalState = JsonUtility.ToJson(source);
-            string folderName = "__BondLowHealthSeed_" + System.Guid.NewGuid().ToString("N");
-            string guid = UnityEditor.AssetDatabase.CreateFolder("Assets", folderName);
-            string folder = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-            Assert.That(folder, Is.EqualTo("Assets/" + folderName));
-            string copyPath = folder + "/Bond Timeline Unit World.asset";
-            byte[] generated = null;
-            try
-            {
-                Assert.That(UnityEditor.AssetDatabase.CopyAsset(SeedPath, copyPath), Is.True);
-                var copy = UnityEditor.AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(copyPath);
-                Assert.That(copy, Is.Not.Null);
-                Assert.That(copy.name, Is.EqualTo(source.name));
-                Assert.That(JsonUtility.ToJson(copy), Is.EqualTo(originalState), "The Editor copy retains all existing values");
-                copy.StarterRule = NewSeed;
-                string expected = JsonUtility.ToJson(copy);
-                UnityEditor.EditorUtility.SetDirty(copy);
-                UnityEditor.AssetDatabase.SaveAssetIfDirty(copy);
-                UnityEditor.AssetDatabase.ImportAsset(copyPath, UnityEditor.ImportAssetOptions.ForceUpdate | UnityEditor.ImportAssetOptions.ForceSynchronousImport);
-                var restored = UnityEditor.AssetDatabase.LoadAssetAtPath<BondSvLegoWorldSettings>(copyPath);
-                Assert.That(restored, Is.Not.Null);
-                Assert.That(restored.StarterRule, Is.EqualTo(NewSeed));
-                Assert.That(JsonUtility.ToJson(restored), Is.EqualTo(expected), "The Editor serialized exactly the requested semantic change");
-                generated = System.IO.File.ReadAllBytes(System.IO.Path.Combine(project, copyPath));
-                Assert.That(generated, Is.Not.Empty);
-            }
-            finally
-            {
-                if (!UnityEditor.AssetDatabase.DeleteAsset(folder))
-                    throw new System.InvalidOperationException("Could not clean temporary seed copy: " + folder);
-            }
-            Assert.That(System.IO.File.ReadAllBytes(sourceFile), Is.EqualTo(originalBytes), "Do not change the tracked source during generation");
-            System.IO.File.WriteAllBytes(artifact, generated);
-            System.IO.File.WriteAllText(artifact + ".receipt.txt", "source-sha256=" + SeedSha256(originalBytes) + "\ngenerated-sha256=" + SeedSha256(generated) + "\n");
-            Assert.Fail("Tracked starter is old; Editor-generated candidate saved in hosted artifact. Commit only exact generated bytes and rerun the actual default regression.");
-        }
 
         [UnityTest]
         public IEnumerator DefaultLowHealthRuleStartsRetreatFromSvAndReentersOnce()
         {
-            RequireGeneratedDefault();
             Assert.That(System.IO.File.Exists(ScenePath), Is.True, "Build the tracked Timeline Unit sample in the disposable project");
             var load = EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Additive));
             while (!load.isDone) yield return null;
