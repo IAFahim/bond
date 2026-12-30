@@ -283,6 +283,7 @@ namespace Sv.Bond
             if (targetFrame == start)
                 return true;
 
+            NoteHostChanges();
             long begin = Loop.World.Journal.BeginOf(Loop.World.EpochAtOrBefore(targetFrame));
             if (begin < 0 || begin > targetFrame)
             {

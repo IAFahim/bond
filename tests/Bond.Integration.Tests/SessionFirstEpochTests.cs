@@ -92,6 +92,115 @@ namespace Bond.Integration.Tests
             }
         }
 
+        static byte[] EarlierHitPacket(LiveBondTables live, HostPack pack, out int length)
+        {
+            var sender = BondLoop.Create(Config(), live.Tables);
+            try
+            {
+                using var senderLoop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1 });
+                using var senderSession = new BondSession<HostKernels, NoHostOpHandler>(sender, senderLoop, default, packHash: live.Output.PackHash);
+                int target = senderLoop.Spawn(0);
+                int speaker = senderLoop.Spawn(0);
+                while (sender.NextFrame < 4)
+                    senderSession.Tick();
+                var ctx = BondContext.Empty(4);
+                ctx.Speaker = (uint)speaker;
+                ctx.Target = (uint)target;
+                var hit = new BondCommand { Verb = (ushort)live.VerbIndex("hit"), Who = Who.MyTarget, Presence = Has.Amount, Amount = 10 };
+                Assert.Equal(Verdict.Accepted, sender.Admit(ref hit, ref ctx, 1, 10000, 4).Verdict);
+                var packet = new byte[4096];
+                length = senderSession.ExportFramePacket(4, packet, out int count);
+                Assert.True(length > 0);
+                Assert.Equal(1, count);
+                return packet;
+            }
+            finally
+            {
+                sender.Dispose();
+            }
+        }
+
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        public unsafe void AHostChangeBeforeTheNextTickBlocksRewindWithoutLosingItsState(bool kill, bool latePacket)
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            using var live = LiveTables.Build(plan, BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson()));
+            byte[] packet = EarlierHitPacket(live, pack, out int length);
+            var bond = BondLoop.Create(Config(), live.Tables);
+            try
+            {
+                using var loop = new FrameLoop<HostKernels>(pack, new SvHostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 2 });
+                using var session = new BondSession<HostKernels, NoHostOpHandler>(bond, loop, default, packHash: live.Output.PackHash);
+                int neighbor = loop.Spawn(0);
+                int subject = loop.Spawn(0);
+                while (bond.NextFrame < 6)
+                    session.Tick();
+                Assert.Equal(0L, session.HostChangedAt);
+                Assert.Equal(4L, loop.World.Journal.BeginOf(loop.World.EpochAtOrBefore(4)));
+                ulong earlier = loop.World.Digest();
+
+                int changed = subject;
+                if (kill)
+                    Assert.True(loop.Kill(subject));
+                else
+                    changed = loop.Spawn(0);
+                var state = kill ? global::Sv.SlotState.Dying : global::Sv.SlotState.Live;
+                Assert.Equal(state, loop.World.StateOf(changed));
+                Assert.Equal(global::Sv.SlotState.Live, loop.World.StateOf(neighbor));
+                Assert.Equal(6u, bond.NextFrame);
+                Assert.Equal(6L, loop.World.Frame);
+                loop.Log.Commands(6, out int pendingCommands);
+                Assert.Equal(1, pendingCommands);
+                ulong digest = loop.World.Digest();
+                Assert.NotEqual(earlier, digest);
+                ulong bondHash = bond.StateHash();
+                int used = bond.Input.Used;
+                int neighborHealth = loop.Read(neighbor, (int)Intrinsic.Health);
+
+                Assert.True(session.Rewind(6));
+                Assert.Equal(digest, loop.World.Digest());
+
+                bool accepted = latePacket
+                    ? session.ImportFramePacket(new System.ReadOnlySpan<byte>(packet, 0, length), out _)
+                    : session.Rewind(4);
+                loop.Log.Commands(6, out int pendingAfter);
+                Assert.Equal((false, 6u, 6L, digest, bondHash, state, 1, used, neighborHealth),
+                    (accepted, bond.NextFrame, loop.World.Frame, loop.World.Digest(), bond.StateHash(),
+                        loop.World.StateOf(changed), pendingAfter, bond.Input.Used, loop.Read(neighbor, (int)Intrinsic.Health)));
+                Assert.Equal("the host's own sv spawns and kills, which Bond cannot replay", session.RefusedBy);
+                Assert.Equal(6L, session.HostChangedAt);
+                Assert.Equal(global::Sv.SlotState.Live, loop.World.StateOf(neighbor));
+
+                if (latePacket)
+                    Assert.False(session.ImportFramePacket(new System.ReadOnlySpan<byte>(packet, 0, length), out _));
+                else
+                    Assert.False(session.Rewind(4));
+                loop.Log.Commands(6, out int retriedPending);
+                Assert.Equal((digest, bondHash, state, 1, used),
+                    (loop.World.Digest(), bond.StateHash(), loop.World.StateOf(changed), retriedPending, bond.Input.Used));
+
+                while (bond.NextFrame < 10)
+                    session.Tick();
+                Assert.Equal(!kill, loop.World.StateOf(changed) == global::Sv.SlotState.Live);
+                Assert.Equal(6L, session.HostChangedAt);
+                ulong afterHost = loop.World.Digest();
+                ulong afterBond = bond.StateHash();
+                Assert.True(session.Rewind(8), session.RefusedBy);
+                while (bond.NextFrame < 10)
+                    session.Tick();
+                Assert.Equal(afterHost, loop.World.Digest());
+                Assert.Equal(afterBond, bond.StateHash());
+            }
+            finally
+            {
+                bond.Dispose();
+            }
+        }
+
         [Fact]
         public void ARewindToTheFirstFrameStillWorksWhenTheHostChangedNothingBeforeTheFirstTick()
         {

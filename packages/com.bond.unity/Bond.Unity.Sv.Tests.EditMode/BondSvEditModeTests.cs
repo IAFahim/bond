@@ -68,6 +68,52 @@ namespace Bond.Unity.Sv.Tests
             Assert.That((s.World.Digest(), s.Bond.StateHash(), s.Health(2)), Is.EqualTo((digest, bond, health)));
         }
 
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public unsafe void AHostChangeBetweenEcsUpdatesCannotBeLostByRewind(bool kill, bool replay)
+        {
+            using var rig = new EcsRig();
+            var s = rig.S;
+            rig.Run(6);
+            Assert.That((s.Frame, s.World.Frame, s.Driver.HostChangedAt), Is.EqualTo((6u, 6L, 0L)));
+            int neighbor = s.Units[0].Slot;
+            int changed = s.Units[1].Slot;
+            var core = s.World.Loop.World;
+            ulong previous = s.World.Digest();
+            if (kill)
+                Assert.That(s.World.Kill(changed), Is.True);
+            else
+                changed = s.World.Spawn((int)LegoPackSv.Template.rifleman);
+            var state = kill ? global::Sv.SlotState.Dying : global::Sv.SlotState.Live;
+            Assert.That(core.StateOf(changed), Is.EqualTo(state), "the real host mutation was admitted");
+            Assert.That(core.StateOf(neighbor), Is.EqualTo(global::Sv.SlotState.Live));
+            s.World.Loop.Log.Commands(6, out int pending);
+            Assert.That(pending, Is.EqualTo(1));
+            ulong digest = s.World.Digest(), bond = s.Bond.StateHash();
+            Assert.That(digest, Is.Not.EqualTo(previous));
+            int health = s.Health(0);
+            Assert.That(s.GoBack(0), Is.True);
+            Assert.That(s.World.Digest(), Is.EqualTo(digest));
+
+            bool accepted = replay ? s.RewindAndReplay(2) : s.GoBack(2);
+            s.World.Loop.Log.Commands(6, out int after);
+            Assert.That((accepted, s.Frame, s.World.Frame, s.World.Digest(), s.Bond.StateHash(),
+                core.StateOf(changed), after, s.Health(0)),
+                Is.EqualTo((false, 6u, 6L, digest, bond, state, 1, health)));
+            Assert.That(s.Driver.RefusedBy, Is.EqualTo("the host's own sv spawns and kills, which Bond cannot replay"));
+            Assert.That(s.Driver.HostChangedAt, Is.EqualTo(6L));
+            Assert.That(core.StateOf(neighbor), Is.EqualTo(global::Sv.SlotState.Live));
+
+            rig.Run(4);
+            Assert.That((s.Frame, s.World.Frame, core.StateOf(changed) == global::Sv.SlotState.Live), Is.EqualTo((10u, 10L, !kill)));
+            ulong resumed = s.World.Digest(), replayBond = s.Bond.StateHash();
+            Assert.That(s.RewindAndReplay(2), Is.True, s.Driver.RefusedBy);
+            Assert.That((s.Frame, s.World.Frame, s.World.Digest(), s.Bond.StateHash()),
+                Is.EqualTo((10u, 10L, resumed, replayBond)));
+        }
+
         [Test]
         public void BondDrivesTheLegoSvWorldAroundSvStepSystem()
         {
