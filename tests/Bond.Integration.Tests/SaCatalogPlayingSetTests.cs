@@ -64,6 +64,68 @@ namespace Bond.Integration.Tests
             }
         }
 
+        [Theory]
+        [InlineData(1, false)]
+        [InlineData(1, true)]
+        [InlineData(65, false)]
+        [InlineData(65, true)]
+        [InlineData(1025, false)]
+        [InlineData(1025, true)]
+        public void MirroredTwinsKeepClipPlayingUntilBothClampRowsFinish(int clips, bool mirroredFirst)
+        {
+            var durations = new float[clips];
+            Array.Fill(durations, 1f);
+            var bridge = new SaBridgeState(durations, 1, 8, 8);
+            var edges = new List<Edge>();
+            var row = bridge.StatesOf(0);
+            ref int count = ref bridge.CountRef(0);
+            float speed = mirroredFirst ? -1f : 1f;
+            Playback.Play(row, ref count, new ClipIndex(0), PlayOptions.Default.WithWrap(Wrap.Clamp).WithSpeed(speed));
+            row[0].Phase = 0.5f;
+            row[0].MirrorFlag = mirroredFirst ? 1u : 0u;
+            row[1] = row[0];
+            row[1].MirrorFlag = mirroredFirst ? 0u : 1u;
+            count = 2;
+            bridge.Step(0f, edges);
+            Assert.Equal(EdgeKind.ClipStart, Assert.Single(edges).Kind);
+            bridge.CaptureSnapshot(10);
+
+            row[0].Phase = speed > 0f ? 1f : 0f;
+            edges.Clear();
+            bridge.Step(0f, edges);
+            Assert.Empty(edges);
+            Assert.Equal(2, count);
+            Assert.Equal(0.5f, row[1].Phase);
+            Assert.NotEqual(row[0].MirrorFlag, row[1].MirrorFlag);
+            bridge.CaptureSnapshot(11);
+
+            row[1].Phase = row[0].Phase;
+            bridge.Step(0f, edges);
+            Assert.Equal(EdgeKind.ClipEnd, Assert.Single(edges).Kind);
+            edges.Clear();
+            bridge.Step(0f, edges);
+            Assert.Empty(edges);
+
+            Assert.True(bridge.RestoreSnapshot(11));
+            Assert.Equal(0.5f, row[1].Phase);
+            Assert.Equal(mirroredFirst ? 1u : 0u, row[0].MirrorFlag);
+            Assert.Equal(mirroredFirst ? 0u : 1u, row[1].MirrorFlag);
+            bridge.Step(0f, edges);
+            Assert.Empty(edges);
+            row[0].FadeRate = -8f;
+            bridge.Step(0.125f, edges);
+            Assert.Equal(1, count);
+            Assert.Equal(mirroredFirst ? 0u : 1u, row[0].MirrorFlag);
+            Assert.Empty(edges);
+
+            Assert.True(bridge.RestoreSnapshot(10));
+            Assert.Equal(2, count);
+            Assert.Equal(0.5f, row[0].Phase);
+            Assert.Equal(0.5f, row[1].Phase);
+            bridge.Step(0f, edges);
+            Assert.Empty(edges);
+        }
+
         [Fact]
         public void FullPlayingRowNeedsNoTerminatorToRestoreOrEmitInClipOrder()
         {

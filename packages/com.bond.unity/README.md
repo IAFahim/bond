@@ -287,7 +287,7 @@ What to know:
 
 - Bond decides what the character plays. Every frame the rig shows Bond's clips, so pause, speed, *Rewind* and
   *Back* move the character too, and a replay shows the same pose. The clip the rig was playing when the playground
-  started keeps playing, and the rig gets its own clips back when the playground ends.
+  started keeps playing with its runtime mirror setting, and the rig gets its own clips back when the playground ends.
 - The trace lists the characters it found (`SA characters in the scene: unit 2 (14 clips)`), and `play_motion`
   takes any clip number the largest of them has. A number a character does not have plays nothing and says so in
   the trace, once.

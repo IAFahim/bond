@@ -4,6 +4,7 @@ using NUnit.Framework;
 using SA;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 
 namespace Bond.Unity.Sv.Sa.Tests.EditMode
 {
@@ -39,7 +40,9 @@ namespace Bond.Unity.Sv.Sa.Tests.EditMode
             {
                 ref RigBlob rig = ref rigBuilder.ConstructRoot<RigBlob>();
                 BlobBuilderArray<Bone> bones = rigBuilder.Allocate(ref rig.Bones, 1);
-                bones[0] = new Bone { Parent = -1 };
+                bones[0] = new Bone { Parent = -1, Rest = BonePose.Identity };
+                BlobBuilderArray<BoneMirror> mirror = rigBuilder.Allocate(ref rig.Mirror, 1);
+                mirror[0] = new BoneMirror { Source = 0, Before = quaternion.identity, After = quaternion.identity };
                 skeleton = rigBuilder.CreateBlobAssetReference<RigBlob>(Allocator.Persistent);
             }
             manager.AddComponentData(character, new Rig { Value = skeleton });
@@ -49,6 +52,10 @@ namespace Bond.Unity.Sv.Sa.Tests.EditMode
                 using var clipBuilder = new BlobBuilder(Allocator.Temp);
                 ref Clip clip = ref clipBuilder.ConstructRoot<Clip>();
                 clip.Duration = seconds;
+                clip.FrameCount = 2;
+                BlobBuilderArray<BonePose> samples = clipBuilder.Allocate(ref clip.Samples, 2);
+                samples[0] = new BonePose { Position = new float3(1f, 0f, 0f), Rotation = quaternion.identity, Scale = 1f };
+                samples[1] = new BonePose { Position = new float3(3f, 0f, 0f), Rotation = quaternion.identity, Scale = 1f };
                 clipBlobs.Add(clipBuilder.CreateBlobAssetReference<Clip>(Allocator.Persistent));
             }
             DynamicBuffer<ClipAsset> clipAssets = manager.AddBuffer<ClipAsset>(character);
@@ -148,6 +155,103 @@ namespace Bond.Unity.Sv.Sa.Tests.EditMode
             Assert.That(shown.Length, Is.EqualTo(1));
             Assert.That(shown[0].Clip.Index, Is.EqualTo(0));
             Assert.That(shown[0].Phase, Is.EqualTo(phaseThen));
+        }
+
+        void SeedAndRebind(bool runtimeMirror, bool assetMirror, bool twin = false)
+        {
+            scene.Dispose();
+            scene = null;
+            EntityManager manager = world.EntityManager;
+            var assets = manager.GetBuffer<ClipAsset>(character);
+            ClipAsset asset = assets[0];
+            asset.Mirror = assetMirror;
+            assets[0] = asset;
+            var native = manager.GetBuffer<ClipState>(character);
+            Playback.Play(ref native, Names.ClipAt(assets.AsNativeArray().AsReadOnlySpan(), 0), PlayOptions.Default.WithMirror(runtimeMirror));
+            ClipState seeded = native[0];
+            seeded.Phase = 0.25f;
+            native[0] = seeded;
+            if (twin)
+            {
+                seeded.Mirror = !runtimeMirror;
+                native.Add(seeded);
+            }
+            standIn = (BondSvSaBridge)BondSvSaBridge.Create(UnitSlots, 120);
+            scene = (BondSvSaSceneBridge)BondSvSaSceneBridge.CreateForScene(world, UnitSlots, 120, new List<IBondHostBridge> { standIn }, notes.Add);
+        }
+
+        float SampleX(in ClipState state)
+        {
+            var assets = world.EntityManager.GetBuffer<ClipAsset>(character, true).AsNativeArray().AsReadOnlySpan();
+            return Evaluation.Sample(ref skeleton.Value, assets, state, 0).Position.x;
+        }
+
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void ExistingRuntimeMirrorPreservesAsymmetricSampleThroughRewindAndDisposal(bool runtimeMirror, bool assetMirror)
+        {
+            SeedAndRebind(runtimeMirror, assetMirror);
+            var shown = ClipsTheRigShows();
+            Assert.That(shown.Length, Is.EqualTo(1));
+            Assert.That(shown[0].Mirror, Is.EqualTo(runtimeMirror));
+            Assert.That(scene.ClipsOf(CharacterUnit).StatesOf(0)[0].MirrorFlag, Is.EqualTo(runtimeMirror ? 1u : 0u));
+            float direction = runtimeMirror != assetMirror ? -1f : 1f;
+            Assert.That(SampleX(shown[0]), Is.EqualTo(direction * 1.5f).Within(1e-5f));
+
+            StepFrames(1);
+            uint back = frame;
+            StepFrames(1);
+            shown = ClipsTheRigShows();
+            float phase = shown[0].Phase;
+            float pose = SampleX(shown[0]);
+            Assert.That(pose, Is.EqualTo(direction * (1f + 2f * phase)).Within(1e-5f));
+            StepFrames(5, () => Say(BondPorts.SaPlayClip, 1));
+            Assert.That(ClipsTheRigShows()[0].Mirror, Is.False);
+
+            Assert.That(scene.RestoreSnapshot(back), Is.True);
+            frame = back;
+            StepFrames(1);
+            shown = ClipsTheRigShows();
+            Assert.That(shown[0].Mirror, Is.EqualTo(runtimeMirror));
+            Assert.That(shown[0].Phase, Is.EqualTo(phase));
+            Assert.That(SampleX(shown[0]), Is.EqualTo(pose));
+
+            scene.Dispose();
+            scene = null;
+            shown = world.EntityManager.GetBuffer<ClipState>(character, true);
+            Assert.That(shown.Length, Is.EqualTo(1));
+            Assert.That(shown[0].Mirror, Is.EqualTo(runtimeMirror));
+            Assert.That(shown[0].Phase, Is.EqualTo(0.25f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OppositeMirrorTwinsSurviveBindingFadeCompactionAndRewind(bool mirroredFirst)
+        {
+            SeedAndRebind(mirroredFirst, false, true);
+            var shown = ClipsTheRigShows();
+            Assert.That(shown.Length, Is.EqualTo(2));
+            Assert.That(shown[0].Mirror, Is.EqualTo(mirroredFirst));
+            Assert.That(shown[1].Mirror, Is.EqualTo(!mirroredFirst));
+            scene.CaptureSnapshot(17);
+            var row = scene.ClipsOf(CharacterUnit).StatesOf(0);
+            row[0].FadeRate = -8f;
+            scene.Step(17, 0.125f, edges);
+            shown = ClipsTheRigShows();
+            Assert.That(shown.Length, Is.EqualTo(1));
+            Assert.That(shown[0].Mirror, Is.EqualTo(!mirroredFirst));
+            Assert.That(scene.RestoreSnapshot(17), Is.True);
+            shown = ClipsTheRigShows();
+            Assert.That(shown.Length, Is.EqualTo(2));
+            Assert.That(shown[0].Mirror, Is.EqualTo(mirroredFirst));
+            Assert.That(shown[1].Mirror, Is.EqualTo(!mirroredFirst));
+            Say(BondPorts.SaPlayClip, 0);
+            scene.Step(17, 0f, edges);
+            shown = ClipsTheRigShows();
+            Assert.That(shown.Length, Is.EqualTo(1));
+            Assert.That(shown[0].Mirror, Is.False);
         }
 
         [Test]

@@ -46,6 +46,7 @@ namespace Bond.Integration.Tests
                 Span<ClipState> state = bridge.StatesOf(e);
                 Playback.Play(state, ref bridge.CountRef(e), new ClipIndex(0), PlayOptions.Default);
                 state[^1].Weight = -0f;
+                state[0].MirrorFlag = 1u;
             }
             bridge.Step(0.25f, edges);
             Assert.Equal(last - first + 1, edges.Count);
@@ -53,8 +54,10 @@ namespace Bond.Integration.Tests
             Span<ClipState> middle = bridge.StatesOf(34);
             ref int count = ref bridge.CountRef(34);
             middle[^1].Weight = 0f;
+            middle[0].MirrorFlag = 0u;
             bridge.CaptureSnapshot(1);
             middle[^1].Weight = -0f;
+            middle[0].MirrorFlag = 1u;
             count = 0;
             bridge.CaptureSnapshot(2);
             bridge.Step(0f, null);
@@ -63,12 +66,14 @@ namespace Bond.Integration.Tests
             Assert.True(bridge.RestoreSnapshot(0));
             Assert.Equal(1, count);
             Assert.Equal(0.125f, middle[0].Phase);
+            Assert.Equal(1u, middle[0].MirrorFlag);
             Assert.Equal(int.MinValue, BitConverter.SingleToInt32Bits(middle[^1].Weight));
             edges.Clear();
             bridge.Step(0f, edges);
             Assert.Empty(edges);
             Assert.True(bridge.RestoreSnapshot(1));
             Assert.Equal(0, BitConverter.SingleToInt32Bits(middle[^1].Weight));
+            Assert.Equal(0u, middle[0].MirrorFlag);
             Assert.True(bridge.RestoreSnapshot(2));
             Assert.Equal(0, count);
             Assert.True(bridge.RestoreSnapshot(3));
@@ -99,6 +104,7 @@ namespace Bond.Integration.Tests
                 Playback.Play(row, ref bridge.CountRef(e), new ClipIndex((ushort)(e / 50)), PlayOptions.Default);
                 if (e >= 4 && e < 20) row[0].FadeRate = -8f;
                 if (e > 0 && e % 17 == 0) row[0].Speed = -2f;
+                row[0].MirrorFlag = e % 7 == 0 ? 1u : 0u;
                 reference[e] = row[0];
             }
             bridge.Step(0.25f, edges);
@@ -154,6 +160,7 @@ namespace Bond.Integration.Tests
                 var row = bridge.StatesOf(e);
                 Playback.Play(row, ref bridge.CountRef(e), ClipIndex.At((e % 3) * 64, clips.Length), PlayOptions.Default);
                 row[0].Speed = 0.5f + (e % 31) / 32f;
+                row[0].MirrorFlag = (uint)(e & 1);
                 for (int i = 1; i < row.Length; i++) row[i].Speed = -e - i / 8f;
             });
             var edges = new List<Edge>(entities);
@@ -195,6 +202,7 @@ namespace Bond.Integration.Tests
                 var row = bridge.StatesOf(e);
                 Assert.Equal((e % 3) * 64, row[0].Clip.Value);
                 Assert.Equal(0.5f + (e % 31) / 32f, row[0].Speed);
+                Assert.Equal((uint)(e & 1), row[0].MirrorFlag);
                 for (int i = 1; i < row.Length; i++) Assert.Equal(-e - i / 8f, row[i].Speed);
             }
             edges.Clear();

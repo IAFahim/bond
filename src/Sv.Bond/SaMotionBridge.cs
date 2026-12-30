@@ -302,7 +302,7 @@ namespace Sv.Bond
                     for (int i = 0; i < count; i++)
                     {
                         ClipState state = entityStates[i];
-                        if (IsActive(in state, entityStates, count))
+                        if (IsActive(in state))
                         {
                             int clip = state.Clip.Value;
                             playingScratch[clip >> 6] |= 1UL << (clip & 63);
@@ -341,7 +341,7 @@ namespace Sv.Bond
             int count = 1;
             Playback.Step(result, ref count, Durations, deltaTime);
             if (count != 1) return first;
-            ulong playing = IsActive(in result[0], result, count) ? 1UL << result[0].Clip.Value : 0;
+            ulong playing = IsActive(in result[0]) ? 1UL << result[0].Clip.Value : 0;
             for (; first < end && counts[first] == 1 && previousPlaying[first] == playing; first++)
             {
                 var clip = states.AsSpan(first * stride, 1);
@@ -382,7 +382,7 @@ namespace Sv.Bond
                         for (int i = 0; i < n; i++)
                         {
                             ref ClipState st = ref stateArr[rowBase + i];
-                            if (IsActive(in st, entityStates, n))
+                            if (IsActive(in st))
                                 current |= 1UL << st.Clip.Value;
                         }
                     }
@@ -420,7 +420,7 @@ namespace Sv.Bond
                     Span<ClipState> row = Row(entity);
                     Playback.Step(row, ref count, Durations, deltaTime);
                     for (int i = 0; i < count; i++)
-                        if (IsActive(in row[i], row, count))
+                        if (IsActive(in row[i]))
                             live = InsertClipCode(scratch, live, (ushort)(row[i].Clip.Value + 1));
                 }
 
@@ -436,10 +436,9 @@ namespace Sv.Bond
             }
         }
 
-        static bool IsActive(in ClipState state, ReadOnlySpan<ClipState> row, int count)
-            => !state.Clip.IsNone && state.FadeRate >= 0f && (count == 1
-                ? state.Wrap != Wrap.Clamp || !(state.Speed >= 0f ? state.Phase >= 1f : state.Phase <= 0f)
-                : !Playback.HasFinished(row, count, state.Layer, state.Clip));
+        static bool IsActive(in ClipState state)
+            => !state.Clip.IsNone && state.FadeRate >= 0f
+                && (state.Wrap != Wrap.Clamp || !(state.Speed >= 0f ? state.Phase >= 1f : state.Phase <= 0f));
 
         static int InsertClipCode(Span<ushort> codes, int count, ushort code)
         {
