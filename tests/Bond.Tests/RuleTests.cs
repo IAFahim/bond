@@ -514,6 +514,97 @@ namespace Bond.Tests
             T.Equal(TextError.Expected, RuleWords.Parse("When Hit is pressed, Xyz.", ref names, out _).Error, "then is needed");
             T.Equal(TextError.Trailing, RuleWords.Parse("When Hit is pressed, then Xyz. And more", ref names, out _).Error, "words after the end");
             T.Equal(TextError.BadName, RuleWords.Parse("When \"Hit is pressed, then Xyz.", ref names, out _).Error, "an open quote");
+            QuotedPunctuation();
+        }
+
+        struct PunctuationNames : IRuleNames
+        {
+            public const uint First = 256;
+            public static readonly string[] Clips = { ",", ".", "Retreat", "Shield Space", "a,b", "a.b", "AND", "12", "名前,章" };
+            ToyNames pack;
+
+            public int NameOf(NameKind kind, uint id, Span<byte> destination)
+            {
+                if (kind != NameKind.Clip || id < First || id - First >= (uint)Clips.Length)
+                    return pack.NameOf(kind, id, destination);
+                string name = Clips[id - First];
+                int length = Encoding.UTF8.GetByteCount(name);
+                return length <= destination.Length ? Encoding.UTF8.GetBytes(name.AsSpan(), destination) : -1;
+            }
+
+            public bool Find(NameKind kind, ReadOnlySpan<byte> name, out uint id)
+            {
+                if (kind == NameKind.Clip)
+                {
+                    Span<byte> candidate = stackalloc byte[64];
+                    for (uint i = 0; i < (uint)Clips.Length; i++)
+                    {
+                        int length = NameOf(kind, First + i, candidate);
+                        if (length == name.Length && name.SequenceEqual(candidate.Slice(0, length)))
+                        {
+                            id = First + i;
+                            return true;
+                        }
+                    }
+                }
+                return pack.Find(kind, name, out id);
+            }
+
+            public bool TakesClip(uint verb) => pack.TakesClip(verb);
+        }
+
+        static void QuotedPunctuation()
+        {
+            PunctuationNames names = default;
+            for (int i = 0; i < PunctuationNames.Clips.Length; i++)
+            {
+                string quoted = "\"" + PunctuationNames.Clips[i] + "\"";
+                foreach (var (text, trigger, effect) in new[]
+                {
+                    ("WHEN clip " + quoted + " starts THEN Heal 5", true, false),
+                    ("WHEN input Hit THEN Aura " + quoted, false, true),
+                    ("WHEN input Hit THEN Aura " + quoted + " for 9 frames to other", false, true),
+                    ("WHEN input Hit THEN Aura " + quoted + " with 7", false, true),
+                    ("WHEN clip " + quoted + " ends THEN Aura " + quoted, true, true),
+                    ("WHEN input Hit THEN Aura " + quoted + " AND Heal 5 ONCE", false, true),
+                    ("WHEN clip " + quoted + " starts THEN Aura " + quoted + " HELD", true, true),
+                })
+                {
+                    var exact = RuleText.Parse(Encoding.UTF8.GetBytes(text), ref names, out ReactorDef wanted);
+                    T.Check(exact.Ok, "exact input: " + text);
+                    T.Check((!trigger || wanted.EdgeId == PunctuationNames.First + i) &&
+                        (!effect || wanted.E0.Amount == PunctuationNames.First + i), "exact named binding: " + text);
+                    var wrote = RuleWords.Write(ref wanted, ref names, out string words);
+                    T.Check(wrote.Ok && words != null && words.EndsWith("."), "write words: " + text);
+                    if (!wrote.Ok || words == null) continue;
+                    foreach (string sentence in new[] { words, words.Substring(0, words.Length - 1) })
+                    {
+                        var converted = RuleWords.ToExact(sentence, out string canonical);
+                        T.Check(converted.Ok, "quoted name to exact: " + sentence);
+                        T.Check(converted.Ok && RuleText.Parse(Encoding.UTF8.GetBytes(canonical), ref names, out ReactorDef viaExact).Ok &&
+                            RuleForm.Same(ref wanted, ref viaExact), "exact definition preserved: " + sentence);
+                        var parsed = RuleWords.Parse(sentence, ref names, out ReactorDef actual);
+                        T.Check(parsed.Ok && RuleForm.Same(ref wanted, ref actual),
+                            "words definition preserved: " + sentence + " " + parsed.Error + " edge " + actual.EdgeId + " amount " + actual.E0.Amount);
+                    }
+                }
+            }
+
+            var absent = RuleWords.Parse("When Hit is pressed, then Aura.", ref names, out ReactorDef noClip);
+            T.Check(absent.Ok && noClip.E0.Amount == 0, "an actual missing clip argument remains missing");
+            foreach (var (sentence, pass) in new[]
+            {
+                ("When Hit is pressed, then Heal 5.", true),
+                ("When Hit is pressed then Heal 5", true),
+                ("When Hit is pressed \",\" then Heal 5.", false),
+                ("When Hit is pressed, then Heal 5 \".\"", false),
+                ("When the Retreat clip starts, then Aura, only once, until the trigger ends.", true),
+                ("When the Retreat clip starts, then Aura, only once \",\" until the trigger ends.", false),
+            })
+            {
+                T.Equal(pass, RuleWords.ToExact(sentence, out _).Ok, "structural punctuation: " + sentence);
+                T.Equal(pass, RuleWords.Parse(sentence, ref names, out _).Ok, "structural parse: " + sentence);
+            }
         }
 
         struct MaxReadBackNames : IRuleNames

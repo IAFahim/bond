@@ -221,12 +221,12 @@ namespace Bond.Author
             }
 
             bool Word(string keyword) { if (Is(t, i, keyword, exactCase: false)) { i++; return true; } return false; }
-            void Comma() { if (i < t.Count && t[i].Text == ",") i++; }
+            void Comma() { Word(","); }
             bool TakeName(out Token name)
             {
                 name = default;
-                if (i >= t.Count || t[i].Text == "," || t[i].Text == ".") return false;
-                if (!t[i].Quoted && (IsNumber(t[i]) || IsKeyword(t[i].Text))) return false;
+                if (i >= t.Count) return false;
+                if (!t[i].Quoted && (t[i].Text == "," || t[i].Text == "." || IsNumber(t[i]) || IsKeyword(t[i].Text))) return false;
                 name = t[i++];
                 return true;
             }
@@ -373,7 +373,7 @@ namespace Bond.Author
             {
                 if (!Word("once")) { Fail(TextError.Expected, i); return r; }
                 w.Key("ONCE", t[i - 1].Start);
-                if (i < t.Count && t[i].Text == "," && Is(t, i + 1, "until", exactCase: false)) i++;
+                if (Is(t, i, ",", exactCase: false) && Is(t, i + 1, "until", exactCase: false)) i++;
             }
             if (Word("until"))
             {
@@ -381,7 +381,7 @@ namespace Bond.Author
                 if (!Word("the") || !Word("trigger") || !Word("ends")) { Fail(TextError.Expected, i); return r; }
                 w.Key("HELD", at);
             }
-            if (i < t.Count && t[i].Text == ".") i++;
+            Word(".");
             if (i != t.Count) { Fail(TextError.Trailing, i); return r; }
             exact = w.Sb.ToString();
             return r;
