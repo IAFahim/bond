@@ -314,7 +314,13 @@ namespace Bond.Unity.SvLego
 
         public BondSvRuleCheck CheckRule(string text)
         {
+            Names.ClearAmbiguity();
             BondSvRuleCheck check = BondSvRules.Check(Bond, ref Tables.Tables, ref Names, text, LaneRange);
+            if (!check.Ok && check.Error == TextError.UnknownName && Names.AmbiguousClipName != null)
+            {
+                check.Summary = "Ambiguous clip name '" + Names.AmbiguousClipName + "': a scene timeline and an SA motion have this name. Rename the timeline to use it in a rule by name.";
+                return check;
+            }
             string problem = scene != null && check.Definition.EffectCount != 0 ? ClipProblem(ref check.Definition) : null;
             if (problem == null) return check;
             check.Ok = false;

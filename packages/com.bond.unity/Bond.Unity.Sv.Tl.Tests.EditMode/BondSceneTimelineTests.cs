@@ -212,6 +212,45 @@ namespace Bond.Unity.Sv.Tl.Tests.EditMode
             Assert.That(tick.GetSingleton<TimelineKindTick>().DroppedStarts, Is.Zero);
         }
 
+        [Test]
+        public void AmbiguousMotionNameIsRefusedButTheSelectedTimelineStillPlays()
+        {
+            BondSvLegoWorldSettings settings = Settings();
+            using var stage = new Stage(Actor("Beast", settings, Beast, Move("motion_1", Far), Move("Retreat", 1f)));
+            stage.Register();
+            using var s = new BondSvLegoSession(settings, stage.World);
+            Entity beast = EntityOf(s, Beast);
+            int timelineId = BondSceneClips.FirstId + s.SceneClips.ToList().IndexOf("motion_1");
+            Assert.That(s.SceneClips, Does.Contain("motion_1"));
+            string[] ambiguous =
+            {
+                "WHEN clip motion_1 starts THEN boost_power 20 for 60 frames",
+                "When the motion_1 clip ends, then boost_power 20 for 60 frames.",
+                "WHEN input HitButton THEN play_tl motion_1",
+            };
+            foreach (string rule in ambiguous)
+            {
+                var check = s.CheckRule(rule);
+                Assert.That(check.Ok, Is.False, rule);
+                Assert.That(check.Summary, Does.Contain("Ambiguous clip name 'motion_1'").And.Contain("Rename the timeline"), rule);
+                Assert.That(s.ArmRule(rule).Verdict, Is.EqualTo(Verdict.Rejected), rule);
+            }
+            // A previous failure must not turn another name or a valid rule into an ambiguity.
+            var unknown = s.CheckRule("WHEN input HitButton THEN play_tl NoSuchTimeline");
+            Assert.That(unknown.Ok, Is.False);
+            Assert.That(unknown.Summary, Does.Not.Contain("Ambiguous"));
+            Assert.That(s.CheckRule("WHEN input HitButton THEN play_tl Retreat").Ok, Is.True);
+            string numeric = "WHEN input HitButton THEN play_tl " + timelineId;
+            var selected = s.CheckRule(numeric);
+            Assert.That(selected.Ok, Is.True, selected.Summary);
+            Assert.That(selected.Exact, Is.EqualTo(numeric));
+
+            s.Step();
+            Assert.That(s.Say("play_tl", Beast, timelineId, 0, BondSvLegoSession.Designer, 10000).Verdict, Is.EqualTo(Verdict.Accepted));
+            for (int i = 0; i < 20; i++) s.Step();
+            Assert.That(Z(stage, beast), Is.EqualTo(Far).Within(0.3f));
+        }
+
         TimelineAsset Cheer(string verbName, int amount, int frames)
         {
             Assert.That(default(GeneratedRuleNames).Find(NameKind.Verb, Encoding.UTF8.GetBytes(verbName), out uint verb), Is.True, verbName);

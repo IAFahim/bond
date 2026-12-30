@@ -11,11 +11,13 @@ namespace Bond.Unity.SvLego
     {
         GeneratedRuleNames pack;
         readonly IReadOnlyList<string> clips;
+        internal string AmbiguousClipName { get; private set; }
 
         public BondSceneRuleNames(IReadOnlyList<string> clips)
         {
             pack = default;
             this.clips = clips;
+            AmbiguousClipName = null;
         }
 
         public readonly IReadOnlyList<string> SceneClips => clips ?? Array.Empty<string>();
@@ -24,30 +26,53 @@ namespace Bond.Unity.SvLego
 
         public static string MotionName(ushort clip) => MotionPrefix + clip.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
+        internal void ClearAmbiguity() => AmbiguousClipName = null;
+
+        int SceneIndexOf(string name)
+        {
+            if (clips != null)
+                for (int i = 0; i < clips.Count; i++)
+                    if (clips[i] == name) return i;
+            return -1;
+        }
+
         public int NameOf(NameKind kind, uint id, Span<byte> destination)
         {
             string name = null;
-            if (kind == NameKind.Clip && BondPorts.IsSaClipEdge(id)) name = MotionName((ushort)(id - BondPorts.SaClipEdgeFirst));
+            if (kind == NameKind.Clip && BondPorts.IsSaClipEdge(id))
+            {
+                name = MotionName((ushort)(id - BondPorts.SaClipEdgeFirst));
+                if (SceneIndexOf(name) >= 0) return -1;
+            }
             int index = kind == NameKind.Clip ? BondSceneClips.IndexOf(id, SceneClips.Count) : -1;
-            if (index >= 0) name = clips[index];
+            if (index >= 0)
+            {
+                name = clips[index];
+                if (name != null && TryMotion(name, out _)) return -1;
+            }
             if (name == null) return pack.NameOf(kind, id, destination);
             return Encoding.UTF8.GetByteCount(name) > destination.Length ? -1 : Encoding.UTF8.GetBytes(name, destination);
         }
 
         public bool Find(NameKind kind, ReadOnlySpan<byte> name, out uint id)
         {
-            if (kind == NameKind.Clip && clips != null)
+            ClearAmbiguity();
+            if (kind != NameKind.Clip) return pack.Find(kind, name, out id);
+            string said = Encoding.UTF8.GetString(name);
+            int index = SceneIndexOf(said);
+            if (index >= 0)
             {
-                string said = Encoding.UTF8.GetString(name);
-                for (int i = 0; i < clips.Count; i++)
-                    if (clips[i] == said)
-                    {
-                        id = (uint)(BondSceneClips.FirstId + i);
-                        return true;
-                    }
+                if (TryMotion(said, out _))
+                {
+                    AmbiguousClipName = said;
+                    id = 0;
+                    return false;
+                }
+                id = (uint)(BondSceneClips.FirstId + index);
+                return true;
             }
             if (pack.Find(kind, name, out id)) return true;
-            return kind == NameKind.Clip && TryMotion(Encoding.UTF8.GetString(name), out id);
+            return TryMotion(said, out id);
         }
 
         static bool TryMotion(string said, out uint id)
