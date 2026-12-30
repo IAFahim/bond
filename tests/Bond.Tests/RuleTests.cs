@@ -658,6 +658,115 @@ namespace Bond.Tests
             T.Equal(0, invalid.Position, "empty definition starts at zero");
             T.Check(missing == null, "no words on failure");
             T.Equal(0L, allocated, "the malformed read-back allocates nothing");
+            NamedClipReadBackBounds();
+        }
+
+        readonly struct ClipReadBackNames : IRuleNames
+        {
+            readonly int length;
+            readonly bool backslash;
+
+            public ClipReadBackNames(int length, bool backslash)
+            {
+                this.length = length;
+                this.backslash = backslash;
+            }
+
+            public string Label(NameKind kind, uint id)
+            {
+                string prefix = $"Visuel é {kind} {id} " + (backslash ? "\\" : "");
+                return prefix + new string('x', length - Encoding.UTF8.GetByteCount(prefix));
+            }
+
+            public int NameOf(NameKind kind, uint id, Span<byte> destination)
+            {
+                if (id >= 16 || destination.Length < length) return -1;
+                return Encoding.UTF8.GetBytes(Label(kind, id).AsSpan(), destination);
+            }
+
+            public bool Find(NameKind kind, ReadOnlySpan<byte> name, out uint id)
+            {
+                for (uint i = 0; i < 16; i++)
+                {
+                    if (name.SequenceEqual(Encoding.UTF8.GetBytes(Label(kind, i)))) { id = i; return true; }
+                }
+                id = 0;
+                return false;
+            }
+
+            public bool TakesClip(uint verb) { return verb >= 1 && verb <= 4; }
+        }
+
+        static string QuotedClipReadBackName(ClipReadBackNames names, NameKind kind, uint id) =>
+            "\"" + names.Label(kind, id) + "\"";
+
+        static string NamedClipReadBackText(ClipReadBackNames names, int clipEffects, bool fullSyntax)
+        {
+            var text = new StringBuilder();
+            if (fullSyntax)
+                text.Append("WHEN trigger ").Append(QuotedClipReadBackName(names, NameKind.Trigger, 1))
+                    .Append(" entered ON holders of ").Append(QuotedClipReadBackName(names, NameKind.Lane, 9));
+            else
+                text.Append("WHEN clip ").Append(QuotedClipReadBackName(names, NameKind.Clip, 1))
+                    .Append(" starts ON template ").Append(QuotedClipReadBackName(names, NameKind.Template, 2));
+            for (uint i = 0; i < 4; i++)
+            {
+                text.Append(i == 0 ? " IF " : " AND ").Append(QuotedClipReadBackName(names, NameKind.Lane, i + 1)).Append(" <= ");
+                if (fullSyntax) text.Append("-2147483647/2147483646"); else text.Append(13 + i).Append("/7");
+                text.Append(" of ").Append(QuotedClipReadBackName(names, NameKind.Lane, i + 5));
+            }
+            for (uint i = 0; i < 4; i++)
+            {
+                bool clip = i < clipEffects;
+                text.Append(i == 0 ? " THEN " : " AND ")
+                    .Append(QuotedClipReadBackName(names, NameKind.Verb, clip ? i + 1 : i + 5)).Append(' ');
+                if (clip) text.Append(QuotedClipReadBackName(names, NameKind.Clip, i + 5)); else text.Append(25 + i);
+                if (fullSyntax) text.Append(" for 2147483647 frames to other with 4294967295");
+            }
+            if (fullSyntax) text.Append(" ONCE HELD");
+            return text.ToString();
+        }
+
+        static void NamedClipReadBackBounds()
+        {
+            foreach (var (labelBytes, clipEffects, backslash, fullSyntax) in new[]
+            {
+                (64, 4, false, false), (200, 4, false, false),
+                (255, 0, false, false), (255, 1, false, false),
+                (255, 2, false, false), (255, 4, false, false),
+                (255, 4, true, false), (255, 4, true, true),
+            })
+            {
+                ClipReadBackNames names = new ClipReadBackNames(labelBytes, backslash);
+                string label = $"named clips: {labelBytes}B, clips={clipEffects}, backslash={backslash}, full syntax={fullSyntax}";
+                var parsed = RuleText.Parse(Encoding.UTF8.GetBytes(NamedClipReadBackText(names, clipEffects, fullSyntax)), ref names, out ReactorDef wanted);
+                T.Check(parsed.Ok && wanted.CondCount == 4 && wanted.EffectCount == 4, label + " exact rule parses");
+                if (!parsed.Ok) continue;
+                Span<byte> exact = new byte[5120];
+                var wrote = RuleText.Write(ref wanted, exact, ref names);
+                T.Check(wrote.Ok, label + " exact text fits the proven bound");
+                if (!wrote.Ok) continue;
+                if (labelBytes == 255 && clipEffects >= 2) T.Check(wrote.Position > 4096, label + " crosses the old bound");
+                if (fullSyntax) T.Check(wrote.Position > 4900, label + " nearly full syntax");
+                var exactParsed = RuleText.Parse(exact.Slice(0, wrote.Position), ref names, out ReactorDef viaExact);
+                T.Check(exactParsed.Ok && RuleForm.Same(ref wanted, ref viaExact), label + " exact roundtrip");
+                var fromExact = RuleWords.FromExact(Encoding.UTF8.GetString(exact.Slice(0, wrote.Position)));
+                T.Check(fromExact != null, label + " exact-to-words");
+                if (fromExact != null)
+                {
+                    var wordsParsed = RuleWords.Parse(fromExact, ref names, out ReactorDef viaWords);
+                    T.Check(wordsParsed.Ok && RuleForm.Same(ref wanted, ref viaWords), label + " preconverted words roundtrip");
+                    if (backslash) T.Check(fromExact.IndexOf('\\') >= 0, label + " backslash is a literal quoted name byte");
+                }
+                var display = RuleWords.Write(ref wanted, ref names, out string words);
+                T.Check(display.Ok && words != null && words == fromExact, label + " read-back emits words");
+                T.Equal(wrote.Position, display.Position, label + " same exact UTF-8 position");
+                if (words != null)
+                {
+                    var actual = RuleWords.Parse(words, ref names, out ReactorDef back);
+                    T.Check(actual.Ok && RuleForm.Same(ref wanted, ref back), label + " generated words roundtrip");
+                }
+            }
         }
 
         static string FromText(string exact)
