@@ -7,6 +7,7 @@ namespace Bond.Author
     public static class RuleWords
     {
         const int MaxKeywordLength = 7;
+        const int MaxExactReadBackBytes = 5120;
 
         static bool IsKeyword(string word)
         {
@@ -28,7 +29,7 @@ namespace Bond.Author
             where TNames : struct, IRuleNames
         {
             words = null;
-            Span<byte> buffer = stackalloc byte[4096];
+            Span<byte> buffer = stackalloc byte[MaxExactReadBackBytes];
             TextResult w = RuleText.Write(ref d, buffer, ref names);
             if (!w.Ok) return w;
             words = FromExact(Encoding.UTF8.GetString(buffer.Slice(0, w.Position)));

@@ -198,6 +198,22 @@ namespace Bond.Gen
         public bool Find(NameKind kind, ReadOnlySpan<byte> name, out uint id)
         {
             string s = Encoding.UTF8.GetString(name);
+            if (FindPrimary(kind, s, out id)) return true;
+            if (s.Length == 0) return false;
+
+            string target = null;
+            foreach (var alias in cfg.Aliases)
+            {
+                if (alias.Kind != kind || !string.Equals(alias.Spoken, s, StringComparison.Ordinal)) continue;
+                if (target != null || string.IsNullOrEmpty(alias.Target)) return false;
+                target = alias.Target;
+            }
+
+            return target != null && FindPrimary(kind, target, out id);
+        }
+
+        bool FindPrimary(NameKind kind, string s, out uint id)
+        {
             id = 0u;
             switch (kind)
             {
