@@ -66,8 +66,9 @@ from unity_versions import check_source_version
 package = Path(sys.argv[2])
 manifest = json.loads((package / "package.json").read_text(encoding="utf-8-sig"))
 check_source_version("com.needle.inference", manifest["version"])
-assembly = package / "Runtime/Inference/Needle.Inference.asmdef"
-if manifest["name"] != "com.needle.inference" or not assembly.is_file() or json.loads(assembly.read_text())["name"] != "Needle.Inference":
+layouts = ("Runtime/Inference", "Needle.Inference")
+assemblies = [path for path in (package / layout / "Needle.Inference.asmdef" for layout in layouts) if path.is_file()]
+if manifest["name"] != "com.needle.inference" or len(assemblies) != 1 or json.loads(assemblies[0].read_text(encoding="utf-8-sig"))["name"] != "Needle.Inference":
     sys.exit(f"needle-unity: missing Needle.Inference source assembly in {package}")
 PYTHON
 
