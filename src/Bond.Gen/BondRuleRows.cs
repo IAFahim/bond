@@ -39,9 +39,9 @@ namespace Bond.Gen
                 foreach (JsonElement row in rules.EnumerateArray())
                 {
                     var loaded = new Loaded { Index = index++ };
-                    if (row.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String) loaded.Name = n.GetString();
                     try
                     {
+                        if (row.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String) loaded.Name = n.GetString();
                         loaded.Reason = Build(row, ref names, ref tables, out loaded.Rule, out loaded.Error);
                     }
                     catch (Exception e) when (e is InvalidOperationException || e is FormatException || e is ArgumentException || e is KeyNotFoundException)
