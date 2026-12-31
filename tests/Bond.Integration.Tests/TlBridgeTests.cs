@@ -61,6 +61,91 @@ namespace Bond.Integration.Tests
         }
 
         [Fact]
+        public void LowHealthEntryPlaysOnlyTheAffectedUnitsNamedReactionAndReplays()
+        {
+            var (plan, pack) = TestArenaHelper.LoadLegoPack();
+            var cfg = BondPackConfig.Parse(TestArenaHelper.BuildLegoSpeakJson().Replace("\"IntroClip\"", "\"Retreat\""));
+            using var tables = LiveTables.Build(plan, cfg);
+            var names = new PackRuleNames(plan.Schema, cfg, tables.Output.VerbIndexByName);
+            using var loop = new FrameLoop<HostKernels>(pack, new HostOptions { EntityCapacity = 64, Workers = 1, FramesPerEpoch = 1 });
+            byte[] tlb = TestArenaHelper.BuildMinimalTlb(12, loop: false);
+            using var world = new TimelineWorld(LibraryAssembler.Assemble(new[] { new LibraryPart { Name = "Retreat", Tlb = tlb } }, 60u, LibrarySettings.Default));
+            using var players = new PlaybackTable(64, 4);
+            using var tl = new TlBridgeState(world, players);
+            BondConfig config = BondConfig.Default;
+            config.InputDelay = 0;
+            var bond = BondLoop.Create(config, tables.Tables);
+            try
+            {
+                using var driver = new BondDriver<HostKernels, NoHostOpHandler>(bond, loop);
+                driver.AddBridge(new TlHostBridge(tl));
+                int unit = loop.Spawn(0), other = loop.Spawn(0);
+                Assert.True(loop.World.Write(unit, (ushort)Intrinsic.Shield, 20));
+                BondContext ctx = BondContext.Empty(0);
+                ctx.Speaker = (uint)other;
+                ctx.Target = (uint)unit;
+                TextResult parsed = RuleText.Parse(Encoding.UTF8.GetBytes("WHEN event LowHealth starts THEN play_tl Retreat"), ref names, out ReactorDef def);
+                Assert.True(parsed.Ok, parsed.Error + " at " + parsed.Position);
+                int id = bond.DefineReactor(ref def);
+                Assert.True(id >= 0);
+                var arm = new BondCommand { Verb = (ushort)tables.VerbIndex("arm_reactor"), Who = Who.None, Presence = Has.Arg0, Arg0 = (uint)id };
+                Assert.Equal(Verdict.Accepted, bond.Admit(ref arm, ref ctx, 0, 10000, 0).Verdict);
+                int starts = 0;
+                void Tick(int frames)
+                {
+                    for (int i = 0; i < frames; i++)
+                    {
+                        driver.Tick();
+                        foreach (Edge e in driver.ObservedEdges)
+                            if (e.Kind == EdgeKind.ClipStart)
+                            {
+                                Assert.Equal((uint)unit, e.Slot);
+                                Assert.Equal((ushort)1, e.Id);
+                                starts++;
+                            }
+                    }
+                }
+                void Say(string verb, int amount, int frames = 3)
+                {
+                    var cmd = new BondCommand { Verb = (ushort)tables.VerbIndex(verb), Who = Who.MyTarget, Amount = amount, Presence = Has.Amount };
+                    Assert.Equal(Verdict.Accepted, bond.Admit(ref cmd, ref ctx, 0, 10000, (uint)loop.Frame).Verdict);
+                    Tick(frames);
+                }
+                int Health() => loop.Read(unit, (int)Intrinsic.Health);
+                bool Low() => loop.Level(unit, (ushort)Event.LowHealth);
+                Tick(2);
+                Say("hit", 10);
+                Assert.Equal(100, Health()); Assert.Equal(0, starts); // shield absorbed it
+                Say("hit", 80);
+                Assert.Equal(30, Health()); Assert.False(Low()); Assert.Equal(0, starts); // strict entry
+                Say("hit", 1);
+                Assert.Equal(29, Health()); Assert.True(Low()); Assert.Equal(1, starts);
+                long fires = bond.Stats.Fires;
+                Say("hit", 9, 20);
+                Assert.Equal(20, Health()); Assert.True(Low()); Assert.Equal(1, starts); Assert.Equal(fires, bond.Stats.Fires);
+                AssertPlaying(players, unit); // first reaction already ended
+                Say("heal", 19);
+                Assert.Equal(39, Health()); Assert.True(Low()); Assert.Equal(1, starts);
+                Say("heal", 1);
+                Assert.Equal(40, Health()); Assert.False(Low()); Assert.Equal(1, starts);
+                uint before = (uint)loop.Frame;
+                Say("hit", 11);
+                Assert.Equal(29, Health()); Assert.True(Low()); Assert.Equal(2, starts);
+                Assert.Equal(100, loop.Read(other, (int)Intrinsic.Health));
+                AssertPlaying(players, other);
+                uint end = (uint)loop.Frame;
+                ulong digest = loop.LastDigest;
+                string playback = Playbacks(tl);
+                Assert.True(driver.TryGoBack(before, out uint back), driver.RefusedBy);
+                Assert.Equal(before, back); Assert.Equal(40, Health()); Assert.False(Low());
+                starts = 0;
+                Tick((int)(end - before));
+                Assert.Equal(1, starts); Assert.Equal(digest, loop.LastDigest); Assert.Equal(playback, Playbacks(tl));
+            }
+            finally { bond.Dispose(); }
+        }
+
+        [Fact]
         public void GrantCloseStopsOnlyItsInstanceAndRewindRestoresBothKeys()
         {
             var (plan, pack) = TestArenaHelper.LoadLegoPack();

@@ -89,7 +89,7 @@ namespace Bond.Gen
                 }
                 else if (Str(who, "template") is string template)
                 {
-                    if (!Find(ref names, NameKind.Template, template, out ushort t, out error)) return RuleReason.BadClass;
+                    if (!FindId(ref names, NameKind.Template, template, uint.MaxValue, out uint t, out error)) return RuleReason.BadClass;
                     why = draft.For(ClassKind.Template, t);
                 }
                 else if (Str(who, "holders") is string holds)
@@ -313,14 +313,23 @@ namespace Bond.Gen
             where TNames : struct, IRuleNames
         {
             id = 0;
+            if (!FindId(ref names, kind, name, ushort.MaxValue, out uint found, out error)) return false;
+            id = (ushort)found;
+            return true;
+        }
+
+        static bool FindId<TNames>(ref TNames names, NameKind kind, string name, uint max, out uint id, out string error)
+            where TNames : struct, IRuleNames
+        {
+            id = 0;
             error = null;
             if (string.IsNullOrEmpty(name)) { error = "a " + kind.ToString().ToLowerInvariant() + " name is missing"; return false; }
-            if (!names.Find(kind, Encoding.UTF8.GetBytes(name), out uint found) || found > ushort.MaxValue)
+            if (!names.Find(kind, Encoding.UTF8.GetBytes(name), out uint found) || found > max)
             {
                 error = "the pack has no " + kind.ToString().ToLowerInvariant() + " named \"" + name + "\"";
                 return false;
             }
-            id = (ushort)found;
+            id = found;
             return true;
         }
 
