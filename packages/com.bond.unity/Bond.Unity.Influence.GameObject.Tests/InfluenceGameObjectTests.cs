@@ -192,6 +192,42 @@ namespace Bond.Influence.Tests
         }
 
         [Test]
+        public void DestroyingABoundActorLeavesItsNeighborAndAReplacementStartsClean()
+        {
+            using var stage = new Stage();
+            var first = stage.Actor();
+            var neighbor = stage.Actor();
+            var aura = stage.Aura(first, 0, 120, 6);
+            var mark = stage.Mark(first, 1, 1, 8, 60);
+            stage.Aura(neighbor, 0, 120, 3);
+            stage.Mark(neighbor, 1, 1, 4, 60);
+            stage.At(5);
+            Assert.AreEqual(6, first.GetComponent<TlAura>().GainAt(5));
+            Assert.AreEqual(8, first.GetComponent<TlMark>().Current.MarkGainSum);
+            Object.DestroyImmediate(first);
+            stage.Player.time = 6 / 60.0;
+            stage.Player.Evaluate();
+            Assert.AreEqual(3, neighbor.GetComponent<TlAura>().GainAt(6));
+            Assert.AreEqual(4, neighbor.GetComponent<TlMark>().Current.MarkGainSum);
+            Assert.AreEqual(1, neighbor.GetComponent<TlMark>().Current.MarksLeft);
+            var replacement = stage.Actor();
+            stage.Player.SetGenericBinding(aura, replacement);
+            stage.Player.SetGenericBinding(mark, replacement);
+            stage.Host.Bind();
+            stage.At(8);
+            Assert.AreEqual(6, replacement.GetComponent<TlAura>().GainAt(8));
+            Assert.AreEqual(8, replacement.GetComponent<TlMark>().Current.MarkGainSum);
+            Assert.AreEqual(1, replacement.GetComponent<TlMark>().Current.MarksLeft);
+            Assert.AreEqual(3, neighbor.GetComponent<TlAura>().GainAt(8));
+            Assert.AreEqual(4, neighbor.GetComponent<TlMark>().Current.MarkGainSum);
+            Assert.AreEqual(1, neighbor.GetComponent<TlMark>().Current.MarksLeft);
+            stage.Host.Stop();
+            Assert.AreEqual(default(Emission), replacement.GetComponent<TlMark>().Current);
+            Assert.AreEqual(default(Emission), neighbor.GetComponent<TlMark>().Current);
+            Assert.AreEqual(0, neighbor.GetComponent<TlAura>().GainAt(8));
+        }
+
+        [Test]
         public void WarmAuraAndMarkSamplesAllocateNothing()
         {
             using var stage = new Stage();
