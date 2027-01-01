@@ -1,12 +1,12 @@
 {
   "dependencies": {
     "com.bond.unity": "file:../../../packages/com.bond.unity",
-    "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#4d65bfa6b5d76873a2d712f33251ad5c7dc2a64b",
-    "com.sa.motion.unity": "https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#32851307a4c18c36b1d44d41e08eca3d59c36a7b",
-    "com.sv.engine": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#e311892959449399dcb2b53166bc37576bc44616",
-    "com.sv.unity.v4": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#e311892959449399dcb2b53166bc37576bc44616",
-    "com.tl.pack.motion": "https://github.com/IAFahim/tl.motion.git#6edbc1fb60aba06f270fcc272fac5a6cd4c21091",
-    "com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#fb42b4e9394d131dad67713746e15cb743c6725f",
+    "com.gi.entities": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#30556ede3a2b2328773a2d3fb7d22337a0bdfa49",
+    "com.sa.motion.unity": "https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#a06c9203591a3d10b201a8403ad540922eb951c1",
+    "com.sv.engine": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#8fce0560e5a95f8c3aac3f5cb149940927eae11a",
+    "com.sv.unity.v4": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.unity.v4#8fce0560e5a95f8c3aac3f5cb149940927eae11a",
+    "com.tl.pack.motion": "https://github.com/IAFahim/tl.motion.git#4eaecab7c16b040cba269f3a6472efdb6d2db8b0",
+    "com.tl.unity": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#3602e329ec998504810259adcfd216ec0223faa9",
     "com.unity.entities.graphics": "7.0.0",
     "com.unity.ide.rider": "3.1.1",
     "com.unity.ide.visualstudio": "2.0.29",
