@@ -13,7 +13,7 @@
       }
     },
     "com.gi.entities": {
-      "version": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#30556ede3a2b2328773a2d3fb7d22337a0bdfa49",
+      "version": "https://github.com/IAFahim/grid-influence.git?path=/unity/com.gi.entities#c8e764fbe3861770b9fcfb284cf5eeaccc035811",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -21,14 +21,14 @@
         "com.unity.collections": "6.7.0",
         "com.unity.entities": "6.7.0"
       },
-      "hash": "30556ede3a2b2328773a2d3fb7d22337a0bdfa49"
+      "hash": "c8e764fbe3861770b9fcfb284cf5eeaccc035811"
     },
     "com.sa.motion.unity": {
-      "version": "https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#a06c9203591a3d10b201a8403ad540922eb951c1",
+      "version": "https://github.com/IAFahim/sa.git?path=/packages/com.sa.motion.unity#3a522efb4b424df0917635491192bbe1a706db22",
       "depth": 0,
       "source": "git",
       "dependencies": {},
-      "hash": "a06c9203591a3d10b201a8403ad540922eb951c1"
+      "hash": "3a522efb4b424df0917635491192bbe1a706db22"
     },
     "com.sv.engine": {
       "version": "https://github.com/IAFahim/sv.git?path=/packages/com.sv.engine#8fce0560e5a95f8c3aac3f5cb149940927eae11a",
@@ -57,7 +57,7 @@
       "hash": "4eaecab7c16b040cba269f3a6472efdb6d2db8b0"
     },
     "com.tl.unity": {
-      "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#3602e329ec998504810259adcfd216ec0223faa9",
+      "version": "https://github.com/IAFahim/tl.git?path=/unity/com.tl.unity#40026dc121884b8796621429665561d00df4030b",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -65,7 +65,7 @@
         "com.unity.nuget.mono-cecil": "1.11.6",
         "com.unity.timeline": "6.7.0"
       },
-      "hash": "3602e329ec998504810259adcfd216ec0223faa9"
+      "hash": "40026dc121884b8796621429665561d00df4030b"
     },
     "com.unity.burst": {
       "version": "2.0.0",
